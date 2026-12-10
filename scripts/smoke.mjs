@@ -86,7 +86,7 @@ try {
   check('six hotspots on the air path, all buttons', (await S(page, () => window.__showcase.hotspotCount)) === 6 && ids.join() === 'fan,bypass,compressor,combustor,turbine,exhaust', ids.join());
   check('every part and animation node of the turbofan exists', await S(page, () => {
     const { rig } = window.__showcase;
-    return rig.parts.size === 15 && ['fan', 'spinner', 'shafts', 'turbine_lp', 'compressor_ip', 'compressor_hp', 'turbine_hp'].every((id) => rig.parts.has(id)) && rig.hasAnimations && rig.hasGhost && rig.hasExplode;
+    return rig.parts.size === 16 && ['fan', 'spinner', 'shafts', 'turbine_lp', 'compressor_ip', 'compressor_hp', 'turbine_hp'].every((id) => rig.parts.has(id)) && rig.hasAnimations && rig.hasGhost && rig.hasExplode;
   }));
   await page.locator('.hs-dot[data-id="fan"]').click();
   await page.waitForFunction(() => document.getElementById('hs-panel').classList.contains('open'), null, { timeout: 5000 });
@@ -149,7 +149,81 @@ try {
     return ['fan', 'compressor_hp', 'turbine_lp'].map((id) => { const o = rig.parts.get(id).obj; return { id, rx: o.rotation.x, off: Math.abs(o.rotation.y) + Math.abs(o.rotation.z) + o.position.length() }; });
   });
   check('fan and spools spin about the engine axis without wobble', spin.every((s) => Math.abs(s.rx) > 0.05 && s.off < 1e-3), JSON.stringify(spin));
+  // hotspot dots and leaders must not turn with the spinning parts (fan, IP compressor, LP turbine)
+  await settle(page, 1300);
+  const spinning = ['fan', 'compressor', 'turbine'];
+  const samples = [], rxs = [];
+  for (let i = 0; i < 9; i++) {
+    samples.push(await S(page, () => window.__showcase.dotPositions()));
+    rxs.push(await S(page, () => window.__showcase.rig.parts.get('fan').obj.rotation.x));
+    await page.waitForTimeout(70);
+  }
+  const drift = Math.max(...spinning.flatMap((id) => [0, 1].map((k) => {
+    const v = samples.map((f) => (k ? f[id].y : f[id].x));
+    return Math.max(...v) - Math.min(...v);
+  })));
+  check('while the fan and spools spin, hotspot dots stay put (< 1 px)', drift < 1 && new Set(rxs.map((x) => x.toFixed(3))).size > 3, `drift ${drift.toFixed(2)} px, fan angles ${rxs.length}`);
+  const w0 = await S(page, () => window.__showcase.anchorWorld('turbine'));
+  await page.locator('#explode').fill('100');
+  await page.waitForTimeout(1000);
+  const w1 = await S(page, () => window.__showcase.anchorWorld('turbine'));
+  check('the turbine dot still follows its part in the exploded view', w1[0] - w0[0] > 3, `dx ${(w1[0] - w0[0]).toFixed(2)}`);
+  await page.locator('#explode').fill('0');
   await page.keyboard.press('Space');
+
+  // casing off: outer casing groups are removed (faded), the rest stays; exclusive with x-ray
+  await page.locator('#explode').fill('60');
+  await page.waitForTimeout(500);
+  await page.locator('#btn-casing').click();
+  const fade = [];
+  for (let i = 0; i < 30; i++) { fade.push(await S(page, () => window.__showcase.ghost)); await page.waitForTimeout(25); }
+  check('casing off fades out instead of snapping', fade.some((a) => a > 0.05 && a < 0.95) && fade.at(-1) < 0.05 && fade[0] > 0.9, fade.map((a) => a.toFixed(2)).join(' '));
+  await page.waitForTimeout(900);
+  const cs = await S(page, () => window.__showcase.casingState());
+  check('casing off hides every outer casing group and keeps all other parts', cs.casing > 0 && cs.casingHidden === cs.casing && cs.otherHidden === 0 && (await S(page, () => window.__showcase.viewMode)) === 'casingoff', JSON.stringify(cs));
+  check('the combustor casing stays visible with the casing off', await S(page, () => window.__showcase.rig.parts.get('combustor_case').meshes.every((m) => m.visible)));
+  check('casing off button is pressed, x-ray is not', (await page.locator('#btn-casing').getAttribute('aria-pressed')) === 'true' && (await page.locator('#btn-ghost').getAttribute('aria-pressed')) === 'false');
+  await page.screenshot({ path: `${out}desktop-4-casing-off.png` });
+  await page.locator('#btn-ghost').click();
+  await page.waitForTimeout(700);
+  const xs = await S(page, () => ({ ...window.__showcase.casingState(), mode: window.__showcase.viewMode }));
+  check('x-ray replaces casing off (the two cannot conflict)', xs.mode === 'xray' && xs.casingHidden === 0 && (await page.locator('#btn-casing').getAttribute('aria-pressed')) === 'false' && (await page.locator('#btn-ghost').getAttribute('aria-pressed')) === 'true', JSON.stringify(xs));
+  await page.locator('canvas').click({ position: { x: 720, y: 150 } });
+  await page.keyboard.press('c');
+  await page.waitForTimeout(700);
+  check('C switches casing off on, from x-ray', (await S(page, () => window.__showcase.viewMode)) === 'casingoff');
+  await page.keyboard.press('c');
+  await page.waitForTimeout(700);
+  check('C again goes back to normal', (await S(page, () => window.__showcase.viewMode)) === 'normal' && (await S(page, () => window.__showcase.casingState().casingHidden)) === 0);
+  await page.locator('#explode').fill('0');
+  await page.waitForTimeout(600);
+
+  // parts list: six numbered categories, the other parts are expandable sub-items
+  const nums = await page.locator('#part-list .cat .cat-main .n').allInnerTexts();
+  check('parts list has six numbered categories 01..06', nums.join() === '01,02,03,04,05,06', nums.join());
+  check('sub-items are collapsed until their category opens', (await page.locator('#part-list .cat').nth(2).locator('.sub-btn:visible').count()) === 0);
+  await page.locator('#part-list .cat').nth(2).locator('.cat-toggle').click();
+  await page.waitForTimeout(600);
+  const subs = await page.locator('#part-list .cat').nth(2).locator('.sub-btn').allInnerTexts();
+  check('expanding the compressor category lists its sub-items', subs.length === 2 && subs.includes('High-pressure compressor'), subs.join(' | '));
+  await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).hover();
+  await page.waitForTimeout(150);
+  check('hovering a sub-item highlights that sub-part', (await S(page, () => window.__showcase.partEmissive('compressor_hp'))) > 0 && (await S(page, () => window.__showcase.partEmissive('turbine_lp'))) === 0);
+  await page.mouse.move(720, 120);
+  await page.waitForTimeout(150);
+  check('leaving the sub-item removes the highlight', (await S(page, () => window.__showcase.partEmissive('compressor_hp'))) === 0);
+  await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).click();
+  await settle(page, 300);
+  check('clicking a sub-item focuses it (pressed, no info point)', (await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).getAttribute('aria-pressed')) === 'true' && (await S(page, () => window.__showcase.openHotspot)) === null);
+  await page.locator('#part-list .cat').nth(0).locator('.cat-toggle').click();
+  await page.locator('#part-list .cat').nth(4).locator('.cat-toggle').click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${out}desktop-5-parts-expanded.png` });
+  await page.locator('#part-list .cat').nth(2).locator('.cat-main').click();
+  await settle(page, 300);
+  check('clicking a category opens its information point', (await S(page, () => window.__showcase.openHotspot)) === 'compressor');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
 
   // help popover and About modal
   await page.keyboard.press('?');
@@ -173,6 +247,9 @@ try {
   // TR
   await page.locator('.lang button[data-lang="tr"]').click();
   await page.waitForTimeout(300);
+  const subTexts = await page.locator('#part-list .sub-btn').evaluateAll((els) => els.map((e) => e.textContent.trim()));
+  check('TR parts list: every sub-item has a Turkish name, six categories', subTexts.length === 13 && subTexts.every((x) => x.length > 2) && (await page.locator('#part-list .cat').count()) === 6, subTexts.join(' | '));
+  check('TR UI spells turbofan, never türbofan', !/türbofan/i.test(await page.evaluate(() => document.body.innerText + document.title)));
   check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').innerText()).includes('turbofan') && (await page.locator('#btn-ghost').innerText()).includes('Röntgen'));
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
@@ -201,7 +278,7 @@ try {
   await settle(tp);
   await tp.locator('#tour-next').click();
   await settle(tp);
-  check('step 5 (turbine) is exploded and see-through', (await tourText(tp)) === '5 / 6' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5);
+  check('step 5 (turbine) is exploded with the casing off', (await tourText(tp)) === '5 / 6' && (await S(tp, () => window.__showcase.viewMode)) === 'casingoff' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5);
   const tr5 = await S(tp, () => ({ fill: window.__showcase.maxPartFill(), rect: window.__showcase.modelRect() }));
   check('exploded tour step keeps every part out of the lens and in view', tr5.fill < 1 && tr5.rect.l >= 0 && tr5.rect.r <= 1440, JSON.stringify(tr5));
   await tp.keyboard.press('ArrowLeft');
@@ -238,6 +315,14 @@ try {
   const d = await S(deep, () => ({ h: window.__showcase.openHotspot, e: window.__showcase.explode, l: window.__showcase.lang, m: window.__showcase.mode }));
   check('deep link restores state and skips the intro', d.h === 'combustor' && Math.abs(d.e - 0.4) < 0.01 && d.l === 'tr' && d.m === 'free', JSON.stringify(d));
   await deep.close();
+  const cd = await desktop.newPage();
+  watch(cd);
+  await cd.goto(`${server.url}#view=casingoff`);
+  await ready(cd);
+  await cd.waitForTimeout(700);
+  const cdv = await S(cd, () => ({ v: window.__showcase.viewMode, m: window.__showcase.mode, c: window.__showcase.casingState() }));
+  check('#view=casingoff opens with the casing removed', cdv.v === 'casingoff' && cdv.m === 'free' && cdv.c.casingHidden === cdv.c.casing, JSON.stringify(cdv));
+  await cd.close();
   }
   await desktop.close();
 
@@ -271,6 +356,10 @@ try {
   const mfill = await S(mp, () => ({ fill: window.__showcase.maxPartFill(), r: window.__showcase.modelRect() }));
   check('mobile at 60 %: nothing fills the screen, model in view', mfill.fill < 1 && mfill.r.l >= 0 && mfill.r.r <= 390 && mfill.r.t >= 0 && mfill.r.b <= 844, JSON.stringify(mfill));
   await mp.screenshot({ path: `${out}mobile-3-exploded-xray.png` });
+  await mp.locator('#btn-casing').tap();
+  await settle(mp, 1000);
+  check('mobile: casing off button hides the casing', (await S(mp, () => window.__showcase.viewMode)) === 'casingoff' && (await S(mp, () => window.__showcase.casingState())).casingHidden > 0);
+  await mp.screenshot({ path: `${out}mobile-6-casing-off.png` });
   // bottom sheet: open with a tab, drag closed, flick open, flick closed
   await mp.locator('#tab-specs').tap();
   await mp.waitForTimeout(700);
@@ -299,7 +388,11 @@ try {
   check('a short flick up opens the sheet', await S(mp, () => window.__showcase.sheetOpen));
   await mp.locator('#tab-parts').tap();
   await mp.waitForTimeout(400);
-  await mp.locator('#part-list button').nth(2).tap();
+  await mp.locator('#part-list .cat').nth(2).locator('.cat-toggle').tap();
+  await mp.waitForTimeout(700);
+  check('mobile parts tab: a category expands into sub-items', (await mp.locator('#part-list .cat').nth(2).locator('.sub-btn:visible').count()) === 2);
+  await mp.screenshot({ path: `${out}mobile-5-parts-expanded.png` });
+  await mp.locator('#part-list .cat').nth(0).locator('.cat-main').tap();
   await settle(mp, 300);
   check('part list opens the info point on the Info tab', (await S(mp, () => window.__showcase.openHotspot)) === 'fan' && (await mp.locator('#tab-info').getAttribute('aria-selected')) === 'true');
   const overflow = await S(mp, () => document.documentElement.scrollWidth > window.innerWidth);

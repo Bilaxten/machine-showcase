@@ -1,5 +1,5 @@
 import type { Hotspots } from './hotspots';
-import type { Product, TourStep } from './types';
+import { resolveView, type Product, type TourStep } from './types';
 
 export type TourState = 'idle' | 'active' | 'paused';
 
@@ -37,7 +37,7 @@ export class Tour {
     this.index = Math.min(this.length - 1, Math.max(0, i));
     const step = this.steps[this.index];
     this.onChange?.();
-    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, ghost: step.ghost });
+    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost) });
     if (token !== this.token) return;
   }
 

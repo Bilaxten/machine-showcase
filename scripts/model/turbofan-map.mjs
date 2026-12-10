@@ -28,7 +28,7 @@ export const MATERIALS = {
 /** Part groups: root-level nodes, pivot on the engine axis. Order = order in the scene. */
 export const GROUPS = [
   'nacelle_inlet', 'nacelle_aft', 'pylon', 'spinner', 'fan', 'fan_case', 'bypass_duct',
-  'compressor_ip', 'compressor_hp', 'combustor', 'turbine_hp', 'turbine_lp', 'shafts', 'exhaust_cone', 'accessories',
+  'compressor_ip', 'compressor_hp', 'combustor', 'combustor_case', 'turbine_hp', 'turbine_lp', 'shafts', 'exhaust_cone', 'accessories',
 ];
 
 const R = (src, group, name, material, extra = {}) => ({ src, group, name, material, ...extra });
@@ -55,7 +55,10 @@ export const RULES = [
 
   // static casings
   R('Cylinder.019_Material.038_0', 'fan_case', 'outlet_guide_vanes', 'steel_brushed'),
-  R('Exahuster.001_Material.014_0', 'bypass_duct', 'core_cowl', 'steel_brushed'),
+  // The core cowl mesh also holds the combustion chamber's own shell (centroid x 0.35..1.6): that part
+  // is split off into the `combustor_case` group so "casing off" keeps it, and x-ray shows the rings inside.
+  R('Exahuster.001_Material.014_0', 'bypass_duct', 'core_cowl', 'steel_brushed',
+    { splitX: [0.35, 1.6], splitTo: { group: 'combustor_case', name: 'combustor_casing', material: 'steel_brushed' } }),
 
   // intermediate-pressure compressor (forward), high-pressure compressor (aft)
   R('Blaes in inside 1_Material.008_0', 'compressor_ip', 'ip_blades', 'compressor_alloy', { tris: 73628 }),

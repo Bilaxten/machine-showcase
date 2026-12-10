@@ -127,7 +127,7 @@
         0.44,
         1.384
       ],
-      "triangles": 1182
+      "triangles": 894
     },
     "compressor_ip": {
       "x": [
@@ -161,6 +161,17 @@
         1.42
       ],
       "triangles": 29232
+    },
+    "combustor_case": {
+      "x": [
+        0.29,
+        2.166
+      ],
+      "radius": [
+        0.44,
+        1.36
+      ],
+      "triangles": 288
     },
     "turbine_hp": {
       "x": [

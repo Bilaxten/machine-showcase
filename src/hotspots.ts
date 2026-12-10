@@ -1,12 +1,16 @@
 import { Object3D, Raycaster, Vector3 } from 'three';
 import type { Rig } from './rig';
 import type { Stage } from './stage';
-import { t, type HotspotDef, type Lang, type Product, type View } from './types';
+import { resolveView, t, type HotspotDef, type Lang, type Product, type View, type ViewMode } from './types';
 
 interface Spot {
   def: HotspotDef;
   n: number;
-  anchor: Object3D;
+  /** World-space anchor object (worldAnchor hotspots). */
+  anchor: Object3D | null;
+  /** Anchor in the part's local space (part hotspots). */
+  local: Vector3;
+  obj: Object3D | null;
   dot: HTMLButtonElement;
   x: number;
   y: number;
@@ -19,7 +23,9 @@ export interface OpenOptions {
   instant?: boolean;
   /** Explode amount (0-100) for this opening; overrides the hotspot's own. */
   explode?: number;
-  /** X-ray on or off for this opening; overrides the hotspot's own. */
+  /** View mode for this opening; overrides the hotspot's own. */
+  view?: ViewMode;
+  /** Older form of `view`: x-ray on or off. */
   ghost?: boolean;
 }
 
@@ -68,18 +74,19 @@ export class Hotspots {
 
     product.hotspots.forEach((def, i) => {
       const part = this.rig.parts.get(def.part);
-      const anchor = new Object3D();
+      let anchor: Object3D | null = null;
+      const local = new Vector3();
       if (def.worldAnchor) {
+        anchor = new Object3D();
         anchor.position.fromArray(def.worldAnchor);
         stage.scene.add(anchor);
       } else if (part) {
-        if (def.anchor) anchor.position.fromArray(def.anchor);
+        if (def.anchor) local.fromArray(def.anchor);
         else {
           // centre of the part's bounding box, in part space
           const c = rig.bounds(part.obj).getCenter(new Vector3());
-          anchor.position.copy(part.obj.worldToLocal(c));
+          local.copy(part.obj.worldToLocal(c));
         }
-        part.obj.add(anchor);
       } else {
         console.warn(`[hotspots] "${def.id}": part "${def.part}" not found, skipped`);
         return;
@@ -93,10 +100,25 @@ export class Hotspots {
       dot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.onHover?.(def.part); });
       dot.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.onHover?.(null); });
       this.host.appendChild(dot);
-      this.spots.push({ def, n: i + 1, anchor, dot, x: 0, y: 0, behind: false, occluded: false, occludedSince: 0 });
+      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, behind: false, occluded: false, occludedSince: 0 });
     });
     this.relabel();
     this.panel.querySelector('.hs-close')!.addEventListener('click', () => this.close());
+  }
+
+  /**
+   * World position of a spot's anchor. A part that spins (fan, spools) is anchored to its un-spun
+   * transform, so the dot and its leader stay put while it turns and still follow the explode.
+   */
+  worldOf(s: Spot, out: Vector3): Vector3 {
+    if (s.anchor) return s.anchor.getWorldPosition(out);
+    return this.rig.unspunWorld(s.obj!, s.local, out);
+  }
+
+  /** Current world anchor of a hotspot (for tests). */
+  anchorOf(id: string): Vector3 | null {
+    const s = this.spots.find((x) => x.def.id === id);
+    return s ? this.worldOf(s, new Vector3()) : null;
   }
 
   get openId() { return this.openSpot?.def.id ?? null; }
@@ -162,8 +184,8 @@ export class Hotspots {
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
     this.rig.highlight(new Set([spot.def.part]));
     this.fill(spot);
-    const ghost = opts.ghost ?? spot.def.ghost;
-    if (ghost !== undefined) this.rig.setGhost(ghost, instant);
+    const view = opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
+    if (view !== undefined) this.rig.setViewMode(view, instant);
     this.onChange?.(id);
     const jobs: Promise<unknown>[] = [];
     const explode = (opts.explode ?? spot.def.explode);
@@ -207,7 +229,7 @@ export class Hotspots {
     const w = window.innerWidth, h = window.innerHeight;
     const cam = this.stage.camera;
     for (const s of this.spots) {
-      s.anchor.getWorldPosition(this.tmp);
+      this.worldOf(s, this.tmp);
       this.tmp.project(cam);
       s.behind = this.tmp.z > 1;
       s.x = (this.tmp.x * 0.5 + 0.5) * w;
@@ -234,7 +256,7 @@ export class Hotspots {
     const turn = this.spots[this.occCursor++ % Math.max(1, this.spots.length)];
     const tested = this.spots.length <= 3 ? this.spots : this.spots.filter((s) => s === this.openSpot || s === turn);
     for (const s of tested) {
-      s.anchor.getWorldPosition(this.tmp);
+      this.worldOf(s, this.tmp);
       const dist = cam.distanceTo(this.tmp);
       const dir = this.tmp.clone().sub(cam).normalize();
       this.raycaster.set(cam, dir);

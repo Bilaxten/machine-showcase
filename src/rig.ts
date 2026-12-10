@@ -1,12 +1,14 @@
-import { Box3, Color, Material, Mesh, MeshStandardMaterial, Object3D, Sphere, Vector3 } from 'three';
-import { T, ease, tween, type Tween } from './motion';
-import type { AnimDef, PartDef, Product } from './types';
+import { Box3, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Sphere, Vector3 } from 'three';
+import { T, ease, reducedMotion, tween, type Tween } from './motion';
+import type { AnimDef, PartDef, Product, ViewMode } from './types';
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 interface Mover {
   obj: Object3D;
   base: Vector3;
+  /** Rotation before any spin animation. */
+  baseQuat: Quaternion;
   axis: Vector3;
   distance: number;
   order: number;
@@ -39,9 +41,11 @@ export class Rig {
   playing = false;
   /** True while an animated explode or assemble is running. */
   exploding = false;
-  ghostOn = false;
+  viewMode: ViewMode = 'normal';
+  /** Lowest opacity among the housing meshes right now (1 = solid, 0 = gone). */
   ghostAlpha = 1;
   onExplodeChange?: (t: number) => void;
+  onViewModeChange?: (mode: ViewMode) => void;
 
   private movers = new Map<Object3D, Mover>();
   private anims: Anim[] = [];
@@ -52,6 +56,9 @@ export class Rig {
   private explodeTween?: Tween;
   private ghostTween?: Tween;
   private ghostMeshes: Mesh[] = [];
+  private casingMeshes: Mesh[] = [];
+  private alpha = new Map<Mesh, number>();
+  private tmpM = new Matrix4();
   private accent = new Color('#ff7a1a');
 
   constructor(readonly root: Object3D, product: Product) {
@@ -79,6 +86,7 @@ export class Rig {
         mv.order = def.explode.order;
       }
       if (def.ghost) this.ghostMeshes.push(...part.meshes);
+      if (def.casing) this.casingMeshes.push(...part.meshes);
     }
 
     for (const def of product.animations) {
@@ -92,7 +100,7 @@ export class Rig {
   private mover(obj: Object3D): Mover {
     let m = this.movers.get(obj);
     if (!m) {
-      m = { obj, base: obj.position.clone(), axis: new Vector3(), distance: 0, order: 0, anim: new Vector3() };
+      m = { obj, base: obj.position.clone(), baseQuat: obj.quaternion.clone(), axis: new Vector3(), distance: 0, order: 0, anim: new Vector3() };
       this.movers.set(obj, m);
     }
     return m;
@@ -100,13 +108,35 @@ export class Rig {
 
   get hasAnimations() { return this.anims.length > 0; }
   get hasGhost() { return this.ghostMeshes.length > 0; }
+  get hasCasing() { return this.casingMeshes.length > 0; }
+  get ghostOn() { return this.viewMode === 'xray'; }
   get hasExplode() { return this.maxOrder > 0 || [...this.movers.values()].some((m) => m.distance !== 0); }
 
   /** Meshes that currently block hotspot sight lines and clicks (ghosted housing does not). */
   pickables(): Mesh[] {
-    if (this.ghostAlpha > 0.5) return this.allMeshes;
-    const ghost = new Set(this.ghostMeshes);
-    return this.allMeshes.filter((m) => !ghost.has(m));
+    if (this.alpha.size === 0) return this.allMeshes;
+    return this.allMeshes.filter((m) => (this.alpha.get(m) ?? 1) > 0.5);
+  }
+
+  /** True while the part is see-through or removed by the current view mode. */
+  seeThrough(partId: string): boolean {
+    const d = this.parts.get(partId)?.def;
+    return !!d && ((this.viewMode === 'xray' && !!d.ghost) || (this.viewMode === 'casingoff' && !!d.casing));
+  }
+
+  /** True when a rotate animation spins this node about its own origin. */
+  spins(obj: Object3D): boolean { return this.anims.some((a) => a.obj === obj && a.def.type === 'rotate'); }
+
+  /**
+   * World position of a point given in a part's local space, with the part's spin animation
+   * cancelled: it still follows the part's explode and any other movement, but does not turn.
+   */
+  unspunWorld(obj: Object3D, local: Vector3, out: Vector3): Vector3 {
+    const m = this.movers.get(obj);
+    if (!m || !obj.parent || !this.spins(obj)) return obj.localToWorld(out.copy(local));
+    obj.parent.updateWorldMatrix(true, false);
+    this.tmpM.compose(obj.position, m.baseQuat, obj.scale);
+    return out.copy(local).applyMatrix4(this.tmpM).applyMatrix4(obj.parent.matrixWorld);
   }
 
   partOf(obj: Object3D): Part | undefined {
@@ -209,22 +239,41 @@ export class Rig {
     this.applyPositions();
   }
 
-  // ---- ghost housing -----------------------------------------------------------------------
+  // ---- view modes --------------------------------------------------------------------------
 
-  setGhost(on: boolean, instant = false) {
-    this.ghostOn = on;
+  /** Target opacity of a mesh in a view mode: x-ray fades the ghost parts, casing off removes the casing parts. */
+  private targetAlpha(mesh: Mesh, mode: ViewMode): number {
+    if (mode === 'xray' && this.ghostMeshes.includes(mesh)) return 0.2;
+    if (mode === 'casingoff' && this.casingMeshes.includes(mesh)) return 0;
+    return 1;
+  }
+
+  /** Fades the housing to the given view mode (one shared tween, so switching modes never snaps). */
+  setViewMode(mode: ViewMode, instant = false) {
+    const changed = mode !== this.viewMode;
+    this.viewMode = mode;
     this.ghostTween?.cancel();
-    const from = this.ghostAlpha;
-    const to = on ? 0.2 : 1;
-    const apply = (a: number) => {
-      this.ghostAlpha = a;
-      for (const mesh of this.ghostMeshes) {
+    const meshes = [...new Set([...this.ghostMeshes, ...this.casingMeshes])];
+    const from = new Map(meshes.map((m) => [m, this.alpha.get(m) ?? 1]));
+    const to = new Map(meshes.map((m) => [m, this.targetAlpha(m, mode)]));
+    const apply = (k: number) => {
+      let low = 1;
+      for (const mesh of meshes) {
+        const a = from.get(mesh)! + (to.get(mesh)! - from.get(mesh)!) * k;
+        this.alpha.set(mesh, a);
+        low = Math.min(low, a);
+        mesh.visible = a > 0.004;
         for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, a);
       }
+      this.ghostAlpha = low;
     };
-    if (instant) { apply(to); return; }
-    this.ghostTween = tween(T.dur, (e) => apply(from + (to - from) * e), ease.inOutQuad);
+    if (instant || reducedMotion()) apply(1);
+    else this.ghostTween = tween(T.dur, apply, ease.inOutQuad);
+    if (changed) this.onViewModeChange?.(mode);
   }
+
+  /** Older entry point: x-ray on or off. */
+  setGhost(on: boolean, instant = false) { this.setViewMode(on ? 'xray' : 'normal', instant); }
 
   // ---- highlight ---------------------------------------------------------------------------
 

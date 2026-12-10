@@ -40,6 +40,7 @@
       "id": "housing",
       "node": "housing",
       "ghost": true,
+      "casing": true,
       "name": {
         "en": "Housing",
         "tr": "Gövde"

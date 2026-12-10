@@ -3,7 +3,7 @@ import type { Lang } from './types';
 const ui = {
   en: {
     parts: 'Parts', specs: 'Specifications', specsTab: 'Specs', info: 'Info', explode: 'Explode',
-    play: 'Play', pause: 'Pause', xray: 'X-ray', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', help: 'Help', about: 'About',
+    play: 'Play', pause: 'Pause', xray: 'X-ray', casing: 'Casing off', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', help: 'Help', about: 'About',
     close: 'Close', model: 'Model', loading: 'Loading', language: 'Language', hotspots: 'Information points',
     eyebrow: 'Interactive 3D showcase', tourStart: 'Guided tour', explore: 'Explore freely',
     tourPrev: 'Previous step', tourNext: 'Next step', tourExit: 'End tour', tourFinish: 'Finish', tourPaused: 'Tour paused', tourResume: 'Resume',
@@ -11,7 +11,7 @@ const ui = {
     hint: 'Drag to rotate, scroll or pinch to zoom, double-tap a part to focus',
     loadError: 'The model could not be loaded.', webglError: 'WebGL is not available in this browser.',
     helpTitle: 'Keyboard shortcuts',
-    kExplode: 'Explode or assemble', kXray: 'X-ray the housing', kPlay: 'Play or pause motion', kReset: 'Reset view',
+    kExplode: 'Explode or assemble', kXray: 'X-ray the housing', kCasing: 'Remove the outer casing', kPlay: 'Play or pause motion', kReset: 'Reset view',
     kTour: 'Start the guided tour', kSteps: 'Tour: previous or next step', kHelp: 'Show this help', kEsc: 'Close panel, popover or tour',
     aboutTitle: 'About this showcase', aboutWhat: 'What it is', aboutHow: 'How it is built', aboutPerf: 'Performance',
     aboutModel: 'Model and licence', aboutStack: 'Built with',
@@ -21,7 +21,7 @@ const ui = {
   },
   tr: {
     parts: 'Parçalar', specs: 'Teknik özellikler', specsTab: 'Özellikler', info: 'Bilgi', explode: 'Patlat',
-    play: 'Oynat', pause: 'Duraklat', xray: 'Röntgen', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', help: 'Yardım', about: 'Hakkında',
+    play: 'Oynat', pause: 'Duraklat', xray: 'Röntgen', casing: 'Kasasız', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', tourStart: 'Rehberli tur', explore: 'Serbest keşfet',
     tourPrev: 'Önceki adım', tourNext: 'Sonraki adım', tourExit: 'Turu bitir', tourFinish: 'Bitir', tourPaused: 'Tur duraklatıldı', tourResume: 'Devam et',
@@ -29,7 +29,7 @@ const ui = {
     hint: 'Döndürmek için sürükleyin, yakınlaştırmak için kaydırın ya da iki parmakla açın, odaklanmak için parçaya çift dokunun',
     loadError: 'Model yüklenemedi.', webglError: 'Bu tarayıcıda WebGL kullanılamıyor.',
     helpTitle: 'Klavye kısayolları',
-    kExplode: 'Patlat ya da birleştir', kXray: 'Gövdeyi saydamlaştır', kPlay: 'Hareketi başlat ya da durdur', kReset: 'Görünümü sıfırla',
+    kExplode: 'Patlat ya da birleştir', kXray: 'Gövdeyi saydamlaştır', kCasing: 'Dış kasayı kaldır', kPlay: 'Hareketi başlat ya da durdur', kReset: 'Görünümü sıfırla',
     kTour: 'Rehberli turu başlat', kSteps: 'Tur: önceki ya da sonraki adım', kHelp: 'Bu yardımı göster', kEsc: 'Paneli, açılır pencereyi ya da turu kapat',
     aboutTitle: 'Bu vitrin hakkında', aboutWhat: 'Nedir', aboutHow: 'Nasıl yapıldı', aboutPerf: 'Performans',
     aboutModel: 'Model ve lisans', aboutStack: 'Kullanılanlar',

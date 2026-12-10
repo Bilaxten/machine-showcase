@@ -5,6 +5,14 @@ export type V3 = [number, number, number];
 
 export interface View { position: V3; target: V3 }
 
+/** Housing view: everything shown, housing see-through (x-ray), or the outer casing removed. */
+export type ViewMode = 'normal' | 'xray' | 'casingoff';
+export const VIEW_MODES: readonly ViewMode[] = ['normal', 'xray', 'casingoff'];
+export const isViewMode = (v: unknown): v is ViewMode => VIEW_MODES.includes(v as ViewMode);
+/** Resolves the new `viewMode` field and the older boolean `ghost` (true: x-ray, false: normal). */
+export const resolveView = (viewMode?: ViewMode, ghost?: boolean): ViewMode | undefined =>
+  viewMode ?? (ghost === undefined ? undefined : ghost ? 'xray' : 'normal');
+
 export interface PartDef {
   id: string;
   /** Name of the node in the GLB (or procedural model) that represents this part. */
@@ -13,8 +21,10 @@ export interface PartDef {
   /** Part list description line (optional). */
   desc?: L;
   explode?: { axis: V3; distance: number; order: number };
-  /** Housing-like parts that the "ghost" toggle makes transparent. */
+  /** Housing-like parts that the x-ray view makes transparent. */
   ghost?: boolean;
+  /** Outer casing (nacelle, cowls, pylon): the "casing off" view hides these parts completely. */
+  casing?: boolean;
 }
 
 export interface HotspotDef {
@@ -30,8 +40,12 @@ export interface HotspotDef {
   view?: View;
   /** Explode amount (0-100) to set when the hotspot opens. */
   explode?: number;
-  /** X-ray (see through the `ghost` parts) to set when the hotspot opens. Omitted: leave as it is. */
+  /** View mode to set when the hotspot opens. Omitted: leave as it is. */
+  viewMode?: ViewMode;
+  /** Older form of `viewMode`: true is x-ray, false is normal. */
   ghost?: boolean;
+  /** Parts listed as indented sub-items under this hotspot's category in the parts list. */
+  children?: string[];
 }
 
 export interface AnimDef {
@@ -51,7 +65,9 @@ export interface TourStep {
   hotspot: string;
   /** Explode amount (0-100) for this step. */
   explode?: number;
-  /** See through the ghost parts (housing) in this step. */
+  /** View mode for this step. */
+  viewMode?: ViewMode;
+  /** Older form of `viewMode`: true is x-ray, false is normal. */
   ghost?: boolean;
 }
 

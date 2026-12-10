@@ -8,7 +8,7 @@ import { Sheet } from './sheet';
 import { Stage } from './stage';
 import { Tour } from './tour';
 import { Modal, Popover, isMobile, wireCollapsibles } from './ui';
-import { t, type Lang, type Product } from './types';
+import { isViewMode, t, type Lang, type Product, type ViewMode } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
@@ -96,7 +96,7 @@ async function boot() {
   const header = $('top'), controls = $('controls'), tourEl = $('tour'), introBody = document.querySelector<HTMLElement>('.intro-body')!;
   const partsPanel = $('parts-panel'), specsPanel = $('specs-panel');
   const slider = $<HTMLInputElement>('explode'), sliderOut = $('explode-out');
-  const btnMotion = $('btn-motion'), btnGhost = $('btn-ghost'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
+  const btnMotion = $('btn-motion'), btnGhost = $('btn-ghost'), btnCasing = $('btn-casing'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
   const modeOf = () => body.dataset.mode as Mode;
 
   const sheet = new Sheet($('sheet'), document.querySelector<HTMLElement>('.sheet-head')!, document.querySelector<HTMLElement>('.sheet-body')!);
@@ -122,7 +122,7 @@ async function boot() {
     stage.setBounds(box, first, rig.explodeT > 0.35);
     stage.updateShadow(box);
     stage.obstacles = product.parts
-      .filter((p) => rig.parts.has(p.id) && !(rig.ghostOn && p.ghost))
+      .filter((p) => rig.parts.has(p.id) && !rig.seeThrough(p.id))
       .map((p) => { const s = rig.partSphere(p.id); return { c: s.center, r: s.radius }; });
   };
 
@@ -151,29 +151,99 @@ async function boot() {
 
   // ---- text ---------------------------------------------------------------------------------
   let pinned: string | null = null;
-  const partButtons = new Map<string, HTMLButtonElement>();
+  const catButtons = new Map<string, HTMLButtonElement>(); // hotspot id -> category button
+  const subButtons = new Map<string, HTMLButtonElement>(); // part id -> sub-item or plain item button
+  const catItems = new Map<string, HTMLElement>(); // hotspot id -> category <li>
+  const expanded = new Set<string>(); // hotspot ids of the categories that are open
   const hotspotOfPart = (partId: string) => product.hotspots.find((h) => h.part === partId);
 
+  const setExpanded = (hsId: string, on: boolean) => {
+    if (on) expanded.add(hsId); else expanded.delete(hsId);
+    const li = catItems.get(hsId);
+    if (!li) return;
+    li.classList.toggle('open', on);
+    li.querySelector('.cat-toggle')?.setAttribute('aria-expanded', String(on));
+    li.querySelector('.sub-wrap')?.toggleAttribute('inert', !on);
+  };
+
+  /** Parts list: the numbered hotspot parts are categories, every other part is an indented sub-item of one. */
   const buildLists = () => {
     const list = $('part-list');
     list.replaceChildren();
-    partButtons.clear();
-    product.parts.forEach((p) => {
-      if (!rig.parts.has(p.id)) return;
-      const hs = hotspotOfPart(p.id);
-      const li = document.createElement('li');
+    catButtons.clear(); subButtons.clear(); catItems.clear();
+    const has = (id: string) => rig.parts.has(id);
+    const partDef = (id: string) => product.parts.find((p) => p.id === id);
+    const listed = new Set<string>();
+    const lit = (...ids: string[]) => rig.highlight(new Set(ids));
+    const item = (cls: string, num: string | null, label: string, ids: string[], onClick: () => void) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.innerHTML = '<span class="n tabular"></span><span class="name"></span>';
-      b.querySelector('.n')!.textContent = hs ? pad2(hotspots.numberOf(hs.id)) : '·';
-      b.querySelector('.name')!.textContent = t(p.name, lang);
-      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') rig.highlight(new Set([p.id])); });
+      b.className = cls;
+      if (num !== null) b.innerHTML = '<span class="n tabular"></span><span class="name"></span>';
+      else b.innerHTML = '<span class="name"></span>';
+      if (num !== null) b.querySelector('.n')!.textContent = num;
+      b.querySelector('.name')!.textContent = label;
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') lit(...ids); });
       b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') restoreHighlight(); });
-      b.addEventListener('click', () => selectPart(p.id));
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    for (const hs of product.hotspots) {
+      const part = partDef(hs.part);
+      if (!part || !has(part.id) || hotspots.numberOf(hs.id) === 0) continue;
+      listed.add(part.id);
+      const kids = (hs.children ?? []).filter((id) => has(id) && partDef(id));
+      const li = document.createElement('li');
+      li.className = 'cat';
+      const row = document.createElement('div');
+      row.className = 'cat-row';
+      const main = item('cat-main', pad2(hotspots.numberOf(hs.id)), t(hs.title, lang), [part.id, ...kids], () => selectPart(part.id));
+      catButtons.set(hs.id, main);
+      row.appendChild(main);
+      li.appendChild(row);
+      catItems.set(hs.id, li);
+      if (kids.length) {
+        const wrapId = `sub-${hs.id}`;
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'cat-toggle';
+        toggle.setAttribute('aria-controls', wrapId);
+        toggle.setAttribute('aria-label', `${tu('expand', lang)}: ${t(hs.title, lang)}`);
+        toggle.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="count tabular"></span>';
+        toggle.querySelector('.count')!.textContent = String(kids.length);
+        toggle.addEventListener('click', () => setExpanded(hs.id, !expanded.has(hs.id)));
+        row.appendChild(toggle);
+        const wrap = document.createElement('div');
+        wrap.className = 'sub-wrap';
+        wrap.id = wrapId;
+        const inner = document.createElement('div');
+        inner.className = 'sub-inner';
+        const ul = document.createElement('ul');
+        ul.className = 'sub';
+        for (const id of kids) {
+          listed.add(id);
+          const sli = document.createElement('li');
+          const b = item('sub-btn', null, t(partDef(id)!.name, lang), [id], () => focusPart(id));
+          subButtons.set(id, b);
+          sli.appendChild(b);
+          ul.appendChild(sli);
+        }
+        inner.appendChild(ul);
+        wrap.appendChild(inner);
+        li.appendChild(wrap);
+      }
+      list.appendChild(li);
+      setExpanded(hs.id, expanded.has(hs.id));
+    }
+    // parts that no category lists keep a plain row of their own
+    for (const p of product.parts) {
+      if (!has(p.id) || listed.has(p.id)) continue;
+      const li = document.createElement('li');
+      const b = item('cat-main', '·', t(p.name, lang), [p.id], () => focusPart(p.id));
+      subButtons.set(p.id, b);
       li.appendChild(b);
       list.appendChild(li);
-      partButtons.set(p.id, b);
-    });
+    }
     syncPartButtons();
     const specs = $('spec-list');
     specs.replaceChildren();
@@ -190,19 +260,35 @@ async function boot() {
   const openPart = () => (hotspots.openId ? product.hotspots.find((h) => h.id === hotspots.openId)?.part : null) ?? pinned;
   const syncPartButtons = () => {
     const open = openPart();
-    partButtons.forEach((b, pid) => b.setAttribute('aria-pressed', String(pid === open)));
+    catButtons.forEach((b, hsId) => b.setAttribute('aria-pressed', String(hsId === hotspots.openId)));
+    subButtons.forEach((b, pid) => b.setAttribute('aria-pressed', String(pid === open)));
   };
   const restoreHighlight = () => rig.highlight(new Set([openPart()].filter(Boolean) as string[]));
 
-  /** Part list click: open the part's information point (which flies the camera there), or just focus it. */
+  /** Category click: open the part's information point (which flies the camera there). */
   const selectPart = (id: string) => {
     if (tour.state === 'active') tour.pause();
     const hs = hotspotOfPart(id);
     if (hs) { void hotspots.toggle(hs.id); return; }
-    pinned = pinned === id ? null : id;
+    focusPart(id);
+  };
+
+  /** Sub-item click: focus that part with the camera (and pin its highlight), without an information point. */
+  const focusPart = (id: string) => {
+    if (tour.state === 'active') tour.pause();
+    pinned = pinned === id && !hotspots.openId ? null : id;
     hotspots.close();
+    // an inner part is hidden behind the casing: take the casing off so the focus shows it; a casing part comes back
+    const def = rig.parts.get(id)?.def;
+    if (pinned && def && rig.hasCasing) {
+      if (def.casing && rig.viewMode === 'casingoff') rig.setViewMode('normal');
+      else if (!def.casing && !def.ghost && rig.viewMode === 'normal') rig.setViewMode('casingoff');
+    }
+    const owner = product.hotspots.find((h) => h.children?.includes(id));
+    if (owner && pinned) setExpanded(owner.id, true);
     syncPartButtons();
     restoreHighlight();
+    if (isMobile() && sheet.open) sheet.setOpen(false);
     if (pinned) {
       const s = rig.partSphere(id);
       void stage.focus(s.center, s.radius);
@@ -276,7 +362,8 @@ async function boot() {
   const updateButtons = () => {
     setLabel(btnMotion, rig.playing ? 'pause' : 'play');
     btnMotion.setAttribute('aria-pressed', String(rig.playing));
-    btnGhost.setAttribute('aria-pressed', String(rig.ghostOn));
+    btnGhost.setAttribute('aria-pressed', String(rig.viewMode === 'xray'));
+    btnCasing.setAttribute('aria-pressed', String(rig.viewMode === 'casingoff'));
     setLabel(btnTour, tour.state === 'paused' ? 'tourResume' : 'tour');
     btnTour.setAttribute('aria-pressed', String(tour.state === 'active'));
     const pct = Math.round(rig.explodeT * 100);
@@ -321,6 +408,7 @@ async function boot() {
       if (hotspots.openId) p.set('hotspot', hotspots.openId);
       const e = Math.round(rig.explodeT * 100);
       if (e > 0) p.set('explode', String(e));
+      if (rig.viewMode !== 'normal') p.set('view', rig.viewMode);
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
       if (lang !== 'en') p.set('lang', lang);
       const h = p.toString();
@@ -360,7 +448,7 @@ async function boot() {
   const endTour = () => {
     tour.stop();
     hotspots.close();
-    rig.setGhost(false);
+    rig.setViewMode('normal');
     void rig.animateExplode(0);
     stage.homeActive = true;
     void stage.resetView();
@@ -393,12 +481,14 @@ async function boot() {
   };
 
   rig.onExplodeChange = () => { reframe(); updateButtons(); writeHash(); };
+  rig.onViewModeChange = () => { reframe(); updateButtons(); writeHash(); };
   hotspots.onChange = (id) => {
     updateButtons();
     writeHash();
     body.dataset.hotspot = id ?? '';
     $('info-detail').hidden = !id;
     $('info-default').hidden = !!id;
+    if (id) { const hs = product.hotspots.find((h) => h.id === id); if (hs?.children?.length) setExpanded(id, true); }
     syncPartButtons();
     if (isMobile()) {
       if (id) sheet.show('info');
@@ -408,17 +498,22 @@ async function boot() {
 
   // ---- controls -----------------------------------------------------------------------------
   const toggleExplode = () => { void rig.animateExplode(rig.explodeT > 0.5 ? 0 : 1); };
-  const toggleGhost = () => { rig.setGhost(!rig.ghostOn); updateButtons(); reframe(); };
+  /** X-ray and casing off exclude each other: choosing one replaces the other, choosing it again goes back to normal. */
+  const toggleView = (mode: ViewMode) => rig.setViewMode(rig.viewMode === mode ? 'normal' : mode);
+  const toggleGhost = () => toggleView('xray');
+  const toggleCasing = () => toggleView('casingoff');
   const toggleMotion = () => { rig.playing = !rig.playing; updateButtons(); };
   const resetView = () => { hotspots.close(); stage.resetView(); };
 
   slider.addEventListener('input', () => { rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
   btnMotion.addEventListener('click', toggleMotion);
   btnGhost.addEventListener('click', toggleGhost);
+  btnCasing.addEventListener('click', toggleCasing);
   btnReset.addEventListener('click', resetView);
   btnTour.addEventListener('click', () => { if (tour.state === 'active') endTour(); else startTour(); });
   btnMotion.hidden = !rig.hasAnimations;
   btnGhost.hidden = !rig.hasGhost;
+  btnCasing.hidden = !rig.hasCasing;
   btnTour.hidden = tour.length === 0;
   $('btn-start-tour').hidden = tour.length === 0;
   controls.querySelector<HTMLElement>('.slider')!.hidden = !rig.hasExplode;
@@ -501,6 +596,7 @@ async function boot() {
     switch (key.toLowerCase()) {
       case 'e': if (rig.hasExplode) toggleExplode(); break;
       case 'x': if (rig.hasGhost) toggleGhost(); break;
+      case 'c': if (rig.hasCasing) toggleCasing(); break;
       case 'r': resetView(); break;
       case 't': if (tour.length) { if (tour.state === 'active') endTour(); else startTour(); } break;
       case '?': help.toggle(); break;
@@ -512,19 +608,22 @@ async function boot() {
     const h = readHash();
     const wantLang: Lang = h.get('lang') === 'tr' ? 'tr' : 'en';
     if (wantLang !== lang) { lang = wantLang; applyI18n(lang); setText(); }
+    const view = h.get('view');
+    const wantView: ViewMode | undefined = isViewMode(view) ? view : undefined;
+    if (wantView) rig.setViewMode(wantView, instant);
     const ex = Number(h.get('explode'));
     if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
     const tourStep = Number(h.get('tour'));
     if (h.has('tour') && tourStep >= 1 && tour.length) { startTour(tourStep - 1, instant); return; }
     const hs = h.get('hotspot');
-    if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
+    if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();
   };
   window.addEventListener('hashchange', () => { void applyHash(false); });
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
-  const startFree = ['hotspot', 'explode', 'tour'].some((k) => deep.has(k));
+  const startFree = ['hotspot', 'explode', 'tour', 'view'].some((k) => deep.has(k));
   body.dataset.mode = startFree ? 'free' : 'intro';
   hotspots.visible = startFree;
   stage.autoRotate = !startFree;
@@ -565,6 +664,17 @@ async function boot() {
     get triangles() { return stage.renderer.info.render.triangles; },
     get playing() { return rig.playing; },
     get ghost() { return rig.ghostAlpha; },
+    get viewMode() { return rig.viewMode; },
+    /** Visibility of every mesh of the parts flagged `casing`, and of all other meshes. */
+    casingState() {
+      const casing = product.parts.filter((p) => p.casing && rig.parts.has(p.id)).flatMap((p) => rig.parts.get(p.id)!.meshes);
+      const other = rig.allMeshes.filter((m) => !casing.includes(m));
+      return { casing: casing.length, casingHidden: casing.filter((m) => !m.visible).length, other: other.length, otherHidden: other.filter((m) => !m.visible).length };
+    },
+    /** Screen position (px) of every hotspot dot, and the world anchor of one hotspot. */
+    dotPositions() { return Object.fromEntries(hotspots.ids().map((id) => { const w = hotspots.anchorOf(id)!; const [x, y] = toScreen(w); return [id, { x, y }]; })); },
+    anchorWorld(id: string) { return hotspots.anchorOf(id)!.toArray(); },
+    partEmissive(id: string) { const m = rig.parts.get(id)!.meshes[0].material as { emissiveIntensity?: number }; return m.emissiveIntensity ?? 0; },
     get insets() { return stage.insets; },
     /** A camera flight or an explode animation is still running. */
     get busy() { return stage.tweening || rig.exploding; },

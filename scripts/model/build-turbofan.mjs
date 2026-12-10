@@ -116,6 +116,19 @@ for (const it of byLayer.A) {
   const node = doc.createNode(outName).setMesh(mesh);
   groupNode(group).addChild(node);
   if (rule?.smooth) for (const p of mesh.listPrimitives()) smoothPrimitive(p, rule.smooth);
+  if (rule?.splitX && !inspect) {
+    // move the triangles whose centroid x lies in the range into a mesh of their own, in another group
+    const to = rule.splitTo;
+    const part = doc.createMesh(to.name);
+    for (const p of mesh.listPrimitives()) {
+      const moved = splitByX(p, rule.splitX, doc, buffer);
+      if (!moved) continue;
+      moved.setMaterial(mats[to.material]);
+      part.addPrimitive(moved);
+    }
+    groupNode(to.group).addChild(doc.createNode(to.name).setMesh(part));
+    mapping.push({ from: `${it.name} (part)`, tris: 0, to: `${to.group}/${to.name}`, material: to.material });
+  }
   mapping.push({ from: it.name, tris: it.tris, to: `${group}/${outName}`, material: matName });
 }
 // Flat-shaded meshes (blades, vanes, drums: every vertex normal equals its face normal) do not need
@@ -146,11 +159,39 @@ function faceNormalShare(p) {
   }
   return total ? ok / total : 0;
 }
+/** Cuts the triangles with centroid x in [lo, hi] out of `p` into a new primitive (vertices are copied); `p` keeps the rest. */
+function splitByX(p, [lo, hi], doc, buffer) {
+  const pos = p.getAttribute('POSITION'), nor = p.getAttribute('NORMAL'), idx = p.getIndices().getArray();
+  const a = [0, 0, 0];
+  const take = [], keep = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    let x = 0;
+    for (let k = 0; k < 3; k++) { pos.getElement(idx[t + k], a); x += a[0] / 3; }
+    (x >= lo && x <= hi ? take : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+  }
+  if (!take.length) return null;
+  const remap = new Map(), P = [], N = [];
+  const v = [0, 0, 0];
+  const newIdx = take.map((i) => {
+    if (!remap.has(i)) {
+      remap.set(i, remap.size);
+      pos.getElement(i, v); P.push(...v);
+      if (nor) { nor.getElement(i, v); N.push(...v); }
+    }
+    return remap.get(i);
+  });
+  const q = doc.createPrimitive();
+  q.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(P)).setBuffer(buffer));
+  if (nor) q.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(N)).setBuffer(buffer));
+  q.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(newIdx)).setBuffer(buffer));
+  p.getIndices().setArray(new Uint32Array(keep));
+  return q;
+}
 await doc.transform(prune());
 mkdirSync(dirname(out), { recursive: true });
 await io.write(out, doc);
 console.log(`written ${out}`);
-const unmapped = mapping.filter((m) => !RULES.some((r) => r.src === m.from));
+const unmapped = mapping.filter((m) => !RULES.some((r) => r.src === m.from || `${r.src} (part)` === m.from));
 if (unmapped.length && !inspect) console.log(`unmapped (fallback ${FALLBACK.group}): ${unmapped.map((m) => m.from).join(', ')}`);
 console.log(mapping.map((m) => `${m.from.padEnd(46)} ${String(m.tris).padStart(6)} -> ${m.to}`).join('\n'));
 
