@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Test entry point: ./t fast | ./t full | ./t list
+set -euo pipefail
+cd "$(dirname "$0")"
+cmd="${1:-list}"
+case "$cmd" in
+  fast)
+    # <= 60 s: type check, production build (prints bundle size), browser smoke with screenshots
+    npx tsc --noEmit
+    npm run build --silent
+    node scripts/smoke.mjs
+    ;;
+  full)
+    # fast + Lighthouse mobile run (LCP, TTI, total transfer)
+    "$0" fast
+    node scripts/lighthouse.mjs
+    ;;
+  list)
+    echo "fast  tsc --noEmit, vite build (+ size report), Playwright smoke (hotspot, explode, TR, deep link, 2 screenshots in test-results/)"
+    echo "full  fast + Lighthouse mobile (LCP, TTI, total transfer)"
+    ;;
+  *)
+    echo "usage: ./t fast|full|list" >&2; exit 2 ;;
+esac
