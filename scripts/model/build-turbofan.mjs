@@ -116,18 +116,19 @@ for (const it of byLayer.A) {
   const node = doc.createNode(outName).setMesh(mesh);
   groupNode(group).addChild(node);
   if (rule?.smooth) for (const p of mesh.listPrimitives()) smoothPrimitive(p, rule.smooth);
-  if (rule?.splitX && !inspect) {
-    // move the triangles whose centroid x lies in the range into a mesh of their own, in another group
-    const to = rule.splitTo;
-    const part = doc.createMesh(to.name);
-    for (const p of mesh.listPrimitives()) {
-      const moved = splitByX(p, rule.splitX, doc, buffer);
-      if (!moved) continue;
-      moved.setMaterial(mats[to.material]);
-      part.addPrimitive(moved);
+  if (rule?.splits && !inspect) {
+    // move the triangles whose centroid x lies in each range into a mesh of their own, in another group
+    for (const to of rule.splits) {
+      const part = doc.createMesh(to.name);
+      for (const p of mesh.listPrimitives()) {
+        const moved = splitByX(p, to.range, doc, buffer);
+        if (!moved) continue;
+        moved.setMaterial(mats[to.material]);
+        part.addPrimitive(moved);
+      }
+      groupNode(to.group).addChild(doc.createNode(to.name).setMesh(part));
+      mapping.push({ from: `${it.name} (part ${to.name})`, tris: 0, to: `${to.group}/${to.name}`, material: to.material });
     }
-    groupNode(to.group).addChild(doc.createNode(to.name).setMesh(part));
-    mapping.push({ from: `${it.name} (part)`, tris: 0, to: `${to.group}/${to.name}`, material: to.material });
   }
   mapping.push({ from: it.name, tris: it.tris, to: `${group}/${outName}`, material: matName });
 }
@@ -159,7 +160,7 @@ function faceNormalShare(p) {
   }
   return total ? ok / total : 0;
 }
-/** Cuts the triangles with centroid x in [lo, hi] out of `p` into a new primitive (vertices are copied); `p` keeps the rest. */
+/** Cuts the triangles with centroid x in [lo, hi) out of `p` into a new primitive (vertices are copied); `p` keeps the rest. */
 function splitByX(p, [lo, hi], doc, buffer) {
   const pos = p.getAttribute('POSITION'), nor = p.getAttribute('NORMAL'), idx = p.getIndices().getArray();
   const a = [0, 0, 0];
@@ -167,7 +168,7 @@ function splitByX(p, [lo, hi], doc, buffer) {
   for (let t = 0; t < idx.length; t += 3) {
     let x = 0;
     for (let k = 0; k < 3; k++) { pos.getElement(idx[t + k], a); x += a[0] / 3; }
-    (x >= lo && x <= hi ? take : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+    (x >= lo && x < hi ? take : keep).push(idx[t], idx[t + 1], idx[t + 2]);
   }
   if (!take.length) return null;
   const remap = new Map(), P = [], N = [];
@@ -191,7 +192,7 @@ await doc.transform(prune());
 mkdirSync(dirname(out), { recursive: true });
 await io.write(out, doc);
 console.log(`written ${out}`);
-const unmapped = mapping.filter((m) => !RULES.some((r) => r.src === m.from || `${r.src} (part)` === m.from));
+const unmapped = mapping.filter((m) => !RULES.some((r) => r.src === m.from || m.from.includes(' (part ')));
 if (unmapped.length && !inspect) console.log(`unmapped (fallback ${FALLBACK.group}): ${unmapped.map((m) => m.from).join(', ')}`);
 console.log(mapping.map((m) => `${m.from.padEnd(46)} ${String(m.tris).padStart(6)} -> ${m.to}`).join('\n'));
 
@@ -222,18 +223,18 @@ if (geometryOut) {
       fanTipRadius: g.fan.radius[1],
       fanHubRadius: g.fan.radius[0],
       fanX: g.fan.x,
-      bypassInnerWallRadius: g.bypass_duct.radius[1],
+      bypassInnerWallRadius: g.turbine_case.radius[1],
       bypassOuterWallRadius: g.nacelle_aft.radius[0],
-      bypassX: [g.fan_case.x[0], g.nacelle_aft.x[1]],
-      coreIntakeRadius: g.compressor_ip.radius[1],
-      coreCasingRadius: g.bypass_duct.radius[1],
+      bypassX: [g.ogv.x[0], g.nacelle_aft.x[1]],
+      coreIntakeRadius: g.core_case_front.radius[1],
+      coreCasingRadius: g.turbine_case.radius[1],
       compressorX: [g.compressor_ip.x[0], g.compressor_hp.x[1]],
-      combustorX: g.combustor.x,
+      combustorX: g.combustor_case.x,
       turbineX: [g.turbine_hp.x[0], g.turbine_lp.x[1]],
       exhaustConeX: g.exhaust_cone.x,
       exhaustConeBaseRadius: g.exhaust_cone.radius[1],
       nacelleExitX: g.nacelle_aft.x[1],
-      coreCowlExitX: g.bypass_duct.x[1],
+      coreCasingExitX: g.turbine_case.x[1],
     },
     groups: facts,
   };

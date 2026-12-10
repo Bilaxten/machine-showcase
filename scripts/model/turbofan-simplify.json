@@ -30,12 +30,12 @@
     "error": 0.0015
   },
   {
-    "match": "^ip_vanes$",
+    "match": "^lp_blades_rear$",
     "ratio": 0.8,
     "error": 0.0015
   },
   {
-    "match": "^ip_blade_roots$",
+    "match": "^flange_bolt_rings$",
     "ratio": 0.7,
     "error": 0.004
   },
@@ -45,7 +45,7 @@
     "error": 0.0015
   },
   {
-    "match": "^hp_vanes$",
+    "match": "^hp_blades_rear$",
     "ratio": 0.8,
     "error": 0.0015
   },
@@ -70,7 +70,7 @@
     "error": 0.002
   },
   {
-    "match": "^compressor_case_rings$",
+    "match": "^casing_rings$",
     "ratio": 0.6,
     "error": 0.002
   },

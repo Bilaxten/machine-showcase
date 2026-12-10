@@ -25,6 +25,26 @@ export interface PartDef {
   ghost?: boolean;
   /** Outer casing (nacelle, cowls, pylon): the "casing off" view hides these parts completely. */
   casing?: boolean;
+  /** Left out of the parts list (it is covered by another row). */
+  unlisted?: boolean;
+  /** Category (number of `Product.categories`) the part is listed under. */
+  category?: number;
+  /** Opacity (0-1) this part has in the x-ray and casing-off views; overrides `ghost` / `casing`. */
+  fade?: { xray?: number; casingoff?: number };
+  /** Tint (hex) the part takes on in the x-ray and casing-off views, so a shell reads as a chamber. */
+  tint?: string;
+  /** Spool the part belongs to: tinted blue (lp) or orange (hp) by the spool colour overlay. */
+  spool?: 'lp' | 'hp' | 'static';
+  /** Opacity of a static part while the spool colour overlay is on, so the turning parts stand out. */
+  overlayFade?: number;
+}
+
+/** A numbered group of parts in the parts list. Clicking it opens `hotspot`. */
+export interface CategoryDef {
+  id: string;
+  n: number;
+  name: L;
+  hotspot?: string;
 }
 
 export interface HotspotDef {
@@ -69,6 +89,12 @@ export interface TourStep {
   viewMode?: ViewMode;
   /** Older form of `viewMode`: true is x-ray, false is normal. */
   ghost?: boolean;
+  /** Part ids to highlight (default: the hotspot's part). */
+  highlight?: string[];
+  /** Playback speed of the part animations (1 = as defined). */
+  time?: number;
+  /** Second beat of the step, a moment after the camera has arrived. */
+  then?: { explode?: number; spool?: boolean; time?: number; delay?: number };
 }
 
 export interface AboutDef {
@@ -91,6 +117,7 @@ export interface Product {
   credit: { text: L; url?: string };
   camera: { position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number };
   explode?: { duration?: number; stagger?: number };
+  categories?: CategoryDef[];
   parts: PartDef[];
   hotspots: HotspotDef[];
   animations: AnimDef[];

@@ -60,7 +60,13 @@
         "en": "Inlet cowl",
         "tr": "Giriş kaportası"
       },
+      "category": 1,
+      "spool": "static",
       "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.12
+      },
       "explode": {
         "axis": [
           -1,
@@ -69,16 +75,84 @@
         ],
         "distance": 3.4,
         "order": 0
+      }
+    },
+    {
+      "id": "nacelle_aft",
+      "node": "nacelle_aft",
+      "name": {
+        "en": "Aft nacelle (fan cowl)",
+        "tr": "Arka kaporta (fan kaportası)"
       },
-      "casing": true
+      "category": 1,
+      "spool": "static",
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.12
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 3.4,
+        "order": 0
+      }
+    },
+    {
+      "id": "pylon",
+      "node": "pylon",
+      "name": {
+        "en": "Pylon fairing",
+        "tr": "Pilon kaplaması"
+      },
+      "category": 1,
+      "spool": "static",
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.12
+      },
+      "explode": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1.4,
+        "order": 1
+      }
+    },
+    {
+      "id": "mounts",
+      "node": "mounts",
+      "name": {
+        "en": "Engine mounts",
+        "tr": "Motor bağlantı kulakları"
+      },
+      "category": 1,
+      "spool": "static",
+      "explode": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1.4,
+        "order": 1
+      }
     },
     {
       "id": "spinner",
       "node": "spinner",
       "name": {
         "en": "Spinner",
-        "tr": "Spinner (burun konisi)"
+        "tr": "Burun konisi (spinner)"
       },
+      "category": 2,
+      "spool": "lp",
       "explode": {
         "axis": [
           -1,
@@ -96,6 +170,8 @@
         "en": "Fan",
         "tr": "Fan"
       },
+      "category": 2,
+      "spool": "lp",
       "explode": {
         "axis": [
           -1,
@@ -107,12 +183,15 @@
       }
     },
     {
-      "id": "fan_case",
-      "node": "fan_case",
+      "id": "ogv",
+      "node": "ogv",
       "name": {
         "en": "Outlet guide vanes",
         "tr": "Çıkış kılavuz kanatları"
       },
+      "category": 2,
+      "spool": "static",
+      "overlayFade": 0.25,
       "explode": {
         "axis": [
           -1,
@@ -124,22 +203,14 @@
       }
     },
     {
-      "id": "bypass_duct",
-      "node": "bypass_duct",
-      "name": {
-        "en": "Core cowl and bypass duct",
-        "tr": "Çekirdek kaportası ve bypass kanalı"
-      },
-      "ghost": true,
-      "casing": true
-    },
-    {
       "id": "compressor_ip",
       "node": "compressor_ip",
       "name": {
-        "en": "Intermediate-pressure compressor",
-        "tr": "Orta basınç kompresörü"
+        "en": "Low-pressure compressor (booster)",
+        "tr": "Alçak basınç kompresörü (booster)"
       },
+      "category": 3,
+      "spool": "lp",
       "explode": {
         "axis": [
           -1,
@@ -157,6 +228,8 @@
         "en": "High-pressure compressor",
         "tr": "Yüksek basınç kompresörü"
       },
+      "category": 3,
+      "spool": "hp",
       "explode": {
         "axis": [
           1,
@@ -168,12 +241,73 @@
       }
     },
     {
-      "id": "combustor",
-      "node": "combustor",
+      "id": "compressor_case",
+      "node": "compressor_case",
       "name": {
-        "en": "Combustor",
-        "tr": "Yanma odası"
+        "en": "Compressor casing",
+        "tr": "Kompresör gövdesi"
       },
+      "category": 3,
+      "spool": "static",
+      "overlayFade": 0.25,
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.6,
+        "order": 5
+      }
+    },
+    {
+      "id": "core_case_front",
+      "node": "core_case_front",
+      "name": {
+        "en": "Core casing tube",
+        "tr": "Çekirdek gövde borusu"
+      },
+      "category": 3,
+      "spool": "static",
+      "fade": {
+        "xray": 0.2,
+        "casingoff": 0.2
+      },
+      "unlisted": true
+    },
+    {
+      "id": "accessories",
+      "node": "accessories",
+      "name": {
+        "en": "Pipes and fittings",
+        "tr": "Borular ve bağlantılar"
+      },
+      "category": 3,
+      "spool": "static",
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.6,
+        "order": 5
+      }
+    },
+    {
+      "id": "combustor_case",
+      "node": "combustor_case",
+      "name": {
+        "en": "Combustion chamber casing",
+        "tr": "Yanma odası gövdesi"
+      },
+      "category": 4,
+      "spool": "static",
+      "fade": {
+        "xray": 0.42,
+        "casingoff": 0.42
+      },
+      "tint": "#d9b48a",
       "explode": {
         "axis": [
           1,
@@ -185,13 +319,14 @@
       }
     },
     {
-      "id": "combustor_case",
-      "node": "combustor_case",
+      "id": "combustor",
+      "node": "combustor",
       "name": {
-        "en": "Combustor casing",
-        "tr": "Yanma odası kasası"
+        "en": "Fuel manifold",
+        "tr": "Yakıt dağıtım halkaları"
       },
-      "ghost": true,
+      "category": 4,
+      "spool": "static",
       "explode": {
         "axis": [
           1,
@@ -209,6 +344,8 @@
         "en": "High-pressure turbine",
         "tr": "Yüksek basınç türbini"
       },
+      "category": 5,
+      "spool": "hp",
       "explode": {
         "axis": [
           1,
@@ -226,6 +363,8 @@
         "en": "Low-pressure turbine",
         "tr": "Alçak basınç türbini"
       },
+      "category": 5,
+      "spool": "lp",
       "explode": {
         "axis": [
           1,
@@ -237,12 +376,47 @@
       }
     },
     {
+      "id": "turbine_case",
+      "node": "turbine_case",
+      "name": {
+        "en": "Turbine casing",
+        "tr": "Türbin gövdesi"
+      },
+      "category": 5,
+      "spool": "static",
+      "fade": {
+        "xray": 0.2,
+        "casingoff": 0.2
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 5.2,
+        "order": 8
+      }
+    },
+    {
+      "id": "shafts",
+      "node": "shafts",
+      "name": {
+        "en": "Shafts",
+        "tr": "Miller"
+      },
+      "category": 5,
+      "spool": "lp"
+    },
+    {
       "id": "exhaust_cone",
       "node": "exhaust_cone",
       "name": {
         "en": "Exhaust cone",
         "tr": "Egzoz konisi"
       },
+      "category": 6,
+      "spool": "static",
       "explode": {
         "axis": [
           1,
@@ -252,69 +426,6 @@
         "distance": 7.2,
         "order": 9
       }
-    },
-    {
-      "id": "shafts",
-      "node": "shafts",
-      "name": {
-        "en": "Shafts",
-        "tr": "Miller"
-      }
-    },
-    {
-      "id": "accessories",
-      "node": "accessories",
-      "name": {
-        "en": "Pipes and fittings",
-        "tr": "Borular ve bağlantılar"
-      },
-      "explode": {
-        "axis": [
-          -1,
-          0,
-          0
-        ],
-        "distance": 0.6,
-        "order": 5
-      }
-    },
-    {
-      "id": "nacelle_aft",
-      "node": "nacelle_aft",
-      "name": {
-        "en": "Fan cowl and thrust reverser",
-        "tr": "Fan kaportası ve ters itki bölümü"
-      },
-      "ghost": true,
-      "explode": {
-        "axis": [
-          1,
-          0,
-          0
-        ],
-        "distance": 3.4,
-        "order": 0
-      },
-      "casing": true
-    },
-    {
-      "id": "pylon",
-      "node": "pylon",
-      "name": {
-        "en": "Pylon fairing",
-        "tr": "Pilon kaplaması"
-      },
-      "ghost": true,
-      "explode": {
-        "axis": [
-          0,
-          1,
-          0
-        ],
-        "distance": 1.4,
-        "order": 1
-      },
-      "casing": true
     }
   ],
   "hotspots": [
@@ -347,16 +458,11 @@
         ]
       },
       "explode": 0,
-      "children": [
-        "nacelle_inlet",
-        "spinner",
-        "fan_case"
-      ],
       "viewMode": "normal"
     },
     {
       "id": "bypass",
-      "part": "bypass_duct",
+      "part": "nacelle_aft",
       "anchor": [
         2.3,
         1.36,
@@ -367,8 +473,8 @@
         "tr": "Bypass kanalı"
       },
       "body": {
-        "en": "Air that skips the core flows through the ring-shaped gap between the core cowl and the nacelle. Guide vanes straighten it behind the fan, and it leaves at the back as a cool stream that adds thrust without burning fuel.",
-        "tr": "Çekirdeği atlayan hava, çekirdek kaportası ile nacelle arasındaki halka biçimli boşluktan akar. Fanın arkasındaki kılavuz kanatlar akışı düzeltir; hava arkadan, yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
+        "en": "Air that skips the core flows through the ring-shaped gap between the core casing and the nacelle. Guide vanes straighten it behind the fan, and it leaves at the back as a cool stream that adds thrust without burning fuel.",
+        "tr": "Çekirdeği atlayan hava, çekirdek gövdesi ile kaporta arasındaki halka biçimli boşluktan akar. Fanın arkasındaki kılavuz kanatlar akışı düzeltir; hava arkadan, yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
       },
       "view": {
         "position": [
@@ -383,11 +489,6 @@
         ]
       },
       "explode": 0,
-      "children": [
-        "bypass_duct",
-        "nacelle_aft",
-        "pylon"
-      ],
       "viewMode": "xray"
     },
     {
@@ -403,62 +504,54 @@
         "tr": "Kompresör"
       },
       "body": {
-        "en": "Rows of spinning blades and fixed vanes squeeze the air that enters the core, raising its pressure step by step. Here the compressor is two blocks on separate shafts, so each can turn at its own speed.",
-        "tr": "Dönen kanat sıraları ve sabit kılavuz kanatlar, çekirdeğe giren havayı adım adım sıkıştırıp basıncını yükseltir. Burada kompresör, ayrı millerde dönen iki bloktur; böylece her biri kendi hızında dönebilir."
+        "en": "Rows of spinning blades squeeze the air that enters the core, raising its pressure stage by stage; in a real compressor fixed vanes sit between the rows. Here a low-pressure block turns with the fan and a smaller high-pressure block turns on its own, faster shaft.",
+        "tr": "Dönen kanat sıraları çekirdeğe giren havayı kademe kademe sıkıştırıp basıncını yükseltir; gerçek bir kompresörde sıraların arasında sabit kılavuz kanatlar da bulunur. Burada alçak basınç bloğu fanla birlikte, daha küçük yüksek basınç bloğu ise kendi daha hızlı milinde döner."
       },
       "view": {
         "position": [
-          -5.5,
-          3,
-          6.8
+          -3.5,
+          2.4,
+          5.5
         ],
         "target": [
-          -1.2,
+          -1.0,
           0,
           0
         ]
       },
-      "explode": 50,
-      "children": [
-        "compressor_ip",
-        "compressor_hp"
-      ],
-      "viewMode": "xray"
+      "explode": 35,
+      "viewMode": "casingoff"
     },
     {
       "id": "combustor",
-      "part": "combustor",
+      "part": "combustor_case",
       "anchor": [
-        1.1,
-        0.89,
-        0.89
+        0.8,
+        0.85,
+        0.85
       ],
       "title": {
         "en": "Combustor",
         "tr": "Yanma odası"
       },
       "body": {
-        "en": "Fuel is sprayed into the compressed air and burns continuously in a ring-shaped chamber. The rings around the casing belong to the fuel supply and hold the casing together.",
-        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar yakıt beslemesine aittir ve gövdeyi bir arada tutar."
+        "en": "Fuel is sprayed into the compressed air and burns continuously inside a ring-shaped chamber. The rings wrapped around the chamber casing are the fuel manifold that feeds the injectors spaced around it.",
+        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odanın içinde sürekli yanar. Oda gövdesini saran halkalar, çevresine dizilmiş yakıt enjektörlerini besleyen yakıt dağıtım halkalarıdır."
       },
       "view": {
         "position": [
-          -2,
-          3.6,
-          7.4
+          -1.2,
+          2.2,
+          4.6
         ],
         "target": [
-          1.0,
+          0.8,
           0,
           0
         ]
       },
       "explode": 60,
-      "children": [
-        "combustor_case",
-        "accessories"
-      ],
-      "viewMode": "xray"
+      "viewMode": "casingoff"
     },
     {
       "id": "turbine",
@@ -473,27 +566,22 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas expands through rings of blades that take energy out of it and spin the shafts. The high-pressure stage drives the high-pressure compressor; the multi-stage low-pressure drum drives the fan.",
-        "tr": "Sıcak gaz, enerjisini alan ve milleri döndüren kanat halkalarından geçerek genişler. Yüksek basınç kademesi yüksek basınç kompresörünü; çok kademeli alçak basınç tamburu ise fanı döndürür."
+        "en": "The hot gas expands through rings of blades that take energy out of it and turn the shafts. The single high-pressure stage drives the high-pressure compressor; the multi-stage low-pressure turbine drives the fan and the low-pressure compressor.",
+        "tr": "Sıcak gaz, enerjisini alan ve milleri döndüren kanat halkalarından geçerek genişler. Tek kademeli yüksek basınç türbini yüksek basınç kompresörünü; çok kademeli alçak basınç türbini ise fanı ve alçak basınç kompresörünü döndürür."
       },
       "view": {
         "position": [
-          -0.5,
-          3.6,
-          7.8
+          3.8,
+          2.2,
+          5.2
         ],
         "target": [
-          2.0,
+          1.8,
           0,
           0
         ]
       },
       "explode": 70,
-      "children": [
-        "turbine_lp",
-        "turbine_hp",
-        "shafts"
-      ],
       "viewMode": "casingoff"
     },
     {
@@ -574,7 +662,7 @@
       "speed": 8
     },
     {
-      "id": "ip-compressor-spin",
+      "id": "lp-compressor-spin",
       "node": "compressor_ip",
       "type": "rotate",
       "axis": [
@@ -582,7 +670,7 @@
         0,
         0
       ],
-      "speed": 11
+      "speed": 8
     },
     {
       "id": "hp-compressor-spin",
@@ -611,32 +699,72 @@
     {
       "hotspot": "fan",
       "explode": 0,
-      "viewMode": "normal"
+      "viewMode": "normal",
+      "highlight": [
+        "fan",
+        "spinner"
+      ],
+      "time": 1.0
     },
     {
       "hotspot": "bypass",
       "explode": 0,
-      "viewMode": "xray"
+      "viewMode": "xray",
+      "highlight": [
+        "ogv",
+        "nacelle_aft"
+      ],
+      "time": 1.0
     },
     {
       "hotspot": "compressor",
-      "explode": 50,
-      "viewMode": "xray"
+      "explode": 0,
+      "viewMode": "casingoff",
+      "highlight": [
+        "compressor_ip",
+        "compressor_hp"
+      ],
+      "time": 0.4,
+      "then": {
+        "explode": 35
+      }
     },
     {
       "hotspot": "combustor",
-      "explode": 60,
-      "viewMode": "xray"
+      "explode": 0,
+      "viewMode": "casingoff",
+      "highlight": [
+        "combustor_case",
+        "combustor"
+      ],
+      "time": 0.4,
+      "then": {
+        "explode": 60
+      }
     },
     {
       "hotspot": "turbine",
-      "explode": 70,
-      "viewMode": "casingoff"
+      "explode": 0,
+      "viewMode": "casingoff",
+      "highlight": [
+        "turbine_hp",
+        "turbine_lp"
+      ],
+      "time": 0.4,
+      "then": {
+        "explode": 70,
+        "spool": true,
+        "time": 1.0
+      }
     },
     {
       "hotspot": "exhaust",
       "explode": 0,
-      "viewMode": "normal"
+      "viewMode": "normal",
+      "highlight": [
+        "exhaust_cone"
+      ],
+      "time": 1.0
     }
   ],
   "specs": [
@@ -666,8 +794,8 @@
         "tr": "Miller"
       },
       "value": {
-        "en": "Three concentric shafts (low, intermediate, high pressure)",
-        "tr": "Üç eş eksenli mil (alçak, orta, yüksek basınç)"
+        "en": "Two concentric shafts (low and high pressure)",
+        "tr": "İki eş eksenli mil (alçak ve yüksek basınç)"
       }
     },
     {
@@ -676,8 +804,8 @@
         "tr": "Kompresör"
       },
       "value": {
-        "en": "Two blocks: intermediate and high pressure",
-        "tr": "İki blok: orta ve yüksek basınç"
+        "en": "Low-pressure (booster) and high-pressure blocks",
+        "tr": "Alçak basınç (booster) ve yüksek basınç blokları"
       }
     },
     {
@@ -748,6 +876,159 @@
       "TypeScript",
       "Vite",
       "glTF"
+    ]
+  },
+  "categories": [
+    {
+      "id": "nacelle",
+      "n": 1,
+      "name": {
+        "en": "Nacelle and inlet",
+        "tr": "Kaporta ve hava girişi"
+      },
+      "hotspot": "fan"
+    },
+    {
+      "id": "fan_bypass",
+      "n": 2,
+      "name": {
+        "en": "Fan and bypass",
+        "tr": "Fan ve bypass"
+      },
+      "hotspot": "bypass"
+    },
+    {
+      "id": "compressor",
+      "n": 3,
+      "name": {
+        "en": "Compressor",
+        "tr": "Kompresör"
+      },
+      "hotspot": "compressor"
+    },
+    {
+      "id": "combustor",
+      "n": 4,
+      "name": {
+        "en": "Combustor",
+        "tr": "Yanma odası"
+      },
+      "hotspot": "combustor"
+    },
+    {
+      "id": "turbine_shafts",
+      "n": 5,
+      "name": {
+        "en": "Turbine and shafts",
+        "tr": "Türbin ve miller"
+      },
+      "hotspot": "turbine"
+    },
+    {
+      "id": "exhaust",
+      "n": 6,
+      "name": {
+        "en": "Exhaust",
+        "tr": "Egzoz"
+      },
+      "hotspot": "exhaust"
+    }
+  ],
+  "airflow": {
+    "note": "Data for the airflow layer (not built yet). Model space, +X axis, radius = sqrt(y^2+z^2); no temperature, pressure or speed figures in labels. Any glow is illustrative: the model has no combustor liner, dome or injectors.",
+    "colors": {
+      "inlet": "#3d8bff",
+      "compressorExit": "#cfe3ff",
+      "chamber": "#ff7a1a",
+      "turbineExit": "#c8742a",
+      "bypass": "#3d8bff"
+    },
+    "inlet": {
+      "radius": 1.87,
+      "color": "inlet"
+    },
+    "split": {
+      "bypassRadiusAbove": 0.62,
+      "coreRadius": [
+        0.47,
+        0.6
+      ],
+      "note": "The core entrance is only a slit (hub disc r 0.55, casing lip r 0.59-0.66): draw core lines as an overlay through the lip with depth test off in x-ray and casing off; do not path-trace geometry."
+    },
+    "core": {
+      "radii": {
+        "lpCompressor": [
+          0.28,
+          0.44
+        ],
+        "hpCompressor": [
+          0.18,
+          0.29
+        ],
+        "chamberGapX": [
+          0.4,
+          0.89
+        ],
+        "hpTurbine": [
+          0.21,
+          0.34
+        ],
+        "lpTurbineMax": 0.94,
+        "exitRing": {
+          "x": 2.8,
+          "r": [
+            1.26,
+            1.3
+          ]
+        }
+      },
+      "ramp": [
+        "inlet",
+        "compressorExit",
+        "chamber",
+        "turbineExit"
+      ],
+      "exit": "run the lines along the cone surface"
+    },
+    "bypass": {
+      "annulus": {
+        "innerRadius": [
+          0.46,
+          1.38
+        ],
+        "outerRadius": [
+          1.87,
+          1.92
+        ]
+      },
+      "exitX": 2.55,
+      "color": "bypass"
+    },
+    "steps": [
+      {
+        "hotspot": "fan",
+        "lines": "all blue, entering the inlet; behind the fan most bend outward into the bypass, a thin bundle goes into the core"
+      },
+      {
+        "hotspot": "bypass",
+        "lines": "bypass lines bright blue, straightened behind the guide vanes, leaving at the nacelle exit; core lines dimmed"
+      },
+      {
+        "hotspot": "compressor",
+        "lines": "core lines tighten and shift blue to pale; bypass dimmed to 30 %"
+      },
+      {
+        "hotspot": "combustor",
+        "lines": "lines enter the chamber pale and leave orange; optional inner glow, labelled illustrative; fuel rings faint emissive pulse"
+      },
+      {
+        "hotspot": "turbine",
+        "lines": "orange lines spread outward through the conical drum and fade to dull amber"
+      },
+      {
+        "hotspot": "exhaust",
+        "lines": "orange core jet along the cone, wrapped by the blue bypass ring leaving the nacelle exit"
+      }
     ]
   }
 }

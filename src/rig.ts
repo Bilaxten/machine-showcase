@@ -16,6 +16,11 @@ interface Mover {
   anim: Vector3;
 }
 
+/** Colour, metalness and roughness of a mesh without a tint, and how far the tint has been applied. */
+interface Look { base: Color; metal: number; rough: number; tint: Color; metalT: number; roughT: number; amt: number }
+
+const SPOOL_COLOR = { lp: '#3d8bff', hp: '#ff7a1a' } as const;
+
 interface Anim { def: AnimDef; obj: Object3D; mover: Mover; phase: number }
 
 export interface Part {
@@ -57,7 +62,15 @@ export class Rig {
   private ghostTween?: Tween;
   private ghostMeshes: Mesh[] = [];
   private casingMeshes: Mesh[] = [];
+  /** Meshes whose opacity or tint depends on the view mode or the spool overlay. */
+  private fadeMeshes = new Set<Mesh>();
+  private owner = new Map<Mesh, PartDef>();
+  private looks = new Map<Mesh, Look>();
   private alpha = new Map<Mesh, number>();
+  /** Spool colour overlay: LP rotors blue, HP rotors orange, static parts neutral. */
+  overlay = false;
+  /** Playback speed of the part animations (1 = as defined). */
+  timeScale = 1;
   private tmpM = new Matrix4();
   private accent = new Color('#ff7a1a');
 
@@ -87,6 +100,14 @@ export class Rig {
       }
       if (def.ghost) this.ghostMeshes.push(...part.meshes);
       if (def.casing) this.casingMeshes.push(...part.meshes);
+      for (const m of part.meshes) {
+        this.owner.set(m, def);
+        if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
+        if (def.tint || def.spool === 'lp' || def.spool === 'hp') {
+          const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
+          this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
+        }
+      }
     }
 
     for (const def of product.animations) {
@@ -109,6 +130,7 @@ export class Rig {
   get hasAnimations() { return this.anims.length > 0; }
   get hasGhost() { return this.ghostMeshes.length > 0; }
   get hasCasing() { return this.casingMeshes.length > 0; }
+  get hasSpools() { return this.looks.size > 0; }
   get ghostOn() { return this.viewMode === 'xray'; }
   get hasExplode() { return this.maxOrder > 0 || [...this.movers.values()].some((m) => m.distance !== 0); }
 
@@ -120,8 +142,8 @@ export class Rig {
 
   /** True while the part is see-through or removed by the current view mode. */
   seeThrough(partId: string): boolean {
-    const d = this.parts.get(partId)?.def;
-    return !!d && ((this.viewMode === 'xray' && !!d.ghost) || (this.viewMode === 'casingoff' && !!d.casing));
+    const m = this.parts.get(partId)?.meshes[0];
+    return !!m && this.targetAlpha(m, this.viewMode) < 0.5;
   }
 
   /** True when a rotate animation spins this node about its own origin. */
@@ -228,6 +250,7 @@ export class Rig {
 
   update(dt: number) {
     if (!this.playing || this.anims.length === 0) return;
+    dt *= this.timeScale;
     for (const a of this.anims) {
       if (a.def.type === 'rotate') {
         a.obj.rotateOnAxis(new Vector3().fromArray(a.def.axis).normalize(), a.def.speed * dt);
@@ -243,19 +266,37 @@ export class Rig {
 
   /** Target opacity of a mesh in a view mode: x-ray fades the ghost parts, casing off removes the casing parts. */
   private targetAlpha(mesh: Mesh, mode: ViewMode): number {
-    if (mode === 'xray' && this.ghostMeshes.includes(mesh)) return 0.2;
-    if (mode === 'casingoff' && this.casingMeshes.includes(mesh)) return 0;
-    return 1;
+    const def = this.owner.get(mesh);
+    let a = 1;
+    if (mode === 'xray') a = def?.fade?.xray ?? (def?.ghost ? 0.2 : 1);
+    else if (mode === 'casingoff') a = def?.fade?.casingoff ?? (def?.casing ? 0 : 1);
+    if (this.overlay && def?.overlayFade !== undefined) a = Math.min(a, def.overlayFade);
+    return a;
   }
 
-  /** Fades the housing to the given view mode (one shared tween, so switching modes never snaps). */
-  setViewMode(mode: ViewMode, instant = false) {
-    const changed = mode !== this.viewMode;
-    this.viewMode = mode;
+  /** Tint a mesh heads for: the spool colour while the overlay is on, else the part's own tint in x-ray / casing off. */
+  private targetTint(mesh: Mesh, mode: ViewMode): { color: Color; metal: number; rough: number } | null {
+    const def = this.owner.get(mesh);
+    if (!def) return null;
+    if (this.overlay && (def.spool === 'lp' || def.spool === 'hp')) return { color: new Color(SPOOL_COLOR[def.spool]), metal: 0.4, rough: 0.45 };
+    if (def.tint && mode !== 'normal') return { color: new Color(def.tint), metal: 0.6, rough: 0.35 };
+    return null;
+  }
+
+  /** Fades and tints the meshes to the current view mode and overlay (one shared tween, so switching never snaps). */
+  private refresh(instant = false) {
+    const mode = this.viewMode;
     this.ghostTween?.cancel();
-    const meshes = [...new Set([...this.ghostMeshes, ...this.casingMeshes])];
+    const meshes = [...this.fadeMeshes];
     const from = new Map(meshes.map((m) => [m, this.alpha.get(m) ?? 1]));
     const to = new Map(meshes.map((m) => [m, this.targetAlpha(m, mode)]));
+    const tintFrom = new Map<Mesh, number>(), tintTo = new Map<Mesh, number>();
+    for (const [m, look] of this.looks) {
+      const goal = this.targetTint(m, mode);
+      tintFrom.set(m, look.amt);
+      tintTo.set(m, goal ? 1 : 0);
+      if (goal) { look.tint.copy(goal.color); look.metalT = goal.metal; look.roughT = goal.rough; }
+    }
     const apply = (k: number) => {
       let low = 1;
       for (const mesh of meshes) {
@@ -265,11 +306,33 @@ export class Rig {
         mesh.visible = a > 0.004;
         for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, a);
       }
+      for (const [m, look] of this.looks) {
+        look.amt = tintFrom.get(m)! + (tintTo.get(m)! - tintFrom.get(m)!) * k;
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          const std = mat as MeshStandardMaterial;
+          std.color.copy(look.base).lerp(look.tint, look.amt);
+          std.metalness = look.metal + (look.metalT - look.metal) * look.amt;
+          std.roughness = look.rough + (look.roughT - look.rough) * look.amt;
+        }
+      }
       this.ghostAlpha = low;
     };
     if (instant || reducedMotion()) apply(1);
     else this.ghostTween = tween(T.dur, apply, ease.inOutQuad);
+  }
+
+  setViewMode(mode: ViewMode, instant = false) {
+    const changed = mode !== this.viewMode;
+    this.viewMode = mode;
+    this.refresh(instant);
     if (changed) this.onViewModeChange?.(mode);
+  }
+
+  /** Spool colour overlay on or off. */
+  setOverlay(on: boolean, instant = false) {
+    if (on === this.overlay) return;
+    this.overlay = on;
+    this.refresh(instant);
   }
 
   /** Older entry point: x-ray on or off. */

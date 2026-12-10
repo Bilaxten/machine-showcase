@@ -1,4 +1,5 @@
 import type { Hotspots } from './hotspots';
+import type { Rig } from './rig';
 import { resolveView, type Product, type TourStep } from './types';
 
 export type TourState = 'idle' | 'active' | 'paused';
@@ -14,7 +15,7 @@ export class Tour {
   onChange?: () => void;
   private token = 0;
 
-  constructor(private hotspots: Hotspots, product: Product) {
+  constructor(private hotspots: Hotspots, private rig: Rig, product: Product) {
     const known = new Set(hotspots.ids());
     const raw = product.tour ?? product.hotspots.map((h) => ({ hotspot: h.id }));
     this.steps = raw.filter((s) => known.has(s.hotspot));
@@ -37,8 +38,20 @@ export class Tour {
     this.index = Math.min(this.length - 1, Math.max(0, i));
     const step = this.steps[this.index];
     this.onChange?.();
-    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost) });
+    this.rig.timeScale = step.time ?? 1;
+    this.rig.setOverlay(false, instant);
+    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight });
+    if (token !== this.token || !step.then) return;
+    // second beat: slide the parts out, slow down for the spool colours, ...
+    const { delay = 1.4, explode, spool, time } = step.then;
+    if (!instant) await new Promise((r) => setTimeout(r, delay * 1000));
     if (token !== this.token) return;
+    if (time !== undefined) this.rig.timeScale = time;
+    if (spool !== undefined) this.rig.setOverlay(spool, instant);
+    if (explode !== undefined) {
+      // open the hotspot again at the new explode amount: that also re-frames the camera on the moved parts
+      await this.hotspots.open(step.hotspot, { instant, explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight });
+    }
   }
 
   next() {

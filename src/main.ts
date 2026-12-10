@@ -89,7 +89,7 @@ async function boot() {
 
   const hotspots = new Hotspots(stage, rig, product);
   hotspots.radius = restBall.radius;
-  const tour = new Tour(hotspots, product);
+  const tour = new Tour(hotspots, rig, product);
 
   // ---- elements -----------------------------------------------------------------------------
   const body = document.body;
@@ -156,6 +156,8 @@ async function boot() {
   const catItems = new Map<string, HTMLElement>(); // hotspot id -> category <li>
   const expanded = new Set<string>(); // hotspot ids of the categories that are open
   const hotspotOfPart = (partId: string) => product.hotspots.find((h) => h.part === partId);
+  const keyOfPart = new Map<string, string>(); // part id -> hotspot id of the category that lists it
+  const kidsOfKey = new Map<string, string[]>(); // hotspot id -> part ids listed under its category
 
   const setExpanded = (hsId: string, on: boolean) => {
     if (on) expanded.add(hsId); else expanded.delete(hsId);
@@ -170,7 +172,7 @@ async function boot() {
   const buildLists = () => {
     const list = $('part-list');
     list.replaceChildren();
-    catButtons.clear(); subButtons.clear(); catItems.clear();
+    catButtons.clear(); subButtons.clear(); catItems.clear(); keyOfPart.clear(); kidsOfKey.clear();
     const has = (id: string) => rig.parts.has(id);
     const partDef = (id: string) => product.parts.find((p) => p.id === id);
     const listed = new Set<string>();
@@ -188,16 +190,26 @@ async function boot() {
       b.addEventListener('click', onClick);
       return b;
     };
-    for (const hs of product.hotspots) {
-      const part = partDef(hs.part);
-      if (!part || !has(part.id) || hotspots.numberOf(hs.id) === 0) continue;
+    // one row per category (product.categories) or, without them, one per hotspot with its `children`
+    const rows = product.categories
+      ? product.categories.map((c) => {
+        const hs = product.hotspots.find((h) => h.id === c.hotspot);
+        return { hs, title: c.name, num: c.n, kids: product.parts.filter((p) => p.category === c.n).map((p) => p.id) };
+      })
+      : product.hotspots.map((hs) => ({ hs, title: hs.title, num: hotspots.numberOf(hs.id), kids: hs.children ?? [] }));
+    for (const { hs, title, num, kids: wanted } of rows) {
+      const part = hs && partDef(hs.part);
+      if (!hs || !part || !has(part.id) || num === 0) continue;
       listed.add(part.id);
-      const kids = (hs.children ?? []).filter((id) => has(id) && partDef(id));
+      let kids = wanted.filter((id) => has(id) && partDef(id) && !partDef(id)!.unlisted);
+      if (kids.length === 1 && kids[0] === part.id) kids = [];
+      kidsOfKey.set(hs.id, kids);
+      for (const id of kids) keyOfPart.set(id, hs.id);
       const li = document.createElement('li');
       li.className = 'cat';
       const row = document.createElement('div');
       row.className = 'cat-row';
-      const main = item('cat-main', pad2(hotspots.numberOf(hs.id)), t(hs.title, lang), [part.id, ...kids], () => selectPart(part.id));
+      const main = item('cat-main', pad2(num), t(title, lang), [part.id, ...kids], () => selectPart(part.id));
       catButtons.set(hs.id, main);
       row.appendChild(main);
       li.appendChild(row);
@@ -208,7 +220,7 @@ async function boot() {
         toggle.type = 'button';
         toggle.className = 'cat-toggle';
         toggle.setAttribute('aria-controls', wrapId);
-        toggle.setAttribute('aria-label', `${tu('expand', lang)}: ${t(hs.title, lang)}`);
+        toggle.setAttribute('aria-label', `${tu('expand', lang)}: ${t(title, lang)}`);
         toggle.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="count tabular"></span>';
         toggle.querySelector('.count')!.textContent = String(kids.length);
         toggle.addEventListener('click', () => setExpanded(hs.id, !expanded.has(hs.id)));
@@ -237,7 +249,7 @@ async function boot() {
     }
     // parts that no category lists keep a plain row of their own
     for (const p of product.parts) {
-      if (!has(p.id) || listed.has(p.id)) continue;
+      if (!has(p.id) || listed.has(p.id) || p.unlisted) continue;
       const li = document.createElement('li');
       const b = item('cat-main', '·', t(p.name, lang), [p.id], () => focusPart(p.id));
       subButtons.set(p.id, b);
@@ -284,8 +296,8 @@ async function boot() {
       if (def.casing && rig.viewMode === 'casingoff') rig.setViewMode('normal');
       else if (!def.casing && !def.ghost && rig.viewMode === 'normal') rig.setViewMode('casingoff');
     }
-    const owner = product.hotspots.find((h) => h.children?.includes(id));
-    if (owner && pinned) setExpanded(owner.id, true);
+    const owner = keyOfPart.get(id);
+    if (owner && pinned) setExpanded(owner, true);
     syncPartButtons();
     restoreHighlight();
     if (isMobile() && sheet.open) sheet.setOpen(false);
@@ -449,6 +461,8 @@ async function boot() {
     tour.stop();
     hotspots.close();
     rig.setViewMode('normal');
+    rig.setOverlay(false);
+    rig.timeScale = 1;
     void rig.animateExplode(0);
     stage.homeActive = true;
     void stage.resetView();
@@ -488,7 +502,7 @@ async function boot() {
     body.dataset.hotspot = id ?? '';
     $('info-detail').hidden = !id;
     $('info-default').hidden = !!id;
-    if (id) { const hs = product.hotspots.find((h) => h.id === id); if (hs?.children?.length) setExpanded(id, true); }
+    if (id && kidsOfKey.get(id)?.length) setExpanded(id, true);
     syncPartButtons();
     if (isMobile()) {
       if (id) sheet.show('info');

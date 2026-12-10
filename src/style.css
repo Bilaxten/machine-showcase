@@ -204,11 +204,11 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(4) { transi
   transition: opacity var(--dur) var(--ease), transform var(--dur-move) var(--ease), translate var(--dur-move) var(--ease);
 }
 #controls .row { display: flex; align-items: center; gap: var(--s4); }
-.slider { display: flex; align-items: center; gap: var(--s3); flex: 1 1 220px; min-width: 200px; font-size: 13px; }
+.slider { display: flex; align-items: center; gap: var(--s3); flex: 1 1 220px; min-width: 120px; font-size: 13px; }
 .slider-label { color: var(--text-2); font-weight: 500; min-width: 3.4em; }
 #explode-out { min-width: 3.2em; text-align: right; color: var(--text); font-weight: 600; }
-.buttons { display: flex; gap: var(--s1); padding-left: var(--s4); border-left: 1px solid var(--line); }
-.lang { display: flex; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+.buttons { flex: none; display: flex; gap: var(--s1); padding-left: var(--s4); border-left: 1px solid var(--line); }
+.lang { flex: none; display: flex; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
 .lang button { border: 0; background: none; min-width: 40px; height: 38px; color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: 0.06em; transition: color var(--dur) var(--ease), background var(--dur) var(--ease); }
 .lang button[aria-pressed='true'] { color: var(--accent-ink); background: var(--accent); }
 .credit { font-size: 11px; line-height: 1.4; color: var(--muted); }

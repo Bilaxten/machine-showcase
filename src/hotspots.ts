@@ -27,6 +27,8 @@ export interface OpenOptions {
   view?: ViewMode;
   /** Older form of `view`: x-ray on or off. */
   ghost?: boolean;
+  /** Parts to highlight; default: the hotspot's part. */
+  highlight?: string[];
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -182,7 +184,7 @@ export class Hotspots {
     this.hidePanel();
     this.openSpot = spot;
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
-    this.rig.highlight(new Set([spot.def.part]));
+    this.rig.highlight(new Set(opts.highlight ?? [spot.def.part]));
     this.fill(spot);
     const view = opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
     if (view !== undefined) this.rig.setViewMode(view, instant);

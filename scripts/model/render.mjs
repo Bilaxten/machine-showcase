@@ -16,7 +16,7 @@ const flag = (n, d) => { const i = args.indexOf(`--${n}`); if (i < 0) return d; 
 const bool = (n) => { const i = args.indexOf(`--${n}`); if (i < 0) return false; args.splice(i, 1); return true; };
 const views = flag('views', '3q,side,front,top,xray,cut').split(',');
 const hide = flag('hide', '');
-const xrayRe = flag('xray', 'nacelle|pylon|bypass_duct|core_cowl|fan_cowl|inlet_|cowl_band|pylon_');
+const xrayRe = flag('xray', 'nacelle|pylon|fan_cowl|inlet_|cowl_band|pylon_');
 const [w, h] = flag('size', '1600x900').split('x').map(Number);
 const colorByGroup = bool('color');
 const [glb, outDir] = args.map((a) => resolve(a));

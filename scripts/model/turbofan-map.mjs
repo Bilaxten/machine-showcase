@@ -27,17 +27,18 @@ export const MATERIALS = {
 
 /** Part groups: root-level nodes, pivot on the engine axis. Order = order in the scene. */
 export const GROUPS = [
-  'nacelle_inlet', 'nacelle_aft', 'pylon', 'spinner', 'fan', 'fan_case', 'bypass_duct',
-  'compressor_ip', 'compressor_hp', 'combustor', 'combustor_case', 'turbine_hp', 'turbine_lp', 'shafts', 'exhaust_cone', 'accessories',
+  'nacelle_inlet', 'nacelle_aft', 'pylon', 'mounts', 'spinner', 'fan', 'ogv',
+  'compressor_case', 'core_case_front', 'compressor_ip', 'compressor_hp',
+  'combustor_case', 'combustor', 'turbine_case', 'turbine_hp', 'turbine_lp', 'shafts', 'exhaust_cone', 'accessories',
 ];
 
 const R = (src, group, name, material, extra = {}) => ({ src, group, name, material, ...extra });
 
 export const RULES = [
-  // nacelle: inlet cowl (forward) and fan cowl + thrust reverser (aft); pylon fairings above
+  // nacelle: inlet cowl (forward) and fan cowl (aft sleeve, no thrust reverser geometry); pylon fairings above
   R('Engine outer_Material.004_0', 'nacelle_inlet', 'inlet_lip', 'nacelle_paint'),
   R('Engine outer_Material.003_0', 'nacelle_inlet', 'inlet_skin', 'nacelle_paint'),
-  R('Engine outer_Material.005_0', 'nacelle_inlet', 'inlet_access_panel', 'panel_grey'),
+  R('Engine outer_Material.005_0', 'nacelle_inlet', 'inlet_inner_barrel', 'panel_grey'),
   R('Engine outer_Material.044_0', null, 'inlet_stripe_decal', null, { drop: true }),
   R('Engine outer_No human logo for engine_0', null, 'label_decal', null, { drop: true }),
   R('Engine outer.003_Material.003_0', 'nacelle_aft', 'fan_cowl', 'nacelle_paint'),
@@ -54,40 +55,44 @@ export const RULES = [
   R('Sphere.008__0', 'fan', 'fan_hub_balls', 'steel_brushed'),
 
   // static casings
-  R('Cylinder.019_Material.038_0', 'fan_case', 'outlet_guide_vanes', 'steel_brushed'),
-  // The core cowl mesh also holds the combustion chamber's own shell (centroid x 0.35..1.6): that part
-  // is split off into the `combustor_case` group so "casing off" keeps it, and x-ray shows the rings inside.
-  R('Exahuster.001_Material.014_0', 'bypass_duct', 'core_cowl', 'steel_brushed',
-    { splitX: [0.35, 1.6], splitTo: { group: 'combustor_case', name: 'combustor_casing', material: 'steel_brushed' } }),
+  // Outlet guide vanes (stators behind the fan); there is no separate fan case mesh in the source.
+  R('Cylinder.019_Material.038_0', 'ogv', 'outlet_guide_vanes', 'steel_brushed'),
+  // One core cowl mesh does three jobs: compressor casing tube (x < 0.35), combustion chamber shell
+  // (0.35 <= x < 1.20) and turbine casing (x >= 1.20). It is cut by triangle centroid x into three groups.
+  R('Exahuster.001_Material.014_0', 'core_case_front', 'compressor_casing_tube', 'steel_brushed',
+    { splits: [
+      { range: [0.35, 1.2], group: 'combustor_case', name: 'combustor_outer_casing', material: 'nickel_warm' },
+      { range: [1.2, Infinity], group: 'turbine_case', name: 'turbine_casing', material: 'steel_brushed' },
+    ] }),
 
-  // intermediate-pressure compressor (forward), high-pressure compressor (aft)
+  // low-pressure compressor / booster (forward, turns with the fan), high-pressure compressor (aft); static casing meshes go to compressor_case
   R('Blaes in inside 1_Material.008_0', 'compressor_ip', 'ip_blades', 'compressor_alloy', { tris: 73628 }),
-  R('Blaes in inside 1_Material.008_0', 'compressor_ip', 'ip_vanes', 'compressor_alloy', { tris: 17380 }),
+  R('Blaes in inside 1_Material.008_0', 'compressor_ip', 'lp_blades_rear', 'compressor_alloy', { tris: 17380 }),
   R('Blaes in inside 1_Material.006_0', 'compressor_ip', 'ip_drum', 'dark_metal'),
-  R('Cylinder.001_Material.030_0', 'compressor_ip', 'ip_blade_roots', 'steel_brushed'),
-  R('Cylinder.010_Material.032_0', 'compressor_ip', 'compressor_case_rings', 'steel_brushed'),
-  R('Cube.014_Material.031_0', 'compressor_ip', 'compressor_bleed_drum', 'dark_metal'),
+  R('Cylinder.001_Material.030_0', 'compressor_case', 'flange_bolt_rings', 'steel_brushed'),
+  R('Cylinder.010_Material.032_0', 'compressor_case', 'casing_rings', 'steel_brushed'),
+  R('Cube.014_Material.031_0', 'compressor_case', 'bleed_port_panels', 'dark_metal'),
   R('parts 1_Material.024_0', 'compressor_ip', 'ip_front_cap', 'steel_brushed'),
   R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_blades', 'compressor_alloy', { tris: 48228 }),
-  R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_vanes', 'compressor_alloy', { tris: 20028 }),
+  R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_blades_rear', 'compressor_alloy', { tris: 20028 }),
 
-  // combustor: casing rings, fuel manifold rings and aft flanges
+  // combustor: fuel manifold rings around the chamber casing; engine mount lugs and turbine casing tabs are not combustor hardware
   R('Cube.011_Material.033_0', 'combustor', 'fuel_manifold_rings', 'nickel_warm'),
-  R('Cube.017_Material.013_0', 'combustor', 'flange_brackets', 'nickel_warm'),
-  R('Cube.015_Material.034_0', 'combustor', 'flange_rings', 'nickel_warm'),
+  R('Cube.017_Material.013_0', 'mounts', 'rear_mount_lugs', 'nickel_warm'),
+  R('Cube.015_Material.034_0', 'turbine_case', 'casing_tabs', 'nickel_warm'),
 
   // turbines: HP disc, LP drum
   R('Blaes in inside 2.001_Material.008_0', 'turbine_hp', 'hp_turbine_blades', 'turbine_bronze'),
   R('parts 3.002__0', 'turbine_hp', 'hp_turbine_hub', 'turbine_bronze'),
   R('Cube.004_Material.019_0', 'turbine_lp', 'lp_turbine_drum', 'turbine_blue'),
-  R('parts 3.003_Material.029_0', 'turbine_lp', 'lp_turbine_shaft', 'turbine_blue'),
+  R('parts 3.003_Material.029_0', 'turbine_lp', 'lp_spacer_rings', 'turbine_blue'),
 
-  // shafts
+  // shafts: LP spool shaft, bearing parts (the two HP shaft sleeves belong to compressor_hp)
   R('Main tube_Material.020_0', 'shafts', 'lp_shaft', 'shaft_steel'),
   R('parts 3_Material.022_0', 'shafts', 'ip_shaft_outer', 'shaft_steel'),
   R('parts 2_Material.028_0', 'shafts', 'ip_shaft_inner', 'shaft_steel'),
-  R('parts 3.001_Material.021_0', 'shafts', 'hp_shaft_outer', 'shaft_steel'),
-  R('parts 2.001_Material.027_0', 'shafts', 'hp_shaft_inner', 'shaft_steel'),
+  R('parts 3.001_Material.021_0', 'compressor_hp', 'hp_shaft_outer', 'shaft_steel'),
+  R('parts 2.001_Material.027_0', 'compressor_hp', 'hp_shaft_inner', 'shaft_steel'),
   R('Cube.010_Material.025_0', 'shafts', 'front_bearing_housing', 'steel_brushed'),
   R('parts 3.004_Material.026_0', 'shafts', 'front_bearing_sleeve', 'shaft_steel'),
   R('Cube__0', 'shafts', 'front_bearing_key', 'steel_brushed'),
