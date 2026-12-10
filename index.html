@@ -82,7 +82,6 @@
   <div id="hotspots" role="group" data-i18n-aria="hotspots"></div>
 
   <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <div id="scalebar" aria-hidden="true"><span class="ruler"></span><span id="scale-note"></span></div>
 
   <header id="top">
     <div class="brand">
@@ -113,6 +112,10 @@
       </div>
       <div class="intro-actions">
         <button type="button" id="btn-inspect" class="btn cta"><span data-i18n="inspect"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+        <div class="lang intro-lang" role="group" data-i18n-aria="language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+        </div>
       </div>
     </div>
   </section>
@@ -185,10 +188,17 @@
 
   <footer id="controls">
     <div class="row">
-      <label class="slider"><span class="slider-label" data-i18n="explode"></span>
-        <input id="explode" type="range" min="0" max="100" step="1" value="0" data-key="E" />
-        <output id="explode-out" class="tabular">0%</output>
-      </label>
+      <div class="explode-group">
+        <label class="slider"><span class="slider-label" data-i18n="explode"></span>
+          <input id="explode" type="range" min="0" max="100" step="1" value="0" />
+          <output id="explode-out" class="tabular">0%</output>
+        </label>
+        <button type="button" id="btn-explode" class="btn tool" aria-pressed="false" data-key="E">
+          <svg class="ic ic-ex-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V3M9.5 5.5L12 3l2.5 2.5M12 15v6M9.5 18.5L12 21l2.5-2.5"/><rect x="7" y="9" width="10" height="6" rx="1"/></svg>
+          <svg class="ic ic-ex-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M9.5 4.5L12 7l2.5-2.5M12 21v-4M9.5 19.5L12 17l2.5 2.5"/><rect x="7" y="9" width="10" height="6" rx="1"/></svg>
+          <span class="lbl"></span>
+        </button>
+      </div>
       <div class="buttons">
         <button type="button" id="btn-motion" class="btn tool" aria-pressed="false" data-key="Space">
           <svg class="ic ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>
@@ -224,19 +234,57 @@
 
   <div id="help" class="popover" role="dialog" hidden>
     <h2 data-i18n="helpTitle"></h2>
-    <ul>
-      <li><span class="keys"><kbd>E</kbd></span><span data-i18n="kExplode"></span></li>
-      <li><span class="keys"><kbd>V</kbd></span><span data-i18n="kView"></span></li>
-      <li><span class="keys"><kbd>A</kbd></span><span data-i18n="kAirflow"></span></li>
-      <li><span class="keys"><kbd>Space</kbd></span><span data-i18n="kPlay"></span></li>
-      <li><span class="keys"><kbd>R</kbd></span><span data-i18n="kReset"></span></li>
-      <li><span class="keys"><kbd>Shift</kbd></span><span data-i18n="kPan"></span></li>
-      <li><span class="keys"><kbd>T</kbd></span><span data-i18n="kTour"></span></li>
-      <li><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span><span data-i18n="kSteps"></span></li>
-      <li><span class="keys"><kbd>?</kbd></span><span data-i18n="kHelp"></span></li>
-      <li><span class="keys"><kbd>Esc</kbd></span><span data-i18n="kEsc"></span></li>
-    </ul>
-    <p class="muted" data-i18n="hint"></p>
+    <!-- Each section is independent: delete a <section> (or one <li>) to drop that part of the help. -->
+    <section data-help="controls">
+      <h3 data-i18n="hControls"></h3>
+      <ul>
+        <li><span class="keys"><span class="chip" data-i18n="explode"></span></span><span data-i18n="cExplode"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="hExplodeBtn"></span></span><span data-i18n="cExplodeBtn"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="play"></span></span><span data-i18n="cPlay"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="viewLabel"></span></span><span data-i18n="cView"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="airflow"></span></span><span data-i18n="cAirflow"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="resetShort"></span></span><span data-i18n="cReset"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="tour"></span></span><span data-i18n="cTour"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="parts"></span></span><span data-i18n="cParts"></span></li>
+        <li><span class="keys"><span class="chip">EN / TR</span></span><span data-i18n="cLang"></span></li>
+      </ul>
+    </section>
+    <section data-help="keys">
+      <h3 data-i18n="hKeys"></h3>
+      <ul>
+        <li><span class="keys"><kbd>E</kbd></span><span data-i18n="kExplode"></span></li>
+        <li><span class="keys"><kbd>V</kbd></span><span data-i18n="kView"></span></li>
+        <li><span class="keys"><kbd>A</kbd></span><span data-i18n="kAirflow"></span></li>
+        <li><span class="keys"><kbd>Space</kbd></span><span data-i18n="kPlay"></span></li>
+        <li><span class="keys"><kbd>R</kbd></span><span data-i18n="kReset"></span></li>
+        <li><span class="keys"><kbd>T</kbd></span><span data-i18n="kTour"></span></li>
+        <li><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span><span data-i18n="kSteps"></span></li>
+        <li><span class="keys"><kbd>Shift</kbd></span><span data-i18n="kPan"></span></li>
+        <li><span class="keys"><kbd>?</kbd></span><span data-i18n="kHelp"></span></li>
+        <li><span class="keys"><kbd>Esc</kbd></span><span data-i18n="kEsc"></span></li>
+      </ul>
+    </section>
+    <section data-help="mouse">
+      <h3 data-i18n="hMouse"></h3>
+      <ul>
+        <li><span class="keys"><span class="chip" data-i18n="gDrag"></span></span><span data-i18n="mDrag"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gRight"></span></span><span data-i18n="mRight"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gWheel"></span></span><span data-i18n="mWheel"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gHover"></span></span><span data-i18n="mHover"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gClick"></span></span><span data-i18n="mClick"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gDouble"></span></span><span data-i18n="mDouble"></span></li>
+      </ul>
+    </section>
+    <section data-help="touch">
+      <h3 data-i18n="hTouch"></h3>
+      <ul>
+        <li><span class="keys"><span class="chip" data-i18n="gOne"></span></span><span data-i18n="tOne"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gTwo"></span></span><span data-i18n="tTwo"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gTap"></span></span><span data-i18n="tTap"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gDoubleTap"></span></span><span data-i18n="tDouble"></span></li>
+        <li><span class="keys"><span class="chip" data-i18n="gSheet"></span></span><span data-i18n="tSheet"></span></li>
+      </ul>
+    </section>
   </div>
 
   <div id="about" class="modal" hidden>

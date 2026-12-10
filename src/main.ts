@@ -3,6 +3,7 @@ import { Sphere, Vector2, Vector3, Raycaster } from 'three';
 import { applyI18n, tu, type UiKey } from './i18n';
 import type { Airflow } from './airflow';
 import { Hotspots } from './hotspots';
+import { reducedMotion } from './motion';
 import { loadModel, warmLoader, type Early } from './loader';
 import { Rig } from './rig';
 import { Sheet } from './sheet';
@@ -107,7 +108,7 @@ async function boot() {
   const header = $('top'), controls = $('controls'), tourEl = $('tour'), introBody = document.querySelector<HTMLElement>('.intro-body')!;
   const partsPanel = $('parts-panel');
   const slider = $<HTMLInputElement>('explode'), sliderOut = $('explode-out');
-  const btnMotion = $('btn-motion'), btnView = $('btn-view'), btnAirflow = $('btn-airflow'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
+  const btnMotion = $('btn-motion'), btnView = $('btn-view'), btnAirflow = $('btn-airflow'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help'), btnExplode = $('btn-explode');
   const modeOf = () => body.dataset.mode as Mode;
 
   const sheet = new Sheet($('sheet'), document.querySelector<HTMLElement>('.sheet-head')!, document.querySelector<HTMLElement>('.sheet-body')!);
@@ -286,6 +287,16 @@ async function boot() {
     focusPart(id);
   };
 
+  /** The category a part belongs to: the one whose hotspot is that part, or the one that lists it. */
+  const categoryOf = (partId: string) => hotspotOfPart(partId)?.id ?? keyOfPart.get(partId);
+  /** A click on a part of the model does what a click on its category row does. */
+  const pickCategory = (partId: string) => {
+    const cat = categoryOf(partId);
+    if (cat && hotspots.openId === cat) return; // already showing it (a running tour): do not toggle it shut
+    (catButtons.get(cat ?? '') ?? subButtons.get(partId))?.click();
+  };
+  let clickTimer = 0;
+
   /** Sub-item click: focus that part with the camera (and pin its highlight), without an information point. */
   const focusPart = (id: string) => {
     if (tour.state === 'active') tour.pause();
@@ -368,9 +379,10 @@ async function boot() {
         dd.className = 'tabular';
         if (row.live) dd.dataset.live = row.live;
         dd.textContent = row.value !== undefined ? t(row.value, lang) : liveValue(row.live);
-        return [t(row.label, lang), dd] as [string, Node];
+        return [row.live ? `${t(row.label, lang)} · ${tu('live', lang)}` : t(row.label, lang), dd] as [string, Node];
       }));
-      section(num(), tu('aboutPerf', lang), dl, Object.assign(p(tu('aboutPerfNote', lang)), { className: 'note' }));
+      const notes = [a.performanceNote ? t(a.performanceNote, lang) : '', tu('aboutPerfNote', lang)].filter(Boolean).map((x) => Object.assign(p(x), { className: 'note' }));
+      section(num(), tu('aboutPerf', lang), dl, ...notes);
     }
     if (a.stack?.length) {
       const ul = document.createElement('ul');
@@ -396,6 +408,7 @@ async function boot() {
   let firstFrameMs = 0;
   const liveValue = (live?: string) => {
     if (live === 'triangles') return stage.renderer.info.render.triangles.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US');
+    if (live === 'heap') { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? `${(m.usedJSHeapSize / 1048576).toFixed(1)} MB` : '-'; }
     if (live === 'firstRender') return firstFrameMs ? `${(firstFrameMs / 1000).toFixed(1)} s` : '-';
     return '-';
   };
@@ -418,6 +431,9 @@ async function boot() {
     setLabel(btnTour, touring ? 'tourReset' : 'tour');
     btnTour.dataset.touring = String(touring);
     const pct = Math.round(rig.explodeT * 100);
+    const exOpen = rig.explodeGoal > 0.5;
+    btnExplode.setAttribute('aria-pressed', String(exOpen));
+    setLabel(btnExplode, exOpen ? 'assemble' : 'explodeAll');
     sliderOut.textContent = `${pct}%`;
     slider.value = String(pct);
     slider.style.setProperty('--p', `${pct}%`);
@@ -452,7 +468,6 @@ async function boot() {
     $('intro-line').textContent = tu('introLine', lang);
     $('intro-sample-label').textContent = tu('sampleLabel', lang);
     $('intro-sample-name').textContent = title;
-    $('scale-note').textContent = tu('scaleNote', lang);
     $('info-tagline').textContent = line;
     $('credit').replaceChildren(headerCredit());
     buildLegend();
@@ -610,7 +625,11 @@ async function boot() {
   };
 
   // ---- controls -----------------------------------------------------------------------------
-  const toggleExplode = () => { void rig.animateExplode(rig.explodeT > 0.5 ? 0 : 1); };
+  /** The explode button and the E key: play the full open (or the full close) through the same animation. */
+  const toggleExplode = () => {
+    void rig.animateExplode(rig.explodeGoal > 0.5 ? 0 : 1);
+    updateButtons();
+  };
   /** One view-mode control: Full -> X-ray -> Casing off -> Full (only the modes this product has). */
   const viewModes = (['normal', 'xray', 'casingoff'] as ViewMode[]).filter((m) => m === 'normal' || (m === 'xray' ? rig.hasGhost : rig.hasCasing));
   const cycleView = () => rig.setViewMode(viewModes[(viewModes.indexOf(rig.viewMode) + 1) % viewModes.length]);
@@ -620,6 +639,7 @@ async function boot() {
   const resetView = () => { hotspots.close(); stage.resetView(); };
 
   slider.addEventListener('input', () => { rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
+  btnExplode.addEventListener('click', toggleExplode);
   btnMotion.addEventListener('click', toggleMotion);
   btnView.addEventListener('click', cycleView);
   btnAirflow.addEventListener('click', toggleAirflow);
@@ -628,7 +648,7 @@ async function boot() {
   btnMotion.hidden = !rig.hasAnimations;
   btnView.hidden = viewModes.length < 2;
   btnTour.hidden = tour.length === 0;
-  controls.querySelector<HTMLElement>('.slider')!.hidden = !rig.hasExplode;
+  controls.querySelector<HTMLElement>('.explode-group')!.hidden = !rig.hasExplode;
 
   $('btn-inspect').addEventListener('click', startExplore);
   $('tour-prev').addEventListener('click', () => tour.prev());
@@ -640,12 +660,35 @@ async function boot() {
   $('btn-about-sheet').addEventListener('click', () => { buildAbout(); about.open(); });
   wireCollapsibles(updateInsets);
 
-  document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.addEventListener('click', () => {
-    lang = b.dataset.lang as Lang;
-    applyI18n(lang);
-    setText();
+  /**
+   * Language switch: the switch itself answers at once (pressed state, <html lang>), the text fades out,
+   * is swapped while invisible, and fades back in (CSS: body.lang-swap / body.lang-out, --lang-fade each way).
+   */
+  let langTimer = 0;
+  const markLang = () => {
+    document.documentElement.lang = lang;
+    document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.lang === lang)));
+  };
+  const switchLang = (next: Lang) => {
+    if (next === lang && !langTimer) return;
+    lang = next;
+    markLang();
     writeHash();
-  }));
+    const swap = () => { applyI18n(lang); setText(); };
+    clearTimeout(langTimer);
+    if (reducedMotion() || body.dataset.state !== 'ready') { swap(); body.classList.remove('lang-swap', 'lang-out'); langTimer = 0; return; }
+    const fadeMs = 450;
+    body.style.setProperty('--lang-fade', `${fadeMs}ms`);
+    body.classList.add('lang-swap', 'lang-out');
+    langTimer = window.setTimeout(() => {
+      swap();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        body.classList.remove('lang-out');
+        langTimer = window.setTimeout(() => { body.classList.remove('lang-swap'); langTimer = 0; }, fadeMs + 40);
+      }));
+    }, fadeMs + 30);
+  };
+  document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.addEventListener('click', () => switchLang(b.dataset.lang as Lang)));
 
   // ---- picking: tap on empty space closes, double click / double tap focuses a part ---------
   const canvas = stage.renderer.domElement;
@@ -654,6 +697,11 @@ async function boot() {
   let down: { x: number; y: number; t: number; moved: boolean } | null = null;
   let lastTap: { x: number; y: number; t: number } | null = null;
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; hideHint(); setHover(null); });
+  // a press that ends outside the canvas (or is cancelled) must not leave the hover switched off
+  const release = () => { down = null; };
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
+  window.addEventListener('pointerup', () => queueMicrotask(release));
 
   // ---- hover on the model: highlight the part under the pointer, light its list row, name it in a label ----
   const hoverLabel = $('hover-label');
@@ -702,7 +750,9 @@ async function boot() {
   /** Once per frame, called from the render loop: at most one raycast, none while dragging or while the camera flies. */
   const hoverStep = () => {
     if (!hoverPending) return;
-    if (!hoverOk()) { if (down || stage.tweening) setHover(null); hoverPending = null; return; }
+    // while the camera flies the pick waits (the pointer may rest where it is); a press or a mode that has no hover drops it
+    if (stage.tweening && !down && !isMobile() && modeOf() !== 'intro') { setHover(null); return; }
+    if (!hoverOk()) { if (down) setHover(null); hoverPending = null; return; }
     const { x, y } = hoverPending;
     hoverPending = null;
     setHover(partAt(x, y));
@@ -725,6 +775,7 @@ async function boot() {
     const now = performance.now();
     if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
       lastTap = null;
+      clearTimeout(clickTimer);
       tour.pause();
       ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, stage.camera);
@@ -734,7 +785,12 @@ async function boot() {
       else void stage.resetView();
     } else {
       lastTap = { x: e.clientX, y: e.clientY, t: now };
-      if (e.pointerType !== 'mouse') {
+      if (e.pointerType === 'mouse') {
+        // a single click on a part: focus its category, once it is clear that no second click follows
+        const id = partAt(e.clientX, e.clientY);
+        clearTimeout(clickTimer);
+        if (id) clickTimer = window.setTimeout(() => pickCategory(id), 330);
+      } else {
         // touch has no hover: a single tap on a part selects (highlights) it, a tap on empty space clears
         const id = partAt(e.clientX, e.clientY);
         pinned = id;
@@ -810,9 +866,14 @@ async function boot() {
   if (startFree && !deep.has('tour')) showHint();
 
   let last = performance.now();
+  const bufSize = new Vector2();
+  let outlineKey = '';
   const frame = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    stage.renderer.getDrawingBufferSize(bufSize);
+    const key = `${bufSize.x}x${bufSize.y}`;
+    if (key !== outlineKey) { outlineKey = key; rig.setOutline(bufSize.x, bufSize.y, 3 * stage.renderer.getPixelRatio()); }
     updateInsets();
     rig.update(dt);
     airflow?.update(dt);
@@ -851,6 +912,8 @@ async function boot() {
     partName(id: string) { return t(product.parts.find((p) => p.id === id)!.name, lang); },
     /** Parts-list rows currently lit by a hover on the model. */
     get hoverRows() { return hoverRow.map((b) => b.textContent); },
+    categoryOf,
+    look: (id: string) => rig.look(id),
     /** Part id under a screen point (same pick as the hover). */
     partAt,
     /** Runs the hover pick for a screen point right now; returns the ms it took. */

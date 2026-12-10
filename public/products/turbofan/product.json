@@ -754,37 +754,94 @@
     "performance": [
       {
         "label": {
-          "en": "Initial JavaScript (gzip)",
-          "tr": "İlk JavaScript (gzip)"
+          "en": "Model file (GLB, meshopt)",
+          "tr": "Model dosyası (GLB, meshopt)"
         },
         "value": {
-          "en": "to be measured",
-          "tr": "ölçülecek"
+          "en": "1.16 MB as served; 0.61 MB with brotli",
+          "tr": "Olduğu gibi 1,16 MB; brotli ile 0,61 MB"
         }
       },
       {
         "label": {
-          "en": "Triangles on screen",
-          "tr": "Ekrandaki üçgen"
+          "en": "Model geometry",
+          "tr": "Model geometrisi"
+        },
+        "value": {
+          "en": "243,957 triangles, 53 meshes",
+          "tr": "243.957 üçgen, 53 parça (mesh)"
+        }
+      },
+      {
+        "label": {
+          "en": "First visit, total transfer",
+          "tr": "İlk ziyaret, toplam aktarım"
+        },
+        "value": {
+          "en": "1.45 MB in 13 requests",
+          "tr": "13 istekte 1,45 MB"
+        }
+      },
+      {
+        "label": {
+          "en": "Initial JavaScript (gzip)",
+          "tr": "İlk JavaScript (gzip)"
+        },
+        "value": {
+          "en": "177 kB",
+          "tr": "177 kB"
+        }
+      },
+      {
+        "label": {
+          "en": "Ready to use, 10 Mbps, desktop",
+          "tr": "Kullanıma hazır, 10 Mbps, masaüstü"
+        },
+        "value": {
+          "en": "about 2.3 s",
+          "tr": "yaklaşık 2,3 sn"
+        }
+      },
+      {
+        "label": {
+          "en": "Ready to use, 10 Mbps, phone proxy",
+          "tr": "Kullanıma hazır, 10 Mbps, telefon vekili"
+        },
+        "value": {
+          "en": "about 2.3 s",
+          "tr": "yaklaşık 2,3 sn"
+        }
+      },
+      {
+        "label": {
+          "en": "JavaScript heap after loading",
+          "tr": "Yüklemeden sonra JavaScript heap"
+        },
+        "value": {
+          "en": "15 to 16 MB",
+          "tr": "15 ile 16 MB"
+        }
+      },
+      {
+        "label": {
+          "en": "Triangles drawn per frame",
+          "tr": "Kare başına çizilen üçgen"
         },
         "live": "triangles"
       },
       {
         "label": {
-          "en": "First frame",
-          "tr": "İlk kare"
+          "en": "First frame on this device",
+          "tr": "Bu cihazda ilk kare"
         },
         "live": "firstRender"
       },
       {
         "label": {
-          "en": "Model download",
-          "tr": "Model indirme"
+          "en": "JavaScript heap now",
+          "tr": "Şu anki JavaScript heap"
         },
-        "value": {
-          "en": "to be measured",
-          "tr": "ölçülecek"
-        }
+        "live": "heap"
       }
     ],
     "stack": [
@@ -792,7 +849,11 @@
       "TypeScript",
       "Vite",
       "glTF"
-    ]
+    ],
+    "performanceNote": {
+      "en": "Measured on 10 Dec 2026 with Chromium headless on a laptop with an Apple M-series GPU, cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs. 'Ready' means the model is drawn and the intro is usable. The phone proxy is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. The model is sent uncompressed here; a host that serves it with brotli moves less data. Triangles are counted per frame: the see-through casings are drawn twice.",
+      "tr": "10 Aralık 2026'da, Apple M serisi ekran kartlı bir dizüstünde başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Model burada sıkıştırılmadan gönderiliyor; brotli ile sunan bir barındırıcı daha az veri taşır. Üçgenler kare başına sayılır: saydam olabilen kasalar iki kez çizilir."
+    }
   },
   "categories": [
     {

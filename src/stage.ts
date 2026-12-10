@@ -131,7 +131,7 @@ export class Stage {
       const g = this.insetsGoal;
       const m = (k: keyof Insets) => from[k] + (g[k] - from[k]) * e;
       this.setInsetsNow({ top: m('top'), right: m('right'), bottom: m('bottom'), left: m('left') });
-    }, ease.inOutCubic);
+    }, ease.inOutQuad); // gentler peak speed than cubic: the whole model slides sideways with the panel, and 3x the mean speed read as a lurch
     this.insetTween = tw;
     void tw.done.then(() => { if (this.insetTween === tw) { this.insetsMoving = false; this.setInsetsNow(this.insetsGoal); } });
   }

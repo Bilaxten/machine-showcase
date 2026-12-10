@@ -137,7 +137,9 @@ export interface AboutDef {
   /** Optional paragraph about this sample (falls back to `what`). */
   sample?: L;
   /** `live` fields are measured in the browser: triangles drawn, first frame time. */
-  performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' }[];
+  performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' | 'heap' }[];
+  /** How the `value` numbers were measured (machine, network, runs); shown under the table. */
+  performanceNote?: L;
   stack?: string[];
 }
 

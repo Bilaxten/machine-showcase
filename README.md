@@ -15,6 +15,7 @@ npm run preview      # serve dist/
 npm run og           # re-render public/og.png (Open Graph still) from the built site
 ./t full             # fast + Lighthouse mobile (LCP, TTI, total transfer)
 ./t list
+BROWSER=firefox SMOKE_ONLY=desktop node scripts/smoke.mjs   # desktop checks in Playwright Firefox (the engine of Zen); run `npm run build` first
 ```
 
 `BASE_PATH=/some/sub-path/ npm run build` builds for a sub-path (default `./`, which works anywhere).
@@ -26,16 +27,18 @@ A loader with a real progress bar hands over to an intro (the site is the produc
 
 | Key | Action |
 |---|---|
-| `E` | explode / assemble |
+| `E` | explode / assemble (the Explode all / Assemble button beside the slider plays the same full motion) |
 | `V` | cycle the view: Full, X-ray, Casing off |
 | `A` | airflow layer on / off |
 | `Space` | play / pause part motion |
 | `R` | reset view |
 | `T` | start the tour (while one is open: restart it at step 1) |
 | `Left` `Right` | previous / next tour step |
-| `?` | shortcuts popover |
+| `?` | help popover (controls, keys, mouse, touch; each section is its own `<section data-help>` in `index.html`, delete one to drop it) |
 | `Shift` + drag, right-drag | pan (two fingers on a phone); the target stays inside the model's bounds |
 | `Esc` | close popover, About, tour, callout or sheet |
+
+Clicking a part that the pointer has highlighted on the model focuses its category (the same as the category's row in the parts list); double-click focuses the part itself. The highlight is an accent tint plus a constant-width outline on the part, with everything else dimmed to 40 %: no glow, no post pass. The language switch (also on the intro screen) fades the text out and back in around the swap.
 
 The camera frames the model's exact bounding box for any aspect ratio and for the space the UI leaves free, refits while parts explode, and keeps every part far enough away that none can fill the screen.
 

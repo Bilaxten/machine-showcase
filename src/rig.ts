@@ -1,4 +1,4 @@
-import { Box3, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Sphere, Vector3 } from 'three';
+import { BackSide, Box3, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
 
@@ -46,6 +46,8 @@ export class Rig {
   playing = false;
   /** True while an animated explode or assemble is running. */
   exploding = false;
+  /** Where the explode is heading: the target of a running animation, else the current amount. */
+  explodeGoal = 0;
   viewMode: ViewMode = 'normal';
   /** Lowest opacity among the housing meshes right now (1 = solid, 0 = gone). */
   ghostAlpha = 1;
@@ -73,6 +75,15 @@ export class Rig {
   timeScale = 1;
   private tmpM = new Matrix4();
   private accent = new Color('#ff7a1a');
+  /** Highlight: lit meshes get an accent tint and an outline, everything else dims a little (no glow, no post pass). */
+  private lit = new Set<Mesh>();
+  private dimOf = new Map<Mesh, { value: number }[]>();
+  private hulls = new Map<Mesh, Mesh>();
+  private outlineMat: ShaderMaterial;
+  /** Drawing-buffer size in pixels; the outline keeps a constant pixel width. */
+  readonly viewport = new Vector2(1280, 800);
+  /** Dim factor of the parts that are not highlighted while something is. */
+  private static readonly DIM = 0.4;
 
   constructor(readonly root: Object3D, product: Product) {
     this.dur = product.explode?.duration ?? T.explode;
@@ -85,6 +96,39 @@ export class Rig {
       m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
       this.allMeshes.push(m);
     });
+
+    // One shared outline material: an inverted hull pushed out along the normal by a fixed number of pixels.
+    this.outlineMat = new ShaderMaterial({
+      side: BackSide,
+      toneMapped: false,
+      uniforms: { uColor: { value: this.accent }, uPx: { value: 2.5 }, uRes: { value: this.viewport } },
+      vertexShader: `uniform float uPx; uniform vec2 uRes;
+        void main() {
+          vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec2 d = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy;
+          d = length(d) > 1e-5 ? normalize(d) : vec2(0.0);
+          p.xy += d * uPx * 2.0 / uRes * p.w;
+          gl_Position = p;
+        }`,
+      fragmentShader: `uniform vec3 uColor;
+        void main() { gl_FragColor = vec4(uColor, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    // Every material takes a dim factor on its lit colour (a uniform, one program for all: compiled during load, never recompiled).
+    for (const m of this.allMeshes) {
+      const list: { value: number }[] = [];
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const u = { value: 1 };
+        list.push(u);
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uDim = u;
+          sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uDim;\nvoid main() {').replace('#include <opaque_fragment>', 'outgoingLight *= uDim;\n\t#include <opaque_fragment>');
+        };
+        mat.customProgramCacheKey = () => 'dim1';
+      }
+      this.dimOf.set(m, list);
+    }
 
     for (const def of product.parts) {
       const obj = root.getObjectByName(def.node);
@@ -180,6 +224,7 @@ export class Rig {
     if (next <= 0) this.reverse = false;
     if (next >= 1 && this.explodeT < 0.001) this.reverse = false;
     this.explodeT = next;
+    if (!this.exploding) this.explodeGoal = next;
     this.applyPositions();
     this.onExplodeChange?.(next);
   }
@@ -189,6 +234,7 @@ export class Rig {
     this.exploding = false;
     const from = this.explodeT;
     const to = clamp01(target);
+    this.explodeGoal = to;
     if (from === to) return Promise.resolve();
     if (from <= 0.001 && to > from) this.reverse = false;
     if (from >= 0.999 && to < from) this.reverse = true;
@@ -198,7 +244,7 @@ export class Rig {
     return tw.done.then(() => { if (this.explodeTween === tw) this.exploding = false; });
   }
 
-  cancelExplode() { this.explodeTween?.cancel(); this.exploding = false; }
+  cancelExplode() { this.explodeTween?.cancel(); this.exploding = false; this.explodeGoal = this.explodeT; }
 
   /** Eased progress (0..1) of one mover at explode amount `t`, with the staggered timeline. */
   private progress(m: Mover, t: number): number {
@@ -251,6 +297,7 @@ export class Rig {
   // ---- part animations ---------------------------------------------------------------------
 
   update(dt: number) {
+    this.syncHighlight(dt);
     if (!this.playing || this.anims.length === 0) return;
     dt *= this.timeScale;
     for (const a of this.anims) {
@@ -345,14 +392,50 @@ export class Rig {
   highlight(partIds: Set<string>) {
     const lit = new Set<Mesh>();
     for (const id of partIds) this.parts.get(id)?.meshes.forEach((m) => lit.add(m));
+    this.lit = lit;
     for (const m of this.allMeshes) {
+      const on = lit.has(m);
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
         const std = mat as MeshStandardMaterial;
         if (!('emissive' in std)) continue;
-        std.emissive.copy(lit.has(m) ? this.accent : new Color(0));
-        std.emissiveIntensity = lit.has(m) ? 0.1 : 0;
+        std.emissive.copy(on ? this.accent : new Color(0));
+        std.emissiveIntensity = on ? 0.4 : 0;
+      }
+      if (on && !this.hulls.has(m) && m.geometry.getAttribute('normal')) {
+        const h = new Mesh(m.geometry, this.outlineMat);
+        h.raycast = () => {};
+        h.frustumCulled = m.frustumCulled;
+        h.visible = false;
+        h.name = 'outline';
+        m.add(h);
+        this.hulls.set(m, h);
       }
     }
+    this.syncHighlight(0, true);
+  }
+
+  /** Eases the dim of the parts that are not lit and shows the outline of the ones that are (called every frame). */
+  private syncHighlight(dt: number, jump = false) {
+    const any = this.lit.size > 0;
+    const k = jump || reducedMotion() ? 1 : 1 - Math.exp(-dt * 14);
+    for (const [m, list] of this.dimOf) {
+      const goal = any && !this.lit.has(m) ? Rig.DIM : 1;
+      for (const u of list) { const d = goal - u.value; u.value = Math.abs(d) < 0.004 ? goal : u.value + d * k; }
+    }
+    for (const [m, h] of this.hulls) h.visible = this.lit.has(m) && (this.alpha.get(m) ?? 1) > 0.5;
+  }
+
+  /** Highlight state of a part (for tests): its diffuse dim factor and whether its outline is drawn. */
+  look(partId: string) {
+    const m = this.parts.get(partId)?.meshes[0];
+    const h = m && this.hulls.get(m);
+    return { dim: (m && this.dimOf.get(m)?.[0].value) ?? 1, outline: !!h && h.visible };
+  }
+
+  /** Outline width in drawing-buffer pixels (call after a resize). */
+  setOutline(width: number, height: number, px: number) {
+    this.viewport.set(width, height);
+    this.outlineMat.uniforms.uPx.value = px;
   }
 
   // ---- measuring ---------------------------------------------------------------------------
