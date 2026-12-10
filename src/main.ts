@@ -115,6 +115,8 @@ async function boot() {
   sheet.follow(controls, tourEl, $('hint'));
   sheet.show('parts');
   sheet.setOpen(false);
+  // the sheet is short: a category opened earlier (a hotspot, a tapped part) would push the last rows out, so every opening of the parts tab starts with all six rows showing
+  sheet.onShow = (tab, fresh) => { if (tab === 'parts' && fresh) for (const id of [...expanded]) setExpanded(id, false); };
 
   // controls height feeds the CSS that stacks the tour bar and hint above it
   new ResizeObserver(() => document.documentElement.style.setProperty('--ctl-h', `${controls.offsetHeight}px`)).observe(controls);
@@ -142,6 +144,14 @@ async function boot() {
     return box.clone();
   };
   stage.finalBounds = () => stage.boxAt!(rig.explodeGoal);
+  const surfaceCache = new Map<number, ReturnType<typeof rig.surfaceAt>>();
+  stage.surfaceAt = (t) => {
+    const k = Math.round(t * 1000);
+    let pts = surfaceCache.get(k);
+    if (!pts) { if (surfaceCache.size > 16) surfaceCache.clear(); pts = rig.surfaceAt(t); surfaceCache.set(k, pts); }
+    return pts;
+  };
+  stage.finalAmount = () => rig.explodeGoal;
   const reframe = (first = false) => {
     const box = rig.bounds();
     stage.setBounds(box, first);

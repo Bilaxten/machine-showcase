@@ -47,11 +47,8 @@ function mixPose(a: Pose, b: Pose, k: number): Pose {
 
 /** Share of the free width (portrait phone) the assembled engine's bounding box fills at home. */
 const PHONE_FILL = 0.88;
-/**
- * Phone landscape: the box is far taller than the silhouette it holds (a round, tapering engine seen from above at an angle),
- * and the free area is short, so the box may overshoot it: the engine itself still sits inside.
- */
-const LANDSCAPE_FILL = 1.35;
+/** Phone landscape: share of the free area the engine's real silhouette (surface points, not its box) fills at home. */
+const LANDSCAPE_FILL = 0.97;
 
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;
@@ -80,6 +77,10 @@ export class Stage {
   obstacles: Ball[] = [];
   /** The model's box at an explode amount (main.ts, cached per amount): the explode framing plans with it. */
   boxAt?: (t: number) => Box3;
+  /** Surface points of the model at explode amount `t` (phone landscape fits the silhouette with them). */
+  surfaceAt?: (t: number) => Vector3[];
+  /** The explode amount the model is heading for (`finalBounds` is its box). */
+  finalAmount?: () => number;
   /**
    * Explode framing: while the model is taken apart or put together the camera is a pure function of the explode
    * amount, between anchors taken once from the pose the camera had when the explode started (`p` at amount `s0`),
@@ -234,6 +235,25 @@ export class Stage {
    * area. Exact for the box, unlike a sphere, which wastes space on elongated models.
    */
   fitBoxDistance(box: Box3, dir: Vector3, occ = 0.9, center = box.getCenter(new Vector3())): number {
+    const corners: Vector3[] = [];
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new Vector3(x, y, z));
+    return this.fitPointsDistance(corners, dir, occ, center);
+  }
+
+  /** Offset (in the image plane) from `from` to the middle of the points' silhouette seen along `dir`. */
+  silhouetteShift(points: Vector3[], dir: Vector3, from: Vector3): Vector3 {
+    const d = dir.clone().normalize();
+    const r = new Vector3().crossVectors(new Vector3(0, 1, 0), d);
+    if (r.lengthSq() < 1e-6) r.set(1, 0, 0);
+    r.normalize();
+    const u = new Vector3().crossVectors(d, r).normalize();
+    let r0 = Infinity, r1 = -Infinity, u0 = Infinity, u1 = -Infinity;
+    for (const q of points) { const a = q.dot(r) - from.dot(r), b = q.dot(u) - from.dot(u); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); }
+    return r.multiplyScalar((r0 + r1) / 2).add(u.multiplyScalar((u0 + u1) / 2));
+  }
+
+  /** The same fit for any point set (the box corners, or the model's surface points). */
+  fitPointsDistance(points: Vector3[], dir: Vector3, occ: number, center: Vector3): number {
     const w = window.innerWidth, h = window.innerHeight;
     const { top, right, bottom, left } = this.insetsGoal;
     const tv = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
@@ -246,8 +266,8 @@ export class Stage {
     const u = new Vector3().crossVectors(d, r).normalize();
     const p = new Vector3();
     let need = 0;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-      p.set(x, y, z).sub(center);
+    for (const q of points) {
+      p.copy(q).sub(center);
       const along = p.dot(d);
       need = Math.max(need, along + Math.abs(p.dot(r)) / limH, along + Math.abs(p.dot(u)) / limV);
     }
@@ -302,7 +322,7 @@ export class Stage {
    * The authored default pose (product.camera), for the model as `box` shows it: at explode 0 exactly the authored
    * pose; taken apart, the same view direction, centred on the stack and further out by the ratio of the box fits.
    */
-  homeView(box = this.finalBounds?.() ?? this.box): View {
+  homeView(box = this.finalBounds?.() ?? this.box, t = this.finalAmount?.()): View {
     const ref = this.homeRefBox ?? box;
     const off = this.homePose.position.clone().sub(this.homePose.target);
     const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
@@ -312,8 +332,11 @@ export class Stage {
       // model at about two thirds of it, off-centre. Fit the box to PHONE_FILL of the real free area (insets = header,
       // legend, bar) around its own centre instead (poseOf multiplies by frameScale again, so the distance is divided by it).
       const c = box.getCenter(new Vector3());
-      const fill = window.matchMedia('(orientation: landscape)').matches ? LANDSCAPE_FILL : PHONE_FILL;
-      const dist = this.fitBoxDistance(box, this.homeDir, fill, c) / this.frameScale();
+      const landscape = window.matchMedia('(orientation: landscape)').matches;
+      const pts = landscape && t !== undefined ? this.surfaceAt?.(t) : undefined;
+      // landscape: aim at the middle of the silhouette (not of the box), then fit it
+      if (pts) c.add(this.silhouetteShift(pts, this.homeDir, c));
+      const dist = (pts ? this.fitPointsDistance(pts, this.homeDir, LANDSCAPE_FILL, c) : this.fitBoxDistance(box, this.homeDir, PHONE_FILL, c)) / this.frameScale();
       return { position: c.clone().addScaledVector(this.homeDir, dist).toArray(), target: c.toArray() };
     }
     return { position: target.clone().addScaledVector(off, grow).toArray(), target: target.toArray() };
@@ -447,8 +470,8 @@ export class Stage {
     let a: Pose, b: Pose;
     if (this.homeActive) {
       // at home: the authored default pose for the assembled and for the exploded model
-      a = this.poseOf(this.homeView(box0));
-      b = this.poseOf(this.homeView(box1));
+      a = this.poseOf(this.homeView(box0, 0));
+      b = this.poseOf(this.homeView(box1, 1));
     } else {
       // the user's own view: same direction, the framing carried over by the ratio of the box fits; taken apart, the
       // whole stack always ends in view
@@ -512,7 +535,7 @@ export class Stage {
     if (this.homeActive && !this.ex) {
       // follow the authored home pose for the model as it will be (explode, resize, panels opening), smoothly
       // the model as it is now (not where a starting explode is heading: explodeFrame takes the camera from its first frame)
-      const goal = this.poseOf(this.homeView(this.boxAt?.(this.exS)));
+      const goal = this.poseOf(this.homeView(this.boxAt?.(this.exS), this.boxAt ? this.exS : undefined));
       const off = cam.clone().sub(tgt);
       const dist = off.length();
       off.normalize();

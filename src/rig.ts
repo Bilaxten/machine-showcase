@@ -316,6 +316,36 @@ export class Rig {
     return box.isEmpty() ? this.bounds() : box;
   }
 
+  private samples?: { id: string; t0: number; pts: Vector3[] }[];
+
+  /**
+   * Sample of the model's real surface points (world space) as it will be at explode amount `t`: the camera fits the
+   * silhouette with these instead of the bounding box, which is far taller than a round, tapering engine seen from above.
+   */
+  surfaceAt(t: number): Vector3[] {
+    if (!this.samples) {
+      const v = new Vector3();
+      this.samples = [...this.parts.entries()].map(([id, part]) => {
+        const pts: Vector3[] = [];
+        part.obj.updateWorldMatrix(true, true);
+        part.obj.traverse((o) => {
+          const m = o as Mesh;
+          const pa = m.isMesh ? m.geometry?.getAttribute('position') : undefined;
+          if (!pa) return;
+          const step = Math.max(1, Math.floor(pa.count / 300));
+          for (let i = 0; i < pa.count; i += step) pts.push(v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld).clone());
+        });
+        return { id, t0: this.explodeT, pts };
+      });
+    }
+    const out: Vector3[] = [];
+    for (const s of this.samples) {
+      const d = this.displacementAt(s.id, t).sub(this.displacementAt(s.id, s.t0));
+      for (const p of s.pts) out.push(p.clone().add(d));
+    }
+    return out;
+  }
+
   /** Bounding sphere of a part as it will be at explode amount `t`. */
   /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
   obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {

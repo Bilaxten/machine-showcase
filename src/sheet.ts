@@ -10,6 +10,8 @@ export class Sheet {
   moving = false;
   tab = 'parts';
   onChange?: () => void;
+  /** A tab is being shown; `fresh` = the sheet was closed or showed another tab until now. */
+  onShow?: (tab: string, fresh: boolean) => void;
   private offset = 0; // 0 = fully open, bodyH = only the head shows
   private drag: { y: number; start: number; samples: { y: number; t: number }[]; captured: boolean; id: number } | null = null;
   private timer = 0;
@@ -41,6 +43,7 @@ export class Sheet {
   get lift() { return Math.max(0, this.bodyH - this.offset); }
 
   show(tab: string) {
+    const fresh = !this.open || this.tab !== tab;
     this.tab = tab;
     this.el.dataset.tab = tab;
     this.el.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((b) => {
@@ -48,6 +51,7 @@ export class Sheet {
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
     });
+    this.onShow?.(tab, fresh);
     this.setOpen(true);
     this.onChange?.();
   }
