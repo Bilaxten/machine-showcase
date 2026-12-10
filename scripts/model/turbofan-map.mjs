@@ -15,7 +15,6 @@
 export const MATERIALS = {
   panel_grey:     { color: '#a9afb7', metallic: 0.2, roughness: 0.5, doubleSided: true },
   nacelle_alu:    { color: '#9ea3aa', metallic: 1.0, roughness: 0.4, doubleSided: true }, // brushed aluminium, a step darker than the titanium fan blades
-  pylon_alu:      { color: '#8c9198', metallic: 1.0, roughness: 0.44, doubleSided: true },
   liner_dark:     { color: '#3b3e44', metallic: 0.6, roughness: 0.62, doubleSided: true },
   spinner_dark:   { color: '#2a2c31', metallic: 0.7, roughness: 0.3 },
   titanium:       { color: '#b9bdc3', metallic: 1.0, roughness: 0.3, doubleSided: true },
@@ -33,7 +32,7 @@ export const MATERIALS = {
 
 /** Part groups: root-level nodes, pivot on the engine axis. Order = order in the scene. */
 export const GROUPS = [
-  'nacelle_inlet', 'nacelle_aft', 'pylon', 'mounts', 'spinner', 'fan', 'ogv',
+  'nacelle_inlet', 'nacelle_aft', 'spinner', 'fan', 'ogv',
   'compressor_case', 'core_case_front', 'compressor_ip', 'compressor_hp',
   'combustor_case', 'combustor', 'turbine_case', 'turbine_hp', 'turbine_lp', 'shafts', 'bearings', 'exhaust_cone', 'accessories',
 ];
@@ -41,10 +40,10 @@ export const GROUPS = [
 const R = (src, group, name, material, extra = {}) => ({ src, group, name, material, ...extra });
 
 export const RULES = [
-  // nacelle: inlet cowl (forward) and fan cowl (aft sleeve, no thrust reverser geometry); pylon fairings above
+  // nacelle: inlet cowl (forward) and fan cowl (aft sleeve, no thrust reverser geometry); the pylon (strut, forward and aft fairings, aft heat shield over the exhaust) is dropped below
   R('Engine outer_Material.004_0', 'nacelle_inlet', 'inlet_lip', 'nacelle_alu'),
   R('Engine outer_Material.003_0', 'nacelle_inlet', 'inlet_skin', 'nacelle_alu'),
-  // the pylon-root patch on top is OUTER skin that the source filed under the inner barrel: cut it out (centroid r > 2.3) and give it the skin material
+  // the patch on top (where the pylon root sat) is OUTER skin that the source filed under the inner barrel: cut it out (centroid r > 2.3) and give it the skin material
   R('Engine outer_Material.005_0', 'nacelle_inlet', 'inlet_inner_barrel', 'panel_grey',
     { splits: [{ by: 'r', range: [2.3, Infinity], group: 'nacelle_inlet', name: 'inlet_top_panel', material: 'nacelle_alu' }] }),
   // this "decal" is the only geometry that closes a 3.8 cm slot in inlet_skin (x -3.35..-3.31, lower 126 degrees): keep it, in the skin material, unsimplified
@@ -53,9 +52,10 @@ export const RULES = [
   R('Engine outer.003_Material.003_0', 'nacelle_aft', 'fan_cowl', 'nacelle_alu'), // its ring meets the inlet skin within 0.3 mm: no tuck needed once inlet_stripe closes the slot
   R('Engine outer.001_Material.017_0', 'nacelle_aft', 'cowl_band_left', 'nacelle_alu'),
   R('Engine outer.001_Material.018_0', 'nacelle_aft', 'cowl_band_right', 'nacelle_alu'),
-  R('Cube.001_Material.041_0', 'pylon', 'pylon_fairing', 'pylon_alu', { smooth: 40 }),
-  R('Cube.001_Material.043_0', 'pylon', 'pylon_forward_fairing', 'pylon_alu', { smooth: 40 }),
-  R('Cube.001_Material.042_0', 'pylon', 'pylon_aft_fairing', 'pylon_alu', { smooth: 40 }),
+  // pylon removed on purpose (strut + fairings + aft heat shield running over the exhaust); the engine mount lugs (group `mounts`) are dropped too
+  R('Cube.001_Material.041_0', null, 'pylon_fairing', null, { drop: true }),
+  R('Cube.001_Material.043_0', null, 'pylon_forward_fairing', null, { drop: true }),
+  R('Cube.001_Material.042_0', null, 'pylon_aft_fairing', null, { drop: true }),
 
   // LP spool, front: spinner + fan
   R('Cone thingy on front_Material.001_0', 'spinner', 'spinner_cone', 'spinner_dark'),
@@ -85,9 +85,9 @@ export const RULES = [
   R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_blades', 'compressor_alloy', { tris: 48228 }),
   R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_blades_rear', 'compressor_alloy', { tris: 20028 }),
 
-  // combustor: fuel manifold rings around the chamber casing; engine mount lugs and turbine casing tabs are not combustor hardware
+  // combustor: fuel manifold rings around the chamber casing; turbine casing tabs are not combustor hardware
   R('Cube.011_Material.033_0', 'combustor', 'fuel_manifold_rings', 'nickel_warm'),
-  R('Cube.017_Material.013_0', 'mounts', 'rear_mount_lugs', 'nickel_warm'),
+  R('Cube.017_Material.013_0', null, 'rear_mount_lugs', null, { drop: true }), // engine mount lugs removed on purpose, together with the pylon
   R('Cube.015_Material.034_0', 'turbine_case', 'casing_tabs', 'nickel_warm'),
 
   // turbines: HP disc, LP drum

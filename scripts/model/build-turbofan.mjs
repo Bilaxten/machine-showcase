@@ -211,7 +211,7 @@ console.log(mapping.map((m) => `${m.from.padEnd(46)} ${String(m.tris).padStart(6
 /**
  * Smooth normals with a crease angle (degrees): a face corner averages the faces around its position that
  * lie within the angle of its own face, then vertices are welded again. Used before simplification so that
- * smooth skins (pylon, cones) stay smooth when the triangle count drops.
+ * smooth skins (cones) stay smooth when the triangle count drops.
  */
 function smoothPrimitive(p, creaseDeg) {
   const pos = p.getAttribute('POSITION'), idx = p.getIndices().getArray();

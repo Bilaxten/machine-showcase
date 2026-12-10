@@ -102,49 +102,6 @@
       }
     },
     {
-      "id": "pylon",
-      "node": "pylon",
-      "name": {
-        "en": "Pylon fairing",
-        "tr": "Pilon kaplaması"
-      },
-      "category": 1,
-      "spool": "static",
-      "ghost": true,
-      "casing": true,
-      "fade": {
-        "xray": 0.12
-      },
-      "explode": {
-        "axis": [
-          0,
-          1,
-          0
-        ],
-        "distance": 2.4,
-        "order": 4
-      }
-    },
-    {
-      "id": "mounts",
-      "node": "mounts",
-      "name": {
-        "en": "Engine mounts",
-        "tr": "Motor bağlantı kulakları"
-      },
-      "category": 1,
-      "spool": "static",
-      "explode": {
-        "axis": [
-          0,
-          1,
-          0
-        ],
-        "distance": 2.4,
-        "order": 6
-      }
-    },
-    {
       "id": "spinner",
       "node": "spinner",
       "name": {

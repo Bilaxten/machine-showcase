@@ -23,7 +23,7 @@ export interface PartDef {
   explode?: { axis: V3; distance: number; order: number };
   /** Housing-like parts that the x-ray view makes transparent. */
   ghost?: boolean;
-  /** Outer casing (nacelle, cowls, pylon): the "casing off" view hides these parts completely. */
+  /** Outer casing (nacelle, cowls): the "casing off" view hides these parts completely. */
   casing?: boolean;
   /** Left out of the parts list (it is covered by another row). */
   unlisted?: boolean;
