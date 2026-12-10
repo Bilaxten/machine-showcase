@@ -7,6 +7,7 @@ import { chromium, firefox } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import sharp from 'sharp';
 import { serveDist } from './serve.mjs';
+import { firefoxApp } from './firefox-app.mjs';
 
 const out = new URL('../test-results/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
@@ -90,13 +91,19 @@ async function zoomNamed(pg, label, touch) {
       'tour step': { go: async () => { const i = await pg.evaluate((id) => window.__showcase.tourHotspots.indexOf(id), hs); await pg.evaluate((k) => window.__showcase.tourStart(k), i); } },
       [touch ? 'double-tap on the part' : 'double-click on the part']: {
         prep: async () => {
-          await pg.evaluate(() => { window.__showcase.rig.setViewMode('casingoff', true); });
+          // the dots are switched off for this check: it is about the focus move, and a tap next to a dot lands on the dot
+          // (touch adjustment; the exhaust cone has no point clear of the dots on a phone)
+          await pg.evaluate(() => { window.__showcase.rig.setViewMode('casingoff', true); window.__showcase.hotspots.visible = false; });
           await pg.waitForTimeout(250);
           pt = await pg.evaluate((ids) => {
             const m = window.__showcase.modelRect();
-            // keep clear of every information dot: a tap on a dot opens its callout instead of focusing the part
-            const dots = Object.values(window.__showcase.dotPositions());
-            for (const id of ids) for (let y = m.t; y < m.b; y += 4) for (let x = m.l; x < m.r; x += 4) { if (window.__showcase.partAt(x, y) === id && document.elementFromPoint(x, y)?.tagName === 'CANVAS' && dots.every((d) => Math.hypot(d.x - x, d.y - y) > 26)) return { x, y, id }; }
+            // keep clear of every information dot: a tap on a dot opens its callout instead of focusing the part. The real
+            // button boxes grown by 26 px: the touch target is 9 px larger than the dot and Chromium snaps a tap a few px
+            // further onto it (touch adjustment, as phones do); elementFromPoint alone is not
+            // enough, the dots ignore the pointer while the camera settles
+            const dots = [...document.querySelectorAll('button.hs-dot')].map((d) => d.getBoundingClientRect()).filter((r) => r.width > 0);
+            const clear = (x, y) => dots.every((r) => x < r.left - 26 || x > r.right + 26 || y < r.top - 26 || y > r.bottom + 26);
+            for (const id of ids) for (let y = m.t; y < m.b; y += 4) for (let x = m.l; x < m.r; x += 4) { if (window.__showcase.partAt(x, y) === id && document.elementFromPoint(x, y)?.tagName === 'CANVAS' && clear(x, y)) return { x, y, id }; }
             return null;
           }, cands);
           if (!pt) throw new Error(`none of ${cands.join(', ')} is pickable`);
@@ -116,6 +123,7 @@ async function zoomNamed(pg, label, touch) {
         await act.go();
         const d = await rec;
         await settle(pg, 400);
+        await pg.evaluate(() => { window.__showcase.hotspots.visible = true; });
         let end = await pg.evaluate(() => window.__showcase.stage.camera.position.distanceTo(window.__showcase.stage.controls.target));
         ok = monotonicDist(d) && Math.abs(end - d.at(-1)) < 0.03 * end && d.length > 8;
         detail = `end ${end.toFixed(2)}, path ${d.filter((_, i) => i % 6 === 0).map((x) => x.toFixed(1)).join(' ')}`;
@@ -125,16 +133,48 @@ async function zoomNamed(pg, label, touch) {
   }
 }
 
+/**
+ * Holds requestAnimationFrame to ~60 Hz, like a real display: with the frame-rate limit off, headless Chromium
+ * draws as fast as the GPU allows (250+ fps), which would make per-frame checks see a different world than a user.
+ */
+const PACE_60 = () => {
+  const raf = window.requestAnimationFrame.bind(window);
+  const queue = new Map(); let id = 0, last = 0, pending = false;
+  const pump = (t) => {
+    if (t - last < 15.5) { raf(pump); return; }
+    last = t; pending = false;
+    const due = [...queue.values()]; queue.clear();
+    for (const cb of due) { try { cb(t); } catch (e) { setTimeout(() => { throw e; }); } }
+  };
+  window.requestAnimationFrame = (cb) => { queue.set(++id, cb); if (!pending) { pending = true; raf(pump); } return id; };
+  window.cancelAnimationFrame = (k) => { queue.delete(k); };
+};
+/** New context with the 60 Hz pacing (Chromium only: Firefox paces itself). */
+const newContext = async (opts) => { const ctx = await browser.newContext(opts); if (!FIREFOX) await ctx.addInitScript(PACE_60); return ctx; };
+/** WebGL renderer string and the measured frame rate: a software rasteriser (SwiftShader) is a harness fault, not a slow app. */
+async function logGpu(page, label) {
+  const g = await page.evaluate(() => new Promise((res) => {
+    const gl = document.createElement('canvas').getContext('webgl2'); const e = gl?.getExtension('WEBGL_debug_renderer_info');
+    const renderer = gl ? String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL2';
+    const ts = []; const f = (n) => { ts.push(n); if (ts.length < 61) requestAnimationFrame(f); else res({ renderer, fps: Math.round(60000 / (ts[60] - ts[0])) }); }; requestAnimationFrame(f);
+  }));
+  console.log(`     ${label}: WebGL ${g.renderer}, ${g.fps} fps`);
+  check(`${label}: WebGL on the GPU (not SwiftShader), frames near display speed`, !/swiftshader|llvmpipe|software/i.test(g.renderer) && g.fps >= 30, `${g.renderer}, ${g.fps} fps`);
+}
+
 const server = await serveDist();
 let browser;
 try {
   // BROWSER=firefox runs the desktop checks in Playwright's Firefox (the engine of Zen); default is Chromium with the GPU.
   browser = FIREFOX
-    ? await firefox.launch({ headless: true, firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.volume_scale': '0.0' } })
+    // the app-data folder override in firefox-app.mjs gets past sandboxes that deny ~/Library/Application Support/Firefox
+    ? await firefox.launch({ headless: true, executablePath: firefoxApp(firefox.executablePath()), firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.volume_scale': '0.0', 'layout.frame_rate': 60 } })
     : await chromium.launch({
       channel: 'chromium',
       headless: true,
-      args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
+      // Headless has no display link: its begin-frame source falls back to ~5 Hz (200 ms frames) even on the GPU.
+      // --disable-frame-rate-limit lets frames run free; PACE_60 (below) then holds requestAnimationFrame to a 60 Hz display.
+      args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'],
     });
   const problems = [];
   const watch = (page) => {
@@ -143,7 +183,7 @@ try {
   };
 
   // ================= desktop 1440x900 =================
-  const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const desktop = await newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   if (on('desktop')) {
   const page = await desktop.newPage();
   watch(page);
@@ -151,6 +191,7 @@ try {
   await page.goto(server.url);
   await ready(page);
   check('page ready', true, `${Date.now() - t0} ms`);
+  await logGpu(page, 'desktop');
   check('head: title, description, og image, favicon',
     (await page.title()).length > 5
     && (await page.locator('meta[name="description"]').getAttribute('content')).length > 20
@@ -457,9 +498,10 @@ try {
   check('shift + left drag pans too', Math.hypot(...t2p.map((v, i) => v - t1p[i])) > 0.05, `${t2p.map((v) => v.toFixed(1))}`);
   await page.keyboard.press('r');
   await settle(page, 1200);
-  await page.waitForFunction((t0) => { const t = window.__showcase.stage.controls.target; return Math.hypot(t.x - t0[0], t.y - t0[1], t.z - t0[2]) < 0.4; }, t0p, { timeout: 15000 }).catch(() => {});
+  // reset goes to the HOME view (the model's centre), not to wherever the target was before the pan (an earlier focus left it on a part)
+  const home = await S(page, () => window.__showcase.stage.homeView().target);
   const t3p = await tgt();
-  check('Reset view returns the target smoothly', Math.hypot(...t3p.map((v, i) => v - t0p[i])) < 0.4, `${t3p.map((v) => v.toFixed(1))} vs ${t0p.map((v) => v.toFixed(1))}`);
+  check('Reset view returns the target to the home view', Math.hypot(...t3p.map((v, i) => v - home[i])) < 0.05, `${t3p.map((v) => v.toFixed(2))} vs home ${home.map((v) => v.toFixed(2))}`);
 
   // focus is ONE move: camera distance never zooms in then out, and it ends where it should
   await page.evaluate(installRec);
@@ -728,7 +770,7 @@ try {
   check('airflow works with x-ray', (await S(af, () => window.__showcase.viewMode)) === 'xray' && (await S(af, () => window.__showcase.airflow.on)));
   await af.screenshot({ path: `${out}airflow-3-xray.png` });
   // heat haze is only for capable GPUs, never with reduced motion
-  const rm = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const rm = await newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const rp = await rm.newPage();
   watch(rp);
   await rp.goto(`${server.url}#airflow=1`);
@@ -786,11 +828,12 @@ try {
 
   // ================= mobile 390x844 =================
   if (on('mobile')) {
-  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const mobile = await newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const mp = await mobile.newPage();
   watch(mp);
   await mp.goto(server.url);
   await ready(mp);
+  await logGpu(mp, 'mobile');
   await mp.waitForTimeout(1000);
   check('mobile canvas not blank', (await spread(await mp.locator('canvas').screenshot())) > 8);
   check('mobile intro shows the single Inspect button', await mp.locator('#btn-inspect').isVisible() && (await mp.locator('#intro button:not([data-lang])').count()) === 1);

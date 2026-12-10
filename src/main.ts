@@ -130,6 +130,10 @@ async function boot() {
 
   // ---- framing: tell the camera what the model looks like and how much room it has ----------
   /** `explodeChanged`: only a change of the explode amount may pull a zoomed-in camera back out; a view-mode switch or a resize never does. */
+  // camera moves plan against the model as it will be when the running explode ends, and keep the camera until it has
+  stage.finalBounds = () => rig.boxAt(rig.explodeGoal);
+  stage.finalObstacles = () => rig.obstacleSpheres(rig.explodeGoal);
+  stage.settling = () => rig.exploding;
   const reframe = (first = false, explodeChanged = false) => {
     const box = rig.bounds();
     stage.setBounds(box, first, explodeChanged && rig.explodeT > 0.35);

@@ -1,4 +1,5 @@
-import { BackSide, Box3, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
+import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
 
@@ -406,8 +407,8 @@ export class Rig {
         std.emissive.copy(on ? this.accent : new Color(0));
         std.emissiveIntensity = on ? 0.4 : 0;
       }
-      if (on && !this.hulls.has(m) && m.geometry.getAttribute('normal')) {
-        const h = new Mesh(m.geometry, this.outlineMat);
+      if (on && !this.hulls.has(m)) {
+        const h = new Mesh(hullGeometry(m.geometry), this.outlineMat);
         h.raycast = () => {};
         h.frustumCulled = m.frustumCulled;
         h.visible = false;
@@ -446,6 +447,21 @@ export class Rig {
   // ---- measuring ---------------------------------------------------------------------------
 
   bounds(obj: Object3D = this.root): Box3 { return new Box3().setFromObject(obj); }
+}
+
+/**
+ * Geometry for an outline hull: the mesh's own when it has normals. Flat-shaded meshes ship without normals (the
+ * shader derives facets), and the hull is pushed out along the normal, so they get a copy with the vertices merged
+ * and smooth normals: one closed shell instead of no outline at all (ogv, turbine_hp, bearings had none).
+ */
+function hullGeometry(src: BufferGeometry): BufferGeometry {
+  if (src.getAttribute('normal')) return src;
+  const g = new BufferGeometry();
+  g.setAttribute('position', src.getAttribute('position'));
+  if (src.index) g.setIndex(src.index);
+  const merged = mergeVertices(g, 1e-4);
+  merged.computeVertexNormals();
+  return merged;
 }
 
 /**
