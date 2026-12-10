@@ -14,7 +14,7 @@ const write = process.argv.includes('--write');
 const file = `public/products/${productId}/product.json`;
 const product = JSON.parse(readFileSync(file, 'utf8'));
 const server = await serveDist();
-const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const b = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await p.goto(server.url); // the default product

@@ -7,11 +7,12 @@ import { chromium, firefox } from 'playwright';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { serveDist } from './serve.mjs';
 import { firefoxApp } from './firefox-app.mjs';
 
-const out = new URL('../test-results/', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../test-results/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const checks = [];
@@ -186,7 +187,7 @@ try {
       headless: true,
       // Headless has no display link: its begin-frame source falls back to ~5 Hz (200 ms frames) even on the GPU.
       // --disable-frame-rate-limit lets frames run free; PACE_60 (below) then holds requestAnimationFrame to a 60 Hz display.
-      args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'],
+      args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'],
     });
   const problems = [];
   const watch = (page) => {

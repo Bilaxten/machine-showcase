@@ -2,7 +2,7 @@
 // "initial" = what a first visit downloads; "lazy" = only fetched when a GLB model needs it.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { join, relative, extname } from 'node:path';
+import { join, relative, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = join(fileURLToPath(new URL('..', import.meta.url)), 'dist');
@@ -22,7 +22,7 @@ const size = (f) => {
   const g = ['.js', '.css', '.html', '.json', '.svg'].includes(extname(f)) ? gzipSync(buf).length : buf.length;
   return { raw: buf.length, gz: g };
 };
-const files = walk(dist).map((p) => relative(dist, p)).filter((f) => !f.startsWith('vendor/')).sort();
+const files = walk(dist).map((p) => relative(dist, p).split(sep).join('/')).filter((f) => !f.startsWith('vendor/')).sort();
 const line = (f, s) => `  ${f.padEnd(52)} ${(s.raw / 1024).toFixed(1).padStart(8)} kB  gzip ${(s.gz / 1024).toFixed(1).padStart(8)} kB`;
 let iRaw = 0, iGz = 0, lRaw = 0;
 console.log('\nbuild output, initial load:');

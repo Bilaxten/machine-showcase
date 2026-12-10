@@ -12,7 +12,7 @@ const wayOnly = process.argv[3]?.split(',');
 // 60 Hz requestAnimationFrame, as in smoke.mjs (headless runs unthrottled with --disable-frame-rate-limit)
 const PACE_60 = () => { const raf = window.requestAnimationFrame.bind(window); const queue = new Map(); let id = 0, last = 0, pending = false; const pump = (t) => { if (t - last < 15.5) { raf(pump); return; } last = t; pending = false; const due = [...queue.values()]; queue.clear(); for (const cb of due) { try { cb(t); } catch (e) { setTimeout(() => { throw e; }); } } }; window.requestAnimationFrame = (cb) => { queue.set(++id, cb); if (!pending) { pending = true; raf(pump); } return id; }; window.cancelAnimationFrame = (k) => { queue.delete(k); }; };
 const server = await serveDist();
-const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'] });
+const b = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'] });
 let bad = 0, n = 0;
 try {
   for (const [dev, opts] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['mobile', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
