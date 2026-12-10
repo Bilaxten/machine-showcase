@@ -195,8 +195,17 @@ try {
     // Firefox only: PMREMGenerator.fromScene (three.js, r187) renders the room into a mipmapped cube target one face at a time
     // and calls generateMipmap while the other faces are still empty, and the first draws that sample the env map hit the same empty levels; Firefox words that driver notice as a warning. It sits
     // inside three and has no effect on the picture, so exactly this message is let through, in the Firefox run only.
-    const FF_LAZY_MIP = /^WebGL warning: (generateMipmap|drawElements\w*): Tex image TEXTURE_CUBE_MAP_\w+ level \d+ is incurring lazy initialization\.$/;
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { if (FIREFOX && m.type() === 'warning' && FF_LAZY_MIP.test(m.text().replace(/^\[JavaScript Warning: "(.*)"\]$/, '$1'))) return; problems.push(`${m.type()}: ${m.text()}`); } });
+    // Also Firefox platform notices, not app problems: the cap line that follows those notices, three's note that Firefox lacks
+    // KHR_parallel_shader_compile (it then compiles synchronously), and the deprecation notice raised by this test's own
+    // WEBGL_debug_renderer_info query (GPU check).
+    const FF_NOTICES = [
+      /^WebGL warning: (generateMipmap|drawElements\w*): Tex image TEXTURE_CUBE_MAP_\w+ level \d+ is incurring lazy initialization\.$/,
+      /^After reporting \d+, no further warnings will be reported for this WebGL context\.$/,
+      /^THREE\.WebGLRenderer: KHR_parallel_shader_compile extension not supported\.$/,
+      /^WEBGL_debug_renderer_info is deprecated in Firefox and will be removed\. Please use RENDERER\.$/,
+    ];
+    const ffNotice = (t) => FF_NOTICES.some((r) => r.test(t.replace(/^\[JavaScript Warning: "(.*?)"(?: \{.*\})?\]$/, '$1')));
+    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { if (FIREFOX && m.type() === 'warning' && ffNotice(m.text())) return; problems.push(`${m.type()}: ${m.text()}`); } });
   };
 
   // ================= desktop 1440x900 =================
