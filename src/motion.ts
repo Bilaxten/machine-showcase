@@ -51,3 +51,9 @@ export function tween(seconds: number, update: (k: number) => void, easing = eas
   raf = requestAnimationFrame(step);
   return { cancel() { cancelled = true; cancelAnimationFrame(raf); }, done };
 }
+
+/** Soft entrance for text that just changed: opacity 0 -> 1, ~160 ms, never blocks input. Reduced motion: opacity only, shorter. */
+export function softIn(el: HTMLElement, ms = 160) {
+  if (typeof el.animate !== 'function') return;
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reducedMotion() ? 80 : ms, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}

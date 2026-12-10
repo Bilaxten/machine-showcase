@@ -51,6 +51,8 @@
   --dur-move: var(--dur);
   --ease: cubic-bezier(0.645, 0.045, 0.355, 1);
   --shift: 8px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --rise: 6px; /* callout entrance travel */
   --ctl-bottom: max(24px, env(safe-area-inset-bottom));
   --ctl-h: 76px;
   --sheet-head: calc(52px + env(safe-area-inset-bottom));
@@ -324,9 +326,9 @@ body[data-hint='on'][data-mode='free'] #hint { opacity: 0.9; }
 /* ---------- hotspots ---------- */
 #hotspots, #leaders { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
 #leaders { width: 100%; height: 100%; }
-.leader { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.leader { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 0; transition: opacity 150ms ease-out; }
 .tick { fill: none; stroke: var(--text-2); stroke-width: 1; opacity: 0.6; }
-.leader.draw { stroke-dashoffset: 0; transition: stroke-dashoffset var(--dur) var(--ease); }
+.leader.draw { opacity: 1; transition: opacity 120ms var(--ease-out); }
 .hs-dot {
   position: absolute; left: 0; top: 0; width: 26px; height: 26px; padding: 0; border-radius: 50%; pointer-events: auto;
   border: 1px solid var(--text); background: rgba(27, 28, 31, 0.92); color: var(--text); font-family: var(--mono); font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums;
@@ -342,13 +344,13 @@ body[data-hint='on'][data-mode='free'] #hint { opacity: 0.9; }
 .hs-panel {
   position: fixed; left: 0; top: 0; z-index: 14; width: 300px; padding: var(--s4) var(--s5) var(--s4) var(--s4);
   background: var(--surface); border: 1px solid var(--line-strong); border-top: 2px solid var(--accent); border-radius: var(--radius-lg);
-  visibility: hidden; opacity: 0; pointer-events: none;
+  visibility: hidden; opacity: 0; pointer-events: none; translate: 0 var(--rise);
+  /* close: fade out 150 ms, then drop the rise offset unseen */
+  transition: opacity 150ms ease-out, visibility 0s linear 150ms, translate 0s linear 150ms;
 }
-.hs-panel.open { visibility: visible; pointer-events: auto; opacity: 1; transition: opacity var(--dur) var(--ease) var(--dur); }
+/* open: the leader line fades in first (120 ms), then the card rises into place (220 ms) */
+.hs-panel.open { visibility: visible; pointer-events: auto; opacity: 1; translate: 0 0; transition: opacity 220ms var(--ease-out) 120ms, translate 220ms var(--ease-out) 120ms, visibility 0s; }
 .hs-index { display: block; margin-bottom: var(--s1); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--accent); font-variant-numeric: tabular-nums; }
-.hs-panel h3, .hs-panel p { opacity: 0; translate: 0 calc(var(--shift) / 2); }
-.hs-panel.open h3 { opacity: 1; translate: 0 0; transition: opacity var(--dur) var(--ease) 0.4s, translate var(--dur-move) var(--ease) 0.4s; }
-.hs-panel.open p { opacity: 1; translate: 0 0; transition: opacity var(--dur) var(--ease) 0.5s, translate var(--dur-move) var(--ease) 0.5s; }
 h3 { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.1; }
 .hs-panel h3 { margin: 0 var(--s5) var(--s2) 0; }
 .hs-panel p { color: var(--text-2); font-size: 13px; line-height: 1.5; }
@@ -490,7 +492,7 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 @media (prefers-reduced-motion: reduce) {
   /* gentler, not zero: opacity and colour still ease, nothing travels */
   :root { --dur: 0.15s; --dur-move: 0.01s; --shift: 0px; }
-  .leader.draw { transition-duration: 0.01s; }
+  :root { --rise: 0px; }
 }
 
 /* ---------- phone landscape (wide but short): a slim header and bar give the model the height ---------- */

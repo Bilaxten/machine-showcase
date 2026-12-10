@@ -3,7 +3,7 @@ import { Sphere, Vector2, Vector3, Raycaster } from 'three';
 import { applyI18n, tu, type UiKey } from './i18n';
 import type { Airflow } from './airflow';
 import { Hotspots } from './hotspots';
-import { reducedMotion } from './motion';
+import { reducedMotion, softIn } from './motion';
 import { loadModel, warmLoader, type Early } from './loader';
 import { Rig } from './rig';
 import { Sheet } from './sheet';
@@ -450,7 +450,10 @@ async function boot() {
 
   const setLabel = (btn: HTMLElement, key: UiKey) => {
     const text = tu(key, lang);
-    btn.querySelector('.lbl')!.textContent = text;
+    const lbl = btn.querySelector('.lbl')!;
+    const changed = lbl.textContent !== '' && lbl.textContent !== text;
+    lbl.textContent = text;
+    if (changed) softIn(lbl as HTMLElement);
     btn.title = btn.dataset.key ? `${text} (${btn.dataset.key})` : text;
   };
 
@@ -651,9 +654,12 @@ async function boot() {
     const n = tour.length;
     const last = tour.index >= n - 1;
     const stepDef = tour.step && hotspots.defOf(tour.step.hotspot);
+    const stepName = stepDef ? t(stepDef.title, lang) : '';
+    const stepChanged = $('tour-name').textContent !== stepName;
     $('tour-count').textContent = `${tour.index + 1} / ${n}`;
     $('tour-paused-count').textContent = `${tour.index + 1} / ${n}`;
-    $('tour-name').textContent = stepDef ? t(stepDef.title, lang) : '';
+    $('tour-name').textContent = stepName;
+    if (stepChanged && stepName) { softIn($('tour-name')); softIn($('tour-count')); }
     ($('tour-prev') as HTMLButtonElement).disabled = tour.index === 0;
     const next = $('tour-next');
     next.dataset.last = String(last);
@@ -684,7 +690,9 @@ async function boot() {
     writeHash();
     emphasize(id);
     body.dataset.hotspot = id ?? '';
+    const wasHidden = $('info-detail').hidden;
     $('info-detail').hidden = !id;
+    if (id) softIn($('info-detail'), wasHidden ? 220 : 160);
     $('info-default').hidden = !!id;
     if (id && kidsOfKey.get(id)?.length) setExpanded(id, true);
     syncPartButtons();

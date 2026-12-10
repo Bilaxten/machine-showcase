@@ -58,6 +58,7 @@ export class Hotspots {
   private panelH = 0;
   private panelW = 0;
   private openToken = 0;
+  private keepPathUntil = 0;
   private panelRect = { l: 0, t: 0, r: 0, b: 0 };
   radius = 1;
   lang: Lang = 'en';
@@ -149,6 +150,13 @@ export class Hotspots {
     if (this.openSpot) this.fill(this.openSpot);
   }
 
+  private fillInfo(s: Spot) {
+    const index = `${pad2(s.n)} / ${pad2(this.product.hotspots.length)}`;
+    this.infoTitle.textContent = t(s.def.title, this.lang);
+    this.infoBody.textContent = t(s.def.body, this.lang);
+    this.infoIndex.textContent = index;
+  }
+
   private fill(s: Spot) {
     const title = t(s.def.title, this.lang), body = t(s.def.body, this.lang);
     const index = `${pad2(s.n)} / ${pad2(this.product.hotspots.length)}`;
@@ -175,11 +183,16 @@ export class Hotspots {
     if (!spot) return;
     const { instant = false } = opts;
     const token = ++this.openToken;
+    // switching from another callout: let the old one fade out (150 ms) before its text is replaced, so it dissolves instead of swapping
+    const fading = this.panel.classList.contains('open') && !instant;
     this.hidePanel();
     this.openSpot = spot;
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
     this.rig.highlight(new Set(opts.highlight ?? [spot.def.part]));
-    this.fill(spot);
+    if (fading) {
+      this.fillInfo(spot);
+      window.setTimeout(() => { if (token === this.openToken) { this.fill(spot); this.measurePanel(); } }, 160);
+    } else this.fill(spot);
     this.placed = null;
     this.measurePanel();
     this.reserve = mobileQuery.matches ? 0 : Math.min(this.panelH + 24, window.innerHeight * 0.34);
@@ -217,8 +230,8 @@ export class Hotspots {
 
   private hidePanel() {
     this.panel.classList.remove('open');
-    this.path.classList.remove('draw');
-    this.path.setAttribute('d', '');
+    this.path.classList.remove('draw'); // fades out; the path stays in place until the fade is done
+    this.keepPathUntil = performance.now() + 170;
     this.panelRect = { l: 0, t: 0, r: 0, b: 0 };
   }
 
@@ -358,7 +371,7 @@ export class Hotspots {
   private layout(w: number, h: number) {
     const s = this.openSpot;
     if (!s || !this.panel.classList.contains('open') || mobileQuery.matches) {
-      this.path.setAttribute('d', '');
+      if (performance.now() >= this.keepPathUntil) this.path.setAttribute('d', '');
       this.panelRect = { l: 0, t: 0, r: 0, b: 0 };
       this.placed = null;
       return;
