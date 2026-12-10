@@ -47,14 +47,17 @@ export class Popover {
     if (returnFocus) this.trigger.focus();
   }
 
+  /** Opens below a trigger in the top half of the screen (the header), above one in the bottom half. */
   private place() {
     const r = this.trigger.getBoundingClientRect();
     const w = Math.min(340, window.innerWidth - 16);
     this.el.style.width = `${w}px`;
     const left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
     this.el.style.left = `${left}px`;
-    this.el.style.bottom = `${window.innerHeight - r.top + 10}px`;
-    this.el.style.transformOrigin = `${r.left + r.width / 2 - left}px 100%`;
+    const below = r.top < window.innerHeight / 2;
+    this.el.style.top = below ? `${r.bottom + 10}px` : '';
+    this.el.style.bottom = below ? '' : `${window.innerHeight - r.top + 10}px`;
+    this.el.style.transformOrigin = `${r.left + r.width / 2 - left}px ${below ? '0' : '100%'}`;
   }
 }
 

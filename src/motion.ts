@@ -4,6 +4,8 @@
  */
 export const T = {
   dur: 0.3,
+  /** View-mode fades (x-ray, casing off): slower than a UI transition so the housing dissolves instead of flickering. */
+  fade: 0.6,
   camera: 0.9,
   explode: 1.4,
   stagger: 0.06,
@@ -18,6 +20,9 @@ const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 /** Reduced motion: camera flights, explode and fades become cuts; nothing decorative moves. */
 export const reducedMotion = () => mq.matches;
 
+/** Longest frame (ms) a tween counts as one step of progress. */
+const MAX_STEP = 80;
+
 export interface Tween { cancel(): void; done: Promise<void> }
 
 /** Runs `update(k)` with k eased 0..1 over `seconds`. Resolves on completion (not on cancel). */
@@ -31,10 +36,14 @@ export function tween(seconds: number, update: (k: number) => void, easing = eas
     resolve();
     return { cancel() {}, done };
   }
-  const start = performance.now();
+  // Progress advances by frame time, but a single long frame (a shader compile, a GC pause, a busy tab) counts for at most
+  // MAX_STEP: the move then carries on from where it was instead of skipping ahead and jumping.
+  let elapsed = 0, prev = performance.now();
   const step = (now: number) => {
     if (cancelled) return;
-    const k = Math.min(1, (now - start) / (seconds * 1000));
+    elapsed += Math.min(MAX_STEP, Math.max(0, now - prev));
+    prev = now;
+    const k = Math.min(1, elapsed / (seconds * 1000));
     update(easing(k));
     if (k < 1) raf = requestAnimationFrame(step);
     else resolve();

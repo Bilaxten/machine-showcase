@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Publish the built site to https://bilaxten.art/showroom/ (LIVE): a production build with BASE_PATH=/showroom/ is copied into the
+# bilaxten.art repo's `master` branch through a throwaway worktree (the site checkout is never switched). Only showroom/ changes;
+# the write goes through bilaxten.art scripts/push-master.sh (showroom must be listed in its scripts/external-dirs.txt on master).
+# Vercel deploys on push.
+#
+#   scripts/publish-site.sh            build, copy, publish, verify live
+#   scripts/publish-site.sh --dry-run  everything except the push and the live check
+#
+# Site repo location: $BILAXTEN_ART_DIR, else ~/bilaxten.art, else ~/Documents/Projects/bilaxten.art.
+set -euo pipefail
+
+repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+url="https://bilaxten.art/showroom/"
+die() { printf 'HATA  %s\n' "$*" >&2; exit 1; }
+say() { printf '\033[1m%s\033[0m\n' "$*"; }
+dry=""
+case "${1:-}" in "") ;; --dry-run) dry="--dry-run" ;; *) die "unknown argument: $1 (valid: --dry-run)" ;; esac
+
+site="${BILAXTEN_ART_DIR:-}"
+if [ -z "$site" ]; then
+  for d in "$HOME/bilaxten.art" "$HOME/Documents/Projects/bilaxten.art"; do
+    [ -d "$d/.git" ] && { site="$d"; break; }
+  done
+fi
+[ -n "$site" ] && [ -d "$site/.git" ] || die "bilaxten.art repo not found (set BILAXTEN_ART_DIR)"
+pm="$site/scripts/push-master.sh"
+[ -f "$pm" ] || die "$pm missing (pull the bilaxten.art checkout)"
+
+say "1. state"
+[ -z "$(git -C "$repo" status --porcelain -- . ':!dist')" ] || die "uncommitted changes (commit first)"
+rev="$(git -C "$repo" rev-parse --short HEAD)"
+echo "ok    clean, $rev"
+
+say "2. build for /showroom/"
+out="$(mktemp -d)"
+wt=""
+cleanup() { rm -rf "$out"; [ -z "$wt" ] || git -C "$site" worktree remove --force "$wt" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+(cd "$repo" && node scripts/copy-decoders.mjs >/dev/null && BASE_PATH=/showroom/ npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
+[ -s "$out/index.html" ] && [ -s "$out/products/turbofan/model.glb" ] || die "build output incomplete"
+grep -q '/showroom/assets/' "$out/index.html" || die "index.html does not use the /showroom/ base"
+# Link previews need an absolute image URL.
+sed -i 's#content="\./og\.png"#content="https://bilaxten.art/showroom/og.png"#' "$out/index.html"
+grep -q 'content="https://bilaxten.art/showroom/og.png"' "$out/index.html" || die "og:image was not made absolute"
+echo "ok    built, $(find "$out" -type f | wc -l | tr -d ' ') files, $(du -sk "$out" | cut -f1) kB"
+
+say "3. copy into bilaxten.art master"
+git -C "$site" fetch -q origin master
+wt="$(mktemp -d)"
+git -C "$site" worktree add -q --detach "$wt" origin/master
+grep -qx 'showroom' <(sed -e 's/#.*//' "$wt/scripts/external-dirs.txt" | awk 'NF{print $1}') || die "showroom is not in scripts/external-dirs.txt on origin/master: release the site branch with it first"
+rm -rf "$wt/showroom"
+mkdir -p "$wt/showroom"
+cp -R "$out"/. "$wt/showroom/"
+git -C "$wt" add -A showroom
+if git -C "$wt" diff --cached --quiet; then
+  echo "ok    live showroom already at $rev"
+else
+  changed="$(git -C "$wt" diff --cached --name-only)"
+  [ -z "$(printf '%s\n' "$changed" | grep -v '^showroom/')" ] || die "unexpected changes outside showroom/"
+  git -C "$wt" commit -q -m "Showroom: $rev" -m "Published from machine-showcase scripts/publish-site.sh. Only showroom/ changes."
+  bash "$pm" $dry "$wt" showroom/ || die "push-master failed, nothing published"
+fi
+[ -z "$dry" ] || { echo "ok    DRY-RUN done (nothing pushed, live check skipped)"; exit 0; }
+
+say "4. verify live: $url"
+want="$(sha256sum < "$out/index.html" | cut -d' ' -f1)"
+for i in 1 2 3 4 5 6 7 8 9; do
+  got="$(curl -fsS -H 'Cache-Control: no-cache' "${url}?v=$(date +%s)" 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
+  [ "$want" = "$got" ] && { echo "ok    live = $rev  $url"; exit 0; }
+  sleep 15
+done
+die "live still differs after ~2 min, check the Vercel deploy"

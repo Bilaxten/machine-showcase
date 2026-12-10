@@ -3,7 +3,13 @@ export type Lang = 'en' | 'tr';
 export type L = string | { en: string; tr?: string };
 export type V3 = [number, number, number];
 
-export interface View { position: V3; target: V3 }
+/**
+ * An authored camera pose: where the camera sits and what it looks at, written by scripts/propose-poses.mjs from the
+ * model's bounds and hand-checked. `explode` (0-100) is the explode amount the pose was authored for; at another amount
+ * the pose travels with its part. The distance was fitted for the free area `camera.frame` describes and is scaled by
+ * that ratio on other screens (a phone), nothing else is computed at runtime.
+ */
+export interface View { position: V3; target: V3; explode?: number }
 
 /** Housing view: everything shown, housing see-through (x-ray), or the outer casing removed. */
 export type ViewMode = 'normal' | 'xray' | 'casingoff';
@@ -27,6 +33,8 @@ export interface PartDef {
   casing?: boolean;
   /** Left out of the parts list (it is covered by another row). */
   unlisted?: boolean;
+  /** Authored camera pose for focusing this part (sub-item click, double-click on it). */
+  view?: View;
   /** Category (number of `Product.categories`) the part is listed under. */
   category?: number;
   /** Opacity (0-1) this part has in the x-ray and casing-off views; overrides `ghost` / `casing`. */
@@ -95,6 +103,8 @@ export interface TourStep {
   time?: number;
   /** Airflow layer for this step: true turns it on (with the step's emphasis from `airflow.steps`), false off. Omitted: leave as it is. */
   airflow?: boolean;
+  /** Authored camera pose of this step (default: the hotspot's `view`). */
+  view?: View;
   /** Second beat of the step, a moment after the camera has arrived. */
   then?: { explode?: number; spool?: boolean; time?: number; delay?: number };
 }
@@ -118,6 +128,8 @@ export interface AirflowStream {
 }
 
 export interface AirflowDef {
+  /** Turn the layer on when the viewer opens (after Inspect, or a deep link); `#airflow=0` and the toggle still turn it off. */
+  default?: boolean;
   /** Named colours (hex) the ramps and the legend refer to. */
   colors: Record<string, string>;
   streams: AirflowStream[];
@@ -132,10 +144,14 @@ export interface AirflowDef {
 export interface AboutDef {
   what?: L;
   how?: L;
-  /** Model credit and licence line (falls back to `credit.text`). */
+  /** Optional extra note in the credits section (the credit itself comes from `credit`). */
   model?: L;
+  /** Optional paragraph about this sample (falls back to `what`). */
+  sample?: L;
   /** `live` fields are measured in the browser: triangles drawn, first frame time. */
-  performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' }[];
+  performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' | 'heap' }[];
+  /** How the `value` numbers were measured (machine, network, runs); shown under the table. */
+  performanceNote?: L;
   stack?: string[];
 }
 
@@ -146,8 +162,16 @@ export interface Product {
   title: L;
   tagline: L;
   model: { src?: string; procedural?: string };
-  credit: { text: L; url?: string };
-  camera: { position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number };
+  /**
+   * Model attribution. `text` is the free-form line (fallback); with `author` and `license` the viewer
+   * header shows "Model by <author> · <licence>" as links and the About modal the full credit.
+   */
+  credit: { text: L; url?: string; title?: string; author?: string; license?: { name: string; url: string }; modified?: L };
+  camera: {
+    position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number;
+    /** Half-angle tangents (vertical, horizontal) of the free area the authored poses were fitted for. */
+    frame?: { v: number; h: number };
+  };
   explode?: { duration?: number; stagger?: number };
   categories?: CategoryDef[];
   parts: PartDef[];
@@ -155,9 +179,12 @@ export interface Product {
   animations: AnimDef[];
   /** Optional airflow overlay (flow lines, hot exhaust plume). Without it the Airflow control is not offered. */
   airflow?: AirflowDef;
+  /** How the viewer opens on Inspect: view mode and whether the parts move (explode starts at 0, the tour off). */
+  start?: { view?: ViewMode; play?: boolean };
   tour?: TourStep[];
   about?: AboutDef;
-  specs: { label: L; value: L }[];
+  /** Legacy: the specifications panel was removed; the field is accepted and ignored. */
+  specs?: { label: L; value: L }[];
 }
 
 export function t(value: L, lang: Lang): string {

@@ -1,4 +1,5 @@
-import { Box3, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Sphere, Vector3 } from 'three';
+import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
 
@@ -46,6 +47,8 @@ export class Rig {
   playing = false;
   /** True while an animated explode or assemble is running. */
   exploding = false;
+  /** Where the explode is heading: the target of a running animation, else the current amount. */
+  explodeGoal = 0;
   viewMode: ViewMode = 'normal';
   /** Lowest opacity among the housing meshes right now (1 = solid, 0 = gone). */
   ghostAlpha = 1;
@@ -72,7 +75,26 @@ export class Rig {
   /** Playback speed of the part animations (1 = as defined). */
   timeScale = 1;
   private tmpM = new Matrix4();
-  private accent = new Color('#ff7a1a');
+  /** Outline colour: the accent, drawn at reduced opacity so it reads as a calm line, not a fill. */
+  private accent = new Color('#2a8c5a');
+  /**
+   * Highlight: no colour fill. Lit meshes get a slight brightening (a soft lift plus a rim that follows the silhouette)
+   * and a thin outline; everything else dims a little (no glow, no post pass).
+   */
+  private lit = new Set<Mesh>();
+  private dimOf = new Map<Mesh, { value: number }[]>();
+  private liftOf = new Map<Mesh, { value: number }[]>();
+  private hulls = new Map<Mesh, Mesh>();
+  private outlineMat: ShaderMaterial;
+  /** Drawing-buffer size in pixels; the outline keeps a constant pixel width. */
+  readonly viewport = new Vector2(1280, 800);
+  /** Dim factor of the parts that are not highlighted while something is. */
+  private static readonly DIM = 0.5;
+  /** Brightening of a lit part (0..1: share of the rim light added on top of its own shading). */
+  private static readonly LIFT = 1;
+  static readonly ORDER_OUTLINE = 1;
+  static readonly ORDER_INNER = 2;
+  static readonly ORDER_SHELL = 3;
 
   constructor(readonly root: Object3D, product: Product) {
     this.dur = product.explode?.duration ?? T.explode;
@@ -85,6 +107,50 @@ export class Rig {
       m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
       this.allMeshes.push(m);
     });
+
+    // One shared outline material: an inverted hull pushed out along the normal by a fixed number of pixels.
+    this.outlineMat = new ShaderMaterial({
+      side: BackSide,
+      toneMapped: false,
+      // drawn after the opaque parts and before the see-through casings (renderOrder on each hull), never writing depth:
+      // a casing in front covers it, an x-ray shell tints it, and the airflow lines stay on top
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uColor: { value: this.accent }, uAlpha: { value: 0.85 }, uPx: { value: 1.5 }, uRes: { value: this.viewport } },
+      vertexShader: `uniform float uPx; uniform vec2 uRes;
+        void main() {
+          vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec2 d = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy;
+          d = length(d) > 1e-5 ? normalize(d) : vec2(0.0);
+          p.xy += d * uPx * 2.0 / uRes * p.w;
+          gl_Position = p;
+        }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uAlpha;
+        void main() { gl_FragColor = vec4(uColor, uAlpha);
+          #include <colorspace_fragment>
+        }`,
+    });
+    // Every material takes a dim factor and a highlight lift on its lit colour (uniforms, one program for all: compiled
+    // during load, never recompiled). The lift is a faint overall brightening plus a rim along the silhouette, so a lit
+    // part reads as lit from any side, also an inner part behind an x-ray shell, without changing its colour.
+    for (const m of this.allMeshes) {
+      const list: { value: number }[] = [], lifts: { value: number }[] = [];
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const u = { value: 1 }, l = { value: 0 };
+        list.push(u); lifts.push(l);
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uDim = u;
+          sh.uniforms.uLift = l;
+          const rim = sh.fragmentShader.includes('vViewPosition') && sh.fragmentShader.includes('<normal_fragment_begin>')
+            ? 'float rimF = 1.0 - abs(dot(normalize(normal), normalize(-vViewPosition)));\n\toutgoingLight += uLift * (0.1 + 0.55 * pow(rimF, 2.0)) * vec3(1.0, 0.98, 0.95);'
+            : 'outgoingLight += uLift * 0.08;';
+          sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nvoid main() {').replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\t#include <opaque_fragment>`);
+        };
+        mat.customProgramCacheKey = () => 'dim2';
+      }
+      this.dimOf.set(m, list);
+      this.liftOf.set(m, lifts);
+    }
 
     for (const def of product.parts) {
       const obj = root.getObjectByName(def.node);
@@ -114,6 +180,15 @@ export class Rig {
       const obj = root.getObjectByName(def.node);
       if (!obj) { console.warn(`[rig] animation "${def.id}": node "${def.node}" not found`); continue; }
       this.anims.push({ def, obj, mover: this.mover(obj), phase: 0 });
+    }
+    // Fadeable meshes are transparent-capable from the start, so no fade ever changes their shader.
+    for (const m of this.fadeMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.transparent = true;
+    // Draw order of everything that blends (three.js draws all opaque meshes first, then the transparent list by
+    // renderOrder, then depth): outlines 1, inner see-through parts 2, the outer x-ray shells 3, airflow lines 20+.
+    // Without it the shells and the inner casings were sorted by their centres only and swapped with the view angle.
+    for (const m of this.fadeMeshes) {
+      const def = this.owner.get(m);
+      m.renderOrder = def?.ghost || def?.casing ? Rig.ORDER_SHELL : Rig.ORDER_INNER;
     }
     this.applyPositions();
   }
@@ -178,6 +253,7 @@ export class Rig {
     if (next <= 0) this.reverse = false;
     if (next >= 1 && this.explodeT < 0.001) this.reverse = false;
     this.explodeT = next;
+    if (!this.exploding) this.explodeGoal = next;
     this.applyPositions();
     this.onExplodeChange?.(next);
   }
@@ -187,16 +263,19 @@ export class Rig {
     this.exploding = false;
     const from = this.explodeT;
     const to = clamp01(target);
+    this.explodeGoal = to;
     if (from === to) return Promise.resolve();
     if (from <= 0.001 && to > from) this.reverse = false;
     if (from >= 0.999 && to < from) this.reverse = true;
     const k = Math.max(0.3, Math.abs(to - from));
     this.exploding = true;
-    const tw = (this.explodeTween = tween(seconds * k, (e) => this.setExplode(from + (to - from) * e), ease.inOutCubic));
+    // the amount runs linearly: each part eases on its own stretch of it (progress), so the first part starts moving on
+    // the first frame; an eased amount on top of the eased parts held everything still for the first ~0.3 s
+    const tw = (this.explodeTween = tween(seconds * k, (e) => this.setExplode(from + (to - from) * e), (x) => x));
     return tw.done.then(() => { if (this.explodeTween === tw) this.exploding = false; });
   }
 
-  cancelExplode() { this.explodeTween?.cancel(); this.exploding = false; }
+  cancelExplode() { this.explodeTween?.cancel(); this.exploding = false; this.explodeGoal = this.explodeT; }
 
   /** Eased progress (0..1) of one mover at explode amount `t`, with the staggered timeline. */
   private progress(m: Mover, t: number): number {
@@ -204,7 +283,7 @@ export class Rig {
     const spread = (this.maxOrder * this.stagger) / this.dur; // fraction of the timeline taken by the stagger
     const order = this.reverse ? this.maxOrder - m.order : m.order;
     const delay = (order * this.stagger) / this.dur;
-    return ease.inOutCubic(clamp01(t * (1 + spread) - delay));
+    return ease.inOutQuad(clamp01(t * (1 + spread) - delay));
   }
 
   private applyPositions() {
@@ -238,6 +317,11 @@ export class Rig {
   }
 
   /** Bounding sphere of a part as it will be at explode amount `t`. */
+  /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
+  obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {
+    return [...this.parts.keys()].filter((id) => !this.seeThrough(id)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
+  }
+
   partSphere(partId: string, t = this.explodeT): Sphere {
     const part = this.parts.get(partId);
     if (!part) return new Sphere();
@@ -249,6 +333,7 @@ export class Rig {
   // ---- part animations ---------------------------------------------------------------------
 
   update(dt: number) {
+    this.syncHighlight(dt);
     if (!this.playing || this.anims.length === 0) return;
     dt *= this.timeScale;
     for (const a of this.anims) {
@@ -318,7 +403,7 @@ export class Rig {
       this.ghostAlpha = low;
     };
     if (instant || reducedMotion()) apply(1);
-    else this.ghostTween = tween(T.dur, apply, ease.inOutQuad);
+    else this.ghostTween = tween(T.fade, apply, ease.inOutCubic);
   }
 
   setViewMode(mode: ViewMode, instant = false) {
@@ -343,14 +428,53 @@ export class Rig {
   highlight(partIds: Set<string>) {
     const lit = new Set<Mesh>();
     for (const id of partIds) this.parts.get(id)?.meshes.forEach((m) => lit.add(m));
+    this.lit = lit;
     for (const m of this.allMeshes) {
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-        const std = mat as MeshStandardMaterial;
-        if (!('emissive' in std)) continue;
-        std.emissive.copy(lit.has(m) ? this.accent : new Color(0));
-        std.emissiveIntensity = lit.has(m) ? 0.1 : 0;
+      const on = lit.has(m);
+      if (on && !this.hulls.has(m)) {
+        const h = new Mesh(hullGeometry(m.geometry), this.outlineMat);
+        h.renderOrder = Rig.ORDER_OUTLINE;
+        h.raycast = () => {};
+        h.frustumCulled = m.frustumCulled;
+        h.visible = false;
+        h.name = 'outline';
+        m.add(h);
+        this.hulls.set(m, h);
       }
     }
+    this.syncHighlight(0, true);
+  }
+
+  /** Eases the dim of the parts that are not lit and shows the outline of the ones that are (called every frame). */
+  private syncHighlight(dt: number, jump = false) {
+    const any = this.lit.size > 0;
+    const k = jump || reducedMotion() ? 1 : 1 - Math.exp(-dt * 14);
+    for (const [m, list] of this.dimOf) {
+      const goal = any && !this.lit.has(m) ? Rig.DIM : 1;
+      for (const u of list) { const d = goal - u.value; u.value = Math.abs(d) < 0.004 ? goal : u.value + d * k; }
+      const lift = this.lit.has(m) ? Rig.LIFT : 0;
+      for (const u of this.liftOf.get(m)!) { const d = lift - u.value; u.value = Math.abs(d) < 0.004 ? lift : u.value + d * k; }
+    }
+    for (const [m, h] of this.hulls) h.visible = this.lit.has(m) && (this.alpha.get(m) ?? 1) > 0.5;
+  }
+
+  /** Highlight state of a part (for tests): its dim factor, its lift, whether its outline is drawn, and the outline look. */
+  look(partId: string) {
+    const m = this.parts.get(partId)?.meshes[0];
+    const h = m && this.hulls.get(m);
+    const mat = m && (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
+    return {
+      dim: (m && this.dimOf.get(m)?.[0].value) ?? 1, lift: (m && this.liftOf.get(m)?.[0].value) ?? 0, outline: !!h && h.visible,
+      emissive: mat && 'emissive' in mat ? mat.emissive.getHex() * mat.emissiveIntensity : 0,
+      outlinePx: this.outlineMat.uniforms.uPx.value as number, outlineAlpha: this.outlineMat.uniforms.uAlpha.value as number,
+      order: m?.renderOrder ?? 0, outlineOrder: h?.renderOrder ?? -1,
+    };
+  }
+
+  /** Outline width in drawing-buffer pixels (call after a resize). */
+  setOutline(width: number, height: number, px: number) {
+    this.viewport.set(width, height);
+    this.outlineMat.uniforms.uPx.value = px;
   }
 
   // ---- measuring ---------------------------------------------------------------------------
@@ -358,9 +482,27 @@ export class Rig {
   bounds(obj: Object3D = this.root): Box3 { return new Box3().setFromObject(obj); }
 }
 
+/**
+ * Geometry for an outline hull: the mesh's own when it has normals. Flat-shaded meshes ship without normals (the
+ * shader derives facets), and the hull is pushed out along the normal, so they get a copy with the vertices merged
+ * and smooth normals: one closed shell instead of no outline at all (ogv, turbine_hp, bearings had none).
+ */
+function hullGeometry(src: BufferGeometry): BufferGeometry {
+  if (src.getAttribute('normal')) return src;
+  const g = new BufferGeometry();
+  g.setAttribute('position', src.getAttribute('position'));
+  if (src.index) g.setIndex(src.index);
+  const merged = mergeVertices(g, 1e-4);
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Opacity of a fadeable material. `transparent` stays on for the whole life of the material (set in the
+ * constructor, compiled during load): flipping it changes the shader, and the recompile of the first fade
+ * stalled a frame for 70 ms. Only uniform-level state changes here, so a fade never touches the program.
+ */
 function setAlpha(mat: Material, a: number) {
-  const transparent = a < 0.999;
-  if (mat.transparent !== transparent) { mat.transparent = transparent; mat.needsUpdate = true; }
   mat.opacity = a;
-  mat.depthWrite = !transparent;
+  mat.depthWrite = a >= 0.98;
 }

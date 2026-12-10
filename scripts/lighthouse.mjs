@@ -9,7 +9,7 @@ let chrome;
 try {
   chrome = await launch({
     chromePath: chromium.executablePath(),
-    chromeFlags: ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
+    chromeFlags: ['--headless=new', (process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
   });
   const result = await lighthouse(server.url, { port: chrome.port, output: 'json', onlyCategories: ['performance'], formFactor: 'mobile' });
   const a = result.lhr.audits;

@@ -5,32 +5,38 @@
   },
   "tagline": {
     "en": "Follow the air through a high-bypass turbofan: past the fan, around the core and through it, out to the exhaust.",
-    "tr": "Yüksek bypass oranlı bir turbofanın içinde havayı izleyin: fandan geçerek, çekirdeğin etrafından ve içinden akıp egzoza kadar."
+    "tr": "Yüksek bypass oranlı bir turbofanın içinde havayı izleyin: fandan geçer, çekirdeğin hem etrafından hem içinden akar ve egzoza ulaşır."
   },
   "model": {
     "src": "model.glb"
   },
   "credit": {
     "text": {
-      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, re-materialed, optimized.",
+      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, given new materials, optimized.",
       "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: birleştirildi, yeniden gruplandı, malzemeleri yenilendi, optimize edildi."
     },
-    "url": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce"
+    "url": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce",
+    "title": "Roll Royce Trent XWB Engine",
+    "author": "hakai315",
+    "license": {
+      "name": "CC BY 4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "modified": {
+      "en": "Assembled, regrouped, given new materials and optimized.",
+      "tr": "Birleştirildi, yeniden gruplandı, malzemeleri yenilendi ve optimize edildi."
+    }
   },
   "camera": {
-    "position": [
-      -8,
-      4.6,
-      13.6
-    ],
-    "target": [
-      1.0,
-      0,
-      0
-    ],
+    "position": [-9.01, 4.44, 15.15],
+    "target": [0.62, -0.5, 0.58],
     "fov": 35,
     "minDistance": 3,
-    "maxDistance": 44
+    "maxDistance": 44,
+    "frame": {
+      "v": 0.3153,
+      "h": 0.5045
+    }
   },
   "explode": {
     "duration": 1.8,
@@ -58,7 +64,7 @@
       "node": "nacelle_inlet",
       "name": {
         "en": "Inlet cowl",
-        "tr": "Giriş kaportası"
+        "tr": "Hava girişi kaportası"
       },
       "category": 1,
       "spool": "static",
@@ -75,14 +81,26 @@
         ],
         "distance": 3.4,
         "order": 0
+      },
+      "view": {
+        "position": [
+          -25.29,
+          2.02,
+          4.09
+        ],
+        "target": [
+          -3.2,
+          -0.02,
+          0
+        ]
       }
     },
     {
       "id": "nacelle_aft",
       "node": "nacelle_aft",
       "name": {
-        "en": "Aft nacelle (fan cowl)",
-        "tr": "Arka kaporta (fan kaportası)"
+        "en": "Fan cowl",
+        "tr": "Fan kaportası"
       },
       "category": 1,
       "spool": "static",
@@ -106,7 +124,7 @@
       "node": "spinner",
       "name": {
         "en": "Spinner",
-        "tr": "Burun konisi (spinner)"
+        "tr": "Burun konisi"
       },
       "category": 2,
       "spool": "lp",
@@ -116,8 +134,20 @@
           0,
           0
         ],
-        "distance": 3.0,
+        "distance": 3,
         "order": 2
+      },
+      "view": {
+        "position": [
+          -4.84,
+          2.5,
+          5
+        ],
+        "target": [
+          -3.69,
+          0,
+          0
+        ]
       }
     },
     {
@@ -157,6 +187,18 @@
         ],
         "distance": 0.9,
         "order": 4
+      },
+      "view": {
+        "position": [
+          -6.33,
+          7.59,
+          15.17
+        ],
+        "target": [
+          -2.84,
+          0,
+          0
+        ]
       }
     },
     {
@@ -193,8 +235,20 @@
           0,
           0
         ],
-        "distance": 1.0,
+        "distance": 1,
         "order": 9
+      },
+      "view": {
+        "position": [
+          -1.3,
+          1.23,
+          2.82
+        ],
+        "target": [
+          -0.02,
+          0,
+          0
+        ]
       }
     },
     {
@@ -206,7 +260,19 @@
       },
       "category": 3,
       "spool": "static",
-      "overlayFade": 0.25
+      "overlayFade": 0.25,
+      "view": {
+        "position": [
+          -3.85,
+          2.67,
+          6.14
+        ],
+        "target": [
+          -1.06,
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "core_case_front",
@@ -221,7 +287,19 @@
         "xray": 0.2,
         "casingoff": 0.2
       },
-      "unlisted": true
+      "unlisted": true,
+      "view": {
+        "position": [
+          -4.45,
+          2.99,
+          6.88
+        ],
+        "target": [
+          -1.33,
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "accessories",
@@ -231,13 +309,25 @@
         "tr": "Borular ve bağlantılar"
       },
       "category": 3,
-      "spool": "static"
+      "spool": "static",
+      "view": {
+        "position": [
+          -2.73,
+          1.99,
+          4.56
+        ],
+        "target": [
+          -0.65,
+          0.01,
+          0
+        ]
+      }
     },
     {
       "id": "combustor_case",
       "node": "combustor_case",
       "name": {
-        "en": "Combustion chamber casing",
+        "en": "Combustor casing",
         "tr": "Yanma odası gövdesi"
       },
       "category": 4,
@@ -262,7 +352,7 @@
       "node": "combustor",
       "name": {
         "en": "Fuel manifold",
-        "tr": "Yakıt dağıtım halkaları"
+        "tr": "Yakıt manifoldu"
       },
       "category": 4,
       "spool": "static",
@@ -274,6 +364,18 @@
         ],
         "distance": 2.6,
         "order": 8
+      },
+      "view": {
+        "position": [
+          -3.84,
+          5.08,
+          10.73
+        ],
+        "target": [
+          0.84,
+          -0.06,
+          0
+        ]
       }
     },
     {
@@ -293,6 +395,18 @@
         ],
         "distance": 3.9,
         "order": 7
+      },
+      "view": {
+        "position": [
+          1.99,
+          1.18,
+          2.79
+        ],
+        "target": [
+          0.92,
+          0,
+          0
+        ]
       }
     },
     {
@@ -335,6 +449,18 @@
         ],
         "distance": 5.2,
         "order": 6
+      },
+      "view": {
+        "position": [
+          6.52,
+          4.82,
+          11.6
+        ],
+        "target": [
+          2.07,
+          -0.09,
+          0
+        ]
       }
     },
     {
@@ -345,7 +471,19 @@
         "tr": "Miller"
       },
       "category": 5,
-      "spool": "lp"
+      "spool": "lp",
+      "view": {
+        "position": [
+          4.45,
+          4.96,
+          11.71
+        ],
+        "target": [
+          -0.04,
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "bearings",
@@ -365,6 +503,18 @@
         ],
         "distance": 0.9,
         "order": 4
+      },
+      "view": {
+        "position": [
+          -1.55,
+          0.93,
+          2.2
+        ],
+        "target": [
+          -2.39,
+          0,
+          0.01
+        ]
       }
     },
     {
@@ -401,17 +551,17 @@
         "tr": "Fan"
       },
       "body": {
-        "en": "The big front fan is the first thing the air meets. It feeds the core, but most of the air is pushed around it, and in a high-bypass engine that bypass air makes most of the thrust.",
-        "tr": "Büyük ön fan, havanın ilk karşılaştığı parçadır. Çekirdeği besler ama havanın büyük kısmını onun çevresinden geçirir; yüksek bypass oranlı motorda itkinin çoğunu bu bypass havası üretir."
+        "en": "The big front fan is the first thing the air meets. Most of the air bypasses the core, and that bypass air makes most of the thrust.",
+        "tr": "Büyük ön fan, havanın ilk karşılaştığı parçadır. Havanın çoğu çekirdeği atlar ve itkinin çoğunu bu bypass havası üretir."
       },
       "view": {
         "position": [
-          -14,
-          1.0,
-          2.0
+          -15.26,
+          1.07,
+          2.15
         ],
         "target": [
-          -3.2,
+          -3.65,
           0,
           0
         ]
@@ -432,18 +582,18 @@
         "tr": "Bypass kanalı"
       },
       "body": {
-        "en": "Air that skips the core flows through the ring-shaped gap between the core casing and the nacelle. Guide vanes straighten it behind the fan, and it leaves at the back as a cool stream that adds thrust without burning fuel.",
-        "tr": "Çekirdeği atlayan hava, çekirdek gövdesi ile kaporta arasındaki halka biçimli boşluktan akar. Fanın arkasındaki kılavuz kanatlar akışı düzeltir; hava arkadan, yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
+        "en": "Air that skips the core flows through the ring-shaped gap between the core casing and the nacelle. It leaves as a cool stream that adds thrust without burning fuel.",
+        "tr": "Çekirdeği atlayan hava, çekirdek gövdesi ile nasel arasındaki halka biçimli boşluktan akar. Yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
       },
       "view": {
         "position": [
-          -1.5,
-          5.2,
-          10
+          -4.46,
+          9.24,
+          18.56
         ],
         "target": [
-          0.8,
-          0.2,
+          -0.18,
+          -0.04,
           0
         ]
       },
@@ -463,20 +613,21 @@
         "tr": "Kompresör"
       },
       "body": {
-        "en": "Rows of spinning blades squeeze the air that enters the core, raising its pressure stage by stage; in a real compressor fixed vanes sit between the rows. Here a low-pressure block turns with the fan and a smaller high-pressure block turns on its own, faster shaft.",
-        "tr": "Dönen kanat sıraları çekirdeğe giren havayı kademe kademe sıkıştırıp basıncını yükseltir; gerçek bir kompresörde sıraların arasında sabit kılavuz kanatlar da bulunur. Burada alçak basınç bloğu fanla birlikte, daha küçük yüksek basınç bloğu ise kendi daha hızlı milinde döner."
+        "en": "Rows of spinning blades squeeze the air entering the core, raising its pressure stage by stage. A low-pressure block turns with the fan; a smaller high-pressure block turns on its own, faster shaft.",
+        "tr": "Dönen kanat sıraları çekirdeğe giren havayı kademe kademe sıkıştırır. Alçak basınç bloğu fanla birlikte, daha küçük olan yüksek basınç bloğu ise kendi, daha hızlı dönen milinde döner."
       },
       "view": {
         "position": [
-          -3.5,
-          2.4,
-          5.5
+          -2.83,
+          1.84,
+          4.21
         ],
         "target": [
-          -1.0,
+          -0.91,
           0,
           0
-        ]
+        ],
+        "explode": 35
       },
       "explode": 35,
       "viewMode": "casingoff"
@@ -494,20 +645,21 @@
         "tr": "Yanma odası"
       },
       "body": {
-        "en": "Fuel is sprayed into the compressed air and burns continuously inside a ring-shaped chamber. The rings wrapped around the chamber casing are the fuel manifold that feeds the injectors spaced around it.",
-        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odanın içinde sürekli yanar. Oda gövdesini saran halkalar, çevresine dizilmiş yakıt enjektörlerini besleyen yakıt dağıtım halkalarıdır."
+        "en": "Fuel is sprayed into the compressed air and burns continuously inside a ring-shaped chamber. The rings around the casing are the manifold that feeds the injectors.",
+        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar, enjektörleri besleyen yakıt manifoldudur."
       },
       "view": {
         "position": [
-          -1.2,
-          2.2,
-          4.6
+          -1.59,
+          3.94,
+          8.35
         ],
         "target": [
-          0.8,
-          0,
+          2.05,
+          -0.06,
           0
-        ]
+        ],
+        "explode": 60
       },
       "explode": 60,
       "viewMode": "casingoff"
@@ -525,20 +677,21 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas expands through rings of blades that take energy out of it and turn the shafts. The single high-pressure stage drives the high-pressure compressor; the multi-stage low-pressure turbine drives the fan and the low-pressure compressor.",
-        "tr": "Sıcak gaz, enerjisini alan ve milleri döndüren kanat halkalarından geçerek genişler. Tek kademeli yüksek basınç türbini yüksek basınç kompresörünü; çok kademeli alçak basınç türbini ise fanı ve alçak basınç kompresörünü döndürür."
+        "en": "The hot gas expands through rings of blades that turn the shafts. The high-pressure turbine drives the high-pressure compressor; the low-pressure turbine drives the fan and the booster.",
+        "tr": "Sıcak gaz, milleri döndüren kanat halkalarından geçerek genişler. Yüksek basınç türbini yüksek basınç kompresörünü, alçak basınç türbini fanı ve alçak basınç kompresörünü döndürür."
       },
       "view": {
         "position": [
-          3.8,
-          2.2,
-          5.2
+          8.4,
+          3.31,
+          7.82
         ],
         "target": [
-          1.8,
+          5.4,
           0,
           0
-        ]
+        ],
+        "explode": 70
       },
       "explode": 70,
       "viewMode": "casingoff"
@@ -557,17 +710,17 @@
       },
       "body": {
         "en": "The hot core gas leaves around the exhaust cone, which guides it smoothly out of the engine. Together with the bypass stream it forms the jet that pushes the engine forward.",
-        "tr": "Sıcak çekirdek gazı, onu motordan düzgünce çıkaran egzoz konisinin çevresinden çıkar. Bypass akımıyla birlikte motoru ileri iten jeti oluşturur."
+        "tr": "Sıcak çekirdek gazı, egzoz konisinin çevresinden akarak motordan düzgünce çıkar. Bypass akımıyla birlikte motoru ileri iten jeti oluşturur."
       },
       "view": {
         "position": [
-          9.8,
-          3.4,
-          8.2
+          9.63,
+          3.02,
+          7.54
         ],
         "target": [
-          3.8,
-          0,
+          4.1,
+          -0.11,
           0
         ]
       },
@@ -663,7 +816,7 @@
         "fan",
         "spinner"
       ],
-      "time": 1.0,
+      "time": 1,
       "airflow": true
     },
     {
@@ -674,40 +827,34 @@
         "ogv",
         "nacelle_aft"
       ],
-      "time": 1.0,
+      "time": 1,
       "airflow": true
     },
     {
       "hotspot": "compressor",
-      "explode": 0,
+      "explode": 35,
       "viewMode": "casingoff",
       "highlight": [
         "compressor_ip",
         "compressor_hp"
       ],
       "time": 0.4,
-      "then": {
-        "explode": 35
-      },
       "airflow": true
     },
     {
       "hotspot": "combustor",
-      "explode": 0,
+      "explode": 60,
       "viewMode": "casingoff",
       "highlight": [
         "combustor_case",
         "combustor"
       ],
       "time": 0.4,
-      "then": {
-        "explode": 60
-      },
       "airflow": true
     },
     {
       "hotspot": "turbine",
-      "explode": 0,
+      "explode": 70,
       "viewMode": "casingoff",
       "highlight": [
         "turbine_hp",
@@ -715,9 +862,8 @@
       ],
       "time": 0.4,
       "then": {
-        "explode": 70,
         "spool": true,
-        "time": 1.0
+        "time": 1
       },
       "airflow": true
     },
@@ -728,112 +874,103 @@
       "highlight": [
         "exhaust_cone"
       ],
-      "time": 1.0,
+      "time": 1,
       "airflow": true
-    }
-  ],
-  "specs": [
-    {
-      "label": {
-        "en": "Type",
-        "tr": "Tip"
-      },
-      "value": {
-        "en": "High-bypass turbofan",
-        "tr": "Yüksek bypass oranlı turbofan"
-      }
-    },
-    {
-      "label": {
-        "en": "Architecture",
-        "tr": "Mimari"
-      },
-      "value": {
-        "en": "Front fan, axial-flow core, separate bypass duct",
-        "tr": "Ön fan, eksenel akışlı çekirdek, ayrı bypass kanalı"
-      }
-    },
-    {
-      "label": {
-        "en": "Shafts",
-        "tr": "Miller"
-      },
-      "value": {
-        "en": "Two concentric shafts (low and high pressure)",
-        "tr": "İki eş eksenli mil (alçak ve yüksek basınç)"
-      }
-    },
-    {
-      "label": {
-        "en": "Compressor",
-        "tr": "Kompresör"
-      },
-      "value": {
-        "en": "Low-pressure (booster) and high-pressure blocks",
-        "tr": "Alçak basınç (booster) ve yüksek basınç blokları"
-      }
-    },
-    {
-      "label": {
-        "en": "Turbine",
-        "tr": "Türbin"
-      },
-      "value": {
-        "en": "High-pressure stage and multi-stage low-pressure drum",
-        "tr": "Yüksek basınç kademesi ve çok kademeli alçak basınç tamburu"
-      }
-    },
-    {
-      "label": {
-        "en": "Exhaust",
-        "tr": "Egzoz"
-      },
-      "value": {
-        "en": "Cold bypass stream and hot core stream, exhaust cone",
-        "tr": "Soğuk bypass akımı ve sıcak çekirdek akımı, egzoz konisi"
-      }
     }
   ],
   "about": {
     "what": {
-      "en": "An interactive 3D showcase of one product. Orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust on a guided tour.",
-      "tr": "Tek bir ürünün etkileşimli 3B vitrini. Döndürün, parçalarına ayırın, nacelle'in içini görün ve rehberli turla havayı fandan egzoza kadar izleyin."
+      "en": "A high-bypass turbofan: orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust.",
+      "tr": "Yüksek bypass oranlı bir turbofan: döndürün, parçalarına ayırın, naselin içini görün ve havayı fandan egzoza kadar izleyin."
     },
     "how": {
-      "en": "Everything on this page comes from one JSON file per product: parts, explode paths, information points, tour steps, specs and texts in both languages. The engine model is an assembled, regrouped and optimized public 3D model; a new product is a new model file and a new JSON, with no code change. The Airflow layer is an illustration drawn along computed paths, not a simulation; as on any high-bypass civil engine there is no afterburner, only the hot core jet and a faint heat haze behind the nozzle.",
-      "tr": "Bu sayfadaki her şey ürün başına tek bir JSON dosyasından gelir: parçalar, patlatma yolları, bilgi noktaları, tur adımları, özellikler ve iki dildeki metinler. Motor modeli, birleştirilmiş, yeniden gruplandırılmış ve optimize edilmiş herkese açık bir 3B modeldir; yeni ürün, yeni bir model dosyası ve yeni bir JSON demektir; kod değişmez. Hava akışı katmanı bir benzetim değil, hesaplanmış yollar boyunca çizilen bir canlandırmadır; her yüksek bypass oranlı sivil motorda olduğu gibi art yakıcı yoktur, nozulun arkasında yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
+      "en": "The Airflow layer is an illustration along computed paths, not a simulation. Like any high-bypass civil engine it has no afterburner, only the hot core jet and a faint heat haze.",
+      "tr": "Hava akışı katmanı bir simülasyon değil, hesaplanmış yollar boyunca çizilmiş bir canlandırmadır. Her yüksek bypass oranlı sivil motor gibi art yakıcı yoktur; yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
     },
     "performance": [
+      {
+        "label": {
+          "en": "Model file (GLB, meshopt)",
+          "tr": "Model dosyası (GLB, meshopt)"
+        },
+        "value": {
+          "en": "1.16 MB as served; 0.61 MB with brotli",
+          "tr": "Sunulduğu hâliyle 1,16 MB; brotli ile 0,61 MB"
+        }
+      },
+      {
+        "label": {
+          "en": "Model geometry",
+          "tr": "Model geometrisi"
+        },
+        "value": {
+          "en": "243,957 triangles, 53 meshes",
+          "tr": "243.957 üçgen, 53 parça (mesh)"
+        }
+      },
+      {
+        "label": {
+          "en": "First visit, total transfer",
+          "tr": "İlk ziyaret, toplam aktarım"
+        },
+        "value": {
+          "en": "1.45 MB in 13 requests",
+          "tr": "13 istekte 1,45 MB"
+        }
+      },
       {
         "label": {
           "en": "Initial JavaScript (gzip)",
           "tr": "İlk JavaScript (gzip)"
         },
-        "value": "168 kB"
+        "value": {
+          "en": "177 kB",
+          "tr": "177 kB"
+        }
       },
       {
         "label": {
-          "en": "Triangles on screen",
-          "tr": "Ekrandaki üçgen"
+          "en": "Ready to use, 10 Mbps, desktop",
+          "tr": "Kullanıma hazır, 10 Mbps, masaüstü"
+        },
+        "value": {
+          "en": "about 1.9 s",
+          "tr": "yaklaşık 1,9 sn"
+        }
+      },
+      {
+        "label": {
+          "en": "Ready to use, 10 Mbps, simulated phone",
+          "tr": "Kullanıma hazır, 10 Mbps, telefon benzetimi"
+        },
+        "value": {
+          "en": "about 3.0 s",
+          "tr": "yaklaşık 3,0 sn"
+        }
+      },
+      {
+        "label": {
+          "en": "JavaScript heap after loading",
+          "tr": "Yüklemeden sonra JavaScript heap"
+        },
+        "value": {
+          "en": "15 to 16 MB",
+          "tr": "15 ila 16 MB"
+        }
+      },
+      {
+        "label": {
+          "en": "Triangles drawn per frame",
+          "tr": "Kare başına çizilen üçgen"
         },
         "live": "triangles"
       },
       {
         "label": {
-          "en": "First frame",
-          "tr": "İlk kare"
+          "en": "First frame on this device",
+          "tr": "Bu cihazda ilk kare"
         },
         "live": "firstRender"
-      },
-      {
-        "label": {
-          "en": "Model download",
-          "tr": "Model indirme"
-        },
-        "value": {
-          "en": "1.2 MB, 0.7 MB gzip (Meshopt)",
-          "tr": "1,2 MB, gzip ile 0,7 MB (Meshopt)"
-        }
       }
     ],
     "stack": [
@@ -841,7 +978,11 @@
       "TypeScript",
       "Vite",
       "glTF"
-    ]
+    ],
+    "performanceNote": {
+      "en": "Measured on 11 Dec 2026 with headless Chromium on a Windows PC with an NVIDIA RTX 3060 (Direct3D 11), cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs, the model served with brotli like a real host. 'Ready' means the model is drawn and the intro is usable. The simulated phone is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. Lighthouse mobile (simulated Slow 4G, 1.6 Mbps): first contentful paint 0.76 s, largest contentful paint 0.76 s, time to interactive 5.7 s. Triangles are counted per frame: the see-through casings are drawn twice.",
+      "tr": "11 Aralık 2026'da, NVIDIA RTX 3060 ekran kartlı (Direct3D 11) bir Windows bilgisayarda başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası, model gerçek bir barındırıcı gibi brotli ile sunuldu. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Lighthouse mobil (taklit edilen yavaş 4G, 1,6 Mbps): ilk içerik boyaması 0,76 sn, en büyük içerik boyaması 0,76 sn, etkileşime hazır olma 5,7 sn. Üçgenler kare başına sayılır: saydam olabilen gövdeler iki kez çizilir."
+    }
   },
   "categories": [
     {
@@ -849,7 +990,7 @@
       "n": 1,
       "name": {
         "en": "Nacelle and inlet",
-        "tr": "Kaporta ve hava girişi"
+        "tr": "Nasel ve hava girişi"
       },
       "hotspot": "fan"
     },
@@ -899,7 +1040,12 @@
       "hotspot": "exhaust"
     }
   ],
+  "start": {
+    "view": "xray",
+    "play": true
+  },
   "airflow": {
+    "default": true,
     "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has no combustor liner, dome or injectors, so the orange in the chamber is a colour ramp only.",
     "colors": {
       "inlet": "#6ea5e6",
@@ -915,7 +1061,7 @@
         "rings": 3,
         "perRing": 16,
         "overlay": true,
-        "speed": 1.0,
+        "speed": 1,
         "stations": [
           [
             -6.8,
@@ -924,7 +1070,7 @@
             0
           ],
           [
-            -5.0,
+            -5,
             0.32,
             0.76,
             0
@@ -978,7 +1124,7 @@
             0
           ],
           [
-            1.0,
+            1,
             0.92,
             1.24,
             0
@@ -1044,7 +1190,7 @@
             "compressorExit"
           ],
           [
-            1.0,
+            1,
             "chamber"
           ],
           [
@@ -1078,7 +1224,7 @@
             "compressor_ip"
           ],
           [
-            0.0,
+            0,
             "compressor_hp"
           ],
           [
@@ -1099,7 +1245,7 @@
         "id": "bypass",
         "rings": 3,
         "perRing": 30,
-        "speed": 1.0,
+        "speed": 1,
         "stations": [
           [
             -6.8,
@@ -1114,7 +1260,7 @@
             0
           ],
           [
-            -4.0,
+            -4,
             0.82,
             1.82,
             0.05
@@ -1144,7 +1290,7 @@
             0
           ],
           [
-            0.0,
+            0,
             1.02,
             1.88,
             0
@@ -1235,7 +1381,7 @@
           1.12
         ],
         [
-          5.0,
+          5,
           0.88
         ],
         [
@@ -1257,7 +1403,7 @@
       "follow": "exhaust_cone",
       "haze": {
         "radius": 1.9,
-        "strength": 1.0
+        "strength": 1
       }
     },
     "steps": [
@@ -1309,7 +1455,7 @@
           "plume": 0.6
         },
         "focus": [
-          1.0,
+          1,
           2.95
         ]
       },

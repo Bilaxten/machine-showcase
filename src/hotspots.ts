@@ -29,6 +29,8 @@ export interface OpenOptions {
   ghost?: boolean;
   /** Parts to highlight; default: the hotspot's part. */
   highlight?: string[];
+  /** Authored camera pose for this opening (a tour step's own); default: the hotspot's `view`. */
+  camera?: View;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -148,31 +150,13 @@ export class Hotspots {
   toggle(id: string) { return this.openSpot?.def.id === id ? this.close() : this.open(id); }
 
   /**
-   * The camera view of a hotspot, authored for the assembled model. It travels with the part to
-   * wherever the explode amount puts it and backs off until the whole part fits on screen.
+   * An authored pose of `part`, moved with that part from the explode amount it was authored for to `explodeT`
+   * (a plain translation: at the authored amount it is the pose itself).
    */
-  viewFor(def: HotspotDef, explodeT: number): View {
-    const stage = this.stage;
-    const partBox = this.rig.partBox(def.part, explodeT);
-    const dirOf = () => stage.camera.position.clone().sub(stage.controls.target).normalize();
-    if (explodeT > 0.35) {
-      // taken apart: show the whole stack so the part is seen in context, never filling the screen
-      const box = this.rig.boxAt(explodeT);
-      const target = box.getCenter(new Vector3());
-      const dir = def.view ? new Vector3().fromArray(def.view.position).sub(new Vector3().fromArray(def.view.target)).normalize() : dirOf();
-      return { position: target.clone().addScaledVector(dir, stage.fitBoxDistance(box, dir, 0.9, target)).toArray(), target: target.toArray() };
-    }
-    const disp = this.rig.displacementAt(def.part, explodeT);
-    if (!def.view) {
-      const dir = dirOf();
-      const c = partBox.getCenter(new Vector3());
-      return { position: c.clone().addScaledVector(dir, stage.fitBoxDistance(partBox, dir, 0.7, c)).toArray(), target: c.toArray() };
-    }
-    const target = new Vector3().fromArray(def.view.target).add(disp);
-    const off = new Vector3().fromArray(def.view.position).add(disp).sub(target);
-    const dir = off.clone().normalize();
-    const dist = Math.max(off.length(), stage.fitBoxDistance(partBox, dir, 0.75, target));
-    return { position: target.clone().addScaledVector(dir, dist).toArray(), target: target.toArray() };
+  poseAt(view: View, part: string, explodeT: number): View {
+    const shift = this.rig.displacementAt(part, explodeT).sub(this.rig.displacementAt(part, (view.explode ?? 0) / 100));
+    const add = (v: View['target']) => new Vector3().fromArray(v).add(shift).toArray();
+    return { position: add(view.position), target: add(view.target) };
   }
 
   /** Opens one hotspot (closing any other first): fly the camera, then play the reveal. */
@@ -186,6 +170,9 @@ export class Hotspots {
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
     this.rig.highlight(new Set(opts.highlight ?? [spot.def.part]));
     this.fill(spot);
+    this.placed = null;
+    this.measurePanel();
+    this.reserve = mobileQuery.matches ? 0 : Math.min(this.panelH + 24, window.innerHeight * 0.34);
     const view = opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
     if (view !== undefined) this.rig.setViewMode(view, instant);
     this.onChange?.(id);
@@ -196,11 +183,13 @@ export class Hotspots {
       if (instant) this.rig.setExplode(targetT);
       else jobs.push(this.rig.animateExplode(targetT));
     }
-    this.stage.homeActive = false;
-    jobs.push(this.stage.applyView(this.viewFor(spot.def, targetT), instant));
+    // one move to the authored pose of this opening (read on the move's first frame, once the layout settled)
+    const pose = opts.camera ?? spot.def.view;
+    if (pose) jobs.push(this.stage.focusView(() => this.poseAt(pose, spot.def.part, targetT), instant));
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();
+    this.placed = null;
     this.panel.classList.add('open');
   }
 
@@ -208,6 +197,8 @@ export class Hotspots {
     if (!this.openSpot) return;
     this.openToken++;
     this.openSpot = null;
+    this.reserve = 0;
+    this.placed = null;
     this.spots.forEach((s) => s.dot.classList.remove('active'));
     this.rig.highlight(new Set());
     this.hidePanel();
@@ -273,47 +264,96 @@ export class Hotspots {
     if (this.autoClose && o && o.occluded && !this.stage.tweening && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
   }
 
+  /** Extra room at the top of the stage while a callout is open (desktop): the framing leaves it free so the callout sits above the model. */
+  reserve = 0;
+  /** Screen rectangle of the model's projected bounding box; set by the page. */
+  modelRect?: () => { l: number; t: number; r: number; b: number };
+  private placed: { left: number; top: number } | null = null;
+  private placedAt = 0;
+
+  /** Fraction of the panel at (left, top) that lies over the model's box. */
+  private overlap(left: number, top: number, W: number, H: number, m: { l: number; t: number; r: number; b: number }) {
+    const iw = Math.min(left + W, m.r) - Math.max(left, m.l);
+    const ih = Math.min(top + H, m.b) - Math.max(top, m.t);
+    return iw > 0 && ih > 0 ? (iw * ih) / (W * H) : 0;
+  }
+
+  /**
+   * Picks the spot for the callout: the free region of the stage where it covers the least of the
+   * model's projected box (above it first, then beside it), never over the open dot, always inside the
+   * area the header, the controls and the side panel leave. Re-evaluated a few times a second, and the
+   * old spot is kept unless the new one is clearly better, so it does not hop around.
+   */
+  private place(s: Spot, W: number, H: number, aL: number, aR: number, aT: number, aB: number, now: number) {
+    if (now - this.placedAt < 120 && this.placed) return this.placed;
+    this.placedAt = now;
+    const m = this.modelRect?.() ?? { l: 0, t: 0, r: 0, b: 0 };
+    const maxL = Math.max(aL, aR - W), maxT = Math.max(aT, aB - H);
+    const score = (left: number, top: number) => {
+      const cx = left + W / 2, cy = top + H / 2;
+      if (s.x > left - 22 && s.x < left + W + 22 && s.y > top - 22 && s.y < top + H + 22) return Infinity;
+      let v = this.overlap(left, top, W, H, m) * 1000 + Math.hypot(cx - s.x, cy - s.y) * 0.12;
+      if (top + H <= m.t + 4) v -= 25; // above the model
+      return v;
+    };
+    let best = { left: maxL, top: aT }, bestV = Infinity;
+    const xs: number[] = [], ys: number[] = [];
+    for (let x = aL; x < maxL; x += 24) xs.push(x);
+    xs.push(maxL);
+    for (let y = aT; y < maxT; y += 20) ys.push(y);
+    ys.push(maxT);
+    for (const top of ys) for (const left of xs) {
+      const v = score(left, top);
+      if (v < bestV) { bestV = v; best = { left, top }; }
+    }
+    const prev = this.placed;
+    if (prev) {
+      const left = Math.min(maxL, Math.max(aL, prev.left)), top = Math.min(maxT, Math.max(aT, prev.top));
+      if (score(left, top) <= bestV + 30) best = { left, top };
+    }
+    this.placed = best;
+    return best;
+  }
+
   private layout(w: number, h: number) {
     const s = this.openSpot;
     if (!s || !this.panel.classList.contains('open') || mobileQuery.matches) {
       this.path.setAttribute('d', '');
       this.panelRect = { l: 0, t: 0, r: 0, b: 0 };
+      this.placed = null;
       return;
     }
     if (this.panelW === 0) this.measurePanel();
     const W = this.panelW, H = this.panelH;
-    const ins = this.stage.insets;
-    // free area: between the header, the controls and any open side panel
-    const aL = ins.left + 16, aR = w - ins.right - 16, aT = ins.top + 8, aB = h - ins.bottom - 8;
-    let sx = s.x < (aL + aR) / 2 ? 1 : -1;
-    const endY = Math.min(aB - H / 2, Math.max(aT + H / 2, s.y - 56));
-    const dy = Math.abs(endY - s.y);
-    const run = dy + 44;
-    const fits = (dir: number) => (dir > 0 ? s.x + run + W <= aR : s.x - run - W >= aL);
-    if (!fits(sx) && fits(-sx)) sx = -sx;
-    let left = sx > 0 ? s.x + run : s.x - run - W;
-    left = Math.min(aR - W, Math.max(aL, left));
-    let top = endY - H / 2;
-    // never cover the open dot itself
-    if (s.x > left - 22 && s.x < left + W + 22 && s.y > top - 22 && s.y < top + H + 22) {
-      top = s.y > (aT + aB) / 2 ? s.y - H - 30 : s.y + 30;
-      top = Math.min(aB - H, Math.max(aT, top));
-    }
+    const ins = this.stage.insetsGoal;
+    // free area: between the header, the controls and any open side panel (the reserved band belongs to the callout)
+    const aL = ins.left + 16, aR = w - ins.right - 16, aT = Math.max(0, ins.top - this.reserve) + 8, aB = h - ins.bottom - 8;
+    const { left, top } = this.place(s, W, H, aL, aR, aT, aB, performance.now());
     this.panelRect = { l: left, t: top, r: left + W, b: top + H };
     this.panel.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
-    const edgeX = s.x <= left ? left : s.x >= left + W ? left + W : null;
-    if (edgeX === null) { this.path.setAttribute('d', ''); return; }
-    this.panel.dataset.side = edgeX === left ? 'right' : 'left';
-    const ex = edgeX === left ? 1 : -1;
-    const ly = Math.min(top + H - 14, Math.max(top + 14, endY));
-    const dyy = Math.abs(ly - s.y);
+    // leader: from the dot to the nearest panel edge, one elbow at most
     const r = 11; // start just outside the dot
-    const kx = s.x + ex * Math.min(dyy, Math.abs(edgeX - s.x));
-    const d = `M${s.x + ex * r * 0.7},${s.y + (ly < s.y ? -1 : 1) * r * 0.7} L${kx},${ly} L${edgeX},${ly}`;
+    let d: string;
+    if (s.x >= left + 12 && s.x <= left + W - 12 && (s.y < top || s.y > top + H)) {
+      const ey = s.y < top ? top : top + H;
+      d = `M${s.x},${s.y + (ey > s.y ? r : -r)} L${s.x},${ey}`;
+    } else if (s.x > left && s.x < left + W) {
+      this.path.setAttribute('d', '');
+      return;
+    } else {
+      const ex = s.x <= left ? 1 : -1;
+      const edgeX = ex > 0 ? left : left + W;
+      const ly = Math.min(top + H - 14, Math.max(top + 14, s.y));
+      const kx = s.x + ex * Math.min(Math.abs(ly - s.y), Math.abs(edgeX - s.x));
+      d = `M${s.x + ex * r * 0.7},${s.y + (ly < s.y ? -1 : ly > s.y ? 1 : 0) * r * 0.7} L${kx},${ly} L${edgeX},${ly}`;
+    }
     this.path.setAttribute('d', d);
     if (!this.path.classList.contains('draw')) {
       void this.path.getBoundingClientRect();
       this.path.classList.add('draw');
     }
   }
+
+  /** Panel rectangle on screen (for tests), or null while no callout is shown. */
+  get calloutRect() { const r = this.panelRect; return r.r > r.l ? { ...r } : null; }
 }

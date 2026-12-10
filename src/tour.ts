@@ -43,7 +43,7 @@ export class Tour {
     this.rig.timeScale = step.time ?? 1;
     this.rig.setOverlay(false, instant);
     this.onStep?.(step, instant);
-    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight });
+    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight, camera: step.view });
     if (token !== this.token || !step.then) return;
     // second beat: slide the parts out, slow down for the spool colours, ...
     const { delay = 1.4, explode, spool, time } = step.then;
