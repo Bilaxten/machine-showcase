@@ -1,23 +1,60 @@
 import './style.css';
-import { Box3, Raycaster, Vector2, Vector3 } from 'three';
-import { applyI18n, tu } from './i18n';
+import { Sphere, Vector2, Vector3, Raycaster } from 'three';
+import { applyI18n, tu, type UiKey } from './i18n';
 import { Hotspots } from './hotspots';
 import { loadModel } from './loader';
 import { Rig } from './rig';
+import { Sheet } from './sheet';
 import { Stage } from './stage';
+import { Tour } from './tour';
+import { Modal, Popover, isMobile, wireCollapsibles } from './ui';
 import { t, type Lang, type Product } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const pad2 = (n: number) => String(n).padStart(2, '0');
 
-// ---- URL state: #hotspot=<id>&explode=60&lang=tr ----------------------------------------------
+// ---- URL state: #hotspot=<id>&explode=60&tour=3&lang=tr ----------------------------------------
 const readHash = () => new URLSearchParams(location.hash.replace(/^#/, ''));
 
-function setProgress(f: number) {
-  $('progress').firstElementChild!.setAttribute('style', `width:${Math.round(f * 100)}%`);
+type Mode = 'intro' | 'free' | 'tour';
+
+/** Real progress bar: eased towards the true value, shown for a minimum time so it never flashes. */
+class LoaderBar {
+  private target = 0;
+  private shown = 0;
+  private done = false;
+  private t0 = performance.now();
+  private bar = $('progress');
+  private fill = this.bar.firstElementChild as HTMLElement;
+  private waiters: (() => void)[] = [];
+
+  constructor() {
+    const tick = () => {
+      this.shown += (this.target - this.shown) * 0.16;
+      if (this.target >= 1 && this.shown > 0.995) this.shown = 1;
+      this.fill.style.transform = `scaleX(${this.shown.toFixed(4)})`;
+      this.bar.setAttribute('aria-valuenow', String(Math.round(this.shown * 100)));
+      if (this.shown >= 1 && performance.now() - this.t0 > 650) {
+        this.done = true;
+        this.waiters.forEach((w) => w());
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  set(f: number) { this.target = Math.max(this.target, Math.min(1, f)); }
+
+  finish(): Promise<void> {
+    this.target = 1;
+    return this.done ? Promise.resolve() : new Promise((r) => this.waiters.push(r));
+  }
 }
 
 async function boot() {
+  const loader = new LoaderBar();
   const params = new URLSearchParams(location.search);
   let lang: Lang = readHash().get('lang') === 'tr' ? 'tr' : 'en';
   applyI18n(lang);
@@ -26,16 +63,20 @@ async function boot() {
   const productId = params.get('product') ?? manifest.default;
   const product = (await (await fetch(`${base}products/${productId}/product.json`)).json()) as Product;
   product.id = productId;
-  setProgress(0.08);
+  loader.set(0.12);
+  const nameEl = $('loader-name');
+  nameEl.textContent = product.brand?.name ?? t(product.title, lang);
+  nameEl.classList.add('on');
 
   const stage = (() => {
     try { return new Stage($('stage'), product); } catch { return null; }
   })();
   if (!stage) { showError(tu('webglError', lang)); return; }
+  loader.set(0.25);
 
   let root;
   try {
-    root = await loadModel(product, base, stage.renderer, (f) => setProgress(0.08 + f * 0.92));
+    root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65));
   } catch (err) {
     console.error(err);
     showError(tu('loadError', lang));
@@ -43,46 +84,89 @@ async function boot() {
   }
   stage.scene.add(root);
   const rig = new Rig(root, product);
-  const box = rig.bounds();
-  const size = box.getSize(new Vector3());
-  const radius = size.length() / 2;
-  stage.addGroundShadow(root, box.min.y, Math.max(size.x, size.z) / 2);
+  stage.addGroundShadow();
+  const restBall = rig.bounds().getBoundingSphere(new Sphere());
 
   const hotspots = new Hotspots(stage, rig, product);
-  hotspots.radius = radius;
+  hotspots.radius = restBall.radius;
+  const tour = new Tour(hotspots, rig, product);
 
-  // keep CSS and the camera informed about how much of the bottom the controls cover
-  const controls = $('controls');
-  const measure = () => {
-    const covered = Math.round(innerHeight - controls.getBoundingClientRect().top);
-    document.documentElement.style.setProperty('--ctl-h', `${Math.max(0, covered - 16)}px`);
-    stage.bottomInset = covered;
-    stage.resize();
-  };
-  new ResizeObserver(measure).observe(controls);
-  window.addEventListener('resize', measure);
-  measure();
-
-  // ---- text ---------------------------------------------------------------------------------
+  // ---- elements -----------------------------------------------------------------------------
+  const body = document.body;
+  const header = $('top'), controls = $('controls'), tourEl = $('tour'), introBody = document.querySelector<HTMLElement>('.intro-body')!;
   const partsPanel = $('parts-panel'), specsPanel = $('specs-panel');
   const slider = $<HTMLInputElement>('explode'), sliderOut = $('explode-out');
-  const btnExplode = $('btn-explode'), btnMotion = $('btn-motion'), btnGhost = $('btn-ghost');
-  const btnParts = $('btn-parts'), btnSpecs = $('btn-specs');
+  const btnMotion = $('btn-motion'), btnGhost = $('btn-ghost'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
+  const modeOf = () => body.dataset.mode as Mode;
 
+  const sheet = new Sheet($('sheet'), document.querySelector<HTMLElement>('.sheet-head')!, document.querySelector<HTMLElement>('.sheet-body')!);
+  sheet.follow(controls, tourEl, $('hint'));
+  sheet.show('parts');
+  sheet.setOpen(false);
+
+  // controls height feeds the CSS that stacks the tour bar and hint above it
+  new ResizeObserver(() => document.documentElement.style.setProperty('--ctl-h', `${controls.offsetHeight}px`)).observe(controls);
+  // the panes are tab panels on phones and plain side panels on desktop
+  const syncRoles = () => document.querySelectorAll('.panel').forEach((p) => {
+    if (isMobile()) p.setAttribute('role', 'tabpanel'); else p.removeAttribute('role');
+  });
+  syncRoles();
+  window.addEventListener('resize', syncRoles);
+
+  const help = new Popover($('help'), btnHelp);
+  const about = new Modal($('about'));
+
+  // ---- framing: tell the camera what the model looks like and how much room it has ----------
+  const reframe = (first = false) => {
+    const box = rig.bounds();
+    stage.setBounds(box, first);
+    stage.updateShadow(box);
+    stage.obstacles = product.parts
+      .filter((p) => rig.parts.has(p.id) && !(rig.ghostOn && p.ghost))
+      .map((p) => { const s = rig.partSphere(p.id); return { c: s.center, r: s.radius }; });
+  };
+
+  const rect = (el: HTMLElement) => el.getBoundingClientRect();
+  const updateInsets = () => {
+    const w = innerWidth, h = innerHeight, mobile = isMobile(), mode = modeOf();
+    let top = 0, bottom = 0, left = 0, right = 0;
+    if (mode === 'intro') {
+      top = 24;
+      if (mobile) bottom = Math.max(0, h - rect(introBody).top + 8);
+      else { left = Math.min(640, w * 0.46); bottom = 24; }
+    } else {
+      top = Math.max(0, rect(header).bottom + 4);
+      // layout positions, not the animated ones: on phones the bar rides on the sheet while it moves
+      const at = (el: HTMLElement) => rect(el).top - (parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '') || 0) - sheet.lift;
+      let edge = mobile && mode === 'tour' ? Infinity : at(controls);
+      if (tour.state !== 'idle') edge = Math.min(edge, at(tourEl));
+      bottom = Math.max(0, h - edge + 8);
+      if (!mobile && mode === 'free') {
+        if (!partsPanel.classList.contains('collapsed')) left = rect(partsPanel).right + 8;
+        if (!specsPanel.classList.contains('collapsed')) right = w - rect(specsPanel).left + 8;
+      }
+    }
+    stage.setInsets({ top, right, bottom, left });
+  };
+
+  // ---- text ---------------------------------------------------------------------------------
   let pinned: string | null = null;
   const partButtons = new Map<string, HTMLButtonElement>();
+  const hotspotOfPart = (partId: string) => product.hotspots.find((h) => h.part === partId);
 
   const buildLists = () => {
     const list = $('part-list');
     list.replaceChildren();
-    product.parts.forEach((p, i) => {
+    partButtons.clear();
+    product.parts.forEach((p) => {
       if (!rig.parts.has(p.id)) return;
+      const hs = hotspotOfPart(p.id);
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
-      b.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')}</span><span class="name"></span>`;
+      b.innerHTML = '<span class="n tabular"></span><span class="name"></span>';
+      b.querySelector('.n')!.textContent = hs ? pad2(hotspots.numberOf(hs.id)) : '·';
       b.querySelector('.name')!.textContent = t(p.name, lang);
-      b.setAttribute('aria-pressed', String(pinned === p.id));
       b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') rig.highlight(new Set([p.id])); });
       b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') restoreHighlight(); });
       b.addEventListener('click', () => selectPart(p.id));
@@ -90,6 +174,7 @@ async function boot() {
       list.appendChild(li);
       partButtons.set(p.id, b);
     });
+    syncPartButtons();
     const specs = $('spec-list');
     specs.replaceChildren();
     for (const s of product.specs) {
@@ -102,51 +187,129 @@ async function boot() {
     }
   };
 
-  const restoreHighlight = () => {
-    const open = hotspots.openId ? product.hotspots.find((h) => h.id === hotspots.openId)?.part : null;
-    rig.highlight(new Set([open ?? pinned].filter(Boolean) as string[]));
+  const openPart = () => (hotspots.openId ? product.hotspots.find((h) => h.id === hotspots.openId)?.part : null) ?? pinned;
+  const syncPartButtons = () => {
+    const open = openPart();
+    partButtons.forEach((b, pid) => b.setAttribute('aria-pressed', String(pid === open)));
   };
+  const restoreHighlight = () => rig.highlight(new Set([openPart()].filter(Boolean) as string[]));
 
+  /** Part list click: open the part's information point (which flies the camera there), or just focus it. */
   const selectPart = (id: string) => {
+    if (tour.state === 'active') tour.pause();
+    const hs = hotspotOfPart(id);
+    if (hs) { void hotspots.toggle(hs.id); return; }
     pinned = pinned === id ? null : id;
-    partButtons.forEach((b, pid) => b.setAttribute('aria-pressed', String(pid === pinned)));
     hotspots.close();
+    syncPartButtons();
     restoreHighlight();
     if (pinned) {
-      const part = rig.parts.get(pinned)!;
-      const b = rig.bounds(part.obj);
-      void stage.focus(b.getCenter(new Vector3()), b.getSize(new Vector3()).length() / 2);
+      const s = rig.partSphere(id);
+      void stage.focus(s.center, s.radius);
     }
   };
+  hotspots.onHover = (partId) => { if (partId) rig.highlight(new Set([partId])); else restoreHighlight(); };
 
-  const setText = () => {
-    document.title = t(product.title, lang);
-    $('title').textContent = t(product.title, lang);
-    $('tagline').textContent = t(product.tagline, lang);
-    const credit = $('credit');
-    credit.replaceChildren(`${tu('model', lang)}: `);
+  const creditText = () => {
+    const frag = document.createDocumentFragment();
+    frag.append(`${tu('model', lang)}: `);
     if (product.credit.url) {
       const a = document.createElement('a');
       a.href = product.credit.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.textContent = t(product.credit.text, lang);
-      credit.appendChild(a);
-    } else credit.append(t(product.credit.text, lang));
-    document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-    updateButtons();
-    buildLists();
-    hotspots.lang = lang;
-    hotspots.relabel();
-    restoreHighlight();
+      frag.appendChild(a);
+    } else frag.append(t(product.credit.text, lang));
+    return frag;
+  };
+
+  const buildAbout = () => {
+    const a = product.about ?? {};
+    const host = $('about-body');
+    host.replaceChildren();
+    const section = (title: string, ...nodes: (Node | string)[]) => {
+      const s = document.createElement('section');
+      const h = document.createElement('h3');
+      h.textContent = title;
+      s.append(h, ...nodes);
+      host.appendChild(s);
+      return s;
+    };
+    const p = (text: string) => { const el = document.createElement('p'); el.textContent = text; return el; };
+    section(tu('aboutWhat', lang), p(a.what ? t(a.what, lang) : tu('aboutWhatDefault', lang)));
+    section(tu('aboutHow', lang), p(a.how ? t(a.how, lang) : tu('aboutHowDefault', lang)));
+    if (a.performance?.length) {
+      const dl = document.createElement('dl');
+      dl.className = 'kv';
+      for (const row of a.performance) {
+        const div = document.createElement('div');
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = t(row.label, lang);
+        dd.className = 'tabular';
+        if (row.live) dd.dataset.live = row.live;
+        dd.textContent = row.value !== undefined ? t(row.value, lang) : liveValue(row.live);
+        div.append(dt, dd);
+        dl.appendChild(div);
+      }
+      section(tu('aboutPerf', lang), dl);
+    }
+    section(tu('aboutModel', lang), p(a.model ? t(a.model, lang) : tu('modelFallback', lang)));
+    if (a.stack?.length) {
+      const ul = document.createElement('ul');
+      ul.className = 'chips';
+      for (const s of a.stack) { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); }
+      section(tu('aboutStack', lang), ul);
+    }
+  };
+  let firstFrameMs = 0;
+  const liveValue = (live?: string) => {
+    if (live === 'triangles') return stage.renderer.info.render.triangles.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US');
+    if (live === 'firstRender') return firstFrameMs ? `${(firstFrameMs / 1000).toFixed(1)} s` : '-';
+    return '-';
+  };
+
+  const setLabel = (btn: HTMLElement, key: UiKey) => {
+    const text = tu(key, lang);
+    btn.querySelector('.lbl')!.textContent = text;
+    btn.title = btn.dataset.key ? `${text} (${btn.dataset.key})` : text;
   };
 
   const updateButtons = () => {
-    btnExplode.textContent = tu(rig.explodeT > 0.5 ? 'assemble' : 'explodeBtn', lang);
-    btnMotion.textContent = tu(rig.playing ? 'pause' : 'motion', lang);
+    setLabel(btnMotion, rig.playing ? 'pause' : 'play');
     btnMotion.setAttribute('aria-pressed', String(rig.playing));
     btnGhost.setAttribute('aria-pressed', String(rig.ghostOn));
-    sliderOut.textContent = `${Math.round(rig.explodeT * 100)}%`;
-    slider.value = String(Math.round(rig.explodeT * 100));
-    slider.setAttribute('aria-valuetext', sliderOut.textContent);
+    setLabel(btnTour, tour.state === 'paused' ? 'tourResume' : 'tour');
+    btnTour.setAttribute('aria-pressed', String(tour.state === 'active'));
+    const pct = Math.round(rig.explodeT * 100);
+    sliderOut.textContent = `${pct}%`;
+    slider.value = String(pct);
+    slider.style.setProperty('--p', `${pct}%`);
+    slider.setAttribute('aria-valuetext', `${pct}%`);
+    btnReset.title = `${tu('reset', lang)} (R)`;
+  };
+
+  const setText = () => {
+    const title = t(product.title, lang), line = t(product.tagline, lang);
+    const brand = product.brand?.name ?? '';
+    document.title = `${title} | ${tu('eyebrow', lang)}`;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', line);
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', line);
+    $('title').textContent = title;
+    $('brand-name').textContent = brand;
+    $('intro-eyebrow').textContent = [brand, tu('eyebrow', lang)].filter(Boolean).join('  ·  ');
+    $('intro-title').textContent = title;
+    $('intro-line').textContent = line;
+    $('info-tagline').textContent = line;
+    $('credit').replaceChildren(creditText());
+    $('credit-info').replaceChildren(creditText());
+    document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    updateButtons();
+    renderTour();
+    buildLists();
+    buildAbout();
+    hotspots.lang = lang;
+    hotspots.relabel();
+    restoreHighlight();
   };
 
   // ---- hash ---------------------------------------------------------------------------------
@@ -158,39 +321,117 @@ async function boot() {
       if (hotspots.openId) p.set('hotspot', hotspots.openId);
       const e = Math.round(rig.explodeT * 100);
       if (e > 0) p.set('explode', String(e));
+      if (tour.state === 'active') p.set('tour', String(tour.index + 1));
       if (lang !== 'en') p.set('lang', lang);
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
     }, 150);
   };
 
-  rig.onExplodeChange = () => { updateButtons(); writeHash(); };
+  // ---- modes --------------------------------------------------------------------------------
+  let hintTimer = 0;
+  const hideHint = () => { clearTimeout(hintTimer); body.dataset.hint = 'off'; };
+  const showHint = () => { body.dataset.hint = 'on'; clearTimeout(hintTimer); hintTimer = window.setTimeout(hideHint, 7000); };
+
+  const setMode = (mode: Mode) => {
+    if (modeOf() === mode) return;
+    body.dataset.mode = mode;
+    hotspots.visible = mode !== 'intro';
+    stage.autoRotate = mode === 'intro';
+    if (mode === 'intro') return;
+    if (mode === 'tour') { hideHint(); partsPanel.dataset.hidden = specsPanel.dataset.hidden = 'true'; }
+    else { delete partsPanel.dataset.hidden; delete specsPanel.dataset.hidden; }
+    updateInsets();
+  };
+
+  const startExplore = () => {
+    setMode('free');
+    stage.homeActive = true;
+    showHint();
+  };
+
+  const startTour = (from?: number, instant = false) => {
+    if (modeOf() === 'intro') setMode('tour');
+    stage.autoRotate = false;
+    tour.start(from, instant);
+  };
+
+  /** Leave the tour and put the model back together. */
+  const endTour = () => {
+    tour.stop();
+    hotspots.close();
+    rig.setGhost(false);
+    void rig.animateExplode(0);
+    stage.homeActive = true;
+    void stage.resetView();
+  };
+
+  const renderTour = () => {
+    tourEl.dataset.state = tour.state;
+    const n = tour.length;
+    const last = tour.index >= n - 1;
+    const stepDef = tour.step && hotspots.defOf(tour.step.hotspot);
+    $('tour-count').textContent = `${tour.index + 1} / ${n}`;
+    $('tour-paused-count').textContent = `${tour.index + 1} / ${n}`;
+    $('tour-name').textContent = stepDef ? t(stepDef.title, lang) : '';
+    ($('tour-prev') as HTMLButtonElement).disabled = tour.index === 0;
+    const next = $('tour-next');
+    next.dataset.last = String(last);
+    const nextKey: UiKey = last ? 'tourFinish' : 'tourNext';
+    next.setAttribute('aria-label', tu(nextKey, lang));
+    next.title = `${tu(nextKey, lang)} (→)`;
+    ($('tour-prev')).title = `${tu('tourPrev', lang)} (←)`;
+    tourEl.style.setProperty('--tour-p', String((tour.index + 1) / Math.max(1, n)));
+  };
+
+  tour.onChange = () => {
+    if (tour.state === 'active') setMode('tour');
+    else if (modeOf() === 'tour') setMode('free');
+    renderTour();
+    updateButtons();
+    writeHash();
+  };
+
+  rig.onExplodeChange = () => { reframe(); updateButtons(); writeHash(); };
   hotspots.onChange = (id) => {
     writeHash();
-    document.body.dataset.hotspot = id ?? '';
-    if (id) { partsPanel.classList.remove('open'); specsPanel.classList.remove('open'); btnParts.setAttribute('aria-pressed', 'false'); btnSpecs.setAttribute('aria-pressed', 'false'); }
+    body.dataset.hotspot = id ?? '';
+    $('info-detail').hidden = !id;
+    $('info-default').hidden = !!id;
+    syncPartButtons();
+    if (isMobile()) {
+      if (id) sheet.show('info');
+      else if (sheet.open && sheet.tab === 'info') sheet.setOpen(false);
+    }
   };
 
   // ---- controls -----------------------------------------------------------------------------
+  const toggleExplode = () => { void rig.animateExplode(rig.explodeT > 0.5 ? 0 : 1); };
+  const toggleGhost = () => { rig.setGhost(!rig.ghostOn); updateButtons(); reframe(); };
+  const toggleMotion = () => { rig.playing = !rig.playing; updateButtons(); };
+  const resetView = () => { hotspots.close(); stage.resetView(); };
+
   slider.addEventListener('input', () => { rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
-  btnExplode.addEventListener('click', () => { void rig.animateExplode(rig.explodeT > 0.5 ? 0 : 1); });
-  btnMotion.addEventListener('click', () => { rig.playing = !rig.playing; updateButtons(); });
-  btnGhost.addEventListener('click', () => { rig.setGhost(!rig.ghostOn); updateButtons(); });
+  btnMotion.addEventListener('click', toggleMotion);
+  btnGhost.addEventListener('click', toggleGhost);
+  btnReset.addEventListener('click', resetView);
+  btnTour.addEventListener('click', () => { if (tour.state === 'active') endTour(); else startTour(); });
   btnMotion.hidden = !rig.hasAnimations;
   btnGhost.hidden = !rig.hasGhost;
-  $('controls').querySelector<HTMLElement>('.slider')!.hidden = !rig.hasExplode;
-  btnExplode.hidden = !rig.hasExplode;
+  btnTour.hidden = tour.length === 0;
+  $('btn-start-tour').hidden = tour.length === 0;
+  controls.querySelector<HTMLElement>('.slider')!.hidden = !rig.hasExplode;
 
-  const togglePanel = (panel: HTMLElement, btn: HTMLElement, other: HTMLElement, otherBtn: HTMLElement) => {
-    const open = !panel.classList.contains('open');
-    panel.classList.toggle('open', open);
-    btn.setAttribute('aria-pressed', String(open));
-    other.classList.remove('open');
-    otherBtn.setAttribute('aria-pressed', 'false');
-    if (open) hotspots.close();
-  };
-  btnParts.addEventListener('click', () => togglePanel(partsPanel, btnParts, specsPanel, btnSpecs));
-  btnSpecs.addEventListener('click', () => togglePanel(specsPanel, btnSpecs, partsPanel, btnParts));
+  $('btn-start-tour').addEventListener('click', () => startTour());
+  $('btn-explore').addEventListener('click', startExplore);
+  $('tour-prev').addEventListener('click', () => tour.prev());
+  $('tour-next').addEventListener('click', () => tour.next());
+  $('tour-exit').addEventListener('click', endTour);
+  $('tour-resume').addEventListener('click', () => startTour());
+  $('tour-dismiss').addEventListener('click', () => tour.stop());
+  $('btn-about').addEventListener('click', () => { buildAbout(); about.open(); });
+  $('btn-about-sheet').addEventListener('click', () => { buildAbout(); about.open(); });
+  wireCollapsibles(updateInsets);
 
   document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.addEventListener('click', () => {
     lang = b.dataset.lang as Lang;
@@ -199,37 +440,71 @@ async function boot() {
     writeHash();
   }));
 
-  // ---- picking: click outside closes, double click / double tap focuses a part ---------------
+  // ---- picking: tap on empty space closes, double click / double tap focuses a part ---------
   const canvas = stage.renderer.domElement;
   const ray = new Raycaster();
   const ndc = new Vector2();
-  let down: { x: number; y: number; t: number } | null = null;
+  let down: { x: number; y: number; t: number; moved: boolean } | null = null;
   let lastTap: { x: number; y: number; t: number } | null = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; hideHint(); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!down || down.moved) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down.moved = true; tour.pause(); }
+  });
+  canvas.addEventListener('wheel', () => { tour.pause(); hideHint(); }, { passive: true });
   canvas.addEventListener('pointerup', (e) => {
     if (!down) return;
-    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    const moved = down.moved;
     const quick = performance.now() - down.t < 400;
     down = null;
-    if (moved > 6 || !quick) return;
-    // a clean tap on empty canvas
-    hotspots.close();
-    partsPanel.classList.remove('open'); specsPanel.classList.remove('open');
-    btnParts.setAttribute('aria-pressed', 'false'); btnSpecs.setAttribute('aria-pressed', 'false');
+    if (moved || !quick) return;
+    // a clean tap on the canvas
+    if (tour.state !== 'active') hotspots.close();
+    if (isMobile() && sheet.open) sheet.setOpen(false);
+    help.close();
     const now = performance.now();
     if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
       lastTap = null;
+      tour.pause();
       ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, stage.camera);
       const hit = ray.intersectObjects(rig.pickables(), false)[0];
       const part = hit && rig.partOf(hit.object);
-      if (part) {
-        const b: Box3 = rig.bounds(part.obj);
-        void stage.focus(b.getCenter(new Vector3()), b.getSize(new Vector3()).length() / 2);
-      } else void stage.resetView();
+      if (part) { const s = rig.partSphere(part.def.id); void stage.focus(s.center, s.radius); }
+      else void stage.resetView();
     } else lastTap = { x: e.clientX, y: e.clientY, t: now };
   });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hotspots.close(); });
+
+  // ---- keyboard -----------------------------------------------------------------------------
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target as HTMLElement;
+    const key = e.key;
+    if (key === 'Escape') {
+      if (help.isOpen) help.close(true);
+      else if (about.isOpen) about.close();
+      else if (tour.state === 'active') endTour();
+      else if (hotspots.openId) hotspots.close();
+      else if (isMobile() && sheet.open) sheet.setOpen(false);
+      return;
+    }
+    if (about.isOpen || modeOf() === 'intro') return;
+    const onControl = !!target.closest('button, input, a, [role="tab"]');
+    if (key === ' ') { if (!onControl) { e.preventDefault(); toggleMotion(); } return; }
+    if (key === 'ArrowRight' || key === 'ArrowLeft') {
+      if (tour.state !== 'active' || target.closest('input, [role="tab"]')) return;
+      e.preventDefault();
+      if (key === 'ArrowRight') tour.next(); else tour.prev();
+      return;
+    }
+    switch (key.toLowerCase()) {
+      case 'e': if (rig.hasExplode) toggleExplode(); break;
+      case 'x': if (rig.hasGhost) toggleGhost(); break;
+      case 'r': resetView(); break;
+      case 't': if (tour.length) { if (tour.state === 'active') endTour(); else startTour(); } break;
+      case '?': help.toggle(); break;
+    }
+  });
 
   // ---- deep links ---------------------------------------------------------------------------
   const applyHash = async (instant: boolean) => {
@@ -238,44 +513,79 @@ async function boot() {
     if (wantLang !== lang) { lang = wantLang; applyI18n(lang); setText(); }
     const ex = Number(h.get('explode'));
     if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
+    const tourStep = Number(h.get('tour'));
+    if (h.has('tour') && tourStep >= 1 && tour.length) { startTour(tourStep - 1, instant); return; }
     const hs = h.get('hotspot');
-    if (hs && hs !== hotspots.openId) await hotspots.open(hs, instant);
+    if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant });
     else if (!hs && hotspots.openId) hotspots.close();
   };
   window.addEventListener('hashchange', () => { void applyHash(false); });
 
   // ---- go -----------------------------------------------------------------------------------
+  const deep = readHash();
+  const startFree = ['hotspot', 'explode', 'tour'].some((k) => deep.has(k));
+  body.dataset.mode = startFree ? 'free' : 'intro';
+  hotspots.visible = startFree;
+  stage.autoRotate = !startFree;
   setText();
+  updateInsets();
+  reframe(true);
   void applyHash(true);
+  if (startFree && !deep.has('tour')) showHint();
 
   let last = performance.now();
   const frame = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    updateInsets();
     rig.update(dt);
-    stage.render();
+    stage.render(dt);
     hotspots.update(now);
+    if (!firstFrameMs) firstFrameMs = performance.now();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
-  // first frame is on screen: drop the poster
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    setProgress(1);
-    document.body.dataset.state = 'ready';
-    const poster = $('poster');
-    window.setTimeout(() => poster.classList.add('gone'), 700);
-  }));
+  // first frame is on screen: finish the bar, then hand over from the loader to the intro
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await loader.finish();
+  body.dataset.state = 'ready';
+  window.setTimeout(() => { $('loader').hidden = true; }, 900);
 
   // handle for tests and debugging
+  const toScreen = (v: Vector3) => { const p = v.clone().project(stage.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; };
   (window as unknown as Record<string, unknown>).__showcase = {
     get explode() { return rig.explodeT; },
     get lang() { return lang; },
+    get mode() { return modeOf(); },
+    get tour() { return { state: tour.state, index: tour.index, length: tour.length }; },
     get openHotspot() { return hotspots.openId; },
     get hotspotCount() { return hotspots.count; },
     get triangles() { return stage.renderer.info.render.triangles; },
     get playing() { return rig.playing; },
     get ghost() { return rig.ghostAlpha; },
+    get insets() { return stage.insets; },
+    /** A camera flight or an explode animation is still running. */
+    get busy() { return stage.tweening || rig.exploding; },
+    get sheetOpen() { return sheet.open; },
+    /** Largest share of the half-height of the screen that any one part covers (1 = fills it). */
+    maxPartFill() {
+      const tan = Math.tan((stage.camera.fov * Math.PI) / 360);
+      return Math.max(...product.parts.filter((p) => rig.parts.has(p.id)).map((p) => {
+        const s = rig.partSphere(p.id);
+        const d = stage.camera.position.distanceTo(s.center);
+        return d <= s.radius ? 9 : s.radius / Math.sqrt(d * d - s.radius * s.radius) / tan;
+      }));
+    },
+    /** Screen rectangle (px) of the whole model's bounding box corners. */
+    modelRect() {
+      const b = rig.bounds();
+      const xs: number[] = [], ys: number[] = [];
+      for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+        const [sx, sy] = toScreen(new Vector3(x, y, z)); xs.push(sx); ys.push(sy);
+      }
+      return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+    },
     rig, stage, hotspots,
   };
 }

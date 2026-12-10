@@ -16,7 +16,7 @@ case "$cmd" in
     node scripts/lighthouse.mjs
     ;;
   list)
-    echo "fast  tsc --noEmit, vite build (+ size report), Playwright smoke (hotspot, explode, TR, deep link, 2 screenshots in test-results/)"
+    echo "fast  tsc --noEmit, vite build (+ size report, 250 kB JS budget), Playwright smoke (intro, tour, hotspot callout, explode framing, x-ray, shortcuts, About, sheet, TR, deep link; screenshots in test-results/)"
     echo "full  fast + Lighthouse mobile (LCP, TTI, total transfer)"
     ;;
   *)

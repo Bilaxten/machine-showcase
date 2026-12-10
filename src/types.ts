@@ -44,8 +44,29 @@ export interface AnimDef {
   amount?: number;
 }
 
+/** One step of the guided tour. Steps default to the hotspots in order. */
+export interface TourStep {
+  hotspot: string;
+  /** Explode amount (0-100) for this step. */
+  explode?: number;
+  /** See through the ghost parts (housing) in this step. */
+  ghost?: boolean;
+}
+
+export interface AboutDef {
+  what?: L;
+  how?: L;
+  /** Model credit and licence line (falls back to `credit.text`). */
+  model?: L;
+  /** `live` fields are measured in the browser: triangles drawn, first frame time. */
+  performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' }[];
+  stack?: string[];
+}
+
 export interface Product {
   id: string;
+  /** Maker or brand name, shown above the product name. */
+  brand?: { name: string };
   title: L;
   tagline: L;
   model: { src?: string; procedural?: string };
@@ -55,6 +76,8 @@ export interface Product {
   parts: PartDef[];
   hotspots: HotspotDef[];
   animations: AnimDef[];
+  tour?: TourStep[];
+  about?: AboutDef;
   specs: { label: L; value: L }[];
 }
 

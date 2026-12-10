@@ -1,6 +1,6 @@
 # machine-showcase
 
-A browser 3D product showcase for a machine: orbit and zoom, information hotspots, exploded view, part animation, ghost housing, EN/TR. Vite + TypeScript + three.js, no framework.
+A browser 3D product showcase for a machine: branded loader, intro, guided tour, orbit and zoom, information hotspots, exploded view, part animation, x-ray (ghost housing), About modal, EN/TR. Vite + TypeScript + three.js, no framework. Desktop gets collapsible side panels; phones get one draggable tabbed bottom sheet.
 
 Everything product-specific lives in `public/products/<id>/product.json` plus the model file. Swapping the product means a new GLB and a new JSON, no code change. Until the real model is chosen, a procedural planetary gearbox (built in code from primitives) stands in and exercises every feature.
 
@@ -11,7 +11,8 @@ npm install
 npm run dev          # local dev server
 npm run build        # type check, production build, prints bundle size
 npm run preview      # serve dist/
-./t fast             # tsc + build + browser smoke test (screenshots in test-results/)
+./t fast             # tsc + build (250 kB JS budget) + browser smoke test (screenshots in test-results/)
+npm run og           # re-render public/og.png (Open Graph still) from the built site
 ./t full             # fast + Lighthouse mobile (LCP, TTI, total transfer)
 ./t list
 ```
@@ -19,9 +20,26 @@ npm run preview      # serve dist/
 `BASE_PATH=/some/sub-path/ npm run build` builds for a sub-path (default `./`, which works anywhere).
 Pick a product with `?product=<id>`; the default is in `public/products/index.json`.
 
+## Using the site
+
+A loader with a real progress bar hands over to an intro (product name, value line, **Guided tour** / **Explore freely**). The tour walks the information points in order: camera glide, explode amount and x-ray per step, a counter ("2 / 6"), previous/next, arrow keys and a progress line. Any drag or scroll on the model pauses it into free mode and offers **Resume**.
+
+| Key | Action |
+|---|---|
+| `E` | explode / assemble |
+| `X` | x-ray the housing |
+| `Space` | play / pause part motion |
+| `R` | reset view |
+| `T` | start / end the guided tour |
+| `Left` `Right` | previous / next tour step |
+| `?` | shortcuts popover |
+| `Esc` | close popover, About, tour, callout or sheet |
+
+The camera frames the model's exact bounding box for any aspect ratio and for the space the UI leaves free, refits while parts explode, and keeps every part far enough away that none can fill the screen.
+
 ## URL hash
 
-`#hotspot=<id>&explode=60&lang=tr` restores a hotspot, an explode amount (0-100) and the language. The hash updates as you use the page, so any state is a shareable link.
+`#hotspot=<id>&explode=60&tour=3&lang=tr` restores a hotspot, an explode amount (0-100), a tour step (1-based) and the language. The hash updates as you use the page, so any state is a shareable link.
 
 ## product.json
 
@@ -29,17 +47,20 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 
 | Field | Meaning |
 |---|---|
-| `title`, `tagline` | `L`. Header text. |
+| `brand` | `{ "name": string }`. Maker name, shown above the product name and on the loader. |
+| `title`, `tagline` | `L`. Product name and the one-line value statement shown on the intro. |
 | `model` | `{ "src": "model.glb" }` (relative to the product folder) or `{ "procedural": "placeholder-gearbox" }`. |
 | `credit` | `{ "text": L, "url"?: string }`. Shown in the footer; always fill in author and licence. |
 | `camera` | `position`, `target`, `fov?`, `minDistance?`, `maxDistance?`. Start view. |
 | `explode` | `{ "duration"?: s, "stagger"?: s }`. Defaults 1.4 s and 0.06 s per order step. |
 | `parts[]` | `id`, `node` (glTF node name), `name` L, `ghost?` (true for housing-like parts), `explode?`: `{ "axis": vec, "distance": units, "order": n }`. Parts move along `axis` by `distance`, staggered by `order` (lowest first; reassembly keeps the same order). The node origin is the pivot, so set pivots in the DCC tool. |
-| `hotspots[]` | `id`, `part`, `anchor?` (point in the part's local space, default: centre of its bounding box) or `worldAnchor?` (fixed point), `title` L, `body` L, `view?` `{ position, target }` camera flown to on click, `explode?` (0-100, set when opened). Anchors follow their part when it explodes. |
+| `hotspots[]` | `id`, `part`, `anchor?` (point in the part's local space, default: centre of its bounding box) or `worldAnchor?` (fixed point), `title` L, `body` L, `view?` `{ position, target }` camera view, authored for the assembled model, `explode?` (0-100, set when opened from a dot or the parts list). The numbers on the dots and in the parts list are the array order. The view follows the part when it explodes and backs off until the part fits; at explode > 35 % the whole stack is framed instead. |
+| `tour[]` | Optional steps `{ hotspot, explode?, ghost? }`; default is every hotspot in order. |
+| `about` | Optional content of the About modal: `what`, `how`, `model` (credit and licence) as L, `performance[]` rows `{ label, value? or live: "triangles" \| "firstRender" }`, `stack[]` strings. |
 | `animations[]` | `id`, `node` (any node, parts or their children), `type` `rotate` or `translate`, `axis`, `speed` (rad/s; for translate the oscillation speed), `amount?` (translate amplitude). All run together from the "Run motion" button. |
 | `specs[]` | `{ "label": L, "value": L }` rows of the spec panel. |
 
-Hotspots dim to 30 % when the model hides them and close their panel after half a second of being hidden. The ghost toggle fades `ghost` parts to 20 % opacity (depth write off); ghosted parts no longer hide hotspots.
+Hotspots dim to 35 % when the model hides them and close their callout after half a second of being hidden (not during the tour). The x-ray toggle fades `ghost` parts to 20 % opacity (depth write off); ghosted parts no longer hide hotspots. The open callout always sits above the dots; a dot that would show through it is hidden.
 
 UI strings (buttons, panel headings) live in `src/i18n.ts`.
 
@@ -58,7 +79,9 @@ Model prep rules: name every explodable part as its own node, put pivots on the 
 ## Performance notes
 
 - Renderer pixel ratio is capped at 2 (1.5 on touch devices).
-- The page paints an instant poster with a real progress bar (product.json, then GLB download progress).
+- The page paints an instant loader with a real progress bar (product.json, then GLB download progress), shown at least 0.65 s so it never flashes, then hands over to the intro.
+- Initial JavaScript is 168 kB gzip (budget 250 kB, enforced by `npm run build`).
+- One timing token (`--dur`, 0.3 s) and one easing (in-out cubic) drive all UI motion; `prefers-reduced-motion` turns camera flights, explode and reveals into cuts and short fades and stops the intro rotation.
 - GLTFLoader, Meshopt, Draco and KTX2 are dynamic imports and the decoders are copied to `public/vendor/` at build; none of it is downloaded for the procedural model or until a GLB needs it.
 - `npm run build` lists the initial-load and lazy files with raw and gzip sizes.
 

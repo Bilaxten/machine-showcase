@@ -10,7 +10,8 @@
     "postbuild": "node scripts/size-report.mjs",
     "preview": "vite preview",
     "optimize": "node scripts/optimize-model.mjs",
-    "t": "./t"
+    "t": "./t",
+    "og": "node scripts/og.mjs"
   },
   "type": "module",
   "dependencies": {

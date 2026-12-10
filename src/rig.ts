@@ -1,4 +1,4 @@
-import { Box3, Color, Material, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { Box3, Color, Material, Mesh, MeshStandardMaterial, Object3D, Sphere, Vector3 } from 'three';
 import { T, ease, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product } from './types';
 
@@ -37,6 +37,8 @@ export class Rig {
   readonly allMeshes: Mesh[] = [];
   explodeT = 0;
   playing = false;
+  /** True while an animated explode or assemble is running. */
+  exploding = false;
   ghostOn = false;
   ghostAlpha = 1;
   onExplodeChange?: (t: number) => void;
@@ -130,29 +132,66 @@ export class Rig {
 
   animateExplode(target: number, seconds = this.dur): Promise<void> {
     this.explodeTween?.cancel();
+    this.exploding = false;
     const from = this.explodeT;
     const to = clamp01(target);
     if (from === to) return Promise.resolve();
     if (from <= 0.001 && to > from) this.reverse = false;
     if (from >= 0.999 && to < from) this.reverse = true;
     const k = Math.max(0.3, Math.abs(to - from));
-    this.explodeTween = tween(seconds * k, (e) => this.setExplode(from + (to - from) * e), ease.inOutCubic);
-    return this.explodeTween.done;
+    this.exploding = true;
+    const tw = (this.explodeTween = tween(seconds * k, (e) => this.setExplode(from + (to - from) * e), ease.inOutCubic));
+    return tw.done.then(() => { if (this.explodeTween === tw) this.exploding = false; });
   }
 
-  cancelExplode() { this.explodeTween?.cancel(); }
+  cancelExplode() { this.explodeTween?.cancel(); this.exploding = false; }
+
+  /** Eased progress (0..1) of one mover at explode amount `t`, with the staggered timeline. */
+  private progress(m: Mover, t: number): number {
+    if (m.distance === 0) return 0;
+    const spread = (this.maxOrder * this.stagger) / this.dur; // fraction of the timeline taken by the stagger
+    const order = this.reverse ? this.maxOrder - m.order : m.order;
+    const delay = (order * this.stagger) / this.dur;
+    return ease.inOutCubic(clamp01(t * (1 + spread) - delay));
+  }
 
   private applyPositions() {
-    const spread = (this.maxOrder * this.stagger) / this.dur; // fraction of the timeline taken by the stagger
     for (const m of this.movers.values()) {
-      let e = 0;
-      if (m.distance !== 0) {
-        const order = this.reverse ? this.maxOrder - m.order : m.order;
-        const delay = (order * this.stagger) / this.dur;
-        e = ease.inOutCubic(clamp01(this.explodeT * (1 + spread) - delay));
-      }
-      m.obj.position.copy(m.base).addScaledVector(m.axis, m.distance * e).add(m.anim);
+      m.obj.position.copy(m.base).addScaledVector(m.axis, m.distance * this.progress(m, this.explodeT)).add(m.anim);
     }
+  }
+
+  /** World-space offset of a part from its assembled position at explode amount `t` (0..1). */
+  displacementAt(partId: string, t: number): Vector3 {
+    const part = this.parts.get(partId);
+    const m = part && this.movers.get(part.obj);
+    if (!part || !m || !part.obj.parent) return new Vector3();
+    const parent = part.obj.parent;
+    const at = m.base.clone().addScaledVector(m.axis, m.distance * this.progress(m, clamp01(t)));
+    return parent.localToWorld(at).sub(parent.localToWorld(m.base.clone()));
+  }
+
+  /** Bounding box of a part as it will be at explode amount `t`. */
+  partBox(partId: string, t = this.explodeT): Box3 {
+    const part = this.parts.get(partId);
+    if (!part) return new Box3();
+    return this.bounds(part.obj).translate(this.displacementAt(partId, t).sub(this.displacementAt(partId, this.explodeT)));
+  }
+
+  /** Bounding box of the whole model as it will be at explode amount `t`. */
+  boxAt(t: number): Box3 {
+    const box = new Box3();
+    for (const id of this.parts.keys()) { box.union(this.partBox(id, t)); }
+    return box.isEmpty() ? this.bounds() : box;
+  }
+
+  /** Bounding sphere of a part as it will be at explode amount `t`. */
+  partSphere(partId: string, t = this.explodeT): Sphere {
+    const part = this.parts.get(partId);
+    if (!part) return new Sphere();
+    const sph = this.bounds(part.obj).getBoundingSphere(new Sphere());
+    sph.center.add(this.displacementAt(partId, t)).sub(this.displacementAt(partId, this.explodeT));
+    return sph;
   }
 
   // ---- part animations ---------------------------------------------------------------------
@@ -184,7 +223,7 @@ export class Rig {
       }
     };
     if (instant) { apply(to); return; }
-    this.ghostTween = tween(T.ghost, (e) => apply(from + (to - from) * e), ease.inOutQuad);
+    this.ghostTween = tween(T.dur, (e) => apply(from + (to - from) * e), ease.inOutQuad);
   }
 
   // ---- highlight ---------------------------------------------------------------------------
@@ -197,7 +236,7 @@ export class Rig {
         const std = mat as MeshStandardMaterial;
         if (!('emissive' in std)) continue;
         std.emissive.copy(lit.has(m) ? this.accent : new Color(0));
-        std.emissiveIntensity = lit.has(m) ? 0.25 : 0;
+        std.emissiveIntensity = lit.has(m) ? 0.1 : 0;
       }
     }
   }

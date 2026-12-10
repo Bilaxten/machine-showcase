@@ -1,95 +1,510 @@
 {
-  "title": { "en": "Planetary gearbox", "tr": "Planet dişli kutusu" },
+  "title": {
+    "en": "Planetary gearbox",
+    "tr": "Planet dişli kutusu"
+  },
   "tagline": {
-    "en": "Placeholder model, generated in code",
-    "tr": "Yer tutucu model, kodla üretildi"
+    "en": "Take a single-stage planetary gearbox apart, part by part, and follow the torque through it.",
+    "tr": "Tek kademeli bir planet dişli kutusunu parça parça açın ve torkun izini sürün."
   },
-  "model": { "procedural": "placeholder-gearbox" },
+  "model": {
+    "procedural": "placeholder-gearbox"
+  },
   "credit": {
-    "text": { "en": "procedural placeholder generated in code, CC0", "tr": "kodla üretilmiş yer tutucu model, CC0" }
+    "text": {
+      "en": "procedural placeholder generated in code, CC0",
+      "tr": "kodla üretilmiş yer tutucu model, CC0"
+    }
   },
-  "camera": { "position": [6.6, 3.6, 7.6], "target": [0, 0, 0.2], "fov": 35, "minDistance": 2.5, "maxDistance": 26 },
-  "explode": { "duration": 1.4, "stagger": 0.06 },
+  "camera": {
+    "position": [
+      6.6,
+      3.6,
+      7.6
+    ],
+    "target": [
+      0,
+      0,
+      0.2
+    ],
+    "fov": 35,
+    "minDistance": 2.5,
+    "maxDistance": 26
+  },
+  "explode": {
+    "duration": 1.4,
+    "stagger": 0.06
+  },
   "parts": [
-    { "id": "housing", "node": "housing", "ghost": true,
-      "name": { "en": "Housing", "tr": "Gövde" },
-      "explode": { "axis": [0, 0, -1], "distance": 2.4, "order": 5 } },
-    { "id": "cover", "node": "cover",
-      "name": { "en": "Front cover", "tr": "Ön kapak" },
-      "explode": { "axis": [0, 0, 1], "distance": 3.0, "order": 0 } },
-    { "id": "planet_carrier", "node": "planet_carrier",
-      "name": { "en": "Planet carrier", "tr": "Planet taşıyıcı" },
-      "explode": { "axis": [0, 0, 1], "distance": 1.9, "order": 1 } },
-    { "id": "sun_gear", "node": "sun_gear",
-      "name": { "en": "Sun gear", "tr": "Güneş dişlisi" },
-      "explode": { "axis": [0, 0, 1], "distance": 1.0, "order": 2 } },
-    { "id": "ring_gear", "node": "ring_gear",
-      "name": { "en": "Ring gear", "tr": "Halka dişli" },
-      "explode": { "axis": [0, 0, -1], "distance": 1.0, "order": 3 } },
-    { "id": "shaft", "node": "shaft",
-      "name": { "en": "Input shaft", "tr": "Giriş mili" },
-      "explode": { "axis": [0, 0, -1], "distance": 1.4, "order": 4 } }
+    {
+      "id": "housing",
+      "node": "housing",
+      "ghost": true,
+      "name": {
+        "en": "Housing",
+        "tr": "Gövde"
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 2.4,
+        "order": 5
+      }
+    },
+    {
+      "id": "cover",
+      "node": "cover",
+      "name": {
+        "en": "Front cover",
+        "tr": "Ön kapak"
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "distance": 3.0,
+        "order": 0
+      }
+    },
+    {
+      "id": "shaft",
+      "node": "shaft",
+      "name": {
+        "en": "Input shaft",
+        "tr": "Giriş mili"
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 1.4,
+        "order": 4
+      }
+    },
+    {
+      "id": "planet_carrier",
+      "node": "planet_carrier",
+      "name": {
+        "en": "Planet carrier",
+        "tr": "Planet taşıyıcı"
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "distance": 1.9,
+        "order": 1
+      }
+    },
+    {
+      "id": "sun_gear",
+      "node": "sun_gear",
+      "name": {
+        "en": "Sun gear",
+        "tr": "Güneş dişlisi"
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "distance": 1.0,
+        "order": 2
+      }
+    },
+    {
+      "id": "ring_gear",
+      "node": "ring_gear",
+      "name": {
+        "en": "Ring gear",
+        "tr": "Halka dişli"
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 1.0,
+        "order": 3
+      }
+    }
   ],
   "hotspots": [
     {
-      "id": "housing", "part": "housing", "anchor": [1.06, 1.06, 0.5],
-      "title": { "en": "Housing", "tr": "Gövde" },
+      "id": "housing",
+      "part": "housing",
+      "anchor": [
+        1.06,
+        1.06,
+        0.5
+      ],
+      "title": {
+        "en": "Housing",
+        "tr": "Gövde"
+      },
       "body": {
         "en": "Carries the bearings and holds the ring gear fixed. Use the ghost toggle to see through it.",
         "tr": "Yatakları taşır ve halka dişliyi sabit tutar. İçini görmek için gövdeyi saydamlaştırın."
       },
-      "view": { "position": [6.2, 4.0, 6.0], "target": [0.3, 0.2, 0] }
+      "view": {
+        "position": [
+          6.2,
+          4.0,
+          6.0
+        ],
+        "target": [
+          0.3,
+          0.2,
+          0
+        ]
+      }
     },
     {
-      "id": "cover", "part": "cover", "anchor": [0, 1.0, 1.18],
-      "title": { "en": "Front cover", "tr": "Ön kapak" },
+      "id": "cover",
+      "part": "cover",
+      "anchor": [
+        0,
+        1.0,
+        1.18
+      ],
+      "title": {
+        "en": "Front cover",
+        "tr": "Ön kapak"
+      },
       "body": {
         "en": "Closes the housing and seals the output side with eight bolts.",
         "tr": "Gövdeyi kapatır ve sekiz cıvatayla çıkış tarafını sızdırmaz hale getirir."
       },
-      "view": { "position": [3.0, 2.2, 7.6], "target": [0, 0.2, 1.1] }
+      "view": {
+        "position": [
+          3.0,
+          2.2,
+          7.6
+        ],
+        "target": [
+          0,
+          0.2,
+          1.1
+        ]
+      }
     },
     {
-      "id": "shaft", "part": "shaft", "anchor": [0, 0.15, 1.7],
-      "title": { "en": "Input shaft", "tr": "Giriş mili" },
+      "id": "shaft",
+      "part": "shaft",
+      "anchor": [
+        0,
+        0.15,
+        1.7
+      ],
+      "title": {
+        "en": "Input shaft",
+        "tr": "Giriş mili"
+      },
       "body": {
         "en": "Drives the sun gear. One turn of the shaft moves the carrier by 0.29 turns.",
         "tr": "Güneş dişlisini döndürür. Milin bir turu taşıyıcıyı 0,29 tur döndürür."
       },
-      "view": { "position": [2.8, 1.8, 6.6], "target": [0, 0, 1.6] }
+      "view": {
+        "position": [
+          2.8,
+          1.8,
+          6.6
+        ],
+        "target": [
+          0,
+          0,
+          1.6
+        ]
+      }
     },
     {
-      "id": "planet_carrier", "part": "planet_carrier", "anchor": [0.7, 0, 0.47], "explode": 100,
-      "title": { "en": "Planet carrier", "tr": "Planet taşıyıcı" },
+      "id": "planet_carrier",
+      "part": "planet_carrier",
+      "anchor": [
+        0.7,
+        0,
+        0.47
+      ],
+      "explode": 100,
+      "title": {
+        "en": "Planet carrier",
+        "tr": "Planet taşıyıcı"
+      },
       "body": {
         "en": "Holds three planet gears and turns slowly. It is the output of this stage.",
         "tr": "Üç planet dişliyi taşır ve yavaş döner. Bu kademenin çıkışıdır."
       },
-      "view": { "position": [7.5, 4.5, 10.5], "target": [0, 0, 0.8] }
+      "view": {
+        "position": [
+          8,
+          3.2,
+          2.4
+        ],
+        "target": [
+          0,
+          0,
+          0.5
+        ]
+      }
     },
     {
-      "id": "ring_gear", "part": "ring_gear", "anchor": [0, 1.2, 0.25], "explode": 100,
-      "title": { "en": "Ring gear", "tr": "Halka dişli" },
+      "id": "sun_gear",
+      "part": "sun_gear",
+      "anchor": [
+        0,
+        0.43,
+        0
+      ],
+      "explode": 100,
+      "title": {
+        "en": "Sun gear",
+        "tr": "Güneş dişlisi"
+      },
+      "body": {
+        "en": "The 16-tooth input gear at the centre. It meshes with all three planets at once, which shares the load.",
+        "tr": "Merkezdeki 16 dişli giriş dişlisidir. Üç planetle birden kavrar ve yükü paylaştırır."
+      },
+      "view": {
+        "position": [
+          8,
+          3.2,
+          1.2
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ring_gear",
+      "part": "ring_gear",
+      "anchor": [
+        0,
+        1.2,
+        0.25
+      ],
+      "explode": 100,
+      "title": {
+        "en": "Ring gear",
+        "tr": "Halka dişli"
+      },
       "body": {
         "en": "Fixed internal gear with 40 teeth. The planets roll around its inside.",
         "tr": "40 dişli sabit iç dişlidir. Planet dişliler onun içinde yuvarlanır."
       },
-      "view": { "position": [7.5, 4.0, 6.0], "target": [0, 0.3, -0.3] }
+      "view": {
+        "position": [
+          7,
+          4.6,
+          1.4
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ]
+      }
     }
   ],
   "animations": [
-    { "id": "shaft-spin", "node": "shaft", "type": "rotate", "axis": [0, 0, 1], "speed": 2.1 },
-    { "id": "sun-spin", "node": "sun_gear", "type": "rotate", "axis": [0, 0, 1], "speed": 2.1 },
-    { "id": "carrier-spin", "node": "planet_carrier", "type": "rotate", "axis": [0, 0, 1], "speed": 0.6 },
-    { "id": "planet-1", "node": "planet_1", "type": "rotate", "axis": [0, 0, 1], "speed": -2.0 },
-    { "id": "planet-2", "node": "planet_2", "type": "rotate", "axis": [0, 0, 1], "speed": -2.0 },
-    { "id": "planet-3", "node": "planet_3", "type": "rotate", "axis": [0, 0, 1], "speed": -2.0 }
+    {
+      "id": "shaft-spin",
+      "node": "shaft",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": 2.1
+    },
+    {
+      "id": "sun-spin",
+      "node": "sun_gear",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": 2.1
+    },
+    {
+      "id": "carrier-spin",
+      "node": "planet_carrier",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": 0.6
+    },
+    {
+      "id": "planet-1",
+      "node": "planet_1",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": -2.0
+    },
+    {
+      "id": "planet-2",
+      "node": "planet_2",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": -2.0
+    },
+    {
+      "id": "planet-3",
+      "node": "planet_3",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "speed": -2.0
+    }
   ],
   "specs": [
-    { "label": { "en": "Type", "tr": "Tip" }, "value": { "en": "Planetary, 1 stage", "tr": "Planet, 1 kademe" } },
-    { "label": { "en": "Ratio", "tr": "Oran" }, "value": "3.5 : 1" },
-    { "label": { "en": "Sun / planet / ring teeth", "tr": "Güneş / planet / halka dişi" }, "value": "16 / 12 / 40" },
-    { "label": { "en": "Planets", "tr": "Planet sayısı" }, "value": "3" },
-    { "label": { "en": "Status", "tr": "Durum" }, "value": { "en": "Placeholder", "tr": "Yer tutucu" } }
-  ]
+    {
+      "label": {
+        "en": "Type",
+        "tr": "Tip"
+      },
+      "value": {
+        "en": "Planetary, 1 stage",
+        "tr": "Planet, 1 kademe"
+      }
+    },
+    {
+      "label": {
+        "en": "Ratio",
+        "tr": "Oran"
+      },
+      "value": "3.5 : 1"
+    },
+    {
+      "label": {
+        "en": "Sun / planet / ring teeth",
+        "tr": "Güneş / planet / halka dişi"
+      },
+      "value": "16 / 12 / 40"
+    },
+    {
+      "label": {
+        "en": "Planets",
+        "tr": "Planet sayısı"
+      },
+      "value": "3"
+    }
+  ],
+  "brand": {
+    "name": "Halden Drives"
+  },
+  "tour": [
+    {
+      "hotspot": "housing",
+      "explode": 0,
+      "ghost": false
+    },
+    {
+      "hotspot": "cover",
+      "explode": 45,
+      "ghost": false
+    },
+    {
+      "hotspot": "shaft",
+      "explode": 0,
+      "ghost": true
+    },
+    {
+      "hotspot": "planet_carrier",
+      "explode": 100,
+      "ghost": true
+    },
+    {
+      "hotspot": "sun_gear",
+      "explode": 100,
+      "ghost": true
+    },
+    {
+      "hotspot": "ring_gear",
+      "explode": 100,
+      "ghost": true
+    }
+  ],
+  "about": {
+    "what": {
+      "en": "An interactive 3D showcase of one product. Orbit it, take it apart, see through the housing and follow a guided tour of its key parts.",
+      "tr": "Tek bir ürünün etkileşimli 3B vitrini. Döndürün, parçalarına ayırın, gövdenin içini görün ve ana parçaları rehberli turla gezin."
+    },
+    "how": {
+      "en": "Everything on this page comes from one JSON file per product: parts, explode paths, information points, tour steps, specs and texts in both languages. A new product is a new model file and a new JSON, with no code change.",
+      "tr": "Bu sayfadaki her şey ürün başına tek bir JSON dosyasından gelir: parçalar, patlatma yolları, bilgi noktaları, tur adımları, özellikler ve iki dildeki metinler. Yeni ürün, yeni bir model dosyası ve yeni bir JSON demektir; kod değişmez."
+    },
+    "model": {
+      "en": "Gearbox model generated in code for this showcase. Licence: CC0, public domain.",
+      "tr": "Dişli kutusu modeli bu vitrin için kodla üretildi. Lisans: CC0, kamu malı."
+    },
+    "performance": [
+      {
+        "label": {
+          "en": "Initial JavaScript (gzip)",
+          "tr": "İlk JavaScript (gzip)"
+        },
+        "value": "168 kB"
+      },
+      {
+        "label": {
+          "en": "Triangles on screen",
+          "tr": "Ekrandaki üçgen"
+        },
+        "live": "triangles"
+      },
+      {
+        "label": {
+          "en": "First frame",
+          "tr": "İlk kare"
+        },
+        "live": "firstRender"
+      },
+      {
+        "label": {
+          "en": "Model download",
+          "tr": "Model indirme"
+        },
+        "value": {
+          "en": "None, built in code",
+          "tr": "Yok, kodla üretilir"
+        }
+      }
+    ],
+    "stack": [
+      "three.js",
+      "TypeScript",
+      "Vite"
+    ]
+  }
 }

@@ -30,3 +30,8 @@ console.log(`  ${'INITIAL TOTAL'.padEnd(52)} ${(iRaw / 1024).toFixed(1).padStart
 console.log('lazy (fetched on demand: Turkish glyphs, GLB decoders):');
 for (const f of files.filter((x) => !initialSet.has(x))) { const s = size(f); lRaw += s.raw; console.log(line(f, s)); }
 console.log(`  ${'LAZY TOTAL'.padEnd(52)} ${(lRaw / 1024).toFixed(1).padStart(8)} kB\n`);
+
+// Budget: the JavaScript of a first visit stays under 250 kB gzip.
+const jsGz = files.filter((f) => initialSet.has(f) && f.endsWith('.js')).reduce((a, f) => a + size(f).gz, 0);
+console.log(`initial JS budget: ${(jsGz / 1024).toFixed(1)} / 250 kB gzip`);
+if (jsGz > 250 * 1024) { console.error('FAIL: initial JS is over the 250 kB gzip budget'); process.exit(1); }

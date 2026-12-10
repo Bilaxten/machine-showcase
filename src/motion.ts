@@ -1,17 +1,22 @@
-/** One shared timing vocabulary (seconds). CSS mirrors --t-fast / --t-base. */
+/**
+ * One shared timing vocabulary (seconds). CSS mirrors it as --dur (and --dur-move, which
+ * reduced motion shortens); easing is in-out cubic everywhere, also mirrored as --ease.
+ */
 export const T = {
-  fast: 0.3,
-  base: 0.6,
+  dur: 0.3,
   camera: 0.9,
   explode: 1.4,
   stagger: 0.06,
-  ghost: 0.3,
 };
 
 export const ease = {
   inOutQuad: (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2),
   inOutCubic: (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
 };
+
+const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** Reduced motion: camera flights, explode and fades become cuts; nothing decorative moves. */
+export const reducedMotion = () => mq.matches;
 
 export interface Tween { cancel(): void; done: Promise<void> }
 
@@ -21,7 +26,7 @@ export function tween(seconds: number, update: (k: number) => void, easing = eas
   let cancelled = false;
   let resolve!: () => void;
   const done = new Promise<void>((r) => (resolve = r));
-  if (seconds <= 0) {
+  if (seconds <= 0 || reducedMotion()) {
     update(1);
     resolve();
     return { cancel() {}, done };

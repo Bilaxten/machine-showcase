@@ -1,0 +1,107 @@
+import { reducedMotion } from './motion';
+
+export const isMobile = () => window.matchMedia('(max-width: 720px)').matches;
+
+/** Shows an element that is `hidden`, then lets CSS fade it in on the next frame. */
+function reveal(el: HTMLElement) {
+  el.hidden = false;
+  void el.offsetWidth;
+  el.classList.add('open');
+}
+
+function conceal(el: HTMLElement) {
+  el.classList.remove('open');
+  window.setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, reducedMotion() ? 20 : 320);
+}
+
+const popovers = new Set<Popover>();
+
+/**
+ * A popover anchored above its trigger. It scales out of the trigger, closes on Esc, on a press
+ * outside it, and when another popover opens.
+ */
+export class Popover {
+  constructor(readonly el: HTMLElement, readonly trigger: HTMLElement) {
+    popovers.add(this);
+    trigger.addEventListener('click', () => this.toggle());
+    document.addEventListener('pointerdown', (e) => {
+      if (this.isOpen && !el.contains(e.target as Node) && !trigger.contains(e.target as Node)) this.close();
+    });
+  }
+
+  get isOpen() { return this.el.classList.contains('open'); }
+
+  toggle() { if (this.isOpen) this.close(); else this.open(); }
+
+  open() {
+    for (const p of popovers) if (p !== this) p.close();
+    this.place();
+    reveal(this.el);
+    this.trigger.setAttribute('aria-expanded', 'true');
+  }
+
+  close(returnFocus = false) {
+    if (!this.isOpen) return;
+    conceal(this.el);
+    this.trigger.setAttribute('aria-expanded', 'false');
+    if (returnFocus) this.trigger.focus();
+  }
+
+  private place() {
+    const r = this.trigger.getBoundingClientRect();
+    const w = Math.min(340, window.innerWidth - 16);
+    this.el.style.width = `${w}px`;
+    const left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+    this.el.style.left = `${left}px`;
+    this.el.style.bottom = `${window.innerHeight - r.top + 10}px`;
+    this.el.style.transformOrigin = `${r.left + r.width / 2 - left}px 100%`;
+  }
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** A modal dialog with a focus trap, Esc to close and focus restored to the opener. */
+export class Modal {
+  private opener: HTMLElement | null = null;
+  private card: HTMLElement;
+
+  constructor(readonly el: HTMLElement) {
+    this.card = el.querySelector<HTMLElement>('.modal-card')!;
+    el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.close()));
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const items = [...this.card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === this.card)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  }
+
+  get isOpen() { return this.el.classList.contains('open'); }
+
+  open() {
+    this.opener = document.activeElement as HTMLElement | null;
+    for (const p of popovers) p.close();
+    reveal(this.el);
+    this.card.focus({ preventScroll: true });
+  }
+
+  close() {
+    if (!this.isOpen) return;
+    conceal(this.el);
+    this.opener?.focus({ preventScroll: true });
+  }
+}
+
+/** Wires every .collapse button to fold its panel (desktop). */
+export function wireCollapsibles(onToggle: () => void) {
+  document.querySelectorAll<HTMLButtonElement>('.panel .collapse').forEach((btn) => {
+    const panel = btn.closest<HTMLElement>('.panel')!;
+    btn.addEventListener('click', () => {
+      const collapsed = panel.classList.toggle('collapsed');
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      onToggle();
+    });
+  });
+}
