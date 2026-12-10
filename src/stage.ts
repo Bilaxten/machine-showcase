@@ -46,8 +46,10 @@ export class Stage {
 
   constructor(container: HTMLElement, product: Product) {
     const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    // DPR cap: 2 on desktop, 1.5 on touch devices (fill-rate is the first thing to break on phones).
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse() ? 1.5 : 2));
+    // DPR cap: 2 on desktop, 1.25 on touch devices and weak machines (4 cores or fewer, little memory):
+    // fill-rate is the first thing to break there, and the extra pixels are barely visible on a small screen.
+    const weak = isCoarse() || (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1.25 : 2));
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
@@ -296,6 +298,11 @@ export class Stage {
   }
 
   // ---- contact shadow ----------------------------------------------------------------------
+
+  /** Compiles every shader of the scene (in parallel where the browser can) so the first frame and the first fade never stall. */
+  precompile(): Promise<unknown> {
+    return this.renderer.compileAsync(this.scene, this.camera).catch(() => this.renderer.compile(this.scene, this.camera));
+  }
 
   /** Soft contact shadow below the model: a baked radial gradient on a plane, no shadow maps. */
   addGroundShadow() {

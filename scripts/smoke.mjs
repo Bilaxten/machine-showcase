@@ -332,9 +332,10 @@ try {
   await page.mouse.move(900, 480, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.down('Shift');
-  await page.mouse.move(600, 450);
+  // opposite way to the right-drag above, which left the target on the bounds edge (a clamped move would read as no pan)
+  await page.mouse.move(900, 300);
   await page.mouse.down();
-  await page.mouse.move(900, 300, { steps: 8 });
+  await page.mouse.move(500, 500, { steps: 8 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
   await page.waitForTimeout(600);
@@ -452,7 +453,7 @@ try {
   const subTexts = await page.locator('#part-list .sub-btn').evaluateAll((els) => els.map((e) => e.textContent.trim()));
   check('TR parts list: every sub-item has a Turkish name, six categories', subTexts.length === 17 && subTexts.every((x) => x.length > 2) && (await page.locator('#part-list .cat').count()) === 6, subTexts.join(' | '));
   check('TR UI spells turbofan, never türbofan', !/türbofan/i.test(await page.evaluate(() => document.body.innerText + document.title)));
-  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').innerText()).includes('turbofan') && (await page.locator('#btn-view').textContent()).includes('Tam'));
+  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').textContent()).toLowerCase().includes('turbofan') && (await page.locator('#btn-view').textContent()).includes('Tam'));
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
   check('About is translated', (await page.locator('#about-body h3').first().textContent()).includes('Bu nedir'));

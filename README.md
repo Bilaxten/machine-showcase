@@ -99,12 +99,22 @@ Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 
 
 ## Performance notes
 
-- Renderer pixel ratio is capped at 2 (1.5 on touch devices).
-- The page paints an instant loader with a real progress bar (product.json, then GLB download progress), shown at least 0.65 s so it never flashes, then hands over to the intro.
+- Renderer pixel ratio is capped at 2 (1.25 on touch devices and weak machines: 4 cores or fewer, 4 GB or less).
+- The page paints an instant loader with a real progress bar (product.json, then GLB download progress). `index.html` starts `index.json`, `product.json` and the model download before the scripts have arrived; the loader closes on the first rendered frame, all shaders are compiled during load, and the casing keeps one material variant so x-ray and casing off never recompile.
 - Initial JavaScript is 168 kB gzip (budget 250 kB, enforced by `npm run build`).
 - One timing token (`--dur`, 0.3 s) and one easing (in-out cubic) drive all UI motion; `prefers-reduced-motion` turns camera flights, explode and reveals into cuts and short fades and stops the intro rotation.
-- GLTFLoader, Meshopt, Draco and KTX2 are dynamic imports and the decoders are copied to `public/vendor/` at build; none of it is downloaded for the procedural model or until a GLB needs it.
+- GLTFLoader and Meshopt are dynamic imports. Draco and KTX2 are imported (decoders copied to `public/vendor/` at build) only when the GLB's extension list asks for them, so the Meshopt-only sample never downloads them.
 - `npm run build` lists the initial-load and lazy files with raw and gzip sizes.
+
+## Deployment
+
+Serve the model compressed. A Meshopt GLB still shrinks by about 45 % with brotli (1.18 MB raw, 0.65 MB brotli; measured on the sample), which is about 3 s on a slow mobile connection. Many hosts compress text types automatically but not `model/gltf-binary`, so check it on the real host and, if needed, add `.glb` to the compressed types or ship pre-compressed `.glb.br` files with `Content-Encoding: br` (and `Content-Type: model/gltf-binary`). Verify:
+
+```
+curl -sI -H 'Accept-Encoding: br, gzip' https://YOUR-HOST/products/turbofan/model.glb | grep -i -E 'content-encoding|content-length|content-type'
+```
+
+`content-encoding: br` (or `gzip`) must appear, and `content-length` should be well below 1.2 MB. Give the hashed `/assets/*` files a long cache lifetime (`Cache-Control: public, max-age=31536000, immutable`). No deploy configuration is part of this repository yet.
 
 ## Credits
 

@@ -3,7 +3,7 @@ import { Sphere, Vector2, Vector3, Raycaster } from 'three';
 import { applyI18n, tu, type UiKey } from './i18n';
 import type { Airflow } from './airflow';
 import { Hotspots } from './hotspots';
-import { loadModel } from './loader';
+import { loadModel, warmLoader, type Early } from './loader';
 import { Rig } from './rig';
 import { Sheet } from './sheet';
 import { Stage } from './stage';
@@ -21,38 +21,19 @@ const readHash = () => new URLSearchParams(location.hash.replace(/^#/, ''));
 
 type Mode = 'intro' | 'free' | 'tour';
 
-/** Real progress bar: eased towards the true value, shown for a minimum time so it never flashes. */
+/** Progress bar: follows the real download (a short CSS transition smooths it); it never holds the loader back. */
 class LoaderBar {
   private target = 0;
-  private shown = 0;
-  private done = false;
-  private t0 = performance.now();
   private bar = $('progress');
   private fill = this.bar.firstElementChild as HTMLElement;
-  private waiters: (() => void)[] = [];
 
-  constructor() {
-    const tick = () => {
-      this.shown += (this.target - this.shown) * 0.16;
-      if (this.target >= 1 && this.shown > 0.995) this.shown = 1;
-      this.fill.style.transform = `scaleX(${this.shown.toFixed(4)})`;
-      this.bar.setAttribute('aria-valuenow', String(Math.round(this.shown * 100)));
-      if (this.shown >= 1 && performance.now() - this.t0 > 650) {
-        this.done = true;
-        this.waiters.forEach((w) => w());
-        return;
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+  set(f: number) {
+    this.target = Math.max(this.target, Math.min(1, f));
+    this.fill.style.transform = `scaleX(${this.target.toFixed(4)})`;
+    this.bar.setAttribute('aria-valuenow', String(Math.round(this.target * 100)));
   }
 
-  set(f: number) { this.target = Math.max(this.target, Math.min(1, f)); }
-
-  finish(): Promise<void> {
-    this.target = 1;
-    return this.done ? Promise.resolve() : new Promise((r) => this.waiters.push(r));
-  }
+  finish() { this.set(1); }
 }
 
 async function boot() {
@@ -61,9 +42,18 @@ async function boot() {
   let lang: Lang = readHash().get('lang') === 'tr' ? 'tr' : 'en';
   applyI18n(lang);
 
-  const manifest = (await (await fetch(`${base}products/index.json`)).json()) as { default: string };
-  const productId = params.get('product') ?? manifest.default;
-  const product = (await (await fetch(`${base}products/${productId}/product.json`)).json()) as Product;
+  warmLoader();
+  // index.html already started index.json -> product.json -> model.glb; fall back to plain fetches if that failed
+  const earlyAll = (window as unknown as { __early?: Early }).__early;
+  const early = earlyAll && earlyAll.base === new URL(base, document.baseURI).href ? earlyAll : undefined;
+  let productId = early?.id;
+  let product = (await early?.product?.catch(() => undefined)) as Product | undefined;
+  productId = early?.id;
+  if (!product || !productId) {
+    const manifest = (await (await fetch(`${base}products/index.json`)).json()) as { default: string };
+    productId = params.get('product') ?? manifest.default;
+    product = (await (await fetch(`${base}products/${productId}/product.json`)).json()) as Product;
+  }
   product.id = productId;
   loader.set(0.12);
   const nameEl = $('loader-name');
@@ -78,7 +68,7 @@ async function boot() {
 
   let root;
   try {
-    root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65));
+    root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
   } catch (err) {
     console.error(err);
     showError(tu('loadError', lang));
@@ -87,6 +77,7 @@ async function boot() {
   stage.scene.add(root);
   const rig = new Rig(root, product);
   stage.addGroundShadow();
+  await stage.precompile();
   const restBall = rig.bounds().getBoundingSphere(new Sphere());
 
   {
@@ -834,8 +825,8 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // first frame is on screen: finish the bar, then hand over from the loader to the intro
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  await loader.finish();
+  await new Promise((r) => requestAnimationFrame(r));
+  loader.finish();
   body.dataset.state = 'ready';
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
 

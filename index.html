@@ -16,6 +16,42 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/src/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    /* Start the data and model downloads now, in parallel with the scripts (index.json -> product.json -> model),
+       instead of after the app has booted. src/main.ts and src/loader.ts pick the results up from window.__early. */
+    (function () {
+      var e = (window.__early = { base: new URL('./', document.baseURI).href, loaded: 0, total: 0 });
+      function json(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); }
+      var pid = new URLSearchParams(location.search).get('product');
+      try {
+        e.product = (pid ? Promise.resolve({ default: pid }) : json(e.base + 'products/index.json')).then(function (m) {
+          e.id = m.default;
+          return json(e.base + 'products/' + e.id + '/product.json');
+        });
+        e.glb = e.product.then(function (p) {
+          var src = p.model && p.model.src;
+          if (!src) return null;
+          return fetch(e.base + 'products/' + e.id + '/' + src).then(function (r) {
+            if (!r.ok || !r.body) throw new Error(src);
+            e.total = Number(r.headers.get('content-length')) || 0;
+            var rd = r.body.getReader(), parts = [];
+            return (function pump() {
+              return rd.read().then(function (x) {
+                if (x.done) {
+                  var out = new Uint8Array(e.loaded), at = 0;
+                  parts.forEach(function (c) { out.set(c, at); at += c.length; });
+                  return out.buffer;
+                }
+                parts.push(x.value); e.loaded += x.value.length;
+                return pump();
+              });
+            })();
+          });
+        });
+        e.product.catch(function () {}); e.glb.catch(function () {});
+      } catch (err) {}
+    })();
+  </script>
   <style>
     /* Critical: the loader paints before any script or stylesheet arrives. */
     html,body{margin:0;height:100%;background:#1b1c1f}
@@ -25,7 +61,7 @@
     #loader .name{margin:0;min-height:1.4em;font-size:12px;font-family:'JetBrains Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#a3a9b1;opacity:0;transition:opacity .3s cubic-bezier(.645,.045,.355,1)}
     #loader .name.on{opacity:1}
     #progress{width:100%;height:2px;background:rgba(255,255,255,.14);overflow:hidden}
-    #progress i{display:block;height:100%;width:100%;background:#ff7a1a;transform-origin:0 50%;transform:scaleX(0)}
+    #progress i{display:block;height:100%;width:100%;background:#ff7a1a;transform-origin:0 50%;transform:scaleX(0);transition:transform .25s cubic-bezier(.215,.61,.355,1)}
   </style>
 </head>
 <body data-state="loading" data-mode="intro">

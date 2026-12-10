@@ -115,6 +115,8 @@ export class Rig {
       if (!obj) { console.warn(`[rig] animation "${def.id}": node "${def.node}" not found`); continue; }
       this.anims.push({ def, obj, mover: this.mover(obj), phase: 0 });
     }
+    // Fadeable meshes are transparent-capable from the start, so no fade ever changes their shader.
+    for (const m of this.fadeMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.transparent = true;
     this.applyPositions();
   }
 
@@ -318,7 +320,7 @@ export class Rig {
       this.ghostAlpha = low;
     };
     if (instant || reducedMotion()) apply(1);
-    else this.ghostTween = tween(T.dur, apply, ease.inOutQuad);
+    else this.ghostTween = tween(T.fade, apply, ease.inOutCubic);
   }
 
   setViewMode(mode: ViewMode, instant = false) {
@@ -358,9 +360,12 @@ export class Rig {
   bounds(obj: Object3D = this.root): Box3 { return new Box3().setFromObject(obj); }
 }
 
+/**
+ * Opacity of a fadeable material. `transparent` stays on for the whole life of the material (set in the
+ * constructor, compiled during load): flipping it changes the shader, and the recompile of the first fade
+ * stalled a frame for 70 ms. Only uniform-level state changes here, so a fade never touches the program.
+ */
 function setAlpha(mat: Material, a: number) {
-  const transparent = a < 0.999;
-  if (mat.transparent !== transparent) { mat.transparent = transparent; mat.needsUpdate = true; }
   mat.opacity = a;
-  mat.depthWrite = !transparent;
+  mat.depthWrite = a >= 0.98;
 }

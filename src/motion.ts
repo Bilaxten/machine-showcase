@@ -4,6 +4,8 @@
  */
 export const T = {
   dur: 0.3,
+  /** View-mode fades (x-ray, casing off): slower than a UI transition so the housing dissolves instead of flickering. */
+  fade: 0.6,
   camera: 0.9,
   explode: 1.4,
   stagger: 0.06,
@@ -34,7 +36,7 @@ export function tween(seconds: number, update: (k: number) => void, easing = eas
   const start = performance.now();
   const step = (now: number) => {
     if (cancelled) return;
-    const k = Math.min(1, (now - start) / (seconds * 1000));
+    const k = Math.min(1, Math.max(0, (now - start) / (seconds * 1000)));
     update(easing(k));
     if (k < 1) raf = requestAnimationFrame(step);
     else resolve();
