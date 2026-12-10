@@ -2,17 +2,20 @@
   {
     "match": "^pylon_fairing$",
     "ratio": 0.12,
-    "error": 0.004
+    "error": 0.004,
+    "lockBorder": true
   },
   {
     "match": "^pylon_aft_fairing$",
     "ratio": 0.15,
-    "error": 0.004
+    "error": 0.004,
+    "lockBorder": true
   },
   {
     "match": "^pylon_forward_fairing$",
     "ratio": 0.3,
-    "error": 0.004
+    "error": 0.004,
+    "lockBorder": true
   },
   {
     "match": "^ip_front_cap$",
@@ -41,11 +44,6 @@
   },
   {
     "match": "^hp_blades$",
-    "ratio": 0.8,
-    "error": 0.0015
-  },
-  {
-    "match": "^hp_blades_rear$",
     "ratio": 0.8,
     "error": 0.0015
   },

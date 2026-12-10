@@ -1,5 +1,5 @@
 {
-  "note": "Assembled model space, metres of the source scene. Written by scripts/model/build-turbofan.mjs; for the airflow animation.",
+  "note": "Assembled model space, metres of the source scene. Written by scripts/model/geometry-facts.mjs from the final model.glb; for the airflow animation.",
   "axis": {
     "origin": [
       0,
@@ -16,250 +16,261 @@
     "radiusOf": "sqrt(y^2 + z^2)"
   },
   "flowPath": {
-    "inletRadius": 1.87,
-    "fanTipRadius": 1.97,
-    "fanHubRadius": 0.472,
+    "inletRadius": 0.082,
+    "fanTipRadius": 1,
+    "fanHubRadius": 0.248,
     "fanX": [
-      -3.519,
-      -2.807
+      -0.086,
+      0.086
     ],
-    "bypassInnerWallRadius": 1.384,
-    "bypassOuterWallRadius": 1.922,
+    "bypassInnerWallRadius": 1.141,
+    "bypassOuterWallRadius": 0.456,
     "bypassX": [
-      -2.917,
-      2.552
+      -0.046,
+      0.77
     ],
-    "coreIntakeRadius": 1.384,
-    "coreCasingRadius": 1.384,
+    "coreIntakeRadius": 0.408,
+    "coreCasingRadius": 1.141,
     "compressorX": [
-      -2.214,
-      0.432
+      -1,
+      1
     ],
     "combustorX": [
-      0.29,
-      1.221
+      -0.378,
+      0.378
     ],
     "turbineX": [
-      0.891,
-      2.861
+      -0.114,
+      1
     ],
     "exhaustConeX": [
-      2.811,
-      5.399
+      -1,
+      1
     ],
-    "exhaustConeBaseRadius": 1.257,
-    "nacelleExitX": 2.552,
-    "coreCasingExitX": 2.909
+    "exhaustConeBaseRadius": 0.89,
+    "nacelleExitX": 0.77,
+    "coreCasingExitX": 0.651
   },
   "groups": {
     "nacelle_inlet": {
       "x": [
-        -5.394,
-        -1.423
+        -0.689,
+        0.689
       ],
       "radius": [
-        1.87,
-        2.65
+        0.082,
+        1.046
       ],
-      "triangles": 2460
+      "triangles": 2612
     },
     "nacelle_aft": {
       "x": [
-        -1.455,
-        2.552
+        -0.77,
+        0.77
       ],
       "radius": [
-        1.922,
-        2.619
+        0.456,
+        1.118
       ],
       "triangles": 576
     },
     "pylon": {
       "x": [
-        -3.383,
-        9.52
+        -1,
+        1
       ],
       "radius": [
-        0.372,
-        3.431
+        0,
+        1.004
       ],
-      "triangles": 111050
+      "triangles": 15556
     },
     "mounts": {
       "x": [
-        1.267,
-        1.476
+        -0.132,
+        0.132
       ],
       "radius": [
-        1.08,
-        1.42
+        0.112,
+        1.002
       ],
       "triangles": 1344
     },
     "spinner": {
       "x": [
-        -4.488,
-        -2.898
+        -1,
+        1
       ],
       "radius": [
         0.001,
-        0.511
+        1
       ],
       "triangles": 828
     },
     "fan": {
       "x": [
-        -3.519,
-        -2.807
+        -0.086,
+        0.086
       ],
       "radius": [
-        0.472,
-        1.97
+        0.248,
+        1
       ],
-      "triangles": 35496
+      "triangles": 25128
     },
     "ogv": {
       "x": [
-        -2.917,
-        -2.756
+        -0.046,
+        0.046
       ],
       "radius": [
-        0.58,
-        1.763
+        0.329,
+        1
       ],
-      "triangles": 11376
+      "triangles": 9100
     },
     "compressor_case": {
       "x": [
-        -2.223,
-        0.099
+        -1,
+        1
       ],
       "radius": [
-        0.402,
-        0.621
+        0.363,
+        1.002
       ],
-      "triangles": 23072
+      "triangles": 17600
     },
     "core_case_front": {
       "x": [
-        -2.943,
-        2.909
+        -1,
+        1
       ],
       "radius": [
-        0.44,
-        1.384
+        0.272,
+        0.408
       ],
       "triangles": 414
     },
     "compressor_ip": {
       "x": [
-        -2.214,
-        -0.737
+        -1,
+        1
       ],
       "radius": [
-        0.194,
-        0.439
+        0.419,
+        1.004
       ],
-      "triangles": 127804
+      "triangles": 78327
     },
     "compressor_hp": {
       "x": [
-        -0.463,
-        0.432
+        -1,
+        1
       ],
       "radius": [
-        0.182,
-        0.287
+        0.437,
+        0.686
       ],
-      "triangles": 70176
+      "triangles": 60530
     },
     "combustor_case": {
       "x": [
-        0.29,
-        1.221
+        -0.378,
+        0.378
       ],
       "radius": [
-        0.44,
-        1.274
+        0.341,
+        1
       ],
       "triangles": 256
     },
     "combustor": {
       "x": [
-        0.536,
-        1.146
+        -0.234,
+        0.234
       ],
       "radius": [
-        0.913,
-        1.358
+        0.73,
+        1.016
       ],
-      "triangles": 27792
+      "triangles": 5558
     },
     "turbine_case": {
       "x": [
-        1.221,
-        2.909
+        -0.651,
+        0.651
       ],
       "radius": [
-        1.047,
-        1.384
+        0.728,
+        1.141
       ],
       "triangles": 608
     },
     "turbine_hp": {
       "x": [
-        0.891,
-        0.945
+        -0.114,
+        0.114
       ],
       "radius": [
-        0.201,
-        0.337
+        0.642,
+        1.004
       ],
-      "triangles": 11652
+      "triangles": 9376
     },
     "turbine_lp": {
       "x": [
-        1.261,
-        2.861
+        -1,
+        1
       ],
       "radius": [
-        0.035,
-        0.939
+        0.037,
+        1.001
       ],
-      "triangles": 19488
+      "triangles": 19550
     },
     "shafts": {
       "x": [
-        -2.946,
-        2.857
+        -1,
+        1
       ],
       "radius": [
-        0.014,
-        0.554
+        0.068,
+        1
       ],
-      "triangles": 7726
+      "triangles": 2732
+    },
+    "bearings": {
+      "x": [
+        -0.801,
+        0.801
+      ],
+      "radius": [
+        0.058,
+        1.043
+      ],
+      "triangles": 2772
     },
     "exhaust_cone": {
       "x": [
-        2.811,
-        5.399
+        -1,
+        1
       ],
       "radius": [
-        0.01,
-        1.257
+        0.017,
+        0.89
       ],
       "triangles": 670
     },
     "accessories": {
       "x": [
-        -0.955,
-        -0.35
+        -1,
+        1
       ],
       "radius": [
-        0.402,
-        0.572
+        0.061,
+        1.142
       ],
-      "triangles": 12888
+      "triangles": 7320
     }
   }
 }
