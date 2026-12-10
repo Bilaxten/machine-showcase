@@ -35,8 +35,9 @@
   --text: #eceef0;
   --text-2: #c9cdd2;
   --muted: #a3a9b1; /* 6.6:1 on --surface */
-  --accent: #7c93e8;
-  --accent-ink: #17181a;
+  --accent: #2a8c5a; /* line tone: thin lines, dots, outlines, accent text */
+  --accent-fill: #145234; /* fill tone: filled bars and tracks */
+  --accent-ink: #f4f7f5; /* text on the fill tone */
   --shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
   /* 4/8 spacing scale */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
@@ -281,9 +282,9 @@ body[data-mode='intro'] #airflow-legend { opacity: 0; }
 body[data-mode='intro'] #controls { opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-50%) translateY(12px); transition-property: opacity, transform, translate, visibility; transition-delay: 0s, 0s, 0s, var(--dur); }
 
 input[type='range'] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 36px; background: transparent; margin: 0; touch-action: pan-y; }
-input[type='range']::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--accent) var(--p, 0%), rgba(255, 255, 255, 0.24) var(--p, 0%)); }
+input[type='range']::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--accent-fill) var(--p, 0%), rgba(255, 255, 255, 0.24) var(--p, 0%)); }
 input[type='range']::-moz-range-track { height: 2px; background: rgba(255, 255, 255, 0.24); }
-input[type='range']::-moz-range-progress { height: 2px; background: var(--accent); }
+input[type='range']::-moz-range-progress { height: 2px; background: var(--accent-fill); }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 18px; margin-top: -8px; border-radius: 1px; background: var(--text); border: 0; }
 input[type='range']::-moz-range-thumb { width: 10px; height: 18px; border-radius: 1px; background: var(--text); border: 0; }
 
@@ -317,7 +318,7 @@ body[data-hint='on'][data-mode='free'] #hint { opacity: 0.9; }
 .tour-paused .tour-step > :last-child { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 var(--s1); }
 .tour-line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); }
-.tour-line i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--tour-p, 0)); transition: transform var(--dur-move) var(--ease); }
+.tour-line i { display: block; height: 100%; background: var(--accent-fill); transform-origin: 0 50%; transform: scaleX(var(--tour-p, 0)); transition: transform var(--dur-move) var(--ease); }
 #tour[data-state='paused'] .tour-line { display: none; }
 
 /* ---------- hotspots ---------- */

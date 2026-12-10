@@ -38,7 +38,7 @@ A loader with a real progress bar hands over to an intro (the site is the produc
 | `Shift` + drag, right-drag | pan (two fingers on a phone); the target stays inside the model's bounds |
 | `Esc` | close popover, About, tour, callout or sheet |
 
-Clicking a part that the pointer has highlighted on the model focuses its category (the same as the category's row in the parts list); double-click focuses the part itself. The highlight is an accent tint plus a constant-width outline on the part, with everything else dimmed to 40 %: no glow, no post pass. The language switch (also on the intro screen) fades the text out and back in around the swap.
+Clicking a part that the pointer has highlighted on the model focuses its category (the same as the category's row in the parts list); double-click focuses the part itself. The accent is a two-tone dark green: `--accent` `#2a8c5a` (line tone: hotspot dots, leader lines, outline, underlines, focus rings, accent text) and `--accent-fill` `#145234` (fill tone: tour progress, slider fill, loader bar; `--accent-ink` `#f4f7f5` for text on it). The airflow data colours (cool blue, hot orange) are separate and unchanged. The highlight is an accent tint plus a constant-width outline on the part, with everything else dimmed to 40 %: no glow, no post pass. The language switch (also on the intro screen) fades the text out and back in around the swap.
 
 The camera frames the model's exact bounding box for any aspect ratio and for the space the UI leaves free, refits while parts explode, and keeps every part far enough away that none can fill the screen.
 
