@@ -132,13 +132,8 @@ async function boot() {
   /** `explodeChanged`: only a change of the explode amount may pull a zoomed-in camera back out; a view-mode switch or a resize never does. */
   // camera moves plan against the model as it will be when the running explode ends, and keep the camera until it has
   // measured once per explode amount: a fresh measure differs every frame by the spinning parts and would nudge the home pose
-  const boxCache = new Map<number, ReturnType<typeof rig.boxAt>>();
-  stage.finalBounds = () => {
-    const k = Math.round(rig.explodeGoal * 1000);
-    let box = boxCache.get(k);
-    if (!box) { if (boxCache.size > 64) boxCache.clear(); box = rig.boxAt(rig.explodeGoal); boxCache.set(k, box); }
-    return box;
-  };
+  // one cache for both: the move's goal (explodeGoal) and the home auto-framing (the current amount) must read the same box
+  // for the same amount, or the camera lands on a pose that the auto-framing then nudges by the spin of the parts
   const boxAtCache = new Map<number, ReturnType<typeof rig.boxAt>>();
   stage.boxAt = (t) => {
     const k = Math.round(t * 1000);
@@ -146,6 +141,7 @@ async function boot() {
     if (!box) { if (boxAtCache.size > 64) boxAtCache.clear(); box = rig.boxAt(t); boxAtCache.set(k, box); }
     return box.clone();
   };
+  stage.finalBounds = () => stage.boxAt!(rig.explodeGoal);
   const reframe = (first = false) => {
     const box = rig.bounds();
     stage.setBounds(box, first);

@@ -192,7 +192,11 @@ try {
   const problems = [];
   const watch = (page) => {
     page.on('pageerror', (e) => problems.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
+    // Firefox only: PMREMGenerator.fromScene (three.js, r187) renders the room into a mipmapped cube target one face at a time
+    // and calls generateMipmap while the other faces are still empty, and the first draws that sample the env map hit the same empty levels; Firefox words that driver notice as a warning. It sits
+    // inside three and has no effect on the picture, so exactly this message is let through, in the Firefox run only.
+    const FF_LAZY_MIP = /^WebGL warning: (generateMipmap|drawElements\w*): Tex image TEXTURE_CUBE_MAP_\w+ level \d+ is incurring lazy initialization\.$/;
+    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { if (FIREFOX && m.type() === 'warning' && FF_LAZY_MIP.test(m.text().replace(/^\[JavaScript Warning: "(.*)"\]$/, '$1'))) return; problems.push(`${m.type()}: ${m.text()}`); } });
   };
 
   // ================= desktop 1440x900 =================
@@ -481,6 +485,9 @@ try {
   await page.keyboard.press('r');
   await page.locator('#explode').fill('0');
   await settle(page, 1200);
+  // the blades keep turning while the point is looked for and hovered: a gap in the fan can hold another part by the time the pointer arrives (Firefox's frames land later than Chromium's), so the motion stands still for this check
+  await S(page, () => { window.__showcase.rig.timeScale = 0; });
+  await page.waitForTimeout(200);
   const pick = await S(page, () => {
     const m = window.__showcase.modelRect();
     for (let y = m.t + 20; y < m.b - 10; y += 14) for (let x = m.l + 20; x < m.r - 10; x += 14) {
@@ -494,9 +501,10 @@ try {
   await page.mouse.move(pick.x, pick.y, { steps: 4 });
   await page.waitForTimeout(450);
   const hv = await page.evaluate((pick) => ({ part: window.__showcase.hoverPart, rows: window.__showcase.hoverRows, em: window.__showcase.hoverPart ? window.__showcase.look(window.__showcase.hoverPart).lift : 0, label: document.getElementById('hover-label').textContent, on: document.getElementById('hover-label').classList.contains('on'), lit: document.querySelectorAll('#part-list button.hover').length, tw: window.__showcase.stage.tweening, mode: window.__showcase.mode, now: window.__showcase.partAt(pick.x, pick.y), el: document.elementFromPoint(pick.x, pick.y)?.tagName }), pick);
-  check('hovering the model highlights that part, lights its parts-list row and shows its name', hv.part === pick.id && hv.rows.length > 0 && hv.em > 0 && hv.lit > 0 && hv.on && hv.label.length > 2, JSON.stringify(hv));
+  check('hovering the model highlights that part, lights its parts-list row and shows its name', hv.part === pick.id && hv.rows.length > 0 && hv.em > 0 && hv.lit > 0 && hv.on && hv.label.length > 2, JSON.stringify({ ...hv, pick: pick.id }));
   const hl = await page.evaluate(({ id, other }) => ({ lit: window.__showcase.look(id), other: window.__showcase.look(other), em: window.__showcase.partEmissive(id), emOther: window.__showcase.partEmissive(other) }), { id: pick.id, other: pick.id === 'fan' ? 'spinner' : 'fan' });
   check('highlight is calm: no colour fill, a lift and a thin translucent outline on the hovered part, the others dimmed a bit', hl.lit.emissive === 0 && hl.lit.lift > 0.9 && hl.lit.outline && hl.lit.outlinePx <= 2 && hl.lit.outlineAlpha < 1 && hl.lit.dim > 0.95 && hl.other.dim <= 0.6 && hl.other.dim >= 0.4 && hl.other.lift === 0, JSON.stringify(hl));
+  await S(page, () => { window.__showcase.rig.timeScale = 1; });
   check('draw order: outlines before the see-through parts, inner casings before the outer shells, airflow last', await S(page, () => { const s = window.__showcase, L = (id) => s.look(id); return L('fan').outlineOrder === -1 || L('fan').outlineOrder < L('combustor_case').order; }) && await S(page, () => { const s = window.__showcase; return s.look('combustor_case').order < s.look('nacelle_inlet').order && s.look('nacelle_inlet').order < 20; }));
   await page.screenshot({ path: `${out}desktop-7-hover.png` });
   // a click on the highlighted part focuses its category, like clicking the category row (after the double-click window)
