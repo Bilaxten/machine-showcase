@@ -112,49 +112,6 @@
       }
     },
     {
-      "id": "pylon",
-      "node": "pylon",
-      "name": {
-        "en": "Pylon fairing",
-        "tr": "Pilon kaplaması"
-      },
-      "category": 1,
-      "spool": "static",
-      "ghost": true,
-      "casing": true,
-      "fade": {
-        "xray": 0.12
-      },
-      "explode": {
-        "axis": [
-          0,
-          1,
-          0
-        ],
-        "distance": 1.4,
-        "order": 1
-      }
-    },
-    {
-      "id": "mounts",
-      "node": "mounts",
-      "name": {
-        "en": "Engine mounts",
-        "tr": "Motor bağlantı kulakları"
-      },
-      "category": 1,
-      "spool": "static",
-      "explode": {
-        "axis": [
-          0,
-          1,
-          0
-        ],
-        "distance": 1.4,
-        "order": 1
-      }
-    },
-    {
       "id": "spinner",
       "node": "spinner",
       "name": {
@@ -247,7 +204,7 @@
           0
         ],
         "distance": 1.0,
-        "order": 5
+        "order": 9
       }
     },
     {
@@ -259,16 +216,7 @@
       },
       "category": 3,
       "spool": "static",
-      "overlayFade": 0.25,
-      "explode": {
-        "axis": [
-          -1,
-          0,
-          0
-        ],
-        "distance": 0.6,
-        "order": 5
-      }
+      "overlayFade": 0.25
     },
     {
       "id": "core_case_front",
@@ -293,16 +241,7 @@
         "tr": "Borular ve bağlantılar"
       },
       "category": 3,
-      "spool": "static",
-      "explode": {
-        "axis": [
-          -1,
-          0,
-          0
-        ],
-        "distance": 0.6,
-        "order": 5
-      }
+      "spool": "static"
     },
     {
       "id": "combustor_case",
@@ -325,7 +264,7 @@
           0
         ],
         "distance": 2.6,
-        "order": 6
+        "order": 8
       }
     },
     {
@@ -344,7 +283,7 @@
           0
         ],
         "distance": 2.6,
-        "order": 6
+        "order": 8
       }
     },
     {
@@ -382,7 +321,7 @@
           0
         ],
         "distance": 5.2,
-        "order": 8
+        "order": 6
       }
     },
     {
@@ -405,7 +344,7 @@
           0
         ],
         "distance": 5.2,
-        "order": 8
+        "order": 6
       }
     },
     {
@@ -417,6 +356,26 @@
       },
       "category": 5,
       "spool": "lp"
+    },
+    {
+      "id": "bearings",
+      "node": "bearings",
+      "name": {
+        "en": "Front bearing parts",
+        "tr": "Ön yatak parçaları"
+      },
+      "category": 5,
+      "spool": "static",
+      "unlisted": true,
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.9,
+        "order": 4
+      }
     },
     {
       "id": "exhaust_cone",
@@ -434,7 +393,7 @@
           0
         ],
         "distance": 7.2,
-        "order": 9
+        "order": 5
       }
     }
   ],
