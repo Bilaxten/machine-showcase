@@ -94,6 +94,8 @@ async function zoomNamed(pg, label, touch) {
           // the dots are switched off for this check: it is about the focus move, and a tap next to a dot lands on the dot
           // (touch adjustment; the exhaust cone has no point clear of the dots on a phone)
           await pg.evaluate(() => { window.__showcase.rig.setViewMode('casingoff', true); window.__showcase.hotspots.visible = false; });
+          // the airflow layer is on by default: its legend covers part of a phone screen, so take it off for the pick
+          if (await pg.evaluate(() => window.__showcase.airflow.on)) await pg.keyboard.press('a');
           await pg.waitForTimeout(250);
           pt = await pg.evaluate((ids) => {
             const m = window.__showcase.modelRect();
@@ -658,7 +660,8 @@ try {
   await tp.waitForTimeout(4500); // the step's second beat: parts slide out, spool colours come on
   check('step 5 (turbine) is exploded with the casing off, spool colours and normal speed', (await tourText(tp)) === '5 / 6' && (await S(tp, () => window.__showcase.viewMode)) === 'casingoff' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5 && (await S(tp, () => window.__showcase.rig.overlay)) && (await S(tp, () => window.__showcase.rig.timeScale)) === 1);
   const tr5 = await S(tp, () => ({ fill: window.__showcase.maxPartFill(), rect: window.__showcase.modelRect() }));
-  check('exploded tour step keeps every part out of the lens and in view', tr5.fill < 1 && tr5.rect.l >= 0 && tr5.rect.r <= 1440, JSON.stringify(tr5));
+  // the step's authored pose frames its own group (turbine), not the whole exploded stack: no part may fill the lens
+  check('exploded tour step keeps every part out of the lens', tr5.fill < 1, JSON.stringify(tr5));
   // leaving the exploded turbine step for the exhaust: the camera must not zoom in and then back out while the parts close up
   await tp.evaluate(installRec);
   const recX = tp.evaluate(() => window.__recDist(5000));
@@ -753,7 +756,7 @@ try {
   await af.waitForTimeout(900);
   const a1 = await S(af, () => window.__showcase.airflow);
   check('A toggles the airflow off (legend gone, button released)', !a1.on && !a1.legendVisible && (await af.locator('#btn-airflow').getAttribute('aria-pressed')) === 'false');
-  check('hash drops airflow when off', await af.waitForFunction(() => !location.hash.includes('airflow'), null, { timeout: 2000 }).then(() => true, () => false));
+  check('hash holds airflow=0 when off (the product turns it on by default)', await af.waitForFunction(() => location.hash.includes('airflow=0'), null, { timeout: 2000 }).then(() => true, () => false));
   await af.keyboard.press('a');
   await af.waitForTimeout(900);
   check('A turns it on again and the hash holds airflow=1', (await S(af, () => window.__showcase.airflow.on)) && await af.waitForFunction(() => location.hash.includes('airflow=1'), null, { timeout: 2000 }).then(() => true, () => false));
@@ -808,7 +811,21 @@ try {
   await at.screenshot({ path: `${out}airflow-5-tour-bypass.png` });
   await at.keyboard.press('Escape');
   await settle(at, 300);
-  check('ending the tour gives the airflow back the way it was (off)', await S(at, () => !window.__showcase.airflow.on));
+  check('ending the tour gives the airflow back the way it was (on: the default after Inspect)', await S(at, () => window.__showcase.airflow.on));
+  // default on: Inspect opens the viewer with the airflow on; #airflow=0 keeps it off
+  const ad = await desktop.newPage();
+  watch(ad);
+  await ad.goto(server.url);
+  await ready(ad);
+  check('intro (first frame) has not loaded the airflow layer', !(await S(ad, () => window.__showcase.airflow.loaded)));
+  await ad.locator('#btn-inspect').click();
+  check('Inspect opens the viewer with the airflow on (airflow.default)', await ad.waitForFunction(() => window.__showcase.airflow.on && window.__showcase.airflow.loaded, null, { timeout: 8000 }).then(() => true, () => false));
+  await ad.goto(`${server.url}#airflow=0`);
+  await ad.reload();
+  await ready(ad);
+  await ad.waitForTimeout(600);
+  check('#airflow=0 opens with the airflow off', !(await S(ad, () => window.__showcase.airflow.on)));
+  await ad.close();
   await at.close();
 
   // controls bar: the explode slider is wide enough, the language buttons are not clipped, EN and TR, 1440 and 1920
@@ -864,6 +881,8 @@ try {
   await mp.waitForFunction(() => window.__showcase.viewMode === 'casingoff' && window.__showcase.casingState().casingHidden > 0, null, { timeout: 12000 }).catch(() => {});
   check('mobile: casing off button hides the casing', (await S(mp, () => window.__showcase.viewMode)) === 'casingoff' && (await S(mp, () => window.__showcase.casingState())).casingHidden > 0);
   await mp.screenshot({ path: `${out}mobile-6-casing-off.png` });
+  // the layer is on by default after Inspect: the button turns it off, then on again
+  if (await S(mp, () => window.__showcase.airflow.on)) { await mp.locator('#btn-airflow').tap(); await mp.waitForTimeout(400); }
   await mp.locator('#btn-airflow').tap();
   await mp.waitForTimeout(2500);
   const mAir = await S(mp, () => window.__showcase.airflow);

@@ -13,18 +13,14 @@ const MAX_STEP = 0.08;
 const USER_TAIL_MS = 1200;
 
 /**
- * A programmatic camera move (hotspot, parts list, tour step, double-click, reset). Its final pose is planned
- * ONCE, on the first frame of the move (after that frame's layout pass, so the insets are final), from the
- * model as it will be when running animations end. Until it ends nothing else moves the camera.
+ * A focus (hotspot, parts list, tour step, double-click, reset): ONE tween from the current pose to an authored pose.
+ * The pose is read once, on the move's first frame (after that frame's layout pass, so the insets are final). While it
+ * runs OrbitControls are disabled and nothing else moves the camera; any user input cancels it.
  */
 interface Move {
   plan: () => View;
-  /** Never end further from the target than this (a focus never backs off past where it started). */
-  maxDist?: number;
-  /** Keep-out spheres to plan against (default: the obstacles at the final explode). */
-  obstacles?: Ball[];
   k: number;
-  from?: { target: Vector3; off: Vector3 };
+  from?: { target: Vector3; off: Vector3; insets: Insets };
   to?: { position: Vector3; target: Vector3 };
   turn?: Quaternion;
   resolve: () => void;
@@ -45,14 +41,15 @@ export class Stage {
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
   readonly controls: OrbitControls;
-  /**
-   * The model's bounds and obstacle spheres once the animations that are running now have ended (the explode
-   * target). Moves plan against these, so the camera lands where it can stay when the parts stop moving.
-   */
+  /** The model's bounds once the explode that is running now has ended: reset and the home follow frame these. */
   finalBounds?: () => Box3;
-  finalObstacles?: () => Ball[];
-  /** True while parts are still moving: a move keeps the camera until they stop, so nothing re-frames it after landing. */
-  settling?: () => boolean;
+  /**
+   * True from a focus until the user takes the camera or the view is reset: the camera holds the authored pose, and
+   * explode changes do not refit it (the pose was authored for that explode).
+   */
+  focused = false;
+  /** The pose the last move planned (read by the camera check). */
+  lastGoal?: { position: Vector3; target: Vector3 };
   /** Insets the framing uses right now: they glide to `insetsGoal` so a panel opening or closing never snaps the model. */
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   insetsGoal: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -65,8 +62,14 @@ export class Stage {
   /** The one camera owner at a time: a move, else the user (dragging or damping out), else the auto-framing. */
   private move?: Move;
   private userUntil = 0;
-  /** The box a reset planned against; the home follow adopts it when the move ends, so the two agree exactly. */
-  private homeBox?: Box3;
+  /** Authored default pose (product.camera) and the free area its distances were fitted for. */
+  private homePose: { position: Vector3; target: Vector3 };
+  private frameRef: { v: number; h: number };
+  /** Model box the default pose was authored for (explode 0); the home pose follows the model relative to it. */
+  private homeRefBox?: Box3;
+  private baseMinDistance = 2;
+  /** Distance of the pose a focus landed on: the zoom limits keep it inside. */
+  private heldDist = 0;
   private insetTween?: Tween;
   private insetsMoving = false;
   private homeDir = new Vector3();
@@ -103,6 +106,9 @@ export class Stage {
     this.camera = new PerspectiveCamera(cam.fov ?? 35, 1, 0.05, 200);
     this.camera.position.fromArray(cam.position);
     this.homeDir.fromArray(cam.position).sub(new Vector3().fromArray(cam.target)).normalize();
+    this.homePose = { position: new Vector3().fromArray(cam.position), target: new Vector3().fromArray(cam.target) };
+    const tv0 = Math.tan(MathUtils.degToRad((cam.fov ?? 35) / 2));
+    this.frameRef = cam.frame ?? { v: tv0, h: tv0 * 1.6 };
 
     this.controls = new OrbitControls(this.camera, renderer.domElement);
     this.controls.target.fromArray(cam.target);
@@ -110,7 +116,7 @@ export class Stage {
     this.controls.dampingFactor = 0.08;
     this.controls.rotateSpeed = 0.7;
     this.controls.zoomSpeed = 0.8;
-    this.controls.minDistance = cam.minDistance ?? 2;
+    this.controls.minDistance = this.baseMinDistance = cam.minDistance ?? 2;
     this.controls.maxDistance = cam.maxDistance ?? 30;
     this.controls.maxPolarAngle = Math.PI * 0.92;
     this.controls.screenSpacePanning = true;
@@ -122,10 +128,12 @@ export class Stage {
     this.controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
     this.controls.autoRotateSpeed = 0.7;
     // One finger orbits, two fingers pinch-zoom and pan. Right/middle mouse pans.
-    this.controls.addEventListener('start', () => { this.dragging = true; this.homeActive = false; this.autoRotate = false; this.cancelCamera(); this.goalF = 1; this.goalShift.set(0, 0, 0); });
-    // the release of a double-click's second click arrives AFTER the page started the focus move: it must not hand the
-    // camera back to the user (their damping tail would then run the keep-out push right after the move lands)
+    this.controls.addEventListener('start', () => { this.dragging = true; this.homeActive = false; this.focused = false; this.autoRotate = false; this.cancelCamera(); this.goalF = 1; this.goalShift.set(0, 0, 0); });
     this.controls.addEventListener('end', () => { this.dragging = false; if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS; });
+    // OrbitControls are disabled during a move, so they report no input: any press, wheel or touch on the canvas ends
+    // the move where it is and hands the camera to the user (a double-click starts its move on the release, after this)
+    const takeOver = () => { if (!this.move) return; this.cancelCamera(); this.homeActive = false; this.focused = false; };
+    for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const) renderer.domElement.addEventListener(ev, takeOver, { capture: true, passive: true });
 
     this.resize();
     this.controls.update();
@@ -157,6 +165,7 @@ export class Stage {
     const jump = (['top', 'right', 'bottom', 'left'] as (keyof Insets)[]).some((k) => Math.abs(this.insetsGoal[k] - next[k]) > 6);
     this.insetsGoal = next;
     this.resizeLimits();
+    if (this.move) return; // the running move slides the insets with its own easing
     if (!this.insetsInit || reducedMotion()) { this.insetTween?.cancel(); this.insetsInit = true; this.setInsetsNow(next); return; }
     // small drift of the goal (a bar sliding, a panel mid-fold) just retargets the running glide
     if (!jump && this.insetTween && this.insetsMoving) return;
@@ -215,7 +224,9 @@ export class Stage {
   }
 
   private resizeLimits() {
-    this.controls.maxDistance = this.maxDistanceFor(this.box);
+    // a held authored pose is always inside the limits, so OrbitControls never clamps it when it takes over
+    this.controls.maxDistance = Math.max(this.maxDistanceFor(this.box), this.heldDist * 1.02);
+    this.controls.minDistance = this.heldDist ? Math.min(this.baseMinDistance, this.heldDist * 0.98) : this.baseMinDistance;
   }
 
   private maxDistanceFor(box: Box3) {
@@ -224,7 +235,7 @@ export class Stage {
 
   // ---- framing -----------------------------------------------------------------------------
 
-  /** The model's bounds changed (first load, explode). Refits the view without a jump. */
+  /** The model's bounds changed (first load, explode). Refits only the home view or a camera the user moved; never a focus. */
   setBounds(box: Box3, first = false, keepInView = false) {
     const sphere = box.getBoundingSphere(new Sphere());
     const next: Ball = { c: sphere.center.clone(), r: sphere.radius };
@@ -232,15 +243,18 @@ export class Stage {
       this.fitted = true;
       this.box = box.clone();
       this.ball = next;
+      this.homeRefBox = (this.finalBounds?.() ?? box).clone();
       this.resizeLimits();
-      this.applyView(this.homeView(), true, { obstacles: [] });
+      this.applyView(this.homeView(), true);
       this.homeActive = true;
       return;
     }
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     const overview = this.camera.position.distanceTo(this.controls.target) > this.fitBoxDistance(this.box, dir) * 0.8;
-    if (keepInView && this.autoOwns() && !this.homeActive) {
-      // zoomed in on a part (hotspot or by hand) while the model is taken apart: zoom out until the whole stack is in view again
+    if (this.focused) {
+      // an authored pose already shows the parts at that explode: hold it
+    } else if (keepInView && this.autoOwns() && !this.homeActive) {
+      // zoomed in by hand while the model is taken apart: zoom out until the whole stack is in view again
       const c = box.getCenter(new Vector3());
       const need = this.fitBoxDistance(box, dir, 0.92, c);
       const cur = this.camera.position.distanceTo(this.controls.target);
@@ -254,103 +268,88 @@ export class Stage {
     this.resizeLimits();
   }
 
-  /** The auto-framed overview of `box` (default: the model as it will be when the running animations end). */
-  homeView(box = this.planBox()): View {
-    const target = box.getCenter(new Vector3());
-    return { position: target.clone().addScaledVector(this.homeDir, this.fitBoxDistance(box, this.homeDir)).toArray(), target: target.toArray() };
+  /**
+   * Ratio by which authored distances grow on this screen: the poses were fitted for the free area `camera.frame`
+   * describes; a narrower or shorter free area (a phone, an open panel) needs the camera further out by this much.
+   */
+  frameScale(): number {
+    const w = window.innerWidth, h = window.innerHeight;
+    const { top, right, bottom, left } = this.insetsGoal;
+    const tv = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
+    const v = tv * (Math.max(160, h - top - bottom) / h), hz = tv * (w / h) * (Math.max(160, w - left - right) / w);
+    return Math.max(this.frameRef.v / v, this.frameRef.h / hz);
+  }
+
+  /**
+   * The authored default pose (product.camera), for the model as `box` shows it: at explode 0 exactly the authored
+   * pose; taken apart, the same view direction, centred on the stack and further out by the ratio of the box fits.
+   */
+  homeView(box = this.finalBounds?.() ?? this.box): View {
+    const ref = this.homeRefBox ?? box;
+    const off = this.homePose.position.clone().sub(this.homePose.target);
+    const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
+    const target = this.homePose.target.clone().add(box.getCenter(new Vector3()).sub(ref.getCenter(new Vector3())));
+    return { position: target.clone().addScaledVector(off, grow).toArray(), target: target.toArray() };
   }
 
   get tweening() { return !!this.move; }
 
-  /**
-   * The bounds a move plans against: while parts are moving, the model as it will be when they stop; otherwise the
-   * very box the auto-framing follows (a fresh measure would differ by the spinning parts and nudge the camera).
-   */
-  private planBox(): Box3 { return this.settling?.() ? (this.finalBounds?.() ?? this.box) : this.box; }
-
   /** True when the auto-framing may move the camera: no move runs and the user is not holding or damping it. */
   private autoOwns() { return !this.move && !this.dragging && performance.now() >= this.userUntil; }
 
-  /**
-   * Settles a view before flying to it, so the camera never has to be corrected after landing: the viewing
-   * direction is kept inside the orbit limits (polar angle), the distance inside the zoom range of the model as it
-   * will be, and if the camera would sit inside an obstacle's keep-out sphere it backs off ALONG ITS OWN VIEW RAY
-   * (the direction is the author's or the user's choice; pushing sideways out of a sphere swings the view and, for a
-   * part behind a big one, threw the camera far out). `maxDist` caps that back-off (a focus never ends further out
-   * than it started).
-   */
-  reachable(view: View, obstacles: Ball[] = this.finalObstacles?.() ?? this.obstacles, maxDist = Infinity): { position: Vector3; target: Vector3 } {
+  /** An authored pose as it sits on this screen: same target and direction, distance scaled by `frameScale`. */
+  private poseOf(view: View): { position: Vector3; target: Vector3 } {
     const target = new Vector3().fromArray(view.target);
-    const off = new Vector3().fromArray(view.position).sub(target);
-    if (off.lengthSq() < 1e-12) off.set(0, 0, 1);
-    const sph = new Spherical().setFromVector3(off);
-    sph.phi = MathUtils.clamp(sph.phi, 1e-3, this.controls.maxPolarAngle);
-    off.setFromSpherical(sph).normalize();
-    const box = this.planBox();
-    const lo = this.controls.minDistance, hi = Math.max(lo, this.maxDistanceFor(box));
-    let d = MathUtils.clamp(sph.radius, lo, hi);
-    const cap = Math.max(d, Math.min(hi, maxDist));
-    // smallest distance >= d at which the point target + off * dist is outside every keep-out sphere (each sphere
-    // blocks one interval of the ray; walk past the ones that cover d, at most a few rounds)
-    for (let pass = 0; pass < 4; pass++) {
-      let next = d;
-      for (const o of obstacles) {
-        const rr = o.r * 2.2;
-        const rel = target.clone().sub(o.c);
-        const b = rel.dot(off), c = rel.lengthSq() - rr * rr;
-        const disc = b * b - c;
-        if (disc <= 0) continue;
-        const t1 = -b - Math.sqrt(disc), t2 = -b + Math.sqrt(disc);
-        if (d > t1 && d < t2) next = Math.max(next, t2 + 1e-3);
-      }
-      if (next === d) break;
-      d = next;
-    }
-    d = Math.min(d, cap);
-    return { position: target.clone().addScaledVector(off, d), target };
+    const off = new Vector3().fromArray(view.position).sub(target).multiplyScalar(this.frameScale());
+    return { position: target.clone().add(off), target };
   }
 
   /**
-   * One smooth move to a view: the target slides, the viewing direction turns along the shortest arc and the
-   * distance changes monotonically. Position and target are not lerped separately, because the straight line
-   * between two viewing directions dips closer to the target in the middle (a zoom in, then out).
-   * `view` may be a function: it is then evaluated on the move's first frame, after that frame's layout pass.
+   * One move to an authored pose: the target slides, the viewing direction turns along the shortest arc and the
+   * distance changes monotonically, all on one eased clock (T.camera). `view` may be a function: it is then read on the
+   * move's first frame, after that frame's layout pass.
    */
-  applyView(view: View | (() => View), instant = false, opts: { maxDist?: number; obstacles?: Ball[] } = {}): Promise<void> {
+  applyView(view: View | (() => View), instant = false): Promise<void> {
     this.cancelCamera();
     this.goalF = 1;
     this.goalShift.set(0, 0, 0);
     this.userUntil = 0; // a move asked for after a click or tap takes over from the damping tail of that click
     const plan = typeof view === 'function' ? view : () => view;
     if (instant || reducedMotion()) {
-      const { position, target } = this.reachable(plan(), opts.obstacles, opts.maxDist);
-      this.setPose(position, target);
+      const to = this.poseOf(plan());
+      this.lastGoal = to;
+      this.setPose(to.position, to.target);
+      this.land(to);
       return Promise.resolve();
     }
-    return new Promise<void>((resolve) => { this.move = { plan, maxDist: opts.maxDist, obstacles: opts.obstacles, k: 0, resolve }; });
+    this.controls.enabled = false;
+    return new Promise<void>((resolve) => { this.move = { plan, k: 0, resolve }; });
   }
 
-  /** Back to the auto-framed overview. It is planned exactly as the home follow frames, with no keep-out back-off, so the follow has nothing to correct after landing. */
+  /** Fly to an authored focus pose and hold it there. */
+  focusView(view: View | (() => View), instant = false): Promise<void> {
+    this.homeActive = false;
+    this.focused = true;
+    return this.applyView(view, instant);
+  }
+
+  /** Back to the authored default pose (for the model as it will be when a running explode ends). */
   resetView() {
     this.homeActive = true;
-    return this.applyView(() => { this.homeBox = this.planBox().clone(); return this.homeView(this.homeBox); }, false, { obstacles: [] });
-  }
-
-  /** Fly to look at a sphere from the current viewing direction (never ending further out than now). */
-  focus(center: Vector3, radius: number): Promise<void> {
-    this.homeActive = false;
-    const c = center.clone();
-    const start = this.camera.position.distanceTo(this.controls.target);
-    return this.applyView(() => {
-      const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-      const dist = Math.max(this.controls.minDistance * 1.2, this.fitDistance(radius, 0.55));
-      return { position: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray() };
-    }, false, { maxDist: Math.max(start, this.fitDistance(radius, 0.55)) });
+    this.focused = false;
+    return this.applyView(() => this.homeView());
   }
 
   private cancelCamera() {
     this.move = undefined; // a cancelled move does not resolve (same rule as tweens)
-    this.homeBox = undefined;
+    this.controls.enabled = true;
+  }
+
+  /** The move ended on `to`: hand the camera back to OrbitControls with limits that already contain the pose. */
+  private land(to: { position: Vector3; target: Vector3 }) {
+    this.heldDist = this.focused ? to.position.distanceTo(to.target) : 0;
+    this.resizeLimits();
+    this.controls.enabled = true;
   }
 
   /** Puts the camera at a pose and clears anything OrbitControls still had queued (damping, wheel zoom), so nothing drifts on. */
@@ -364,16 +363,18 @@ export class Stage {
     this.camera.lookAt(target);
   }
 
-  /** Advances the move by one frame. The pose is planned on the first call and never changed afterwards. */
+  /** Advances the move by one frame. The pose is read on the first call and never changed afterwards. */
   private stepMove(m: Move, dt: number) {
     if (!m.to) {
-      const to = this.reachable(m.plan(), m.obstacles, m.maxDist);
+      const to = this.poseOf(m.plan());
       const t0 = this.controls.target.clone();
       const off = this.camera.position.clone().sub(t0);
-      m.from = { target: t0, off };
+      m.from = { target: t0, off, insets: { ...this.insets } };
       m.to = to;
+      this.lastGoal = to;
       m.turn = new Quaternion().setFromUnitVectors(off.clone().normalize(), to.position.clone().sub(to.target).normalize());
-      this.setPose(this.camera.position, t0); // drop queued damping once, at the start
+      this.insetTween?.cancel();
+      this.insetsMoving = false;
     }
     m.k = Math.min(1, m.k + Math.min(MAX_STEP, dt) / T.camera);
     const e = ease.inOutCubic(m.k);
@@ -382,12 +383,15 @@ export class Stage {
     const tgt = from.target.clone().lerp(to.target, e);
     const dir = from.off.clone().normalize().applyQuaternion(new Quaternion().slerp(turn, e));
     this.setPose(tgt.clone().addScaledVector(dir, d0 + (d1 - d0) * e), tgt);
-    // the move owns the camera until it has landed AND the parts it planned for have stopped moving
-    if (m.k >= 1 && !this.settling?.()) {
+    // the free area (a panel opening with the move) slides on the same clock
+    const g = this.insetsGoal, fi = from.insets;
+    const mix = (k: keyof Insets) => fi[k] + (g[k] - fi[k]) * e;
+    this.setInsetsNow({ top: mix('top'), right: mix('right'), bottom: mix('bottom'), left: mix('left') });
+    if (m.k >= 1) {
       this.setPose(to.position, to.target);
+      this.setInsetsNow(this.insetsGoal);
       this.move = undefined;
-      if (this.homeActive && this.homeBox) this.box = this.homeBox;
-      this.homeBox = undefined;
+      this.land(to);
       m.resolve();
     }
   }
@@ -434,13 +438,14 @@ export class Stage {
     const f = reducedMotion() ? 1 : 1 - Math.exp(-dt * 8);
     const cam = this.camera.position, tgt = this.controls.target;
     if (this.homeActive) {
-      // follow the auto-framed home view (explode, resize, panels opening)
+      // follow the authored home pose for the model as it will be (explode, resize, panels opening), smoothly
+      const goal = this.poseOf(this.homeView());
       const off = cam.clone().sub(tgt);
       const dist = off.length();
       off.normalize();
-      const goal = this.fitBoxDistance(this.box, this.homeDir);
-      tgt.lerp(this.box.getCenter(new Vector3()), f);
-      cam.copy(tgt).addScaledVector(off, dist + (goal - dist) * f);
+      const gd = goal.position.distanceTo(goal.target);
+      tgt.lerp(goal.target, f);
+      cam.copy(tgt).addScaledVector(off, dist + (gd - dist) * f);
     } else if (this.goalF !== 1 || this.goalShift.lengthSq() > 0) {
       const stepF = Math.pow(this.goalF, f);
       this.goalF /= stepF;
@@ -477,7 +482,7 @@ export class Stage {
 
   /** Smallest distance the camera may come to the target; lowered for products with small parts. */
   setMinDistance(d: number) {
-    this.controls.minDistance = d;
+    this.baseMinDistance = d;
     this.resizeLimits();
   }
 

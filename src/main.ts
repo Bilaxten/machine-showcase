@@ -131,9 +131,14 @@ async function boot() {
   // ---- framing: tell the camera what the model looks like and how much room it has ----------
   /** `explodeChanged`: only a change of the explode amount may pull a zoomed-in camera back out; a view-mode switch or a resize never does. */
   // camera moves plan against the model as it will be when the running explode ends, and keep the camera until it has
-  stage.finalBounds = () => rig.boxAt(rig.explodeGoal);
-  stage.finalObstacles = () => rig.obstacleSpheres(rig.explodeGoal);
-  stage.settling = () => rig.exploding;
+  // measured once per explode amount: a fresh measure differs every frame by the spinning parts and would nudge the home pose
+  const boxCache = new Map<number, ReturnType<typeof rig.boxAt>>();
+  stage.finalBounds = () => {
+    const k = Math.round(rig.explodeGoal * 1000);
+    let box = boxCache.get(k);
+    if (!box) { if (boxCache.size > 64) boxCache.clear(); box = rig.boxAt(rig.explodeGoal); boxCache.set(k, box); }
+    return box;
+  };
   const reframe = (first = false, explodeChanged = false) => {
     const box = rig.bounds();
     stage.setBounds(box, first, explodeChanged && rig.explodeT > 0.35);
@@ -298,6 +303,19 @@ async function boot() {
     (catButtons.get(cat ?? '') ?? subButtons.get(partId))?.click();
   };
   let clickTimer = 0;
+  /** Part the last double-click / double-tap landed on (read by the camera check). */
+  let lastDouble: string | null = null;
+
+  /**
+   * The authored camera pose for a part, at the explode amount it shows now: a sub-item's own pose, else its category's
+   * (the hotspot's), moved with that part. Undefined: nothing authored, the camera stays.
+   */
+  const poseOfPart = (id: string) => {
+    const own = hotspotOfPart(id) ? undefined : rig.parts.get(id)?.def.view;
+    if (own) return hotspots.poseAt(own, id, rig.explodeT);
+    const hs = product.hotspots.find((h) => h.id === categoryOf(id));
+    return hs?.view ? hotspots.poseAt(hs.view, hs.part, rig.explodeT) : undefined;
+  };
 
   /** Sub-item click: focus that part with the camera (and pin its highlight), without an information point. */
   const focusPart = (id: string) => {
@@ -315,10 +333,8 @@ async function boot() {
     syncPartButtons();
     restoreHighlight();
     if (isMobile() && sheet.open) sheet.setOpen(false);
-    if (pinned) {
-      const s = rig.partSphere(id);
-      void stage.focus(s.center, s.radius);
-    }
+    const pose = pinned ? poseOfPart(id) : undefined;
+    if (pose) void stage.focusView(pose);
   };
   hotspots.onHover = (partId) => { if (partId) rig.highlight(new Set([partId])); else restoreHighlight(); };
 
@@ -494,6 +510,7 @@ async function boot() {
       if (e > 0) p.set('explode', String(e));
       if (rig.viewMode !== 'normal') p.set('view', rig.viewMode);
       if (airflowOn) p.set('airflow', '1');
+      else if (airflowDefault) p.set('airflow', '0'); // off against the product's default
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
       if (lang !== 'en') p.set('lang', lang);
       const h = p.toString();
@@ -507,6 +524,10 @@ async function boot() {
   let airflowLoad: Promise<void> | undefined;
   let airflowBeforeTour = false;
   const hasAirflow = !!product.airflow;
+  /** The product wants the airflow layer on when the viewer opens (product.json `airflow.default`). */
+  const airflowDefault = !!product.airflow?.default;
+  /** Viewer opened: the default airflow, unless the link says otherwise (`#airflow=0`). Lazy chunk, after the first frame. */
+  const openAirflow = () => { if (airflowDefault && !readHash().has('airflow')) void setAirflow(true); };
   /** Emphasis for an information point: the airflow step data of that hotspot (all lines at full strength without one). */
   const emphasize = (hotspotId: string | null | undefined) => {
     const step = hotspotId ? product.airflow?.steps?.find((x) => x.hotspot === hotspotId) : undefined;
@@ -548,6 +569,7 @@ async function boot() {
     hotspots.visible = mode !== 'intro';
     stage.autoRotate = mode === 'intro';
     if (mode === 'intro') return;
+    openAirflow();
     if (mode === 'tour') { hideHint(); partsPanel.dataset.hidden = 'true'; }
     else { delete partsPanel.dataset.hidden; }
     updateInsets();
@@ -783,7 +805,9 @@ async function boot() {
       ray.setFromCamera(ndc, stage.camera);
       const hit = ray.intersectObjects(rig.pickables(), false)[0];
       const part = hit && rig.partOf(hit.object);
-      if (part) { const s = rig.partSphere(part.def.id); void stage.focus(s.center, s.radius); }
+      lastDouble = part?.def.id ?? null;
+      const pose = part && poseOfPart(part.def.id);
+      if (pose) void stage.focusView(pose);
       else void stage.resetView();
     } else {
       lastTap = { x: e.clientX, y: e.clientY, t: now };
@@ -866,6 +890,8 @@ async function boot() {
   reframe(true);
   void applyHash(true);
   if (startFree && !deep.has('tour')) showHint();
+  // a deep link opens the viewer at once: its default airflow loads after the first frame, never in front of it
+  if (startFree) requestAnimationFrame(() => setTimeout(openAirflow, 0));
 
   let last = performance.now();
   const bufSize = new Vector2();
@@ -910,6 +936,12 @@ async function boot() {
     /** Tests: the hotspot id of every tour step, start the tour at a step, and a part's name in the current language. */
     get tourHotspots() { return (product.tour ?? []).map((st) => st.hotspot); },
     tourStart(i: number) { tour.start(i); },
+    /** Sub-item click on a part (as its parts-list row does). */
+    focusPart(id: string) { focusPart(id); },
+    poseOfPart(id: string) { return poseOfPart(id); },
+    get lastDouble() { return lastDouble; },
+    /** Parts that have their own authored camera pose. */
+    get posedParts() { return product.parts.filter((p) => p.view && rig.parts.has(p.id) && !hotspotOfPart(p.id)).map((p) => p.id); },
     tourStop() { tour.stop(); },
     partName(id: string) { return t(product.parts.find((p) => p.id === id)!.name, lang); },
     /** Parts-list rows currently lit by a hover on the model. */

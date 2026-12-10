@@ -29,6 +29,8 @@ export interface OpenOptions {
   ghost?: boolean;
   /** Parts to highlight; default: the hotspot's part. */
   highlight?: string[];
+  /** Authored camera pose for this opening (a tour step's own); default: the hotspot's `view`. */
+  camera?: View;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -148,31 +150,13 @@ export class Hotspots {
   toggle(id: string) { return this.openSpot?.def.id === id ? this.close() : this.open(id); }
 
   /**
-   * The camera view of a hotspot, authored for the assembled model. It travels with the part to
-   * wherever the explode amount puts it and backs off until the whole part fits on screen.
+   * An authored pose of `part`, moved with that part from the explode amount it was authored for to `explodeT`
+   * (a plain translation: at the authored amount it is the pose itself).
    */
-  viewFor(def: HotspotDef, explodeT: number): View {
-    const stage = this.stage;
-    const partBox = this.rig.partBox(def.part, explodeT);
-    const dirOf = () => stage.camera.position.clone().sub(stage.controls.target).normalize();
-    if (explodeT > 0.35) {
-      // taken apart: show the whole stack so the part is seen in context, never filling the screen
-      const box = this.rig.boxAt(explodeT);
-      const target = box.getCenter(new Vector3());
-      const dir = def.view ? new Vector3().fromArray(def.view.position).sub(new Vector3().fromArray(def.view.target)).normalize() : dirOf();
-      return { position: target.clone().addScaledVector(dir, stage.fitBoxDistance(box, dir, 0.9, target)).toArray(), target: target.toArray() };
-    }
-    const disp = this.rig.displacementAt(def.part, explodeT);
-    if (!def.view) {
-      const dir = dirOf();
-      const c = partBox.getCenter(new Vector3());
-      return { position: c.clone().addScaledVector(dir, stage.fitBoxDistance(partBox, dir, 0.7, c)).toArray(), target: c.toArray() };
-    }
-    const target = new Vector3().fromArray(def.view.target).add(disp);
-    const off = new Vector3().fromArray(def.view.position).add(disp).sub(target);
-    const dir = off.clone().normalize();
-    const dist = Math.max(off.length(), stage.fitBoxDistance(partBox, dir, 0.75, target));
-    return { position: target.clone().addScaledVector(dir, dist).toArray(), target: target.toArray() };
+  poseAt(view: View, part: string, explodeT: number): View {
+    const shift = this.rig.displacementAt(part, explodeT).sub(this.rig.displacementAt(part, (view.explode ?? 0) / 100));
+    const add = (v: View['target']) => new Vector3().fromArray(v).add(shift).toArray();
+    return { position: add(view.position), target: add(view.target) };
   }
 
   /** Opens one hotspot (closing any other first): fly the camera, then play the reveal. */
@@ -199,9 +183,9 @@ export class Hotspots {
       if (instant) this.rig.setExplode(targetT);
       else jobs.push(this.rig.animateExplode(targetT));
     }
-    this.stage.homeActive = false;
-    // planned on the move's first frame (layout settled), against the parts at the target explode
-    jobs.push(this.stage.applyView(() => this.viewFor(spot.def, targetT), instant));
+    // one move to the authored pose of this opening (read on the move's first frame, once the layout settled)
+    const pose = opts.camera ?? spot.def.view;
+    if (pose) jobs.push(this.stage.focusView(() => this.poseAt(pose, spot.def.part, targetT), instant));
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();

@@ -29,18 +29,22 @@
   },
   "camera": {
     "position": [
-      -8,
-      4.6,
-      13.6
+      -9.63,
+      4.92,
+      14.57
     ],
     "target": [
-      1.0,
       0,
+      -0.02,
       0
     ],
     "fov": 35,
     "minDistance": 3,
-    "maxDistance": 44
+    "maxDistance": 44,
+    "frame": {
+      "v": 0.3153,
+      "h": 0.5045
+    }
   },
   "explode": {
     "duration": 1.8,
@@ -85,6 +89,18 @@
         ],
         "distance": 3.4,
         "order": 0
+      },
+      "view": {
+        "position": [
+          -25.29,
+          2.02,
+          4.09
+        ],
+        "target": [
+          -3.2,
+          -0.02,
+          0
+        ]
       }
     },
     {
@@ -126,8 +142,20 @@
           0,
           0
         ],
-        "distance": 3.0,
+        "distance": 3,
         "order": 2
+      },
+      "view": {
+        "position": [
+          -4.84,
+          2.5,
+          5
+        ],
+        "target": [
+          -3.69,
+          0,
+          0
+        ]
       }
     },
     {
@@ -167,6 +195,18 @@
         ],
         "distance": 0.9,
         "order": 4
+      },
+      "view": {
+        "position": [
+          -6.33,
+          7.59,
+          15.17
+        ],
+        "target": [
+          -2.84,
+          0,
+          0
+        ]
       }
     },
     {
@@ -203,8 +243,20 @@
           0,
           0
         ],
-        "distance": 1.0,
+        "distance": 1,
         "order": 9
+      },
+      "view": {
+        "position": [
+          -1.3,
+          1.23,
+          2.82
+        ],
+        "target": [
+          -0.02,
+          0,
+          0
+        ]
       }
     },
     {
@@ -216,7 +268,19 @@
       },
       "category": 3,
       "spool": "static",
-      "overlayFade": 0.25
+      "overlayFade": 0.25,
+      "view": {
+        "position": [
+          -3.85,
+          2.67,
+          6.14
+        ],
+        "target": [
+          -1.06,
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "core_case_front",
@@ -231,7 +295,19 @@
         "xray": 0.2,
         "casingoff": 0.2
       },
-      "unlisted": true
+      "unlisted": true,
+      "view": {
+        "position": [
+          -4.45,
+          2.99,
+          6.88
+        ],
+        "target": [
+          -1.33,
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "accessories",
@@ -241,7 +317,19 @@
         "tr": "Borular ve bağlantılar"
       },
       "category": 3,
-      "spool": "static"
+      "spool": "static",
+      "view": {
+        "position": [
+          -2.73,
+          1.99,
+          4.56
+        ],
+        "target": [
+          -0.65,
+          0.01,
+          0
+        ]
+      }
     },
     {
       "id": "combustor_case",
@@ -284,6 +372,18 @@
         ],
         "distance": 2.6,
         "order": 8
+      },
+      "view": {
+        "position": [
+          -3.84,
+          5.08,
+          10.73
+        ],
+        "target": [
+          0.84,
+          -0.06,
+          0
+        ]
       }
     },
     {
@@ -303,6 +403,18 @@
         ],
         "distance": 3.9,
         "order": 7
+      },
+      "view": {
+        "position": [
+          1.99,
+          1.18,
+          2.79
+        ],
+        "target": [
+          0.92,
+          0,
+          0
+        ]
       }
     },
     {
@@ -345,6 +457,18 @@
         ],
         "distance": 5.2,
         "order": 6
+      },
+      "view": {
+        "position": [
+          6.52,
+          4.82,
+          11.6
+        ],
+        "target": [
+          2.07,
+          -0.09,
+          0
+        ]
       }
     },
     {
@@ -355,7 +479,19 @@
         "tr": "Miller"
       },
       "category": 5,
-      "spool": "lp"
+      "spool": "lp",
+      "view": {
+        "position": [
+          4.45,
+          4.96,
+          11.71
+        ],
+        "target": [
+          -0.04,
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "bearings",
@@ -375,6 +511,18 @@
         ],
         "distance": 0.9,
         "order": 4
+      },
+      "view": {
+        "position": [
+          -1.55,
+          0.93,
+          2.2
+        ],
+        "target": [
+          -2.39,
+          0,
+          0.01
+        ]
       }
     },
     {
@@ -416,12 +564,12 @@
       },
       "view": {
         "position": [
-          -14,
-          1.0,
-          2.0
+          -15.26,
+          1.07,
+          2.15
         ],
         "target": [
-          -3.2,
+          -3.65,
           0,
           0
         ]
@@ -447,13 +595,13 @@
       },
       "view": {
         "position": [
-          -1.5,
-          5.2,
-          10
+          -4.46,
+          9.24,
+          18.56
         ],
         "target": [
-          0.8,
-          0.2,
+          -0.18,
+          -0.04,
           0
         ]
       },
@@ -478,15 +626,16 @@
       },
       "view": {
         "position": [
-          -3.5,
-          2.4,
-          5.5
+          -2.83,
+          1.84,
+          4.21
         ],
         "target": [
-          -1.0,
+          -0.91,
           0,
           0
-        ]
+        ],
+        "explode": 35
       },
       "explode": 35,
       "viewMode": "casingoff"
@@ -509,15 +658,16 @@
       },
       "view": {
         "position": [
-          -1.2,
-          2.2,
-          4.6
+          -1.59,
+          3.94,
+          8.35
         ],
         "target": [
-          0.8,
-          0,
+          2.05,
+          -0.06,
           0
-        ]
+        ],
+        "explode": 60
       },
       "explode": 60,
       "viewMode": "casingoff"
@@ -540,15 +690,16 @@
       },
       "view": {
         "position": [
-          3.8,
-          2.2,
-          5.2
+          8.4,
+          3.31,
+          7.82
         ],
         "target": [
-          1.8,
+          5.4,
           0,
           0
-        ]
+        ],
+        "explode": 70
       },
       "explode": 70,
       "viewMode": "casingoff"
@@ -571,13 +722,13 @@
       },
       "view": {
         "position": [
-          9.8,
-          3.4,
-          8.2
+          9.63,
+          3.02,
+          7.54
         ],
         "target": [
-          3.8,
-          0,
+          4.1,
+          -0.11,
           0
         ]
       },
@@ -673,7 +824,7 @@
         "fan",
         "spinner"
       ],
-      "time": 1.0,
+      "time": 1,
       "airflow": true
     },
     {
@@ -684,7 +835,7 @@
         "ogv",
         "nacelle_aft"
       ],
-      "time": 1.0,
+      "time": 1,
       "airflow": true
     },
     {
@@ -720,7 +871,7 @@
       "time": 0.4,
       "then": {
         "spool": true,
-        "time": 1.0
+        "time": 1
       },
       "airflow": true
     },
@@ -731,7 +882,7 @@
       "highlight": [
         "exhaust_cone"
       ],
-      "time": 1.0,
+      "time": 1,
       "airflow": true
     }
   ],
@@ -905,6 +1056,7 @@
     }
   ],
   "airflow": {
+    "default": true,
     "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has no combustor liner, dome or injectors, so the orange in the chamber is a colour ramp only.",
     "colors": {
       "inlet": "#6ea5e6",
@@ -920,7 +1072,7 @@
         "rings": 3,
         "perRing": 16,
         "overlay": true,
-        "speed": 1.0,
+        "speed": 1,
         "stations": [
           [
             -6.8,
@@ -929,7 +1081,7 @@
             0
           ],
           [
-            -5.0,
+            -5,
             0.32,
             0.76,
             0
@@ -983,7 +1135,7 @@
             0
           ],
           [
-            1.0,
+            1,
             0.92,
             1.24,
             0
@@ -1049,7 +1201,7 @@
             "compressorExit"
           ],
           [
-            1.0,
+            1,
             "chamber"
           ],
           [
@@ -1083,7 +1235,7 @@
             "compressor_ip"
           ],
           [
-            0.0,
+            0,
             "compressor_hp"
           ],
           [
@@ -1104,7 +1256,7 @@
         "id": "bypass",
         "rings": 3,
         "perRing": 30,
-        "speed": 1.0,
+        "speed": 1,
         "stations": [
           [
             -6.8,
@@ -1119,7 +1271,7 @@
             0
           ],
           [
-            -4.0,
+            -4,
             0.82,
             1.82,
             0.05
@@ -1149,7 +1301,7 @@
             0
           ],
           [
-            0.0,
+            0,
             1.02,
             1.88,
             0
@@ -1240,7 +1392,7 @@
           1.12
         ],
         [
-          5.0,
+          5,
           0.88
         ],
         [
@@ -1262,7 +1414,7 @@
       "follow": "exhaust_cone",
       "haze": {
         "radius": 1.9,
-        "strength": 1.0
+        "strength": 1
       }
     },
     "steps": [
@@ -1314,7 +1466,7 @@
           "plume": 0.6
         },
         "focus": [
-          1.0,
+          1,
           2.95
         ]
       },
