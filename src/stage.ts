@@ -45,6 +45,9 @@ function mixPose(a: Pose, b: Pose, k: number): Pose {
   return { target, position: target.clone().addScaledVector(dir, da + (db - da) * k) };
 }
 
+/** Share of the free width (portrait phone) the assembled engine's bounding box fills at home. */
+const PHONE_FILL = 0.88;
+
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;
 
@@ -299,6 +302,14 @@ export class Stage {
     const off = this.homePose.position.clone().sub(this.homePose.target);
     const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
     const target = this.homePose.target.clone().add(box.getCenter(new Vector3()).sub(ref.getCenter(new Vector3())));
+    if (window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches) {
+      // phone portrait: the width is the limit and the authored distance (fitted for the desktop free area) leaves the
+      // model at about two thirds of it, off-centre. Fit the box to PHONE_FILL of the real free area (insets = header,
+      // legend, bar) around its own centre instead (poseOf multiplies by frameScale again, so the distance is divided by it).
+      const c = box.getCenter(new Vector3());
+      const dist = this.fitBoxDistance(box, this.homeDir, PHONE_FILL, c) / this.frameScale();
+      return { position: c.clone().addScaledVector(this.homeDir, dist).toArray(), target: c.toArray() };
+    }
     return { position: target.clone().addScaledVector(off, grow).toArray(), target: target.toArray() };
   }
 
