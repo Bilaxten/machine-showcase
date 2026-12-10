@@ -37,7 +37,7 @@ out="$(mktemp -d)"
 wt=""
 cleanup() { rm -rf "$out"; [ -z "$wt" ] || git -C "$site" worktree remove --force "$wt" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-(cd "$repo" && node scripts/copy-decoders.mjs >/dev/null && MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" BASE_PATH=/showroom/ npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
+(cd "$repo" && node scripts/copy-decoders.mjs >/dev/null && MSYS2_ENV_CONV_EXCL=BASE_PATH BASE_PATH=/showroom/ npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
 [ -s "$out/index.html" ] && [ -s "$out/products/turbofan/model.glb" ] || die "build output incomplete"
 grep -q '"/showroom/assets/' "$out/index.html" || die "index.html does not use the /showroom/ base"
 # Link previews need an absolute image URL.
