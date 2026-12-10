@@ -388,39 +388,6 @@
       "speed": -2.0
     }
   ],
-  "specs": [
-    {
-      "label": {
-        "en": "Type",
-        "tr": "Tip"
-      },
-      "value": {
-        "en": "Planetary, 1 stage",
-        "tr": "Planet, 1 kademe"
-      }
-    },
-    {
-      "label": {
-        "en": "Ratio",
-        "tr": "Oran"
-      },
-      "value": "3.5 : 1"
-    },
-    {
-      "label": {
-        "en": "Sun / planet / ring teeth",
-        "tr": "Güneş / planet / halka dişi"
-      },
-      "value": "16 / 12 / 40"
-    },
-    {
-      "label": {
-        "en": "Planets",
-        "tr": "Planet sayısı"
-      },
-      "value": "3"
-    }
-  ],
   "tour": [
     {
       "hotspot": "housing",

@@ -9,6 +9,7 @@ import { Sheet } from './sheet';
 import { Stage } from './stage';
 import { Tour } from './tour';
 import { Modal, Popover, isMobile, wireCollapsibles } from './ui';
+import { site } from './site';
 import { isViewMode, t, type Lang, type Product, type ViewMode } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -88,16 +89,34 @@ async function boot() {
   stage.addGroundShadow();
   const restBall = rig.bounds().getBoundingSphere(new Sphere());
 
+  {
+    // the closest the camera may come adapts to the smallest part of this product
+    const smallest = Math.min(...product.parts.filter((p) => rig.parts.has(p.id)).map((p) => rig.partSphere(p.id).radius));
+    if (Number.isFinite(smallest)) stage.setMinDistance(Math.min(stage.controls.minDistance, Math.max(0.4, smallest * 1.8)));
+  }
   const hotspots = new Hotspots(stage, rig, product);
   hotspots.radius = restBall.radius;
+  hotspots.modelRect = () => modelRectNow();
   const tour = new Tour(hotspots, rig, product);
+  /** Screen rectangle (px) of the model's projected bounding box. */
+  const modelRectNow = () => {
+    const b = rig.bounds();
+    let l = Infinity, t = Infinity, r = -Infinity, bt = -Infinity;
+    const v = new Vector3();
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      v.set(x, y, z).project(stage.camera);
+      const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
+      l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); bt = Math.max(bt, sy);
+    }
+    return { l, t, r, b: bt };
+  };
 
   // ---- elements -----------------------------------------------------------------------------
   const body = document.body;
   const header = $('top'), controls = $('controls'), tourEl = $('tour'), introBody = document.querySelector<HTMLElement>('.intro-body')!;
-  const partsPanel = $('parts-panel'), specsPanel = $('specs-panel');
+  const partsPanel = $('parts-panel');
   const slider = $<HTMLInputElement>('explode'), sliderOut = $('explode-out');
-  const btnMotion = $('btn-motion'), btnGhost = $('btn-ghost'), btnCasing = $('btn-casing'), btnAirflow = $('btn-airflow'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
+  const btnMotion = $('btn-motion'), btnView = $('btn-view'), btnAirflow = $('btn-airflow'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
   const modeOf = () => body.dataset.mode as Mode;
 
   const sheet = new Sheet($('sheet'), document.querySelector<HTMLElement>('.sheet-head')!, document.querySelector<HTMLElement>('.sheet-body')!);
@@ -118,9 +137,10 @@ async function boot() {
   const about = new Modal($('about'));
 
   // ---- framing: tell the camera what the model looks like and how much room it has ----------
-  const reframe = (first = false) => {
+  /** `explodeChanged`: only a change of the explode amount may pull a zoomed-in camera back out; a view-mode switch or a resize never does. */
+  const reframe = (first = false, explodeChanged = false) => {
     const box = rig.bounds();
-    stage.setBounds(box, first, rig.explodeT > 0.35);
+    stage.setBounds(box, first, explodeChanged && rig.explodeT > 0.35);
     stage.updateShadow(box);
     stage.obstacles = product.parts
       .filter((p) => rig.parts.has(p.id) && !rig.seeThrough(p.id))
@@ -136,7 +156,7 @@ async function boot() {
       if (mobile) bottom = Math.max(0, h - rect(introBody).top + 8);
       else { left = Math.min(640, w * 0.46); bottom = 24; }
     } else {
-      top = Math.max(0, rect(header).bottom + 4);
+      top = Math.max(0, rect(header).bottom + 4) + (mobile ? 0 : hotspots.reserve);
       // layout positions, not the animated ones: on phones the bar rides on the sheet while it moves
       const at = (el: HTMLElement) => rect(el).top - (parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '') || 0) - sheet.lift;
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
@@ -144,7 +164,6 @@ async function boot() {
       bottom = Math.max(0, h - edge + 8);
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = rect(partsPanel).right + 8;
-        if (!specsPanel.classList.contains('collapsed')) right = w - rect(specsPanel).left + 8;
       }
     }
     stage.setInsets({ top, right, bottom, left });
@@ -258,16 +277,6 @@ async function boot() {
       list.appendChild(li);
     }
     syncPartButtons();
-    const specs = $('spec-list');
-    specs.replaceChildren();
-    for (const s of product.specs) {
-      const row = document.createElement('div');
-      const dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = t(s.label, lang);
-      dd.textContent = t(s.value, lang);
-      row.append(dt, dd);
-      specs.appendChild(row);
-    }
   };
 
   const openPart = () => (hotspots.openId ? product.hotspots.find((h) => h.id === hotspots.openId)?.part : null) ?? pinned;
@@ -309,54 +318,88 @@ async function boot() {
   };
   hotspots.onHover = (partId) => { if (partId) rig.highlight(new Set([partId])); else restoreHighlight(); };
 
-  const creditText = () => {
+  const link = (href: string, text: string) => {
+    const a = document.createElement('a');
+    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = text;
+    return a;
+  };
+  /** Header line under the title: "Model by <author> · <licence>", both linked; the free-text credit when no author is given. */
+  const headerCredit = () => {
+    const c = product.credit;
     const frag = document.createDocumentFragment();
-    frag.append(`${tu('model', lang)}: `);
-    if (product.credit.url) {
-      const a = document.createElement('a');
-      a.href = product.credit.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = t(product.credit.text, lang);
-      frag.appendChild(a);
-    } else frag.append(t(product.credit.text, lang));
+    if (c.author) {
+      frag.append(`${tu('creditBy', lang)} `, c.url ? link(c.url, c.author) : c.author);
+      if (c.license) frag.append(' · ', link(c.license.url, c.license.name));
+    } else frag.append(t(c.text, lang));
     return frag;
   };
 
   const buildAbout = () => {
     const a = product.about ?? {};
+    const c = product.credit;
     const host = $('about-body');
     host.replaceChildren();
-    const section = (title: string, ...nodes: (Node | string)[]) => {
+    const section = (num: string, title: string, ...nodes: (Node | string)[]) => {
       const s = document.createElement('section');
       const h = document.createElement('h3');
-      h.textContent = title;
+      const n = document.createElement('span');
+      n.className = 'sec-n';
+      n.textContent = num;
+      h.append(n, title);
       s.append(h, ...nodes);
       host.appendChild(s);
       return s;
     };
     const p = (text: string) => { const el = document.createElement('p'); el.textContent = text; return el; };
-    section(tu('aboutWhat', lang), p(a.what ? t(a.what, lang) : tu('aboutWhatDefault', lang)));
-    section(tu('aboutHow', lang), p(a.how ? t(a.how, lang) : tu('aboutHowDefault', lang)));
-    if (a.performance?.length) {
+    const rows = (items: [string, Node | string][]) => {
       const dl = document.createElement('dl');
       dl.className = 'kv';
-      for (const row of a.performance) {
+      for (const [k, v] of items) {
         const div = document.createElement('div');
         const dt = document.createElement('dt'), dd = document.createElement('dd');
-        dt.textContent = t(row.label, lang);
-        dd.className = 'tabular';
-        if (row.live) dd.dataset.live = row.live;
-        dd.textContent = row.value !== undefined ? t(row.value, lang) : liveValue(row.live);
+        dt.textContent = k;
+        dd.append(v);
         div.append(dt, dd);
         dl.appendChild(div);
       }
-      section(tu('aboutPerf', lang), dl);
+      return dl;
+    };
+    let n = 0;
+    const num = () => pad2(++n);
+    section(num(), tu('aboutWhat', lang), p(tu('aboutWhatText', lang)));
+    section(num(), tu('aboutHow', lang), p(tu('aboutHowText', lang)));
+    const sample = [a.sample ?? a.what, a.how].filter(Boolean).map((x) => p(t(x!, lang)));
+    section(num(), `${tu('aboutSample', lang)}: ${t(product.title, lang)}`, ...(sample.length ? sample : [p(t(product.tagline, lang))]));
+    if (a.performance?.length) {
+      const dl = rows(a.performance.map((row) => {
+        const dd = document.createElement('span');
+        dd.className = 'tabular';
+        if (row.live) dd.dataset.live = row.live;
+        dd.textContent = row.value !== undefined ? t(row.value, lang) : liveValue(row.live);
+        return [t(row.label, lang), dd] as [string, Node];
+      }));
+      section(num(), tu('aboutPerf', lang), dl, Object.assign(p(tu('aboutPerfNote', lang)), { className: 'note' }));
     }
-    section(tu('aboutModel', lang), p(a.model ? t(a.model, lang) : tu('modelFallback', lang)));
     if (a.stack?.length) {
       const ul = document.createElement('ul');
       ul.className = 'chips';
       for (const s of a.stack) { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); }
-      section(tu('aboutStack', lang), ul);
+      section(num(), tu('aboutStack', lang), ul);
+    }
+    // credits: read from product.json `credit`; the source is a real hyperlink
+    const credit: [string, Node | string][] = [];
+    if (c.title || c.author) {
+      const title = c.title ? `"${c.title}"` : t(c.text, lang);
+      credit.push([tu('creditSource', lang), c.url && c.title ? link(c.url, title) : title]);
+      if (c.author) credit.push([tu('creditBy', lang).replace(/:$/, ''), c.author]);
+      if (c.license) credit.push([tu('creditLicense', lang), link(c.license.url, c.license.name)]);
+      if (c.modified) credit.push([tu('creditChanges', lang), t(c.modified, lang)]);
+      section(num(), tu('aboutCredits', lang), rows(credit));
+    } else {
+      const text = p('');
+      text.append(c.url ? link(c.url, t(c.text, lang)) : t(c.text, lang));
+      section(num(), tu('aboutCredits', lang), text);
     }
   };
   let firstFrameMs = 0;
@@ -375,11 +418,14 @@ async function boot() {
   const updateButtons = () => {
     setLabel(btnMotion, rig.playing ? 'pause' : 'play');
     btnMotion.setAttribute('aria-pressed', String(rig.playing));
-    btnGhost.setAttribute('aria-pressed', String(rig.viewMode === 'xray'));
-    btnCasing.setAttribute('aria-pressed', String(rig.viewMode === 'casingoff'));
+    const vk: UiKey = rig.viewMode === 'xray' ? 'viewXray' : rig.viewMode === 'casingoff' ? 'viewCasingoff' : 'viewFull';
+    setLabel(btnView, vk);
+    btnView.dataset.view = rig.viewMode;
+    btnView.setAttribute('aria-label', `${tu('viewLabel', lang)}: ${tu(vk, lang)}`);
     btnAirflow.setAttribute('aria-pressed', String(airflowOn));
-    setLabel(btnTour, tour.state === 'paused' ? 'tourResume' : 'tour');
-    btnTour.setAttribute('aria-pressed', String(tour.state === 'active'));
+    const touring = tour.state !== 'idle';
+    setLabel(btnTour, touring ? 'tourReset' : 'tour');
+    btnTour.dataset.touring = String(touring);
     const pct = Math.round(rig.explodeT * 100);
     sliderOut.textContent = `${pct}%`;
     slider.value = String(pct);
@@ -403,18 +449,21 @@ async function boot() {
   const setText = () => {
     const title = t(product.title, lang), line = t(product.tagline, lang);
     const brand = product.brand?.name ?? '';
-    document.title = `${title} | ${tu('eyebrow', lang)}`;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', line);
+    const eyebrow = [site.name, tu('eyebrow', lang)].filter(Boolean).join('  ·  ');
+    document.title = `${[site.name, tu('eyebrow', lang)].filter(Boolean).join(' ')} | ${tu('sampleLabel', lang)}: ${title}`;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', tu('introLine', lang));
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
-    document.querySelector('meta[property="og:description"]')?.setAttribute('content', line);
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', tu('introLine', lang));
     $('title').textContent = title;
     $('brand-name').textContent = brand;
-    $('intro-eyebrow').textContent = [brand, tu('eyebrow', lang)].filter(Boolean).join('  ·  ');
-    $('intro-title').textContent = title;
-    $('intro-line').textContent = line;
+    $('intro-eyebrow').textContent = eyebrow;
+    $('intro-title').textContent = tu('introTitle', lang);
+    $('intro-line').textContent = tu('introLine', lang);
+    $('intro-sample-label').textContent = tu('sampleLabel', lang);
+    $('intro-sample-name').textContent = title;
+    $('scale-note').textContent = tu('scaleNote', lang);
     $('info-tagline').textContent = line;
-    $('credit').replaceChildren(creditText());
-    $('credit-info').replaceChildren(creditText());
+    $('credit').replaceChildren(headerCredit());
     buildLegend();
     document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
     updateButtons();
@@ -491,8 +540,8 @@ async function boot() {
     hotspots.visible = mode !== 'intro';
     stage.autoRotate = mode === 'intro';
     if (mode === 'intro') return;
-    if (mode === 'tour') { hideHint(); partsPanel.dataset.hidden = specsPanel.dataset.hidden = 'true'; }
-    else { delete partsPanel.dataset.hidden; delete specsPanel.dataset.hidden; }
+    if (mode === 'tour') { hideHint(); partsPanel.dataset.hidden = 'true'; }
+    else { delete partsPanel.dataset.hidden; }
     updateInsets();
   };
 
@@ -552,7 +601,7 @@ async function boot() {
     writeHash();
   };
 
-  rig.onExplodeChange = () => { reframe(); updateButtons(); writeHash(); };
+  rig.onExplodeChange = () => { reframe(false, true); updateButtons(); writeHash(); };
   rig.onViewModeChange = (m) => { airflow?.setMode(m); reframe(); updateButtons(); writeHash(); };
   hotspots.onChange = (id) => {
     updateButtons();
@@ -571,29 +620,26 @@ async function boot() {
 
   // ---- controls -----------------------------------------------------------------------------
   const toggleExplode = () => { void rig.animateExplode(rig.explodeT > 0.5 ? 0 : 1); };
-  /** X-ray and casing off exclude each other: choosing one replaces the other, choosing it again goes back to normal. */
-  const toggleView = (mode: ViewMode) => rig.setViewMode(rig.viewMode === mode ? 'normal' : mode);
-  const toggleGhost = () => toggleView('xray');
-  const toggleCasing = () => toggleView('casingoff');
+  /** One view-mode control: Full -> X-ray -> Casing off -> Full (only the modes this product has). */
+  const viewModes = (['normal', 'xray', 'casingoff'] as ViewMode[]).filter((m) => m === 'normal' || (m === 'xray' ? rig.hasGhost : rig.hasCasing));
+  const cycleView = () => rig.setViewMode(viewModes[(viewModes.indexOf(rig.viewMode) + 1) % viewModes.length]);
   const toggleMotion = () => { rig.playing = !rig.playing; updateButtons(); };
+  /** One tour control: starts the tour; while a tour is open (running or paused) it restarts it at step 1. The popup's End tour closes it. */
+  const toggleTour = () => { if (tour.state === 'idle') startTour(); else startTour(0); };
   const resetView = () => { hotspots.close(); stage.resetView(); };
 
   slider.addEventListener('input', () => { rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
   btnMotion.addEventListener('click', toggleMotion);
-  btnGhost.addEventListener('click', toggleGhost);
-  btnCasing.addEventListener('click', toggleCasing);
+  btnView.addEventListener('click', cycleView);
   btnAirflow.addEventListener('click', toggleAirflow);
   btnReset.addEventListener('click', resetView);
-  btnTour.addEventListener('click', () => { if (tour.state === 'active') endTour(); else startTour(); });
+  btnTour.addEventListener('click', toggleTour);
   btnMotion.hidden = !rig.hasAnimations;
-  btnGhost.hidden = !rig.hasGhost;
-  btnCasing.hidden = !rig.hasCasing;
+  btnView.hidden = viewModes.length < 2;
   btnTour.hidden = tour.length === 0;
-  $('btn-start-tour').hidden = tour.length === 0;
   controls.querySelector<HTMLElement>('.slider')!.hidden = !rig.hasExplode;
 
-  $('btn-start-tour').addEventListener('click', () => startTour());
-  $('btn-explore').addEventListener('click', startExplore);
+  $('btn-inspect').addEventListener('click', startExplore);
   $('tour-prev').addEventListener('click', () => tour.prev());
   $('tour-next').addEventListener('click', () => tour.next());
   $('tour-exit').addEventListener('click', endTour);
@@ -616,7 +662,60 @@ async function boot() {
   const ndc = new Vector2();
   let down: { x: number; y: number; t: number; moved: boolean } | null = null;
   let lastTap: { x: number; y: number; t: number } | null = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; hideHint(); });
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; hideHint(); setHover(null); });
+
+  // ---- hover on the model: highlight the part under the pointer, light its list row, name it in a label ----
+  const hoverLabel = $('hover-label');
+  let hoverPart: string | null = null;
+  let hoverRow: HTMLElement[] = [];
+  let hoverPending: { x: number; y: number } | null = null;
+  let labelTimer = 0;
+  const partAt = (x: number, y: number): string | null => {
+    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, stage.camera);
+    const hit = ray.intersectObjects(rig.pickables(), false)[0];
+    return (hit && rig.partOf(hit.object)?.def.id) || null;
+  };
+  /** The list rows that stand for a part: its own row, or the category row that holds it. */
+  const rowsOf = (partId: string): HTMLElement[] => {
+    const own = subButtons.get(partId);
+    const hs = hotspotOfPart(partId);
+    const cat = hs ? catButtons.get(hs.id) : undefined;
+    const owner = keyOfPart.get(partId);
+    const ownerRow = owner ? catButtons.get(owner) : undefined;
+    return [own, cat ?? (own && !own.closest('.sub') ? undefined : ownerRow)].filter(Boolean) as HTMLElement[];
+  };
+  const setHover = (partId: string | null) => {
+    if (partId === hoverPart) return;
+    hoverPart = partId;
+    hoverRow.forEach((b) => b.classList.remove('hover'));
+    hoverRow = partId ? rowsOf(partId) : [];
+    hoverRow.forEach((b) => b.classList.add('hover'));
+    hoverRow[0]?.scrollIntoView({ block: 'nearest' });
+    if (partId) rig.highlight(new Set([partId])); else restoreHighlight();
+    clearTimeout(labelTimer);
+    hoverLabel.classList.remove('on');
+    canvas.style.cursor = partId ? 'pointer' : '';
+    if (partId) {
+      const def = rig.parts.get(partId)?.def;
+      labelTimer = window.setTimeout(() => { if (def && hoverPart === partId) { hoverLabel.textContent = t(def.name, lang); hoverLabel.classList.add('on'); } }, 180);
+    }
+  };
+  const hoverOk = () => !!hoverPending && !down && !stage.tweening && !isMobile() && modeOf() !== 'intro';
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    hoverLabel.style.transform = `translate3d(${e.clientX + 14}px,${e.clientY + 16}px,0)`;
+    hoverPending = { x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener('pointerleave', () => { hoverPending = null; setHover(null); });
+  /** Once per frame, called from the render loop: at most one raycast, none while dragging or while the camera flies. */
+  const hoverStep = () => {
+    if (!hoverPending) return;
+    if (!hoverOk()) { if (down || stage.tweening) setHover(null); hoverPending = null; return; }
+    const { x, y } = hoverPending;
+    hoverPending = null;
+    setHover(partAt(x, y));
+  };
   canvas.addEventListener('pointermove', (e) => {
     if (!down || down.moved) return;
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down.moved = true; tour.pause(); }
@@ -642,7 +741,18 @@ async function boot() {
       const part = hit && rig.partOf(hit.object);
       if (part) { const s = rig.partSphere(part.def.id); void stage.focus(s.center, s.radius); }
       else void stage.resetView();
-    } else lastTap = { x: e.clientX, y: e.clientY, t: now };
+    } else {
+      lastTap = { x: e.clientX, y: e.clientY, t: now };
+      if (e.pointerType !== 'mouse') {
+        // touch has no hover: a single tap on a part selects (highlights) it, a tap on empty space clears
+        const id = partAt(e.clientX, e.clientY);
+        pinned = id;
+        const owner = id ? keyOfPart.get(id) : undefined;
+        if (owner) setExpanded(owner, true);
+        syncPartButtons();
+        restoreHighlight();
+      }
+    }
   });
 
   // ---- keyboard -----------------------------------------------------------------------------
@@ -669,11 +779,10 @@ async function boot() {
     }
     switch (key.toLowerCase()) {
       case 'e': if (rig.hasExplode) toggleExplode(); break;
-      case 'x': if (rig.hasGhost) toggleGhost(); break;
-      case 'c': if (rig.hasCasing) toggleCasing(); break;
+      case 'v': if (viewModes.length > 1) cycleView(); break;
       case 'a': if (hasAirflow) toggleAirflow(); break;
       case 'r': resetView(); break;
-      case 't': if (tour.length) { if (tour.state === 'active') endTour(); else startTour(); } break;
+      case 't': if (tour.length) toggleTour(); break;
       case '?': help.toggle(); break;
     }
   });
@@ -716,6 +825,7 @@ async function boot() {
     updateInsets();
     rig.update(dt);
     airflow?.update(dt);
+    hoverStep();
     stage.render(dt);
     hotspots.update(now);
     if (!firstFrameMs) firstFrameMs = performance.now();
@@ -742,6 +852,13 @@ async function boot() {
     get playing() { return rig.playing; },
     get ghost() { return rig.ghostAlpha; },
     get viewMode() { return rig.viewMode; },
+    get hoverPart() { return hoverPart; },
+    /** Parts-list rows currently lit by a hover on the model. */
+    get hoverRows() { return hoverRow.map((b) => b.textContent); },
+    /** Part id under a screen point (same pick as the hover). */
+    partAt,
+    /** Runs the hover pick for a screen point right now; returns the ms it took. */
+    hoverNow(x: number, y: number) { const t0 = performance.now(); hoverPending = { x, y }; hoverStep(); return performance.now() - t0; },
     /** Airflow layer: switched on, loaded, and its measured state (lines drawn, haze on, frame guard, CPU ms). */
     get airflow() { return { on: airflowOn, loaded: !!airflow, ...(airflow?.info ?? {}), legendVisible: !$('airflow-legend').hidden }; },
     get airflowLayer() { return airflow; },
@@ -755,7 +872,8 @@ async function boot() {
     dotPositions() { return Object.fromEntries(hotspots.ids().map((id) => { const w = hotspots.anchorOf(id)!; const [x, y] = toScreen(w); return [id, { x, y }]; })); },
     anchorWorld(id: string) { return hotspots.anchorOf(id)!.toArray(); },
     partEmissive(id: string) { const m = rig.parts.get(id)!.meshes[0].material as { emissiveIntensity?: number }; return m.emissiveIntensity ?? 0; },
-    get insets() { return stage.insets; },
+    get insets() { return stage.insetsGoal; },
+    get insetsNow() { return stage.insets; },
     /** A camera flight or an explode animation is still running. */
     get busy() { return stage.tweening || rig.exploding; },
     get sheetOpen() { return sheet.open; },

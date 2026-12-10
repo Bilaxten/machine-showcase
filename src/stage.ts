@@ -1,7 +1,8 @@
 import {
   ACESFilmicToneMapping, Box3, CanvasTexture, Sphere, DirectionalLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera,
-  PlaneGeometry, PMREMGenerator, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, PMREMGenerator, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
+import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
@@ -22,13 +23,18 @@ export class Stage {
   readonly camera: PerspectiveCamera;
   readonly controls: OrbitControls;
   tweening = false;
+  /** Insets the framing uses right now: they glide to `insetsGoal` so a panel opening or closing never snaps the model. */
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  insetsGoal: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  private insetsInit = false;
   /** True while the camera follows the auto-framed home view (nothing has been moved by hand). */
   homeActive = true;
   /** Parts the camera must keep its distance from, so none ever fills the screen. */
   obstacles: Ball[] = [];
 
   private camTween?: Tween;
+  private insetTween?: Tween;
+  private insetsMoving = false;
   private homeDir = new Vector3();
   private box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
   private ball: Ball = { c: new Vector3(), r: 1 };
@@ -72,6 +78,12 @@ export class Stage {
     this.controls.maxDistance = cam.maxDistance ?? 30;
     this.controls.maxPolarAngle = Math.PI * 0.92;
     this.controls.screenSpacePanning = true;
+    this.controls.enablePan = true;
+    this.controls.panSpeed = 0.9;
+    // left drag orbits, right drag (or shift + left drag) pans, wheel and pinch zoom; two fingers pinch and pan together.
+    // The trackpad two-finger scroll stays zoom: making it pan would fight the wheel.
+    this.controls.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
+    this.controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
     this.controls.autoRotateSpeed = 0.7;
     // One finger orbits, two fingers pinch-zoom and pan. Right/middle mouse pans.
     this.controls.addEventListener('start', () => { this.dragging = true; this.homeActive = false; this.autoRotate = false; this.cancelCamera(); });
@@ -103,6 +115,26 @@ export class Stage {
   }
 
   setInsets(next: Insets) {
+    if (sameInsets(this.insetsGoal, next)) return;
+    const jump = (['top', 'right', 'bottom', 'left'] as (keyof Insets)[]).some((k) => Math.abs(this.insetsGoal[k] - next[k]) > 6);
+    this.insetsGoal = next;
+    if (!this.insetsInit || reducedMotion()) { this.insetTween?.cancel(); this.insetsInit = true; this.setInsetsNow(next); return; }
+    // small drift of the goal (a bar sliding, a panel mid-fold) just retargets the running glide
+    if (!jump && this.insetTween && this.insetsMoving) return;
+    // the free area changed (a panel opened or closed, the layout switched): glide to the new framing over the camera token, retargeting from where it is now
+    this.insetTween?.cancel();
+    const from = { ...this.insets };
+    this.insetsMoving = true;
+    const tw = tween(T.camera, (e) => {
+      const g = this.insetsGoal;
+      const m = (k: keyof Insets) => from[k] + (g[k] - from[k]) * e;
+      this.setInsetsNow({ top: m('top'), right: m('right'), bottom: m('bottom'), left: m('left') });
+    }, ease.inOutCubic);
+    this.insetTween = tw;
+    void tw.done.then(() => { if (this.insetTween === tw) { this.insetsMoving = false; this.setInsetsNow(this.insetsGoal); } });
+  }
+
+  private setInsetsNow(next: Insets) {
     if (sameInsets(this.insets, next)) return;
     this.insets = next;
     this.applyOffset();
@@ -185,24 +217,62 @@ export class Stage {
     return { position: target.clone().addScaledVector(this.homeDir, this.fitBoxDistance(this.box, this.homeDir)).toArray(), target: target.toArray() };
   }
 
+  /**
+   * Makes a view reachable before flying to it: the distance is clamped to the controls' range and
+   * pushed out of the obstacle spheres, the same rules the per-frame step applies. A flight that ends
+   * somewhere the controls would not allow gets pulled back afterwards, which reads as zooming in and
+   * snapping out; settling the end point first avoids that.
+   */
+  reachable(view: View): { position: Vector3; target: Vector3 } {
+    const target = new Vector3().fromArray(view.target);
+    const position = new Vector3().fromArray(view.position);
+    for (let pass = 0; pass < 3; pass++) {
+      const off = position.clone().sub(target);
+      const d = off.length();
+      if (d < 1e-6) off.set(0, 0, 1);
+      const clamped = MathUtils.clamp(d, this.controls.minDistance, Math.max(this.controls.minDistance, this.controls.maxDistance));
+      position.copy(target).addScaledVector(off.normalize(), clamped);
+      let moved = false;
+      for (const o of this.obstacles) {
+        const min = o.r * 2.2;
+        const from = position.clone().sub(o.c);
+        if (from.length() < min && from.length() > 1e-4) { position.copy(o.c).addScaledVector(from.normalize(), min); moved = true; }
+      }
+      if (!moved) break;
+    }
+    return { position, target };
+  }
+
+  /**
+   * One smooth move: the target slides, the viewing direction turns along the shortest arc and the
+   * distance changes monotonically (log-free linear in the eased parameter). Position and target are
+   * not lerped separately, because the straight line between two viewing directions dips closer to the
+   * target in the middle (a zoom in, then out).
+   */
   applyView(view: View, instant = false): Promise<void> {
     this.cancelCamera();
     this.goalF = 1;
     this.goalShift.set(0, 0, 0);
-    const position = new Vector3().fromArray(view.position);
-    const target = new Vector3().fromArray(view.target);
+    const { position, target } = this.reachable(view);
     if (instant || reducedMotion()) {
       this.camera.position.copy(position);
       this.controls.target.copy(target);
       this.controls.update();
       return Promise.resolve();
     }
-    const p0 = this.camera.position.clone();
     const t0 = this.controls.target.clone();
+    const off0 = this.camera.position.clone().sub(t0);
+    const off1 = position.clone().sub(target);
+    const d0 = off0.length(), d1 = off1.length();
+    const turn = new Quaternion().setFromUnitVectors(off0.clone().normalize(), off1.clone().normalize());
+    const q = new Quaternion();
+    const dir = new Vector3();
     this.tweening = true;
     this.camTween = tween(T.camera, (e) => {
-      this.camera.position.lerpVectors(p0, position, e);
       this.controls.target.lerpVectors(t0, target, e);
+      q.identity().slerp(turn, e);
+      dir.copy(off0).normalize().applyQuaternion(q);
+      this.camera.position.copy(this.controls.target).addScaledVector(dir, d0 + (d1 - d0) * e);
     }, ease.inOutCubic);
     return this.camTween.done.then(() => { this.tweening = false; });
   }
@@ -289,9 +359,27 @@ export class Stage {
     }
   }
 
+  /** The orbit target never leaves the model's bounds (grown by the explode amount): the model cannot be panned out of sight. */
+  clampTarget() {
+    const tgt = this.controls.target;
+    const lim = this.box.clone().expandByScalar(this.ball.r * 0.04);
+    const to = lim.clampPoint(tgt, new Vector3());
+    if (to.distanceToSquared(tgt) > 1e-10) {
+      this.camera.position.add(to.clone().sub(tgt));
+      tgt.copy(to);
+    }
+  }
+
+  /** Smallest distance the camera may come to the target; lowered for products with small parts. */
+  setMinDistance(d: number) {
+    this.controls.minDistance = d;
+    this.resizeLimits();
+  }
+
   render(dt: number) {
     if (!this.tweening) this.step(dt);
     this.controls.update();
+    if (!this.tweening) this.clampTarget();
     this.renderer.render(this.scene, this.camera);
   }
 }

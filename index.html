@@ -4,24 +4,25 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#1b1c1f" />
-  <title>High-bypass turbofan | Interactive 3D showcase</title>
-  <meta name="description" content="Follow the air through a high-bypass turbofan in 3D: orbit, explode, see through the nacelle and take a guided tour from the fan to the exhaust. English and Turkish." />
+  <title>Interactive 3D showcase for machine makers | Sample: High-bypass turbofan</title>
+  <meta name="description" content="An interactive 3D showcase for machine manufacturers: one JSON file and one model per product. Sample product: a high-bypass turbofan. English and Turkish." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="High-bypass turbofan | Interactive 3D showcase" />
-  <meta property="og:description" content="Orbit it, take it apart and follow the air through the engine on a guided tour." />
+  <meta property="og:title" content="Interactive 3D showcase for machine makers" />
+  <meta property="og:description" content="One JSON file and one model per product. Sample product: a high-bypass turbofan you can orbit, explode and see through." />
   <meta property="og:image" content="./og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/src/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   <style>
     /* Critical: the loader paints before any script or stylesheet arrives. */
     html,body{margin:0;height:100%;background:#1b1c1f}
-    #loader{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:radial-gradient(ellipse at 50% 42%,#3f4247 0%,#2a2c30 55%,#1b1c1f 100%);color:#eceef0;font-family:Inter,system-ui,sans-serif}
+    #loader{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:#232529;color:#eceef0;font-family:Inter,system-ui,sans-serif}
     #loader .box{display:grid;justify-items:center;gap:16px;width:min(70vw,280px)}
     #loader svg{width:56px;height:56px}
-    #loader .name{margin:0;min-height:1.4em;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#a3a9b1;opacity:0;transition:opacity .3s cubic-bezier(.645,.045,.355,1)}
+    #loader .name{margin:0;min-height:1.4em;font-size:12px;font-family:'JetBrains Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#a3a9b1;opacity:0;transition:opacity .3s cubic-bezier(.645,.045,.355,1)}
     #loader .name.on{opacity:1}
     #progress{width:100%;height:2px;background:rgba(255,255,255,.14);overflow:hidden}
     #progress i{display:block;height:100%;width:100%;background:#ff7a1a;transform-origin:0 50%;transform:scaleX(0)}
@@ -44,25 +45,38 @@
   <svg id="leaders" aria-hidden="true"></svg>
   <div id="hotspots" role="group" data-i18n-aria="hotspots"></div>
 
+  <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="scalebar" aria-hidden="true"><span class="ruler"></span><span id="scale-note"></span></div>
+
   <header id="top">
     <div class="brand">
       <p id="brand-name" class="eyebrow"></p>
       <h1 id="title"></h1>
+      <p id="credit" class="credit"></p>
     </div>
-    <button type="button" id="btn-about" class="btn ghost" aria-haspopup="dialog">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-      <span class="lbl" data-i18n="about"></span>
-    </button>
+    <div class="top-actions">
+      <button type="button" id="btn-about" class="btn tool" aria-haspopup="dialog">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span class="lbl" data-i18n="about"></span>
+      </button>
+      <button type="button" id="btn-help" class="btn tool" aria-expanded="false" aria-controls="help" aria-haspopup="true" data-key="?">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10h.01M11 10h.01M15 10h.01M7.5 14h9"/></svg>
+        <span class="lbl" data-i18n="help"></span>
+      </button>
+    </div>
   </header>
 
   <section id="intro" aria-labelledby="intro-title">
     <div class="intro-body">
       <p class="eyebrow" id="intro-eyebrow"></p>
-      <p class="intro-title" id="intro-title"></p>
+      <h2 class="intro-title" id="intro-title"></h2>
       <p class="intro-line" id="intro-line"></p>
+      <div class="intro-sample">
+        <span class="intro-sample-label" id="intro-sample-label"></span>
+        <span class="intro-sample-name" id="intro-sample-name"></span>
+      </div>
       <div class="intro-actions">
-        <button type="button" id="btn-start-tour" class="btn primary lg" data-i18n="tourStart"></button>
-        <button type="button" id="btn-explore" class="btn lg" data-i18n="explore"></button>
+        <button type="button" id="btn-inspect" class="btn cta"><span data-i18n="inspect"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
       </div>
     </div>
   </section>
@@ -72,7 +86,6 @@
       <span class="sheet-grip" aria-hidden="true"></span>
       <div class="tabs" role="tablist" data-i18n-aria="sheet">
         <button type="button" role="tab" id="tab-parts" aria-controls="parts-panel" data-tab="parts" data-i18n="parts"></button>
-        <button type="button" role="tab" id="tab-specs" aria-controls="specs-panel" data-tab="specs" data-i18n="specsTab"></button>
         <button type="button" role="tab" id="tab-info" aria-controls="info-pane" data-tab="info" data-i18n="info"></button>
       </div>
     </div>
@@ -86,15 +99,6 @@
         </div>
         <div class="panel-wrap" id="part-wrap"><div class="panel-inner"><ul id="part-list"></ul></div></div>
       </aside>
-      <aside id="specs-panel" class="panel" role="tabpanel" aria-labelledby="tab-specs">
-        <div class="panel-head">
-          <h2 data-i18n="specs"></h2>
-          <button type="button" class="collapse" aria-expanded="true" aria-controls="spec-wrap" data-i18n-aria="collapse">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-        </div>
-        <div class="panel-wrap" id="spec-wrap"><div class="panel-inner"><dl id="spec-list"></dl></div></div>
-      </aside>
       <div id="info-pane" class="panel info" role="tabpanel" aria-labelledby="tab-info">
         <div id="info-detail" hidden>
           <span class="hs-index" id="info-index"></span>
@@ -104,7 +108,6 @@
         <div id="info-default">
           <p id="info-tagline"></p>
           <button type="button" class="btn" id="btn-about-sheet" data-i18n="aboutTitle"></button>
-          <p class="credit" id="credit-info"></p>
         </div>
       </div>
     </div>
@@ -130,11 +133,11 @@
         <svg class="ic ic-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
       </button>
       <span class="sep" aria-hidden="true"></span>
-      <button type="button" class="btn ghost" id="tour-exit" data-i18n="tourExit"></button>
+      <button type="button" class="btn tool" id="tour-exit" data-i18n="tourExit"></button>
     </div>
     <div class="tour-paused">
       <div class="tour-step"><span data-i18n="tourPaused"></span><span id="tour-paused-count" class="tabular"></span></div>
-      <button type="button" class="btn primary" id="tour-resume" data-i18n="tourResume"></button>
+      <button type="button" class="btn cta sm" id="tour-resume" data-i18n="tourResume"></button>
       <button type="button" class="icon-btn" id="tour-dismiss" data-i18n-aria="close">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -156,13 +159,11 @@
           <svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
           <span class="lbl" data-i18n="play"></span>
         </button>
-        <button type="button" id="btn-ghost" class="btn tool" aria-pressed="false" data-key="X">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9" stroke-dasharray="2 2.4"/></svg>
-          <span class="lbl" data-i18n="xray"></span>
-        </button>
-        <button type="button" id="btn-casing" class="btn tool" aria-pressed="false" data-key="C">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="2 2.4"/><circle cx="12" cy="12" r="4.5"/></svg>
-          <span class="lbl" data-i18n="casing"></span>
+        <button type="button" id="btn-view" class="btn tool" data-key="V" data-view="normal">
+          <svg class="ic ic-v-normal" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9"/></svg>
+          <svg class="ic ic-v-xray" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9" stroke-dasharray="2 2.4"/></svg>
+          <svg class="ic ic-v-casingoff" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="2 2.4"/><circle cx="12" cy="12" r="4.5"/></svg>
+          <span class="lbl"></span>
         </button>
         <button type="button" id="btn-airflow" class="btn tool" aria-pressed="false" data-key="A">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9.5a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h7a2.5 2.5 0 1 1-2.5 2.5"/></svg>
@@ -173,12 +174,9 @@
           <span class="lbl" data-i18n="resetShort"></span>
         </button>
         <button type="button" id="btn-tour" class="btn tool" data-key="T">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>
+          <svg class="ic ic-tour" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>
+          <svg class="ic ic-tour-reset" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.5"/></svg>
           <span class="lbl" data-i18n="tour"></span>
-        </button>
-        <button type="button" id="btn-help" class="btn tool" aria-expanded="false" aria-controls="help" aria-haspopup="true" data-key="?">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17h.01"/></svg>
-          <span class="lbl" data-i18n="help"></span>
         </button>
       </div>
       <div class="lang" role="group" data-i18n-aria="language">
@@ -186,18 +184,17 @@
         <button type="button" data-lang="tr" aria-pressed="false">TR</button>
       </div>
     </div>
-    <p id="credit" class="credit"></p>
   </footer>
 
   <div id="help" class="popover" role="dialog" hidden>
     <h2 data-i18n="helpTitle"></h2>
     <ul>
       <li><span class="keys"><kbd>E</kbd></span><span data-i18n="kExplode"></span></li>
-      <li><span class="keys"><kbd>X</kbd></span><span data-i18n="kXray"></span></li>
-      <li><span class="keys"><kbd>C</kbd></span><span data-i18n="kCasing"></span></li>
+      <li><span class="keys"><kbd>V</kbd></span><span data-i18n="kView"></span></li>
       <li><span class="keys"><kbd>A</kbd></span><span data-i18n="kAirflow"></span></li>
       <li><span class="keys"><kbd>Space</kbd></span><span data-i18n="kPlay"></span></li>
       <li><span class="keys"><kbd>R</kbd></span><span data-i18n="kReset"></span></li>
+      <li><span class="keys"><kbd>Shift</kbd></span><span data-i18n="kPan"></span></li>
       <li><span class="keys"><kbd>T</kbd></span><span data-i18n="kTour"></span></li>
       <li><span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span><span data-i18n="kSteps"></span></li>
       <li><span class="keys"><kbd>?</kbd></span><span data-i18n="kHelp"></span></li>
@@ -220,6 +217,7 @@
   </div>
 
   <p id="hint" data-i18n="hint"></p>
+  <div id="hover-label" aria-hidden="true"></div>
   <p id="error" role="alert" hidden></p>
 
   <script type="module" src="/src/main.ts"></script>

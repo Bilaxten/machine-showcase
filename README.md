@@ -22,19 +22,19 @@ Pick a product with `?product=<id>`; the default is in `public/products/index.js
 
 ## Using the site
 
-A loader with a real progress bar hands over to an intro (product name, value line, **Guided tour** / **Explore freely**). The tour walks the information points in order: camera glide, explode amount and x-ray per step, a counter ("2 / 6"), previous/next, arrow keys and a progress line. Any drag or scroll on the model pauses it into free mode and offers **Resume**.
+A loader with a real progress bar hands over to an intro (the site is the product: headline, value line, the sample product, and one **Inspect** button; no tour starts by itself). The tour walks the information points in order: camera glide, explode amount and x-ray per step, a counter ("2 / 6"), previous/next, arrow keys and a progress line. Any drag or scroll on the model pauses it into free mode and offers **Resume**.
 
 | Key | Action |
 |---|---|
 | `E` | explode / assemble |
-| `X` | x-ray the housing |
-| `C` | casing off |
+| `V` | cycle the view: Full, X-ray, Casing off |
 | `A` | airflow layer on / off |
 | `Space` | play / pause part motion |
 | `R` | reset view |
-| `T` | start / end the guided tour |
+| `T` | start the tour (while one is open: restart it at step 1) |
 | `Left` `Right` | previous / next tour step |
 | `?` | shortcuts popover |
+| `Shift` + drag, right-drag | pan (two fingers on a phone); the target stays inside the model's bounds |
 | `Esc` | close popover, About, tour, callout or sheet |
 
 The camera frames the model's exact bounding box for any aspect ratio and for the space the UI leaves free, refits while parts explode, and keeps every part far enough away that none can fill the screen.
@@ -52,7 +52,7 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 | `brand` | `{ "name": string }`. Maker name, shown above the product name and on the loader. |
 | `title`, `tagline` | `L`. Product name and the one-line value statement shown on the intro. |
 | `model` | `{ "src": "model.glb" }` (relative to the product folder) or `{ "procedural": "placeholder-gearbox" }`. |
-| `credit` | `{ "text": L, "url"?: string }`. Shown in the footer; always fill in author and licence. |
+| `credit` | `{ "text": L, "url"?: string, "title"?, "author"?, "license"?: { name, url }, "modified"?: L }`. With `author` and `license` the header shows "Model by <author> · <licence>" under the title (both linked) and the About modal the full credit with the source link and the modified note; always fill in author and licence. |
 | `camera` | `position`, `target`, `fov?`, `minDistance?`, `maxDistance?`. Start view. |
 | `explode` | `{ "duration"?: s, "stagger"?: s }`. Defaults 1.4 s and 0.06 s per order step. |
 | `parts[]` | `id`, `node` (glTF node name), `name` L, `ghost?` (true for housing-like parts: faded in x-ray), `casing?` (true for the outer casing: removed completely in the "casing off" view; inner shells that give a part its shape are not casing), `explode?`: `{ "axis": vec, "distance": units, "order": n }`. Parts move along `axis` by `distance`, staggered by `order` (lowest first; reassembly keeps the same order). The node origin is the pivot, so set pivots in the DCC tool. |
@@ -61,25 +61,25 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 | `tour[]` | Optional steps `{ hotspot, explode?, viewMode?, highlight?, time?, then? }` (`ghost` is still read); default is every hotspot in order. `highlight` lists the part ids to light, `time` scales the part animations for the step, `then` `{ delay?, explode?, spool?, time? }` is a second beat a moment after the camera has arrived (slide the parts out, switch the spool colours on). |
 | part view fields | `fade` `{ xray?, casingoff? }` (opacity in that view, overrides `ghost` / `casing`), `tint` (hex a shell takes on in x-ray and casing off), `spool` (`lp` blue, `hp` orange, `static` for the spool colour overlay), `overlayFade` (opacity of a static part while the overlay is on), `unlisted` (kept out of the parts list). |
 | `airflow` | Optional airflow overlay (the Airflow button, `A`, `#airflow=1`; lazy-loaded on first use). `colors` (named hex), `streams[]` (`id`, `rings` x `perRing` lines, `stations` `[x, innerRadius, outerRadius, swirl?]` along +X, colour `ramp` `[x, colour]`, `overlay` (draw over parts in x-ray / casing off), `follow` `[x, part]` so lines stretch with an exploded model, `speed`), `plume` (hot jet: radius profile, `hot` / `cool` colours, `alpha`, `follow`, `haze` radius and strength), `steps[]` (per hotspot: `emphasis` per stream id and `plume`, `focus` x range that stays bright; applied for any opened information point) and `legend[]` (colour + label). Tour steps can set `airflow: true`. It is an illustration along computed paths, not a simulation, with no afterburner (this is a civil high-bypass engine): thin lines with light travelling along them, a soft hot core jet and a faint heat haze. The haze (a small copy of the frame, drawn back distorted) is off on coarse-pointer or software GPUs and with reduced motion; a frame-time guard drops the haze first and then lines. Without `airflow` the button is not shown. |
-| `about` | Optional content of the About modal: `what`, `how`, `model` (credit and licence) as L, `performance[]` rows `{ label, value? or live: "triangles" \| "firstRender" }`, `stack[]` strings. |
+| `about` | Optional content of the About modal's sample section: `what`, `how` as L, `performance[]` rows `{ label, value? or live: "triangles" \| "firstRender" }`, `stack[]` strings. |
 | `animations[]` | `id`, `node` (any node, parts or their children), `type` `rotate` or `translate`, `axis`, `speed` (rad/s; for translate the oscillation speed), `amount?` (translate amplitude). All run together from the "Run motion" button. |
-| `specs[]` | `{ "label": L, "value": L }` rows of the spec panel. |
+| `specs[]` | Legacy and ignored: the specifications panel was removed. |
 
-Hotspots dim to 35 % when the model hides them and close their callout after half a second of being hidden (not during the tour). The x-ray toggle (X) fades `ghost` parts to 20 % opacity (depth write off); "casing off" (C, or `#view=casingoff`) fades the `casing` parts out and hides them. The two views are exclusive. Faded or hidden parts no longer hide hotspots. Hotspot dots and leader lines of spinning parts (a rotate animation on the part node) stay fixed while it spins and still follow the part when it explodes. The open callout always sits above the dots; a dot that would show through it is hidden.
+Hotspots dim to 35 % when the model hides them and close their callout after half a second of being hidden (not during the tour). The X-ray view (V) fades `ghost` parts to 20 % opacity (depth write off); "casing off" (C, or `#view=casingoff`) fades the `casing` parts out and hides them. The two views are exclusive. Faded or hidden parts no longer hide hotspots. Hotspot dots and leader lines of spinning parts (a rotate animation on the part node) stay fixed while it spins and still follow the part when it explodes. The open callout always sits above the dots; a dot that would show through it is hidden.
 
 UI strings (buttons, panel headings) live in `src/i18n.ts`.
 
 ## Add a product
 
 1. Optimise the raw model: `node scripts/optimize-model.mjs raw.glb my-product` (writes `public/products/my-product/model.glb`, prints sizes and the node names).
-2. Copy `public/products/placeholder/product.json` to `public/products/my-product/product.json`, set `model.src` to `model.glb`, and fill in parts, hotspots, animations and specs using the node names printed above.
+2. Copy `public/products/placeholder/product.json` to `public/products/my-product/product.json`, set `model.src` to `model.glb`, and fill in parts, hotspots, animations using the node names printed above.
 3. `?product=my-product` to view it, or set `default` in `public/products/index.json`.
 
 Model prep rules: name every explodable part as its own node, put pivots on the explode/rotation axis, keep the housing as separate nodes so it can be ghosted.
 
 ## The turbofan model
 
-`public/products/turbofan/model.glb` is made from a public Sketchfab model (credit in the footer and in `product.json`) by a reproducible pipeline; the raw download stays outside the repo.
+`public/products/turbofan/model.glb` is made from a public Sketchfab model (credit under the product title, in the About modal and in `product.json`) by a reproducible pipeline; the raw download stays outside the repo.
 
 ```sh
 node scripts/model/make-turbofan.mjs <raw-dir>     # raw-dir: folder with scene.gltf + scene.bin
@@ -109,6 +109,6 @@ Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 
 ## Credits
 
 - three.js (MIT), gltf-transform (MIT), Vite (MIT).
-- Inter typeface, SIL Open Font License 1.1, bundled in `src/fonts/` (latin and latin-ext subsets, which include the Turkish letters).
+- Inter (running text), Barlow Condensed (titles) and JetBrains Mono (labels, part numbers, values), all SIL Open Font License 1.1, bundled in `src/fonts/` (latin and latin-ext subsets, which include the Turkish letters).
 - The placeholder gearbox is generated in code and released under the project licence.
 - Turbofan model: "Roll Royce Trent XWB Engine" by hakai315 (https://sketchfab.com/hakai315), CC BY 4.0, modified (assembled, regrouped, re-materialed, optimized).

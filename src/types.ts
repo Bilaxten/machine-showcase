@@ -132,8 +132,10 @@ export interface AirflowDef {
 export interface AboutDef {
   what?: L;
   how?: L;
-  /** Model credit and licence line (falls back to `credit.text`). */
+  /** Optional extra note in the credits section (the credit itself comes from `credit`). */
   model?: L;
+  /** Optional paragraph about this sample (falls back to `what`). */
+  sample?: L;
   /** `live` fields are measured in the browser: triangles drawn, first frame time. */
   performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' }[];
   stack?: string[];
@@ -146,7 +148,11 @@ export interface Product {
   title: L;
   tagline: L;
   model: { src?: string; procedural?: string };
-  credit: { text: L; url?: string };
+  /**
+   * Model attribution. `text` is the free-form line (fallback); with `author` and `license` the viewer
+   * header shows "Model by <author> · <licence>" as links and the About modal the full credit.
+   */
+  credit: { text: L; url?: string; title?: string; author?: string; license?: { name: string; url: string }; modified?: L };
   camera: { position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number };
   explode?: { duration?: number; stagger?: number };
   categories?: CategoryDef[];
@@ -157,7 +163,8 @@ export interface Product {
   airflow?: AirflowDef;
   tour?: TourStep[];
   about?: AboutDef;
-  specs: { label: L; value: L }[];
+  /** Legacy: the specifications panel was removed; the field is accepted and ignored. */
+  specs?: { label: L; value: L }[];
 }
 
 export function t(value: L, lang: Lang): string {
