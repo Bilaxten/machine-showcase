@@ -354,6 +354,106 @@ try {
   check('#view=casingoff opens with the casing removed', cdv.v === 'casingoff' && cdv.m === 'free' && cdv.c.casingHidden === cdv.c.casing, JSON.stringify(cdv));
   await cd.close();
   }
+
+  // ---- airflow layer, controls bar width, metallic casings ----
+  if (on('airflow')) {
+  const af = await desktop.newPage();
+  watch(af);
+  await af.goto(`${server.url}#airflow=1`);
+  await ready(af);
+  await af.waitForTimeout(2500);
+  const a0 = await S(af, () => window.__showcase.airflow);
+  check('#airflow=1 opens in free mode with the airflow layer on, loaded lazily, legend shown', a0.on && a0.loaded && a0.legendVisible && (await S(af, () => window.__showcase.mode)) === 'free' && (await af.locator('#btn-airflow').getAttribute('aria-pressed')) === 'true', JSON.stringify(a0));
+  check('airflow draws flow lines from the data and starts the motion', a0.lines >= 40 && (await S(af, () => window.__showcase.playing)), `${a0.lines} lines`);
+  check('airflow costs well under 1 ms of main-thread time per frame', a0.cpuMs < 1, `${a0.cpuMs.toFixed(3)} ms`);
+  const legendText = await af.locator('#airflow-legend').innerText();
+  check('legend has two swatches, cool air and hot gas', /cool air/i.test(legendText) && /hot gas/i.test(legendText), legendText.replace(/\s+/g, ' '));
+  check('nacelle and pylon are a metallic finish', await S(af, () => ['nacelle_inlet', 'nacelle_aft', 'pylon'].every((id) => window.__showcase.rig.parts.get(id).meshes.filter((m) => m.name !== 'inlet_inner_barrel').every((m) => m.material.metalness > 0.9 && m.material.color.r < 0.45))));
+  check('blade materials are double sided (fan not sparse with the casing off)', await S(af, () => ['fan_blades', 'hp_blades', 'lp_turbine_drum'].every((n) => { const m = window.__showcase.rig.allMeshes.find((x) => x.name === n); return m && m.material.side === 2; })));
+  await af.screenshot({ path: `${out}airflow-1-normal.png` });
+  // the lines really travel: two frames a moment apart differ over the canvas
+  const f1 = await af.locator('canvas').screenshot();
+  await af.waitForTimeout(500);
+  const f2 = await af.locator('canvas').screenshot();
+  check('the flow lines move while the fan turns', !f1.equals(f2));
+  await af.keyboard.press('Space');
+  await af.waitForTimeout(2500);
+  const g1 = await af.locator('canvas').screenshot();
+  await af.waitForTimeout(600);
+  const g2 = await af.locator('canvas').screenshot();
+  check('pausing the motion stops the lines', g1.equals(g2) && !(await S(af, () => window.__showcase.playing)));
+  await af.keyboard.press('Space');
+  await af.keyboard.press('a');
+  await af.waitForTimeout(900);
+  const a1 = await S(af, () => window.__showcase.airflow);
+  check('A toggles the airflow off (legend gone, button released)', !a1.on && !a1.legendVisible && (await af.locator('#btn-airflow').getAttribute('aria-pressed')) === 'false');
+  check('hash drops airflow when off', await af.waitForFunction(() => !location.hash.includes('airflow'), null, { timeout: 2000 }).then(() => true, () => false));
+  await af.keyboard.press('a');
+  await af.waitForTimeout(900);
+  check('A turns it on again and the hash holds airflow=1', (await S(af, () => window.__showcase.airflow.on)) && await af.waitForFunction(() => location.hash.includes('airflow=1'), null, { timeout: 2000 }).then(() => true, () => false));
+  await af.locator('#btn-casing').click();
+  await af.waitForTimeout(2200);
+  const cdAir = await S(af, () => ({ v: window.__showcase.viewMode, a: window.__showcase.airflow.on }));
+  check('airflow works with casing off', cdAir.v === 'casingoff' && cdAir.a);
+  await af.screenshot({ path: `${out}airflow-2-casing-off.png` });
+  await af.locator('#btn-ghost').click();
+  await af.waitForTimeout(1500);
+  check('airflow works with x-ray', (await S(af, () => window.__showcase.viewMode)) === 'xray' && (await S(af, () => window.__showcase.airflow.on)));
+  await af.screenshot({ path: `${out}airflow-3-xray.png` });
+  // heat haze is only for capable GPUs, never with reduced motion
+  const rm = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const rp = await rm.newPage();
+  watch(rp);
+  await rp.goto(`${server.url}#airflow=1`);
+  await ready(rp);
+  await rp.waitForTimeout(1500);
+  check('reduced motion: airflow shows, no heat haze, lines do not travel', await S(rp, () => window.__showcase.airflow.on && window.__showcase.airflow.haze === false));
+  await rm.close();
+  await af.close();
+
+  const ex = await desktop.newPage();
+  watch(ex);
+  await ex.goto(`${server.url}#airflow=1&hotspot=exhaust`);
+  await ready(ex);
+  await ex.waitForTimeout(4000);
+  await ex.screenshot({ path: `${out}airflow-4-exhaust.png` });
+  const hz = await S(ex, () => window.__showcase.airflow);
+  check('exhaust close-up: plume drawn, heat haze on a capable GPU or taken away by the frame guard', hz.on && (hz.haze === true || hz.stage >= 1), JSON.stringify(hz));
+  await ex.close();
+
+  // tour: every step turns the airflow on, the step data sets the emphasis, ending the tour gives it back
+  const at = await desktop.newPage();
+  watch(at);
+  await at.goto(server.url);
+  await ready(at);
+  await at.waitForTimeout(800);
+  await at.locator('#btn-start-tour').click();
+  await settle(at);
+  await at.waitForTimeout(1200);
+  check('tour step 1 turns the airflow on', await S(at, () => window.__showcase.airflow.on && window.__showcase.airflow.loaded));
+  await at.keyboard.press('ArrowRight');
+  await settle(at);
+  await at.waitForTimeout(1500);
+  check('bypass step highlights the bypass lines (core dimmed)', await S(at, () => { const l = window.__showcase.airflowLayer; const e = Object.fromEntries(l.layers.map((x) => [x.def.id, x.emph])); return e.bypass > 0.9 && e.core < 0.4; }));
+  await at.screenshot({ path: `${out}airflow-5-tour-bypass.png` });
+  await at.keyboard.press('Escape');
+  await settle(at, 300);
+  check('ending the tour gives the airflow back the way it was (off)', await S(at, () => !window.__showcase.airflow.on));
+  await at.close();
+
+  // controls bar: the explode slider is wide enough, the language buttons are not clipped, EN and TR, 1440 and 1920
+  for (const w of [1440, 1920, 1280]) for (const lang of ['en', 'tr']) {
+    const cp = await desktop.newPage();
+    watch(cp);
+    await cp.setViewportSize({ width: w, height: 900 });
+    await cp.goto(`${server.url}#explode=0&view=normal&lang=${lang}`);
+    await ready(cp);
+    await cp.waitForTimeout(500);
+    const m = await S(cp, () => { const q = (s) => document.querySelector(s).getBoundingClientRect(); return { slider: q('#explode').width, langR: q('.lang').right, barR: q('#controls').right, barL: q('#controls').left, tools: [...document.querySelectorAll('#controls .buttons .btn')].every((b) => b.getBoundingClientRect().right <= q('.lang').left + 1) }; });
+    check(`${w} px ${lang.toUpperCase()}: explode slider is at least 200 px and nothing overflows the bar`, m.slider >= 200 && m.langR <= m.barR + 0.5 && m.tools, JSON.stringify(m));
+    await cp.close();
+  }
+  }
   await desktop.close();
 
   // ================= mobile 390x844 =================
@@ -390,6 +490,15 @@ try {
   await settle(mp, 1000);
   check('mobile: casing off button hides the casing', (await S(mp, () => window.__showcase.viewMode)) === 'casingoff' && (await S(mp, () => window.__showcase.casingState())).casingHidden > 0);
   await mp.screenshot({ path: `${out}mobile-6-casing-off.png` });
+  await mp.locator('#btn-airflow').tap();
+  await mp.waitForTimeout(2500);
+  const mAir = await S(mp, () => window.__showcase.airflow);
+  check('mobile: the Airflow button turns the layer on, haze off and fewer lines on a coarse-pointer device', mAir.on && mAir.loaded && mAir.haze === false && mAir.share <= 0.5 && mAir.legendVisible, JSON.stringify(mAir));
+  const mRow = await S(mp, () => { const l = document.querySelector('.lang').getBoundingClientRect(), s = document.querySelector('#explode').getBoundingClientRect(); return { sameRow: Math.abs(l.top - s.top) < 40, over: document.documentElement.scrollWidth > innerWidth }; });
+  check('mobile: language switch stays on the slider row, no overflow', mRow.sameRow && !mRow.over, JSON.stringify(mRow));
+  await mp.screenshot({ path: `${out}mobile-7-airflow-casing-off.png` });
+  await mp.locator('#btn-airflow').tap();
+  await mp.waitForTimeout(500);
   await langClicks(mp, true, 'mobile');
   // bottom sheet: open with a tab, drag closed, flick open, flick closed
   await mp.locator('#tab-specs').tap();

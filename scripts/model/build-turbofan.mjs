@@ -113,6 +113,14 @@ for (const it of byLayer.A) {
   }
   transformMesh(mesh, it.wm);
   transformMesh(mesh, rebase);
+  if (rule?.overlapX) {
+    // tuck the boundary ring of a skin under its neighbour: the two source skins meet in a hairline crack (their ring vertices do not line up), a few cm of overlap closes it
+    for (const p of mesh.listPrimitives()) {
+      const arr = p.getAttribute('POSITION').getArray();
+      for (let i = 0; i < arr.length; i += 3) if (arr[i] < rule.overlapX.below) arr[i] = rule.overlapX.to;
+      p.getAttribute('POSITION').setArray(arr);
+    }
+  }
   const node = doc.createNode(outName).setMesh(mesh);
   groupNode(group).addChild(node);
   if (rule?.smooth) for (const p of mesh.listPrimitives()) smoothPrimitive(p, rule.smooth);

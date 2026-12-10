@@ -28,6 +28,8 @@ A loader with a real progress bar hands over to an intro (product name, value li
 |---|---|
 | `E` | explode / assemble |
 | `X` | x-ray the housing |
+| `C` | casing off |
+| `A` | airflow layer on / off |
 | `Space` | play / pause part motion |
 | `R` | reset view |
 | `T` | start / end the guided tour |
@@ -39,7 +41,7 @@ The camera frames the model's exact bounding box for any aspect ratio and for th
 
 ## URL hash
 
-`#hotspot=<id>&explode=60&tour=3&lang=tr` restores a hotspot, an explode amount (0-100), a tour step (1-based) and the language. The hash updates as you use the page, so any state is a shareable link.
+`#hotspot=<id>&explode=60&view=casingoff&airflow=1&tour=3&lang=tr` restores a hotspot, the view mode, the airflow layer, an explode amount (0-100), a tour step (1-based) and the language. The hash updates as you use the page, so any state is a shareable link.
 
 ## product.json
 
@@ -58,7 +60,7 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 | `categories[]` | Optional `{ id, n, name L, hotspot }`: the numbered rows of the parts list in order. A part joins one with `category: n`; clicking the row opens `hotspot`. Without `categories` the hotspots are the rows and `children` the sub-items. |
 | `tour[]` | Optional steps `{ hotspot, explode?, viewMode?, highlight?, time?, then? }` (`ghost` is still read); default is every hotspot in order. `highlight` lists the part ids to light, `time` scales the part animations for the step, `then` `{ delay?, explode?, spool?, time? }` is a second beat a moment after the camera has arrived (slide the parts out, switch the spool colours on). |
 | part view fields | `fade` `{ xray?, casingoff? }` (opacity in that view, overrides `ghost` / `casing`), `tint` (hex a shell takes on in x-ray and casing off), `spool` (`lp` blue, `hp` orange, `static` for the spool colour overlay), `overlayFade` (opacity of a static part while the overlay is on), `unlisted` (kept out of the parts list). |
-| `airflow` | Data only for the airflow layer that is not built yet (colour ramp, core and bypass radii, per-step notes). |
+| `airflow` | Optional airflow overlay (the Airflow button, `A`, `#airflow=1`; lazy-loaded on first use). `colors` (named hex), `streams[]` (`id`, `rings` x `perRing` lines, `stations` `[x, innerRadius, outerRadius, swirl?]` along +X, colour `ramp` `[x, colour]`, `overlay` (draw over parts in x-ray / casing off), `follow` `[x, part]` so lines stretch with an exploded model, `speed`), `plume` (hot jet: radius profile, `hot` / `cool` colours, `alpha`, `follow`, `haze` radius and strength), `steps[]` (per hotspot: `emphasis` per stream id and `plume`, `focus` x range that stays bright; applied for any opened information point) and `legend[]` (colour + label). Tour steps can set `airflow: true`. It is an illustration along computed paths, not a simulation, with no afterburner (this is a civil high-bypass engine): thin lines with light travelling along them, a soft hot core jet and a faint heat haze. The haze (a small copy of the frame, drawn back distorted) is off on coarse-pointer or software GPUs and with reduced motion; a frame-time guard drops the haze first and then lines. Without `airflow` the button is not shown. |
 | `about` | Optional content of the About modal: `what`, `how`, `model` (credit and licence) as L, `performance[]` rows `{ label, value? or live: "triangles" \| "firstRender" }`, `stack[]` strings. |
 | `animations[]` | `id`, `node` (any node, parts or their children), `type` `rotate` or `translate`, `axis`, `speed` (rad/s; for translate the oscillation speed), `amount?` (translate amplitude). All run together from the "Run motion" button. |
 | `specs[]` | `{ "label": L, "value": L }` rows of the spec panel. |

@@ -199,12 +199,12 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(4) { transi
 /* ---------- controls bar ---------- */
 #controls {
   position: fixed; left: 50%; bottom: var(--ctl-bottom); transform: translateX(-50%); z-index: 12;
-  width: min(940px, calc(100vw - 48px));
+  width: min(1320px, calc(100vw - 48px));
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: var(--s3) var(--s4) var(--s2);
   transition: opacity var(--dur) var(--ease), transform var(--dur-move) var(--ease), translate var(--dur-move) var(--ease);
 }
 #controls .row { display: flex; align-items: center; gap: var(--s4); }
-.slider { display: flex; align-items: center; gap: var(--s3); flex: 1 1 220px; min-width: 120px; font-size: 13px; }
+.slider { display: flex; align-items: center; gap: var(--s3); flex: 1 1 340px; min-width: 280px; font-size: 13px; }
 .slider-label { color: var(--text-2); font-weight: 500; min-width: 3.4em; }
 #explode-out { min-width: 3.2em; text-align: right; color: var(--text); font-weight: 600; }
 .buttons { flex: none; display: flex; gap: var(--s1); padding-left: var(--s4); border-left: 1px solid var(--line); }
@@ -214,6 +214,17 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(4) { transi
 .credit { font-size: 11px; line-height: 1.4; color: var(--muted); }
 .credit a { color: inherit; text-underline-offset: 2px; }
 #credit { margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); text-align: center; }
+/* airflow legend: two swatches, only while the airflow layer is on */
+#airflow-legend {
+  position: fixed; z-index: 11; top: max(22px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; gap: var(--s4); align-items: center;
+  padding: 5px var(--s3); font-size: 12px; font-weight: 500; color: var(--text-2); background: rgba(35, 37, 41, 0.82); border: 1px solid var(--line); border-radius: 999px; pointer-events: none;
+  opacity: 0; transition: opacity var(--dur) var(--ease);
+}
+body[data-airflow='on'] #airflow-legend { opacity: 1; }
+body[data-mode='intro'] #airflow-legend { opacity: 0; }
+#airflow-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#airflow-legend i { display: block; width: 16px; height: 4px; border-radius: 2px; }
+
 body[data-mode='intro'] #controls { opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-50%) translateY(12px); transition-property: opacity, transform, translate, visibility; transition-delay: 0s, 0s, 0s, var(--dur); }
 
 input[type='range'] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 40px; background: transparent; margin: 0; touch-action: pan-y; }
@@ -367,10 +378,12 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font: inherit; font
   #info-default .btn { height: 44px; }
 
   #controls { left: var(--s2); right: var(--s2); width: auto; transform: none; padding: var(--s2) var(--s3); }
+  #airflow-legend { top: calc(max(14px, env(safe-area-inset-top)) + 46px); }
   body[data-mode='intro'] #controls { transform: translateY(12px); }
   #controls .row { flex-wrap: wrap; gap: var(--s1) var(--s2); }
-  .slider { flex: 1 1 100%; min-width: 0; }
-  .buttons { flex: 1 1 auto; padding-left: 0; border-left: 0; gap: 0; justify-content: space-between; }
+  /* slider and language switch share the first row, the (now eight) tool buttons take the second */
+  .slider { flex: 1 1 0; min-width: 0; }
+  .buttons { flex: 1 1 100%; order: 2; padding-left: 0; border-left: 0; gap: 0; justify-content: space-between; }
   .btn.tool { flex: 1 1 0; flex-direction: column; gap: 2px; height: 52px; padding: 0 2px; font-size: 11px; }
   .lang button { min-width: 36px; height: 36px; }
   #credit { display: none; }
@@ -389,6 +402,10 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font: inherit; font
   #parts-panel { left: var(--s4); }
   #specs-panel { right: var(--s4); }
   #controls { width: calc(100vw - 32px); }
+}
+
+/* the bar has room for icons with labels only from 1368 px up (Turkish labels are the widest); below that icons only, the title names the shortcut */
+@media (min-width: 721px) and (max-width: 1367px) {
   .btn.tool .lbl { display: none; }
   .btn.tool { padding: 0 var(--s3); }
 }

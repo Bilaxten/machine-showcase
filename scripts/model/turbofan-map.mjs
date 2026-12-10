@@ -6,20 +6,23 @@
 // A rule matches a source node by exact name; `tris` tells apart two meshes that share a name.
 // `drop: true` removes a mesh on purpose (decals/labels).
 
-/** Neutral PBR materials, no textures. Colours are sRGB hex, converted to linear on write. */
+/**
+ * Neutral PBR materials, no textures. Colours are sRGB hex, converted to linear on write.
+ * Blade materials are double sided: the blades are thin sheets, which vanish from behind with back-face culling (the fan looked sparse with the casing off).
+ */
 export const MATERIALS = {
   panel_grey:     { color: '#a9afb7', metallic: 0.2, roughness: 0.5, doubleSided: true },
-  nacelle_paint:  { color: '#dcdfe3', metallic: 0.0, roughness: 0.38, doubleSided: true },
-  pylon_paint:    { color: '#cfd2d7', metallic: 0.0, roughness: 0.42, doubleSided: true },
+  nacelle_alu:    { color: '#9ea3aa', metallic: 1.0, roughness: 0.4, doubleSided: true }, // brushed aluminium, a step darker than the titanium fan blades
+  pylon_alu:      { color: '#8c9198', metallic: 1.0, roughness: 0.44, doubleSided: true },
   liner_dark:     { color: '#3b3e44', metallic: 0.6, roughness: 0.62, doubleSided: true },
   spinner_dark:   { color: '#2a2c31', metallic: 0.7, roughness: 0.3 },
-  titanium:       { color: '#b9bdc3', metallic: 1.0, roughness: 0.3 },
+  titanium:       { color: '#b9bdc3', metallic: 1.0, roughness: 0.3, doubleSided: true },
   steel_brushed:  { color: '#8f949b', metallic: 1.0, roughness: 0.46, doubleSided: true },
   dark_metal:     { color: '#4b4f56', metallic: 0.9, roughness: 0.52, doubleSided: true },
-  compressor_alloy: { color: '#a5a9af', metallic: 1.0, roughness: 0.34 },
+  compressor_alloy: { color: '#a5a9af', metallic: 1.0, roughness: 0.34, doubleSided: true },
   nickel_warm:    { color: '#b7a999', metallic: 1.0, roughness: 0.4, doubleSided: true },
-  turbine_bronze: { color: '#7a6a5c', metallic: 1.0, roughness: 0.36 },
-  turbine_blue:   { color: '#56677a', metallic: 1.0, roughness: 0.36 },
+  turbine_bronze: { color: '#7a6a5c', metallic: 1.0, roughness: 0.36, doubleSided: true },
+  turbine_blue:   { color: '#56677a', metallic: 1.0, roughness: 0.36, doubleSided: true },
   shaft_steel:    { color: '#a3a8ae', metallic: 1.0, roughness: 0.28 },
   exhaust_matte:  { color: '#303237', metallic: 0.8, roughness: 0.68, doubleSided: true },
   pipe_steel:     { color: '#9a9ea4', metallic: 1.0, roughness: 0.4 },
@@ -36,17 +39,17 @@ const R = (src, group, name, material, extra = {}) => ({ src, group, name, mater
 
 export const RULES = [
   // nacelle: inlet cowl (forward) and fan cowl (aft sleeve, no thrust reverser geometry); pylon fairings above
-  R('Engine outer_Material.004_0', 'nacelle_inlet', 'inlet_lip', 'nacelle_paint'),
-  R('Engine outer_Material.003_0', 'nacelle_inlet', 'inlet_skin', 'nacelle_paint'),
+  R('Engine outer_Material.004_0', 'nacelle_inlet', 'inlet_lip', 'nacelle_alu'),
+  R('Engine outer_Material.003_0', 'nacelle_inlet', 'inlet_skin', 'nacelle_alu'),
   R('Engine outer_Material.005_0', 'nacelle_inlet', 'inlet_inner_barrel', 'panel_grey'),
   R('Engine outer_Material.044_0', null, 'inlet_stripe_decal', null, { drop: true }),
   R('Engine outer_No human logo for engine_0', null, 'label_decal', null, { drop: true }),
-  R('Engine outer.003_Material.003_0', 'nacelle_aft', 'fan_cowl', 'nacelle_paint'),
-  R('Engine outer.001_Material.017_0', 'nacelle_aft', 'cowl_band_left', 'nacelle_paint'),
-  R('Engine outer.001_Material.018_0', 'nacelle_aft', 'cowl_band_right', 'nacelle_paint'),
-  R('Cube.001_Material.041_0', 'pylon', 'pylon_fairing', 'pylon_paint', { smooth: 40 }),
-  R('Cube.001_Material.043_0', 'pylon', 'pylon_forward_fairing', 'pylon_paint', { smooth: 40 }),
-  R('Cube.001_Material.042_0', 'pylon', 'pylon_aft_fairing', 'pylon_paint', { smooth: 40 }),
+  R('Engine outer.003_Material.003_0', 'nacelle_aft', 'fan_cowl', 'nacelle_alu', { overlapX: { below: -1.40, to: -1.455 } }), // overlaps the inlet skin by 3 cm: closes the hairline crack at the joint
+  R('Engine outer.001_Material.017_0', 'nacelle_aft', 'cowl_band_left', 'nacelle_alu'),
+  R('Engine outer.001_Material.018_0', 'nacelle_aft', 'cowl_band_right', 'nacelle_alu'),
+  R('Cube.001_Material.041_0', 'pylon', 'pylon_fairing', 'pylon_alu', { smooth: 40 }),
+  R('Cube.001_Material.043_0', 'pylon', 'pylon_forward_fairing', 'pylon_alu', { smooth: 40 }),
+  R('Cube.001_Material.042_0', 'pylon', 'pylon_aft_fairing', 'pylon_alu', { smooth: 40 }),
 
   // LP spool, front: spinner + fan
   R('Cone thingy on front_Material.001_0', 'spinner', 'spinner_cone', 'spinner_dark'),

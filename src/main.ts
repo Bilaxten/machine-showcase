@@ -1,6 +1,7 @@
 import './style.css';
 import { Sphere, Vector2, Vector3, Raycaster } from 'three';
 import { applyI18n, tu, type UiKey } from './i18n';
+import type { Airflow } from './airflow';
 import { Hotspots } from './hotspots';
 import { loadModel } from './loader';
 import { Rig } from './rig';
@@ -96,7 +97,7 @@ async function boot() {
   const header = $('top'), controls = $('controls'), tourEl = $('tour'), introBody = document.querySelector<HTMLElement>('.intro-body')!;
   const partsPanel = $('parts-panel'), specsPanel = $('specs-panel');
   const slider = $<HTMLInputElement>('explode'), sliderOut = $('explode-out');
-  const btnMotion = $('btn-motion'), btnGhost = $('btn-ghost'), btnCasing = $('btn-casing'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
+  const btnMotion = $('btn-motion'), btnGhost = $('btn-ghost'), btnCasing = $('btn-casing'), btnAirflow = $('btn-airflow'), btnReset = $('btn-reset'), btnTour = $('btn-tour'), btnHelp = $('btn-help');
   const modeOf = () => body.dataset.mode as Mode;
 
   const sheet = new Sheet($('sheet'), document.querySelector<HTMLElement>('.sheet-head')!, document.querySelector<HTMLElement>('.sheet-body')!);
@@ -376,6 +377,7 @@ async function boot() {
     btnMotion.setAttribute('aria-pressed', String(rig.playing));
     btnGhost.setAttribute('aria-pressed', String(rig.viewMode === 'xray'));
     btnCasing.setAttribute('aria-pressed', String(rig.viewMode === 'casingoff'));
+    btnAirflow.setAttribute('aria-pressed', String(airflowOn));
     setLabel(btnTour, tour.state === 'paused' ? 'tourResume' : 'tour');
     btnTour.setAttribute('aria-pressed', String(tour.state === 'active'));
     const pct = Math.round(rig.explodeT * 100);
@@ -384,6 +386,18 @@ async function boot() {
     slider.style.setProperty('--p', `${pct}%`);
     slider.setAttribute('aria-valuetext', `${pct}%`);
     btnReset.title = `${tu('reset', lang)} (R)`;
+  };
+
+  const buildLegend = () => {
+    const host = $('airflow-legend');
+    host.replaceChildren();
+    for (const item of product.airflow?.legend ?? []) {
+      const span = document.createElement('span');
+      const dot = document.createElement('i');
+      dot.style.background = product.airflow!.colors[item.color] ?? '#888';
+      span.append(dot, t(item.label, lang));
+      host.appendChild(span);
+    }
   };
 
   const setText = () => {
@@ -401,6 +415,7 @@ async function boot() {
     $('info-tagline').textContent = line;
     $('credit').replaceChildren(creditText());
     $('credit-info').replaceChildren(creditText());
+    buildLegend();
     document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
     updateButtons();
     renderTour();
@@ -421,12 +436,49 @@ async function boot() {
       const e = Math.round(rig.explodeT * 100);
       if (e > 0) p.set('explode', String(e));
       if (rig.viewMode !== 'normal') p.set('view', rig.viewMode);
+      if (airflowOn) p.set('airflow', '1');
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
       if (lang !== 'en') p.set('lang', lang);
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
     }, 150);
   };
+
+  // ---- airflow layer (lazy: its code and shaders load on the first toggle) ---------------------
+  let airflow: Airflow | undefined;
+  let airflowOn = false;
+  let airflowLoad: Promise<void> | undefined;
+  let airflowBeforeTour = false;
+  const hasAirflow = !!product.airflow;
+  /** Emphasis for an information point: the airflow step data of that hotspot (all lines at full strength without one). */
+  const emphasize = (hotspotId: string | null | undefined) => {
+    const step = hotspotId ? product.airflow?.steps?.find((x) => x.hotspot === hotspotId) : undefined;
+    airflow?.setEmphasis(step?.emphasis, step?.focus);
+  };
+  const setAirflow = async (on: boolean) => {
+    if (!hasAirflow || on === airflowOn && (!on || airflow)) return;
+    airflowOn = on;
+    body.dataset.airflow = on ? 'on' : 'off';
+    $('airflow-legend').hidden = !on;
+    // the lines only travel while the fan turns: switching the layer on starts the motion
+    if (on && !rig.playing) rig.playing = true;
+    updateButtons();
+    writeHash();
+    if (on && !airflow) {
+      airflowLoad ??= import('./airflow').then(({ Airflow }) => {
+        airflow = new Airflow(product.airflow!, rig, stage.renderer);
+        stage.scene.add(airflow.group);
+        airflow.setMode(rig.viewMode);
+        emphasize(hotspots.openId);
+      });
+      await airflowLoad;
+    }
+    airflow?.setVisible(airflowOn);
+    emphasize(hotspots.openId);
+  };
+  const toggleAirflow = () => { void setAirflow(!airflowOn); };
+  btnAirflow.hidden = !hasAirflow;
+  window.addEventListener('resize', () => airflow?.setSize());
 
   // ---- modes --------------------------------------------------------------------------------
   let hintTimer = 0;
@@ -452,6 +504,7 @@ async function boot() {
 
   const startTour = (from?: number, instant = false) => {
     if (modeOf() === 'intro') setMode('tour');
+    if (tour.state === 'idle') airflowBeforeTour = airflowOn;
     stage.autoRotate = false;
     tour.start(from, instant);
   };
@@ -486,7 +539,12 @@ async function boot() {
     tourEl.style.setProperty('--tour-p', String((tour.index + 1) / Math.max(1, n)));
   };
 
+  let tourWas = tour.state;
+  tour.onStep = (step) => { if (step.airflow !== undefined) void setAirflow(step.airflow); };
   tour.onChange = () => {
+    // a tour that turned the airflow on gives it back the way the visitor had it
+    if (tourWas === 'active' && tour.state === 'idle' && airflowOn !== airflowBeforeTour) void setAirflow(airflowBeforeTour);
+    tourWas = tour.state;
     if (tour.state === 'active') setMode('tour');
     else if (modeOf() === 'tour') setMode('free');
     renderTour();
@@ -495,10 +553,11 @@ async function boot() {
   };
 
   rig.onExplodeChange = () => { reframe(); updateButtons(); writeHash(); };
-  rig.onViewModeChange = () => { reframe(); updateButtons(); writeHash(); };
+  rig.onViewModeChange = (m) => { airflow?.setMode(m); reframe(); updateButtons(); writeHash(); };
   hotspots.onChange = (id) => {
     updateButtons();
     writeHash();
+    emphasize(id);
     body.dataset.hotspot = id ?? '';
     $('info-detail').hidden = !id;
     $('info-default').hidden = !!id;
@@ -523,6 +582,7 @@ async function boot() {
   btnMotion.addEventListener('click', toggleMotion);
   btnGhost.addEventListener('click', toggleGhost);
   btnCasing.addEventListener('click', toggleCasing);
+  btnAirflow.addEventListener('click', toggleAirflow);
   btnReset.addEventListener('click', resetView);
   btnTour.addEventListener('click', () => { if (tour.state === 'active') endTour(); else startTour(); });
   btnMotion.hidden = !rig.hasAnimations;
@@ -611,6 +671,7 @@ async function boot() {
       case 'e': if (rig.hasExplode) toggleExplode(); break;
       case 'x': if (rig.hasGhost) toggleGhost(); break;
       case 'c': if (rig.hasCasing) toggleCasing(); break;
+      case 'a': if (hasAirflow) toggleAirflow(); break;
       case 'r': resetView(); break;
       case 't': if (tour.length) { if (tour.state === 'active') endTour(); else startTour(); } break;
       case '?': help.toggle(); break;
@@ -625,6 +686,7 @@ async function boot() {
     const view = h.get('view');
     const wantView: ViewMode | undefined = isViewMode(view) ? view : undefined;
     if (wantView) rig.setViewMode(wantView, instant);
+    if (h.has('airflow')) void setAirflow(h.get('airflow') === '1');
     const ex = Number(h.get('explode'));
     if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
     const tourStep = Number(h.get('tour'));
@@ -637,7 +699,7 @@ async function boot() {
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
-  const startFree = ['hotspot', 'explode', 'tour', 'view'].some((k) => deep.has(k));
+  const startFree = ['hotspot', 'explode', 'tour', 'view', 'airflow'].some((k) => deep.has(k));
   body.dataset.mode = startFree ? 'free' : 'intro';
   hotspots.visible = startFree;
   stage.autoRotate = !startFree;
@@ -653,6 +715,7 @@ async function boot() {
     last = now;
     updateInsets();
     rig.update(dt);
+    airflow?.update(dt);
     stage.render(dt);
     hotspots.update(now);
     if (!firstFrameMs) firstFrameMs = performance.now();
@@ -679,6 +742,9 @@ async function boot() {
     get playing() { return rig.playing; },
     get ghost() { return rig.ghostAlpha; },
     get viewMode() { return rig.viewMode; },
+    /** Airflow layer: switched on, loaded, and its measured state (lines drawn, haze on, frame guard, CPU ms). */
+    get airflow() { return { on: airflowOn, loaded: !!airflow, ...(airflow?.info ?? {}), legendVisible: !$('airflow-legend').hidden }; },
+    get airflowLayer() { return airflow; },
     /** Visibility of every mesh of the parts flagged `casing`, and of all other meshes. */
     casingState() {
       const casing = product.parts.filter((p) => p.casing && rig.parts.has(p.id)).flatMap((p) => rig.parts.get(p.id)!.meshes);

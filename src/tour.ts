@@ -13,6 +13,8 @@ export class Tour {
   state: TourState = 'idle';
   index = 0;
   onChange?: () => void;
+  /** A step is about to open (before its camera flight): lets the page apply fields the tour does not know, like `airflow`. */
+  onStep?: (step: TourStep, instant: boolean) => void;
   private token = 0;
 
   constructor(private hotspots: Hotspots, private rig: Rig, product: Product) {
@@ -40,6 +42,7 @@ export class Tour {
     this.onChange?.();
     this.rig.timeScale = step.time ?? 1;
     this.rig.setOverlay(false, instant);
+    this.onStep?.(step, instant);
     await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight });
     if (token !== this.token || !step.then) return;
     // second beat: slide the parts out, slow down for the spool colours, ...

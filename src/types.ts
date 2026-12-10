@@ -93,8 +93,40 @@ export interface TourStep {
   highlight?: string[];
   /** Playback speed of the part animations (1 = as defined). */
   time?: number;
+  /** Airflow layer for this step: true turns it on (with the step's emphasis from `airflow.steps`), false off. Omitted: leave as it is. */
+  airflow?: boolean;
   /** Second beat of the step, a moment after the camera has arrived. */
   then?: { explode?: number; spool?: boolean; time?: number; delay?: number };
+}
+
+/** One family of flow lines: a band between an inner and an outer radius along the engine axis (+X), sampled into thin lines. */
+export interface AirflowStream {
+  id: string;
+  /** Concentric radial layers and lines per layer (around the axis). */
+  rings: number;
+  perRing: number;
+  /** Stations `[x, innerRadius, outerRadius, swirlRadians?]`, increasing x. The band is smoothed between them. */
+  stations: number[][];
+  /** Colour along x: `[x, colour key of airflow.colors]`. */
+  ramp: [number, string][];
+  /** Draw over the model (no depth test) in x-ray and casing off, where parts would hide the lines. */
+  overlay?: boolean;
+  /** Which part moves the line at an x when the model explodes: `[x, part id]`, increasing x. */
+  follow?: [number, string][];
+  /** Flow speed relative to the others (default 1). */
+  speed?: number;
+}
+
+export interface AirflowDef {
+  /** Named colours (hex) the ramps and the legend refer to. */
+  colors: Record<string, string>;
+  streams: AirflowStream[];
+  /** Hot jet behind the exhaust: radius per x, wrapped in a heat haze. */
+  plume?: { profile: [number, number][]; hot: string; cool: string; alpha?: number; follow?: string; haze?: { radius: number; strength: number } };
+  /** Per tour hotspot: emphasis (0-1) per stream id (and `plume`), and an x range (`focus`) that stays bright while the rest dims. */
+  steps?: { hotspot: string; emphasis?: Record<string, number>; focus?: [number, number] }[];
+  /** The two legend swatches (colour key and label). */
+  legend?: { color: string; label: L }[];
 }
 
 export interface AboutDef {
@@ -121,6 +153,8 @@ export interface Product {
   parts: PartDef[];
   hotspots: HotspotDef[];
   animations: AnimDef[];
+  /** Optional airflow overlay (flow lines, hot exhaust plume). Without it the Airflow control is not offered. */
+  airflow?: AirflowDef;
   tour?: TourStep[];
   about?: AboutDef;
   specs: { label: L; value: L }[];
