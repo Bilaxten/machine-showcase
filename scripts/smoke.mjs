@@ -4,7 +4,9 @@
 // panels), the guided tour (steps, arrows, drag pauses it, resume), TR, deep link, and on a phone
 // the draggable bottom sheet. Screenshots go to test-results/.
 import { chromium, firefox } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import { serveDist } from './serve.mjs';
 import { firefoxApp } from './firefox-app.mjs';
@@ -26,6 +28,13 @@ async function spread(buf) {
   const n = info.width * info.height;
   const mean = sum / n;
   return Math.sqrt(sum2 / n - mean * mean);
+}
+
+/** Mean absolute difference (0..255) between two screenshots of the same size. */
+async function imgDiff(a, b) {
+  const [x, y] = await Promise.all([a, b].map((buf) => sharp(buf).greyscale().raw().toBuffer()));
+  let sum = 0; for (let i = 0; i < x.length; i++) sum += Math.abs(x[i] - y[i]);
+  return sum / x.length;
 }
 
 /** Real pointer (mouse or touch) press on the EN / TR buttons: each must be fully visible, on top at its centre, and switch the language. */
@@ -103,7 +112,7 @@ async function zoomNamed(pg, label, touch) {
             // button boxes grown by 26 px: the touch target is 9 px larger than the dot and Chromium snaps a tap a few px
             // further onto it (touch adjustment, as phones do); elementFromPoint alone is not
             // enough, the dots ignore the pointer while the camera settles
-            const dots = [...document.querySelectorAll('button.hs-dot')].map((d) => d.getBoundingClientRect()).filter((r) => r.width > 0);
+            const dots = [...document.querySelectorAll('button.hs-dot')].filter((d) => getComputedStyle(d).pointerEvents !== 'none').map((d) => d.getBoundingClientRect()).filter((r) => r.width > 0);
             const clear = (x, y) => dots.every((r) => x < r.left - 26 || x > r.right + 26 || y < r.top - 26 || y > r.bottom + 26);
             for (const id of ids) for (let y = m.t; y < m.b; y += 4) for (let x = m.l; x < m.r; x += 4) { if (window.__showcase.partAt(x, y) === id && document.elementFromPoint(x, y)?.tagName === 'CANVAS' && clear(x, y)) return { x, y, id }; }
             return null;
@@ -165,12 +174,13 @@ async function logGpu(page, label) {
 }
 
 const server = await serveDist();
-let browser;
+let browser, ffHome;
 try {
   // BROWSER=firefox runs the desktop checks in Playwright's Firefox (the engine of Zen); default is Chromium with the GPU.
   browser = FIREFOX
     // the app-data folder override in firefox-app.mjs gets past sandboxes that deny ~/Library/Application Support/Firefox
-    ? await firefox.launch({ headless: true, executablePath: firefoxApp(firefox.executablePath()), firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.volume_scale': '0.0', 'layout.frame_rate': 60 } })
+    // plus a throwaway HOME, so nothing of the run lands in the real home folder (removed in finally)
+    ? await firefox.launch({ headless: true, env: { ...process.env, HOME: (ffHome = mkdtempSync(join(tmpdir(), 'pw-ff-home-'))) }, executablePath: firefoxApp(firefox.executablePath()), firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.volume_scale': '0.0', 'layout.frame_rate': 60 } })
     : await chromium.launch({
       channel: 'chromium',
       headless: true,
@@ -229,9 +239,27 @@ try {
   check('canvas is not blank', (await spread(await page.locator('canvas').screenshot())) > 8);
   await page.screenshot({ path: `${out}desktop-1-intro.png` });
 
-  // free mode, hotspot, callout
+  // free mode: Inspect opens the start state in the intro's language and glides to the authored default pose in one move
+  await page.waitForTimeout(1500); // the turntable has turned the model away from the default pose
+  await page.locator('#intro .lang button[data-lang="tr"]').click();
+  await langDone(page);
+  await page.evaluate(installRec);
+  const glide = page.evaluate(() => window.__recDist(4000));
   await page.locator('#btn-inspect').click();
-  await settle(page, 900);
+  const gd = await glide;
+  await settle(page, 300);
+  const st0 = await S(page, () => { const s = window.__showcase; const g = s.stage.homeView(); const c = s.stage.camera.position, t = s.stage.controls.target; const gt = new t.constructor().fromArray(g.target), gp = new t.constructor().fromArray(g.position); const want = gp.clone().sub(gt).normalize(), dir = c.clone().sub(t).normalize(); return { lang: s.lang, html: document.documentElement.lang, explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, panel: !document.getElementById('parts-panel').classList.contains('collapsed'), sheet: s.sheetOpen, offTarget: t.distanceTo(gt), offDir: dir.distanceTo(want) }; });
+  check('Inspect keeps the language chosen on the intro (TR) and the hash carries it', st0.lang === 'tr' && st0.html === 'tr' && await page.waitForFunction(() => location.hash.includes('lang=tr'), null, { timeout: 2000 }).then(() => true, () => false), JSON.stringify(st0));
+  check('Inspect opens the start state: explode 0, motion playing, X-ray, airflow on, tour off, parts panel open', st0.explode === 0 && st0.playing && st0.view === 'xray' && st0.airflow && st0.tour === 'idle' && st0.panel, JSON.stringify(st0));
+  check('Inspect glides to the authored default pose in one move (monotonic distance, ends on the pose)', monotonicDist(gd) && gd[0] - gd.at(-1) > 1 && st0.offTarget < 0.05 && st0.offDir < 0.01, `${gd[0].toFixed(2)} -> ${gd.at(-1).toFixed(2)}, ${gd.length} fr, off ${st0.offTarget.toFixed(3)} / ${st0.offDir.toFixed(3)}`);
+  await page.screenshot({ path: `${out}desktop-2a-default-tr.png` });
+  await page.locator('#controls .lang button[data-lang="en"]').click();
+  await langDone(page);
+  await page.screenshot({ path: `${out}desktop-2b-default-en.png` });
+  // the rest of the desktop walk starts from the plain view with the motion stopped
+  await page.evaluate(() => { const s = window.__showcase; s.rig.setViewMode('normal', true); });
+  await page.locator('#btn-motion').click();
+  await page.waitForTimeout(300);
   check('Inspect: free mode, controls visible, tour not started', (await S(page, () => window.__showcase.tour.state)) === 'idle' && true);
   check('free mode, controls visible', (await S(page, () => window.__showcase.mode)) === 'free' && await page.locator('#controls').isVisible());
   const rest = await S(page, () => window.__showcase.modelRect());
@@ -274,10 +302,12 @@ try {
 
   // header credit line, no specs panel, no footer credit
   const cr = await S(page, () => { const c = document.getElementById('credit'); const as = [...c.querySelectorAll('a')]; return { text: c.textContent, links: as.map((a) => a.href), inFooter: !!document.querySelector('#controls #credit, #controls .credit'), top: !!c.closest('#top') }; });
-  check('credit line under the title: "Model by hakai315 · CC BY 4.0", both linked', cr.top && cr.text === 'Model by hakai315 · CC BY 4.0' && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
+  const crOne = await S(page, () => { const c = document.getElementById('credit'); return c.getClientRects().length === 1 && c.scrollWidth <= c.clientWidth + 1 && c.getBoundingClientRect().height < 20; });
+  check('credit line under the title: "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0 on one line, title and licence linked', cr.top && crOne && cr.text === '"Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0' && cr.links.length === 2 && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
   check('the credit footer under the controls bar is gone', !cr.inFooter);
   check('no specifications panel, tab or strings', (await page.locator('#specs-panel, #spec-list, #tab-specs').count()) === 0 && !/specifications|spec-list|specsTab/i.test(await page.evaluate(() => document.body.innerHTML)));
   check('Help sits in the header next to About, not in the controls bar', await page.locator('#top #btn-help').count() === 1 && await page.locator('#top #btn-about').count() === 1 && (await page.locator('#controls #btn-help').count()) === 0);
+  check('controls: a hairline separates the Tour button from EN/TR', await S(page, () => { const l = getComputedStyle(document.querySelector('#controls .lang')), b = getComputedStyle(document.querySelector('#controls .buttons')); return l.borderLeftWidth === '1px' && l.borderLeftStyle === 'solid' && l.borderLeftColor === b.borderLeftColor; }));
   check('controls: one view-mode button, no separate x-ray or casing buttons', await page.locator('#btn-view').count() === 1 && (await page.locator('#btn-ghost, #btn-casing').count()) === 0);
   check('one Tour button; play/pause is plain', (await page.locator('#btn-tour').textContent()).trim() === 'Tour' && (await page.locator('#btn-motion').textContent()).trim() === 'Play');
   const fonts = await S(page, () => Promise.all([document.fonts.load('600 20px "Barlow Condensed"', 'ğşıİçö'), document.fonts.load('500 12px "JetBrains Mono"', 'ğşıİçö')]).then(() => ({ d: document.fonts.check('600 20px "Barlow Condensed"', 'ABC'), m: document.fonts.check('500 12px "JetBrains Mono"', 'ABC'), tr: document.fonts.check('600 20px "Barlow Condensed"', 'ğşıİçö') && document.fonts.check('500 12px "JetBrains Mono"', 'ğşıİçö') })));
@@ -324,15 +354,33 @@ try {
   {
     // the explode button sits next to the slider and plays the full open, then the full close
     const geo = await S(page, () => { const b = document.getElementById('btn-explode').getBoundingClientRect(), s = document.getElementById('explode').getBoundingClientRect(); return { sameRow: Math.abs(b.top + b.height / 2 - (s.top + s.height / 2)) < 30, right: b.left >= s.right - 1, label: document.querySelector('#btn-explode .lbl').textContent }; });
-    await page.locator('#btn-explode').click();
+    // per frame: explode amount, camera distance, model height on screen; through the full open and the full close
+    const exRec = () => page.evaluate(() => new Promise((res) => { const s = window.__showcase; const d = []; const t0 = performance.now(); let ct = 0; document.getElementById('btn-explode').addEventListener('click', () => { ct = performance.now() - t0; }, { once: true }); const f = (n) => { const r = s.modelRect(); d.push({ t: n - t0, e: s.explode, d: s.stage.camera.position.distanceTo(s.stage.controls.target), h: r.b - r.t }); if (n - t0 < 2600) requestAnimationFrame(f); else res({ d, ct }); }; requestAnimationFrame(f); }));
+    const exJudge = ({ d, ct }) => {
+      const first = d.findIndex((x) => Math.abs(x.e - d[0].e) > 1e-4), last = d.findLastIndex((x, i) => i && Math.abs(x.e - d[i - 1].e) > 1e-6);
+      let flips = 0, sg = 0; for (let i = 1; i < d.length; i++) { const x = d[i].d - d[i - 1].d; if (Math.abs(x) < 1e-4) continue; const g = Math.sign(x); if (sg && g !== sg) flips++; sg = g; }
+      const after = d.slice(last + 1).every((x) => Math.abs(x.d - d[last].d) < 1e-4);
+      return { startMs: first < 0 ? 9999 : d[first].t - ct, flips, after, h0: d[0].h, h1: d.at(-1).h };
+    };
+    // a real mouse press at the button (Playwright's locator click holds frames for its actionability checks)
+    const exBox = await page.locator('#btn-explode').boundingBox();
+    const press = () => page.mouse.click(exBox.x + exBox.width / 2, exBox.y + exBox.height / 2);
+    await page.mouse.move(exBox.x + exBox.width / 2, exBox.y + exBox.height / 2);
+    const r1 = exRec();
+    await press();
     await page.waitForFunction(() => window.__showcase.explode > 0.05, null, { timeout: 3000 }).catch(() => {});
     const mid = await S(page, () => ({ e: window.__showcase.explode, pressed: document.getElementById('btn-explode').getAttribute('aria-pressed'), label: document.querySelector('#btn-explode .lbl').textContent }));
     await settle(page, 200);
     const full = await S(page, () => window.__showcase.explode);
     const sl = await S(page, () => Number(document.getElementById('explode').value));
-    await page.locator('#btn-explode').click();
+    const xo = exJudge(await r1);
+    const r2 = exRec();
+    await press();
+    const xc = exJudge(await r2);
     await settle(page, 200);
     const zero = await S(page, () => window.__showcase.explode);
+    check('explode all / assemble start moving within 2 frames of the press, the camera follows in one direction and stops with the parts', xo.startMs < 40 && xc.startMs < 40 && xo.flips === 0 && xc.flips === 0 && xo.after && xc.after, JSON.stringify({ xo, xc }));
+    check('after assembling the model is as large on screen as before the explode (within 2 %)', Math.abs(xc.h1 - xo.h0) / xo.h0 < 0.02, `${xo.h0.toFixed(0)} -> ${xo.h1.toFixed(0)} -> ${xc.h1.toFixed(0)} px`);
     check('explode button: beside the slider, plays 0 -> 100 % (label turns to Assemble) and back to 0', geo.sameRow && geo.right && mid.e > 0.02 && mid.e < 0.99 && mid.pressed === 'true' && /assemble/i.test(mid.label) && full > 0.99 && sl === 100 && zero < 0.01, JSON.stringify({ geo, mid, full, sl, zero }));
   }
   await page.locator('canvas').click({ position: { x: 720, y: 150 } });
@@ -382,12 +430,12 @@ try {
   check('casing off hides exactly the inlet cowl and aft nacelle', await S(page, () => [...window.__showcase.rig.parts.values()].filter((p) => p.meshes.every((m) => !m.visible)).map((p) => p.def.id).sort().join() === 'nacelle_aft,nacelle_inlet'));
   const chamber = await S(page, () => { const r = window.__showcase.rig; const m = r.parts.get('combustor_case').meshes[0].material; return { o: m.opacity, r: m.color.r, b: m.color.b, ring: r.parts.get('combustor').meshes[0].material.opacity, core: r.parts.get('turbine_case').meshes[0].material.opacity }; });
   check('combustor reads as a chamber: warm shell at about 0.42, fuel rings solid, core casings 0.2', Math.abs(chamber.o - 0.42) < 0.03 && chamber.r > chamber.b && chamber.ring === 1 && Math.abs(chamber.core - 0.2) < 0.03, JSON.stringify(chamber));
-  check('view button reads Casing off', (await page.locator('#btn-view').getAttribute('data-view')) === 'casingoff' && /casing off/i.test(await page.locator('#btn-view').textContent()));
+  check('view button reads Casing off', (await page.locator('#btn-view').getAttribute('data-view')) === 'casingoff' && /cowls off/i.test(await page.locator('#btn-view').textContent()));
   await page.screenshot({ path: `${out}desktop-4-casing-off.png` });
   await page.locator('#btn-view').click();
   await page.waitForTimeout(700);
   const xs = await S(page, () => ({ ...window.__showcase.casingState(), mode: window.__showcase.viewMode }));
-  check('the cycle ends at Full again: all casings back, label Full', xs.mode === 'normal' && xs.casingHidden === 0 && /full/i.test(await page.locator('#btn-view').textContent()), JSON.stringify(xs));
+  check('the cycle ends at Normal again: all casings back, label Normal', xs.mode === 'normal' && xs.casingHidden === 0 && /normal/i.test(await page.locator('#btn-view').textContent()), JSON.stringify(xs));
   await page.locator('#explode').fill('0');
   await page.waitForTimeout(600);
 
@@ -395,16 +443,21 @@ try {
   const nums = await page.locator('#part-list .cat .cat-main .n').allInnerTexts();
   check('parts list has six numbered categories 01..06', nums.join() === '01,02,03,04,05,06', nums.join());
   check('sub-items are collapsed until their category opens', (await page.locator('#part-list .cat').nth(2).locator('.sub-btn:visible').count()) === 0);
-  await page.locator('#part-list .cat').nth(2).locator('.cat-toggle').click();
+  const disc = await S(page, () => [...document.querySelectorAll('#part-list .cat')].map((li) => { const t = li.querySelector('.cat-toggle'); return t ? { exp: t.getAttribute('aria-expanded'), ctl: !!document.getElementById(t.getAttribute('aria-controls')), box: !!t.querySelector('.box svg'), digits: /\d/.test(t.textContent) } : null; }));
+  check('every category with sub-items has a boxed disclosure (aria-expanded, no count); a leaf category (Exhaust) has none', disc.length === 6 && disc[5] === null && disc.slice(0, 5).every((x) => x && ['true', 'false'].includes(x.exp) && x.ctl && x.box && !x.digits), JSON.stringify(disc));
+ await page.screenshot({ path: `${out}desktop-4a-parts-closed.png`, clip: { x: 0, y: 90, width: 420, height: 380 } });
+  await page.locator('#part-list .cat').nth(2).locator('.cat-toggle').focus();
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(600);
+  check('the disclosure opens from the keyboard and reports it (aria-expanded true)', (await page.locator('#part-list .cat').nth(2).locator('.cat-toggle').getAttribute('aria-expanded')) === 'true');
+  await page.screenshot({ path: `${out}desktop-4b-parts-open.png`, clip: { x: 0, y: 90, width: 420, height: 560 } });
   const subs = await page.locator('#part-list .cat').nth(2).locator('.sub-btn').allInnerTexts();
   check('expanding the compressor category lists its sub-items', subs.length === 4 && subs.includes('High-pressure compressor'), subs.join(' | '));
   await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).hover();
   await page.waitForTimeout(150);
-  check('hovering a sub-item highlights that sub-part', (await S(page, () => window.__showcase.partEmissive('compressor_hp'))) > 0 && (await S(page, () => window.__showcase.partEmissive('turbine_lp'))) === 0);
+  check('hovering a sub-item highlights that sub-part', (await S(page, () => window.__showcase.look('compressor_hp').lift)) > 0.5 && (await S(page, () => window.__showcase.look('turbine_lp').lift)) === 0);
   await page.mouse.move(720, 120);
-  await page.waitForTimeout(150);
-  check('leaving the sub-item removes the highlight', (await S(page, () => window.__showcase.partEmissive('compressor_hp'))) === 0);
+  check('leaving the sub-item removes the highlight', await page.waitForFunction(() => window.__showcase.look('compressor_hp').lift === 0, null, { timeout: 2000 }).then(() => true, () => false));
   await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).click();
   await settle(page, 300);
   check('clicking a sub-item focuses it (pressed, no info point)', (await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).getAttribute('aria-pressed')) === 'true' && (await S(page, () => window.__showcase.openHotspot)) === null);
@@ -435,10 +488,11 @@ try {
   await page.mouse.move(pick.x - 30, pick.y - 30);
   await page.mouse.move(pick.x, pick.y, { steps: 4 });
   await page.waitForTimeout(450);
-  const hv = await page.evaluate((pick) => ({ part: window.__showcase.hoverPart, rows: window.__showcase.hoverRows, em: window.__showcase.rig.parts.get(window.__showcase.hoverPart)?.meshes[0].material.emissiveIntensity, label: document.getElementById('hover-label').textContent, on: document.getElementById('hover-label').classList.contains('on'), lit: document.querySelectorAll('#part-list button.hover').length, tw: window.__showcase.stage.tweening, mode: window.__showcase.mode, now: window.__showcase.partAt(pick.x, pick.y), el: document.elementFromPoint(pick.x, pick.y)?.tagName }), pick);
+  const hv = await page.evaluate((pick) => ({ part: window.__showcase.hoverPart, rows: window.__showcase.hoverRows, em: window.__showcase.hoverPart ? window.__showcase.look(window.__showcase.hoverPart).lift : 0, label: document.getElementById('hover-label').textContent, on: document.getElementById('hover-label').classList.contains('on'), lit: document.querySelectorAll('#part-list button.hover').length, tw: window.__showcase.stage.tweening, mode: window.__showcase.mode, now: window.__showcase.partAt(pick.x, pick.y), el: document.elementFromPoint(pick.x, pick.y)?.tagName }), pick);
   check('hovering the model highlights that part, lights its parts-list row and shows its name', hv.part === pick.id && hv.rows.length > 0 && hv.em > 0 && hv.lit > 0 && hv.on && hv.label.length > 2, JSON.stringify(hv));
   const hl = await page.evaluate(({ id, other }) => ({ lit: window.__showcase.look(id), other: window.__showcase.look(other), em: window.__showcase.partEmissive(id), emOther: window.__showcase.partEmissive(other) }), { id: pick.id, other: pick.id === 'fan' ? 'spinner' : 'fan' });
-  check('highlight is strong: accent tint and outline on the hovered part, the others dimmed (no glow)', hl.em >= 0.3 && hl.lit.outline && hl.lit.dim > 0.95 && hl.other.dim < 0.5 && hl.emOther === 0, JSON.stringify(hl));
+  check('highlight is calm: no colour fill, a lift and a thin translucent outline on the hovered part, the others dimmed a bit', hl.lit.emissive === 0 && hl.lit.lift > 0.9 && hl.lit.outline && hl.lit.outlinePx <= 2 && hl.lit.outlineAlpha < 1 && hl.lit.dim > 0.95 && hl.other.dim <= 0.6 && hl.other.dim >= 0.4 && hl.other.lift === 0, JSON.stringify(hl));
+  check('draw order: outlines before the see-through parts, inner casings before the outer shells, airflow last', await S(page, () => { const s = window.__showcase, L = (id) => s.look(id); return L('fan').outlineOrder === -1 || L('fan').outlineOrder < L('combustor_case').order; }) && await S(page, () => { const s = window.__showcase; return s.look('combustor_case').order < s.look('nacelle_inlet').order && s.look('nacelle_inlet').order < 20; }));
   await page.screenshot({ path: `${out}desktop-7-hover.png` });
   // a click on the highlighted part focuses its category, like clicking the category row (after the double-click window)
   await page.mouse.click(pick.x, pick.y);
@@ -578,11 +632,15 @@ try {
   // help popover and About modal
   await page.keyboard.press('?');
   await page.waitForTimeout(400);
-  check('? opens the shortcuts popover', await page.locator('#help.open').count() === 1 && (await page.locator('#help li').count()) >= 6);
+  const helpSecs = await page.locator('#help section').evaluateAll((els) => els.map((e) => e.dataset.help));
+  check('? opens the help: Mouse and Touch only, no Controls list, no keyboard shortcuts', await page.locator('#help.open').count() === 1 && helpSecs.join() === 'mouse,touch' && (await page.locator('#help kbd').count()) === 0 && (await page.locator('#help li').count()) >= 6, helpSecs.join());
+  await page.screenshot({ path: `${out}desktop-6a-help.png` });
   await page.locator('#btn-about').click();
   await page.waitForTimeout(500);
   check('opening About closes the popover', await page.locator('#help.open').count() === 0 && await page.locator('#about.open').count() === 1);
-  check('About has sections, stack and perf rows', (await page.locator('#about-body section').count()) >= 5 && (await page.locator('#about-body .chips li').count()) >= 2 && (await page.locator('#about-body .kv div').count()) >= 6);
+  const abNums = await page.locator('#about-body .sec-n').allInnerTexts();
+  const abPerf = await S(page, () => { const s = document.querySelectorAll('#about-body section')[1]; return { rows: s.querySelectorAll('.kv div').length, heap: /heap now|heap \(live\)/i.test(s.textContent), notes: s.querySelectorAll('p').length }; });
+  check('About: four sections 01-04 (what, performance, built with, credits), the performance list ends before the live heap row, no notes', abNums.join() === '01,02,03,04' && (await page.locator('#about-body .chips li').count()) >= 2 && abPerf.rows === 9 && !abPerf.heap && abPerf.notes === 0, JSON.stringify({ abNums, abPerf }));
   const ab = await S(page, () => { const b = document.getElementById('about-body'); return { links: [...b.querySelectorAll('a')].map((a) => ({ t: a.textContent, h: a.href })), text: b.textContent }; });
   check('About credits: the source is a real hyperlink, with author, licence link and the modified note; no "not provided"', ab.links.some((l) => /Roll Royce Trent XWB/.test(l.t) && l.h.startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine')) && ab.links.some((l) => l.t === 'CC BY 4.0' && l.h === 'https://creativecommons.org/licenses/by/4.0/') && /hakai315/.test(ab.text) && /optimized/.test(ab.text) && !/not provided|verilmedi/i.test(ab.text), JSON.stringify(ab.links));
   await page.screenshot({ path: `${out}desktop-6-about.png` });
@@ -624,11 +682,11 @@ try {
   const subTexts = await page.locator('#part-list .sub-btn').evaluateAll((els) => els.map((e) => e.textContent.trim()));
   check('TR parts list: every sub-item has a Turkish name, six categories', subTexts.length === 15 && subTexts.every((x) => x.length > 2) && (await page.locator('#part-list .cat').count()) === 6, subTexts.join(' | '));
   check('TR UI spells turbofan, never türbofan', !/türbofan/i.test(await page.evaluate(() => document.body.innerText + document.title)));
-  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').textContent()).toLowerCase().includes('turbofan') && (await page.locator('#btn-view').textContent()).includes('Tam'));
+  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').textContent()).toLowerCase().includes('turbofan') && (await page.locator('#btn-view').textContent()).includes('Normal'));
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
   check('About is translated', (await page.locator('#about-body h3').first().textContent()).includes('Bu nedir'));
-  check('TR header credit reads "Model: hakai315 · CC BY 4.0"', (await page.locator('#credit').innerText()).trim() === 'Model: hakai315 · CC BY 4.0');
+  check('TR header credit reads "Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0', (await page.locator('#credit').innerText()).trim() === '"Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0');
   await page.keyboard.press('Escape');
   await page.locator('#controls .lang button[data-lang="en"]').click();
   await langDone(page);
@@ -750,7 +808,9 @@ try {
   const g1 = await af.locator('canvas').screenshot();
   await af.waitForTimeout(600);
   const g2 = await af.locator('canvas').screenshot();
-  check('pausing the motion stops the lines', g1.equals(g2) && !(await S(af, () => window.__showcase.playing)));
+  // compared by mean pixel change, not byte equality: a sub-pixel settle of the camera or the AA must not count as moving lines
+  const moveDiff = await imgDiff(f1, f2), stopDiff = await imgDiff(g1, g2);
+  check('pausing the motion stops the lines', stopDiff < moveDiff * 0.1 && !(await S(af, () => window.__showcase.playing)), `moving ${moveDiff.toFixed(3)}, paused ${stopDiff.toFixed(3)}`);
   await af.keyboard.press('Space');
   await af.keyboard.press('a');
   await af.waitForTimeout(900);
@@ -759,7 +819,9 @@ try {
   check('hash holds airflow=0 when off (the product turns it on by default)', await af.waitForFunction(() => location.hash.includes('airflow=0'), null, { timeout: 2000 }).then(() => true, () => false));
   await af.keyboard.press('a');
   await af.waitForTimeout(900);
-  check('A turns it on again and the hash holds airflow=1', (await S(af, () => window.__showcase.airflow.on)) && await af.waitForFunction(() => location.hash.includes('airflow=1'), null, { timeout: 2000 }).then(() => true, () => false));
+  check('A turns it on again and the hash drops airflow (on is the default)', (await S(af, () => window.__showcase.airflow.on)) && await af.waitForFunction(() => !location.hash.includes('airflow'), null, { timeout: 2000 }).then(() => true, () => false));
+  await af.evaluate(() => window.__showcase.rig.setViewMode('normal', true)); // the deep link opened in the start view (X-ray): cycle from Normal
+  await af.waitForTimeout(300);
   await af.locator('#btn-view').click();
   await af.waitForTimeout(500);
   await af.locator('#btn-view').click();
@@ -860,6 +922,10 @@ try {
   await mp.screenshot({ path: `${out}mobile-1-intro.png` });
   await mp.locator('#btn-inspect').tap();
   await settle(mp, 1000);
+  const mst = await S(mp, () => { const s = window.__showcase; return { explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, r: s.modelRect() }; });
+  check('mobile Inspect opens the start state (X-ray, playing, airflow on) with the model in view', mst.explode === 0 && mst.playing && mst.view === 'xray' && mst.airflow && mst.tour === 'idle' && mst.r.l >= 0 && mst.r.r <= 390, JSON.stringify(mst));
+  await mp.screenshot({ path: `${out}mobile-1b-default.png` });
+  await mp.evaluate(() => window.__showcase.rig.setViewMode('normal', true)); // the walk below cycles the view from Normal
   await mp.locator('#btn-tour').tap();
   await settle(mp);
   check('mobile tour opens the sheet on Info', (await S(mp, () => window.__showcase.sheetOpen)) && (await mp.locator('#tab-info').getAttribute('aria-selected')) === 'true' && (await mp.locator('#info-title').innerText()).length > 0);
@@ -956,6 +1022,7 @@ try {
 } finally {
   await browser?.close();
   server.stop();
+  if (ffHome) rmSync(ffHome, { recursive: true, force: true });
 }
 
 const failed = checks.filter((c) => !c.ok);

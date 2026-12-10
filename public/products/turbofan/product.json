@@ -5,14 +5,14 @@
   },
   "tagline": {
     "en": "Follow the air through a high-bypass turbofan: past the fan, around the core and through it, out to the exhaust.",
-    "tr": "Yüksek bypass oranlı bir turbofanın içinde havayı izleyin: fandan geçerek, çekirdeğin etrafından ve içinden akıp egzoza kadar."
+    "tr": "Yüksek bypass oranlı bir turbofanın içinde havayı izleyin: fandan geçer, çekirdeğin hem etrafından hem içinden akar ve egzoza ulaşır."
   },
   "model": {
     "src": "model.glb"
   },
   "credit": {
     "text": {
-      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, re-materialed, optimized.",
+      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, given new materials, optimized.",
       "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: birleştirildi, yeniden gruplandı, malzemeleri yenilendi, optimize edildi."
     },
     "url": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce",
@@ -23,21 +23,13 @@
       "url": "https://creativecommons.org/licenses/by/4.0/"
     },
     "modified": {
-      "en": "Assembled, regrouped, re-materialed and optimized.",
+      "en": "Assembled, regrouped, given new materials and optimized.",
       "tr": "Birleştirildi, yeniden gruplandı, malzemeleri yenilendi ve optimize edildi."
     }
   },
   "camera": {
-    "position": [
-      -9.63,
-      4.92,
-      14.57
-    ],
-    "target": [
-      0,
-      -0.02,
-      0
-    ],
+    "position": [-9.01, 4.44, 15.15],
+    "target": [0.62, -0.5, 0.58],
     "fov": 35,
     "minDistance": 3,
     "maxDistance": 44,
@@ -72,7 +64,7 @@
       "node": "nacelle_inlet",
       "name": {
         "en": "Inlet cowl",
-        "tr": "Giriş kaportası"
+        "tr": "Hava girişi kaportası"
       },
       "category": 1,
       "spool": "static",
@@ -107,8 +99,8 @@
       "id": "nacelle_aft",
       "node": "nacelle_aft",
       "name": {
-        "en": "Aft nacelle (fan cowl)",
-        "tr": "Arka kaporta (fan kaportası)"
+        "en": "Fan cowl",
+        "tr": "Fan kaportası"
       },
       "category": 1,
       "spool": "static",
@@ -132,7 +124,7 @@
       "node": "spinner",
       "name": {
         "en": "Spinner",
-        "tr": "Burun konisi (spinner)"
+        "tr": "Burun konisi"
       },
       "category": 2,
       "spool": "lp",
@@ -335,7 +327,7 @@
       "id": "combustor_case",
       "node": "combustor_case",
       "name": {
-        "en": "Combustion chamber casing",
+        "en": "Combustor casing",
         "tr": "Yanma odası gövdesi"
       },
       "category": 4,
@@ -360,7 +352,7 @@
       "node": "combustor",
       "name": {
         "en": "Fuel manifold",
-        "tr": "Yakıt dağıtım halkaları"
+        "tr": "Yakıt manifoldu"
       },
       "category": 4,
       "spool": "static",
@@ -591,7 +583,7 @@
       },
       "body": {
         "en": "Air that skips the core flows through the ring-shaped gap between the core casing and the nacelle. It leaves as a cool stream that adds thrust without burning fuel.",
-        "tr": "Çekirdeği atlayan hava, çekirdek gövdesi ile kaporta arasındaki halka biçimli boşluktan akar. Yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
+        "tr": "Çekirdeği atlayan hava, çekirdek gövdesi ile nasel arasındaki halka biçimli boşluktan akar. Yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
       },
       "view": {
         "position": [
@@ -622,7 +614,7 @@
       },
       "body": {
         "en": "Rows of spinning blades squeeze the air entering the core, raising its pressure stage by stage. A low-pressure block turns with the fan; a smaller high-pressure block turns on its own, faster shaft.",
-        "tr": "Dönen kanat sıraları çekirdeğe giren havayı kademe kademe sıkıştırır. Alçak basınç bloğu fanla, daha küçük yüksek basınç bloğu kendi daha hızlı milinde döner."
+        "tr": "Dönen kanat sıraları çekirdeğe giren havayı kademe kademe sıkıştırır. Alçak basınç bloğu fanla birlikte, daha küçük olan yüksek basınç bloğu ise kendi, daha hızlı dönen milinde döner."
       },
       "view": {
         "position": [
@@ -654,7 +646,7 @@
       },
       "body": {
         "en": "Fuel is sprayed into the compressed air and burns continuously inside a ring-shaped chamber. The rings around the casing are the manifold that feeds the injectors.",
-        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar enjektörleri besleyen yakıt dağıtım halkalarıdır."
+        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar, enjektörleri besleyen yakıt manifoldudur."
       },
       "view": {
         "position": [
@@ -685,8 +677,8 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas expands through rings of blades that turn the shafts. The high-pressure stage drives the compressor; the low-pressure turbine drives the fan.",
-        "tr": "Sıcak gaz, milleri döndüren kanat halkalarından geçerek genişler. Yüksek basınç türbini kompresörü, alçak basınç türbini fanı döndürür."
+        "en": "The hot gas expands through rings of blades that turn the shafts. The high-pressure turbine drives the high-pressure compressor; the low-pressure turbine drives the fan and the booster.",
+        "tr": "Sıcak gaz, milleri döndüren kanat halkalarından geçerek genişler. Yüksek basınç türbini yüksek basınç kompresörünü, alçak basınç türbini fanı ve alçak basınç kompresörünü döndürür."
       },
       "view": {
         "position": [
@@ -718,7 +710,7 @@
       },
       "body": {
         "en": "The hot core gas leaves around the exhaust cone, which guides it smoothly out of the engine. Together with the bypass stream it forms the jet that pushes the engine forward.",
-        "tr": "Sıcak çekirdek gazı, onu motordan düzgünce çıkaran egzoz konisinin çevresinden çıkar. Bypass akımıyla birlikte motoru ileri iten jeti oluşturur."
+        "tr": "Sıcak çekirdek gazı, egzoz konisinin çevresinden akarak motordan düzgünce çıkar. Bypass akımıyla birlikte motoru ileri iten jeti oluşturur."
       },
       "view": {
         "position": [
@@ -889,11 +881,11 @@
   "about": {
     "what": {
       "en": "A high-bypass turbofan: orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust.",
-      "tr": "Yüksek bypass oranlı bir turbofan: döndürün, parçalarına ayırın, kaportanın içini görün ve havayı fandan egzoza kadar izleyin."
+      "tr": "Yüksek bypass oranlı bir turbofan: döndürün, parçalarına ayırın, naselin içini görün ve havayı fandan egzoza kadar izleyin."
     },
     "how": {
       "en": "The Airflow layer is an illustration along computed paths, not a simulation. Like any high-bypass civil engine it has no afterburner, only the hot core jet and a faint heat haze.",
-      "tr": "Hava akışı katmanı bir benzetim değil, hesaplanmış yollar boyunca çizilen bir canlandırmadır. Her yüksek bypass oranlı sivil motor gibi art yakıcı yoktur; yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
+      "tr": "Hava akışı katmanı bir simülasyon değil, hesaplanmış yollar boyunca çizilmiş bir canlandırmadır. Her yüksek bypass oranlı sivil motor gibi art yakıcı yoktur; yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
     },
     "performance": [
       {
@@ -903,7 +895,7 @@
         },
         "value": {
           "en": "1.16 MB as served; 0.61 MB with brotli",
-          "tr": "Olduğu gibi 1,16 MB; brotli ile 0,61 MB"
+          "tr": "Sunulduğu hâliyle 1,16 MB; brotli ile 0,61 MB"
         }
       },
       {
@@ -949,7 +941,7 @@
       {
         "label": {
           "en": "Ready to use, 10 Mbps, phone proxy",
-          "tr": "Kullanıma hazır, 10 Mbps, telefon vekili"
+          "tr": "Kullanıma hazır, 10 Mbps, telefon benzetimi"
         },
         "value": {
           "en": "about 2.3 s",
@@ -963,7 +955,7 @@
         },
         "value": {
           "en": "15 to 16 MB",
-          "tr": "15 ile 16 MB"
+          "tr": "15 ila 16 MB"
         }
       },
       {
@@ -979,13 +971,6 @@
           "tr": "Bu cihazda ilk kare"
         },
         "live": "firstRender"
-      },
-      {
-        "label": {
-          "en": "JavaScript heap now",
-          "tr": "Şu anki JavaScript heap"
-        },
-        "live": "heap"
       }
     ],
     "stack": [
@@ -995,8 +980,8 @@
       "glTF"
     ],
     "performanceNote": {
-      "en": "Measured on 10 Dec 2026 with Chromium headless on a laptop with an Apple M-series GPU, cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs. 'Ready' means the model is drawn and the intro is usable. The phone proxy is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. The model is sent uncompressed here; a host that serves it with brotli moves less data. Triangles are counted per frame: the see-through casings are drawn twice.",
-      "tr": "10 Aralık 2026'da, Apple M serisi ekran kartlı bir dizüstünde başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Model burada sıkıştırılmadan gönderiliyor; brotli ile sunan bir barındırıcı daha az veri taşır. Üçgenler kare başına sayılır: saydam olabilen kasalar iki kez çizilir."
+      "en": "Measured on 10 Dec 2026 with headless Chromium on a laptop with an Apple M-series GPU, cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs. 'Ready' means the model is drawn and the intro is usable. The phone proxy is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. The model is sent uncompressed here; a host that serves it with brotli moves less data. Triangles are counted per frame: the see-through casings are drawn twice.",
+      "tr": "10 Aralık 2026'da, Apple M serisi ekran kartlı bir dizüstünde başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Model burada sıkıştırılmadan gönderiliyor; brotli ile sunan bir barındırıcı daha az veri taşır. Üçgenler kare başına sayılır: saydam olabilen gövdeler iki kez çizilir."
     }
   },
   "categories": [
@@ -1005,7 +990,7 @@
       "n": 1,
       "name": {
         "en": "Nacelle and inlet",
-        "tr": "Kaporta ve hava girişi"
+        "tr": "Nasel ve hava girişi"
       },
       "hotspot": "fan"
     },
@@ -1055,6 +1040,10 @@
       "hotspot": "exhaust"
     }
   ],
+  "start": {
+    "view": "xray",
+    "play": true
+  },
   "airflow": {
     "default": true,
     "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has no combustor liner, dome or injectors, so the orange in the chamber is a colour ramp only.",

@@ -32,6 +32,18 @@ export const isCoarse = () => window.matchMedia('(pointer: coarse)').matches;
 /** Pixels of the viewport that UI covers; the model is framed and centred in what is left. */
 export interface Insets { top: number; right: number; bottom: number; left: number }
 export interface Ball { c: Vector3; r: number }
+interface Pose { position: Vector3; target: Vector3 }
+/** Easing of the explode framing over the explode amount (the parts ease each on their own stretch of it). */
+const exEase = ease.inOutQuad;
+/** Pose between two poses: target slides, direction turns on the shortest arc, distance changes linearly. */
+function mixPose(a: Pose, b: Pose, k: number): Pose {
+  const oa = a.position.clone().sub(a.target), ob = b.position.clone().sub(b.target);
+  const da = oa.length(), db = ob.length();
+  const turn = new Quaternion().setFromUnitVectors(oa.clone().normalize(), ob.clone().normalize());
+  const dir = oa.normalize().applyQuaternion(new Quaternion().slerp(turn, k));
+  const target = a.target.clone().lerp(b.target, k);
+  return { target, position: target.clone().addScaledVector(dir, da + (db - da) * k) };
+}
 
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;
@@ -58,6 +70,16 @@ export class Stage {
   homeActive = true;
   /** Parts the camera must keep its distance from, so none ever fills the screen. */
   obstacles: Ball[] = [];
+  /** The model's box at an explode amount (main.ts, cached per amount): the explode framing plans with it. */
+  boxAt?: (t: number) => Box3;
+  /**
+   * Explode framing: while the model is taken apart or put together the camera is a pure function of the explode
+   * amount, between anchors taken once from the pose the camera had when the explode started (`p` at amount `s0`),
+   * the assembled fit `a` and the exploded fit `b`. Assembling after exploding returns exactly to `p`. Cleared when
+   * anything else moves the camera (user, focus, reset, a new free area).
+   */
+  private ex?: { u0: number; p: Pose; a: Pose; b: Pose };
+  private exS = 0;
 
   /** The one camera owner at a time: a move, else the user (dragging or damping out), else the auto-framing. */
   private move?: Move;
@@ -164,6 +186,7 @@ export class Stage {
     if (sameInsets(this.insetsGoal, next)) return;
     const jump = (['top', 'right', 'bottom', 'left'] as (keyof Insets)[]).some((k) => Math.abs(this.insetsGoal[k] - next[k]) > 6);
     this.insetsGoal = next;
+    this.ex = undefined; // a new free area: the home view (or the user's pose) is the start of the next explode framing
     this.resizeLimits();
     if (this.move) return; // the running move slides the insets with its own easing
     if (!this.insetsInit || reducedMotion()) { this.insetTween?.cancel(); this.insetsInit = true; this.setInsetsNow(next); return; }
@@ -236,7 +259,7 @@ export class Stage {
   // ---- framing -----------------------------------------------------------------------------
 
   /** The model's bounds changed (first load, explode). Refits only the home view or a camera the user moved; never a focus. */
-  setBounds(box: Box3, first = false, keepInView = false) {
+  setBounds(box: Box3, first = false) {
     const sphere = box.getBoundingSphere(new Sphere());
     const next: Ball = { c: sphere.center.clone(), r: sphere.radius };
     if (first || !this.fitted) {
@@ -249,20 +272,7 @@ export class Stage {
       this.homeActive = true;
       return;
     }
-    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    const overview = this.camera.position.distanceTo(this.controls.target) > this.fitBoxDistance(this.box, dir) * 0.8;
-    if (this.focused) {
-      // an authored pose already shows the parts at that explode: hold it
-    } else if (keepInView && this.autoOwns() && !this.homeActive) {
-      // zoomed in by hand while the model is taken apart: zoom out until the whole stack is in view again
-      const c = box.getCenter(new Vector3());
-      const need = this.fitBoxDistance(box, dir, 0.92, c);
-      const cur = this.camera.position.distanceTo(this.controls.target);
-      if (cur < need) { this.goalF = need / cur; this.goalShift.copy(c).sub(this.controls.target); }
-    } else if (this.autoOwns() && !this.homeActive && overview) {
-      this.goalF *= this.fitBoxDistance(box, dir) / this.fitBoxDistance(this.box, dir);
-      this.goalShift.add(next.c.clone().sub(this.ball.c));
-    }
+    // the camera itself follows an explode through explodeFrame (a pure function of the amount), never from here
     this.box = box.clone();
     this.ball = next;
     this.resizeLimits();
@@ -342,6 +352,7 @@ export class Stage {
 
   private cancelCamera() {
     this.move = undefined; // a cancelled move does not resolve (same rule as tweens)
+    this.ex = undefined;
     this.controls.enabled = true;
   }
 
@@ -396,6 +407,50 @@ export class Stage {
     }
   }
 
+  /**
+   * The explode amount changed to `s` (slider or the explode-all animation, every frame of it). Unless a focus holds an
+   * authored pose or the user has the camera, the camera goes to the pose for `s`: from the anchor pose `p` (the amount
+   * the camera was at when this explode began) towards the exploded fit `b` or the assembled fit `a`, on the explode's
+   * own clock. Nothing chases or settles afterwards: when the parts stop, the camera has stopped.
+   */
+  explodeFrame(s: number) {
+    const prev = this.exS;
+    this.exS = s;
+    if (this.focused || this.move || !this.autoOwns() || !this.boxAt) { this.ex = undefined; return; }
+    this.ex ??= this.explodeAnchors(prev);
+    const { u0, p, a, b } = this.ex;
+    const u = exEase(s);
+    const pose = u >= u0 ? mixPose(p, b, u0 >= 1 ? 1 : (u - u0) / (1 - u0)) : mixPose(p, a, u0 <= 0 ? 1 : (u0 - u) / u0);
+    this.setPose(pose.position, pose.target);
+  }
+
+  private explodeAnchors(s0: number): { u0: number; p: Pose; a: Pose; b: Pose } {
+    const p = { position: this.camera.position.clone(), target: this.controls.target.clone() };
+    const box0 = this.boxAt!(0), box1 = this.boxAt!(1), boxS = this.boxAt!(s0);
+    let a: Pose, b: Pose;
+    if (this.homeActive) {
+      // at home: the authored default pose for the assembled and for the exploded model
+      a = this.poseOf(this.homeView(box0));
+      b = this.poseOf(this.homeView(box1));
+    } else {
+      // the user's own view: same direction, the framing carried over by the ratio of the box fits; taken apart, the
+      // whole stack always ends in view
+      const off = p.position.clone().sub(p.target), dir = off.clone().normalize(), d = off.length();
+      const cS = boxS.getCenter(new Vector3());
+      const at = (box: Box3, fitAll: boolean): Pose => {
+        const target = p.target.clone().add(box.getCenter(new Vector3()).sub(cS));
+        let dist = d * this.fitBoxDistance(box, dir) / this.fitBoxDistance(boxS, dir);
+        if (fitAll) dist = Math.max(dist, this.fitBoxDistance(box, dir, 0.92, target));
+        return { target, position: target.clone().addScaledVector(dir, dist) };
+      };
+      a = at(box0, false);
+      b = at(box1, true);
+    }
+    if (s0 <= 0.0005) a = p;
+    if (s0 >= 0.9995) b = p;
+    return { u0: exEase(s0), p, a, b };
+  }
+
   // ---- contact shadow ----------------------------------------------------------------------
 
   /** Compiles every shader of the scene (in parallel where the browser can) so the first frame and the first fade never stall. */
@@ -437,9 +492,10 @@ export class Stage {
   private autoStep(dt: number) {
     const f = reducedMotion() ? 1 : 1 - Math.exp(-dt * 8);
     const cam = this.camera.position, tgt = this.controls.target;
-    if (this.homeActive) {
+    if (this.homeActive && !this.ex) {
       // follow the authored home pose for the model as it will be (explode, resize, panels opening), smoothly
-      const goal = this.poseOf(this.homeView());
+      // the model as it is now (not where a starting explode is heading: explodeFrame takes the camera from its first frame)
+      const goal = this.poseOf(this.homeView(this.boxAt?.(this.exS)));
       const off = cam.clone().sub(tgt);
       const dist = off.length();
       off.normalize();
@@ -498,6 +554,8 @@ export class Stage {
       if (!user) this.autoStep(dt);
       this.controls.update();
       if (user) { this.keepOut(dt); this.clampTarget(); }
+      // the damping of a pan can outlast the user tail: a camera nobody frames (no focus, home view or explode framing) stays clamped
+      else if (!this.focused && !this.homeActive && !this.ex) this.clampTarget();
     }
     this.renderer.render(this.scene, this.camera);
   }

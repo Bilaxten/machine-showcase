@@ -179,6 +179,8 @@ export interface Product {
   animations: AnimDef[];
   /** Optional airflow overlay (flow lines, hot exhaust plume). Without it the Airflow control is not offered. */
   airflow?: AirflowDef;
+  /** How the viewer opens on Inspect: view mode and whether the parts move (explode starts at 0, the tour off). */
+  start?: { view?: ViewMode; play?: boolean };
   tour?: TourStep[];
   about?: AboutDef;
   /** Legacy: the specifications panel was removed; the field is accepted and ignored. */

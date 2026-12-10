@@ -139,9 +139,16 @@ async function boot() {
     if (!box) { if (boxCache.size > 64) boxCache.clear(); box = rig.boxAt(rig.explodeGoal); boxCache.set(k, box); }
     return box;
   };
-  const reframe = (first = false, explodeChanged = false) => {
+  const boxAtCache = new Map<number, ReturnType<typeof rig.boxAt>>();
+  stage.boxAt = (t) => {
+    const k = Math.round(t * 1000);
+    let box = boxAtCache.get(k);
+    if (!box) { if (boxAtCache.size > 64) boxAtCache.clear(); box = rig.boxAt(t); boxAtCache.set(k, box); }
+    return box.clone();
+  };
+  const reframe = (first = false) => {
     const box = rig.bounds();
-    stage.setBounds(box, first, explodeChanged && rig.explodeT > 0.35);
+    stage.setBounds(box, first);
     stage.updateShadow(box);
     stage.obstacles = rig.obstacleSpheres();
   };
@@ -156,13 +163,14 @@ async function boot() {
       else { left = Math.min(640, w * 0.46); bottom = 24; }
     } else {
       top = Math.max(0, rect(header).bottom + 4) + (mobile ? 0 : hotspots.reserve);
-      // layout positions, not the animated ones: on phones the bar rides on the sheet while it moves
-      const at = (el: HTMLElement) => rect(el).top - (parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '') || 0) - sheet.lift;
+      // layout positions, not the animated ones (offsetTop ignores transform and translate: the bar sliding in after
+      // Inspect must not change the framing the glide planned); on phones the bar rides on the sheet while it moves
+      const at = (el: HTMLElement) => el.offsetTop - sheet.lift;
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
       if (tour.state !== 'idle') edge = Math.min(edge, at(tourEl));
       bottom = Math.max(0, h - edge + 8);
       if (!mobile && mode === 'free') {
-        if (!partsPanel.classList.contains('collapsed')) left = rect(partsPanel).right + 8;
+        if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }
     }
     stage.setInsets({ top, right, bottom, left });
@@ -240,8 +248,8 @@ async function boot() {
         toggle.className = 'cat-toggle';
         toggle.setAttribute('aria-controls', wrapId);
         toggle.setAttribute('aria-label', `${tu('expand', lang)}: ${t(title, lang)}`);
-        toggle.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="count tabular"></span>';
-        toggle.querySelector('.count')!.textContent = String(kids.length);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.innerHTML = '<span class="box" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M6 12h12"/><path class="v" d="M12 6v12"/></svg></span>';
         toggle.addEventListener('click', () => setExpanded(hs.id, !expanded.has(hs.id)));
         row.appendChild(toggle);
         const wrap = document.createElement('div');
@@ -348,7 +356,12 @@ async function boot() {
   const headerCredit = () => {
     const c = product.credit;
     const frag = document.createDocumentFragment();
-    if (c.author) {
+    if (c.title && c.author) {
+      // attribution as published: "<title>" by <author> · <licence> (TR: "<title>" — <author>), the title linked to its source
+      const title = `"${c.title}"`;
+      frag.append(c.url ? link(c.url, title) : title, lang === 'tr' ? ` — ${c.author}` : ` by ${c.author}`);
+      if (c.license) frag.append(' · ', link(c.license.url, c.license.name));
+    } else if (c.author) {
       frag.append(`${tu('creditBy', lang)} `, c.url ? link(c.url, c.author) : c.author);
       if (c.license) frag.append(' · ', link(c.license.url, c.license.name));
     } else frag.append(t(c.text, lang));
@@ -388,9 +401,7 @@ async function boot() {
     let n = 0;
     const num = () => pad2(++n);
     section(num(), tu('aboutWhat', lang), p(tu('aboutWhatText', lang)));
-    section(num(), tu('aboutHow', lang), p(tu('aboutHowText', lang)));
-    const sample = [a.sample ?? a.what, a.how].filter(Boolean).map((x) => p(t(x!, lang)));
-    section(num(), `${tu('aboutSample', lang)}: ${t(product.title, lang)}`, ...(sample.length ? sample : [p(t(product.tagline, lang))]));
+    // performance: the measured rows and the live ones (no notes under them)
     if (a.performance?.length) {
       const dl = rows(a.performance.map((row) => {
         const dd = document.createElement('span');
@@ -399,8 +410,7 @@ async function boot() {
         dd.textContent = row.value !== undefined ? t(row.value, lang) : liveValue(row.live);
         return [row.live ? `${t(row.label, lang)} · ${tu('live', lang)}` : t(row.label, lang), dd] as [string, Node];
       }));
-      const notes = [a.performanceNote ? t(a.performanceNote, lang) : '', tu('aboutPerfNote', lang)].filter(Boolean).map((x) => Object.assign(p(x), { className: 'note' }));
-      section(num(), tu('aboutPerf', lang), dl, ...notes);
+      section(num(), tu('aboutPerf', lang), dl);
     }
     if (a.stack?.length) {
       const ul = document.createElement('ul');
@@ -426,7 +436,6 @@ async function boot() {
   let firstFrameMs = 0;
   const liveValue = (live?: string) => {
     if (live === 'triangles') return stage.renderer.info.render.triangles.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US');
-    if (live === 'heap') { const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory; return m ? `${(m.usedJSHeapSize / 1048576).toFixed(1)} MB` : '-'; }
     if (live === 'firstRender') return firstFrameMs ? `${(firstFrameMs / 1000).toFixed(1)} s` : '-';
     return '-';
   };
@@ -452,10 +461,10 @@ async function boot() {
     const exOpen = rig.explodeGoal > 0.5;
     btnExplode.setAttribute('aria-pressed', String(exOpen));
     setLabel(btnExplode, exOpen ? 'assemble' : 'explodeAll');
-    sliderOut.textContent = `${pct}%`;
+    sliderOut.textContent = lang === 'tr' ? `%${pct}` : `${pct}%`;
     slider.value = String(pct);
     slider.style.setProperty('--p', `${pct}%`);
-    slider.setAttribute('aria-valuetext', `${pct}%`);
+    slider.setAttribute('aria-valuetext', sliderOut.textContent);
     btnReset.title = `${tu('reset', lang)} (R)`;
   };
 
@@ -505,12 +514,20 @@ async function boot() {
     clearTimeout(hashTimer);
     hashTimer = window.setTimeout(() => {
       const p = new URLSearchParams();
+      // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
+      // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
+      if (modeOf() === 'intro') {
+        if (lang !== 'en') p.set('lang', lang);
+        const h = p.toString();
+        history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
+        return;
+      }
       if (hotspots.openId) p.set('hotspot', hotspots.openId);
       const e = Math.round(rig.explodeT * 100);
       if (e > 0) p.set('explode', String(e));
-      if (rig.viewMode !== 'normal') p.set('view', rig.viewMode);
-      if (airflowOn) p.set('airflow', '1');
-      else if (airflowDefault) p.set('airflow', '0'); // off against the product's default
+      // view and airflow only when they differ from how the viewer opens (product.json start, airflow.default)
+      if (rig.viewMode !== startView()) p.set('view', rig.viewMode);
+      if (airflowOn !== airflowDefault) p.set('airflow', airflowOn ? '1' : '0');
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
       if (lang !== 'en') p.set('lang', lang);
       const h = p.toString();
@@ -575,9 +592,29 @@ async function boot() {
     updateInsets();
   };
 
+  /**
+   * The state the viewer opens in (product.json `start`, airflow.default): explode 0, the part motion playing, the view
+   * mode, the airflow layer on, no tour, the parts panel open. The language is the one chosen on the intro screen.
+   */
+  const startView = (): ViewMode => { const v = product.start?.view; return v && viewModes.includes(v) ? v : 'normal'; };
+  const applyStart = (instant = false) => {
+    const st = product.start ?? {};
+    if (tour.state !== 'idle') tour.stop();
+    rig.cancelExplode();
+    if (rig.explodeT !== 0) rig.setExplode(0);
+    if (st.play !== undefined && rig.hasAnimations) rig.playing = st.play;
+    if (rig.viewMode !== startView()) rig.setViewMode(startView(), instant);
+    if (partsPanel.classList.contains('collapsed')) {
+      partsPanel.classList.remove('collapsed');
+      partsPanel.querySelector('.collapse')?.setAttribute('aria-expanded', 'true');
+    }
+    updateButtons();
+  };
+  /** Inspect: open the viewer and glide from wherever the intro's turntable is to the authored default pose (one move). */
   const startExplore = () => {
+    applyStart();
     setMode('free');
-    stage.homeActive = true;
+    void stage.resetView();
     showHint();
   };
 
@@ -631,7 +668,7 @@ async function boot() {
     writeHash();
   };
 
-  rig.onExplodeChange = () => { reframe(false, true); updateButtons(); writeHash(); };
+  rig.onExplodeChange = (t) => { stage.explodeFrame(t); reframe(); updateButtons(); writeHash(); };
   rig.onViewModeChange = (m) => { airflow?.setMode(m); reframe(); updateButtons(); writeHash(); };
   hotspots.onChange = (id) => {
     updateButtons();
@@ -719,7 +756,7 @@ async function boot() {
   const ray = new Raycaster();
   const ndc = new Vector2();
   let down: { x: number; y: number; t: number; moved: boolean } | null = null;
-  let lastTap: { x: number; y: number; t: number } | null = null;
+  let lastTap: { x: number; y: number; t: number; part: string | null } | null = null;
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; hideHint(); setHover(null); });
   // a press that ends outside the canvas (or is cancelled) must not leave the hover switched off
   const release = () => { down = null; };
@@ -798,27 +835,28 @@ async function boot() {
     help.close();
     const now = performance.now();
     if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
+      // the part under the second press, else the one under the first: a spinning fan turns a gap under a still pointer
+      const firstPart = lastTap.part;
       lastTap = null;
       clearTimeout(clickTimer);
       tour.pause();
       ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, stage.camera);
       const hit = ray.intersectObjects(rig.pickables(), false)[0];
-      const part = hit && rig.partOf(hit.object);
-      lastDouble = part?.def.id ?? null;
-      const pose = part && poseOfPart(part.def.id);
+      const partId = (hit && rig.partOf(hit.object)?.def.id) || firstPart;
+      lastDouble = partId ?? null;
+      const pose = partId ? poseOfPart(partId) : undefined;
       if (pose) void stage.focusView(pose);
       else void stage.resetView();
     } else {
-      lastTap = { x: e.clientX, y: e.clientY, t: now };
+      const id = partAt(e.clientX, e.clientY);
+      lastTap = { x: e.clientX, y: e.clientY, t: now, part: id };
       if (e.pointerType === 'mouse') {
         // a single click on a part: focus its category, once it is clear that no second click follows
-        const id = partAt(e.clientX, e.clientY);
         clearTimeout(clickTimer);
         if (id) clickTimer = window.setTimeout(() => pickCategory(id), 330);
       } else {
         // touch has no hover: a single tap on a part selects (highlights) it, a tap on empty space clears
-        const id = partAt(e.clientX, e.clientY);
         pinned = id;
         const owner = id ? keyOfPart.get(id) : undefined;
         if (owner) setExpanded(owner, true);
@@ -888,6 +926,8 @@ async function boot() {
   setText();
   updateInsets();
   reframe(true);
+  // a deep link opens on the same start state as Inspect; the link's own keys then override it
+  if (startFree) applyStart(true);
   void applyHash(true);
   if (startFree && !deep.has('tour')) showHint();
   // a deep link opens the viewer at once: its default airflow loads after the first frame, never in front of it
@@ -901,7 +941,7 @@ async function boot() {
     last = now;
     stage.renderer.getDrawingBufferSize(bufSize);
     const key = `${bufSize.x}x${bufSize.y}`;
-    if (key !== outlineKey) { outlineKey = key; rig.setOutline(bufSize.x, bufSize.y, 3 * stage.renderer.getPixelRatio()); }
+    if (key !== outlineKey) { outlineKey = key; rig.setOutline(bufSize.x, bufSize.y, 2 * stage.renderer.getPixelRatio()); }
     updateInsets();
     rig.update(dt);
     airflow?.update(dt);
