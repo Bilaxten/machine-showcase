@@ -134,9 +134,7 @@ async function boot() {
     const box = rig.bounds();
     stage.setBounds(box, first, explodeChanged && rig.explodeT > 0.35);
     stage.updateShadow(box);
-    stage.obstacles = product.parts
-      .filter((p) => rig.parts.has(p.id) && !rig.seeThrough(p.id))
-      .map((p) => { const s = rig.partSphere(p.id); return { c: s.center, r: s.radius }; });
+    stage.obstacles = rig.obstacleSpheres();
   };
 
   const rect = (el: HTMLElement) => el.getBoundingClientRect();

@@ -225,7 +225,7 @@ export class Stage {
    * somewhere the controls would not allow gets pulled back afterwards, which reads as zooming in and
    * snapping out; settling the end point first avoids that.
    */
-  reachable(view: View): { position: Vector3; target: Vector3 } {
+  reachable(view: View, obstacles: Ball[] = this.obstacles): { position: Vector3; target: Vector3 } {
     const target = new Vector3().fromArray(view.target);
     const position = new Vector3().fromArray(view.position);
     for (let pass = 0; pass < 3; pass++) {
@@ -235,7 +235,7 @@ export class Stage {
       const clamped = MathUtils.clamp(d, this.controls.minDistance, Math.max(this.controls.minDistance, this.controls.maxDistance));
       position.copy(target).addScaledVector(off.normalize(), clamped);
       let moved = false;
-      for (const o of this.obstacles) {
+      for (const o of obstacles) {
         const min = o.r * 2.2;
         const from = position.clone().sub(o.c);
         if (from.length() < min && from.length() > 1e-4) { position.copy(o.c).addScaledVector(from.normalize(), min); moved = true; }
@@ -251,11 +251,11 @@ export class Stage {
    * not lerped separately, because the straight line between two viewing directions dips closer to the
    * target in the middle (a zoom in, then out).
    */
-  applyView(view: View, instant = false): Promise<void> {
+  applyView(view: View, instant = false, obstacles?: Ball[]): Promise<void> {
     this.cancelCamera();
     this.goalF = 1;
     this.goalShift.set(0, 0, 0);
-    const { position, target } = this.reachable(view);
+    const { position, target } = this.reachable(view, obstacles);
     if (instant || reducedMotion()) {
       this.camera.position.copy(position);
       this.controls.target.copy(target);

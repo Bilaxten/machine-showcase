@@ -286,6 +286,11 @@ export class Rig {
   }
 
   /** Bounding sphere of a part as it will be at explode amount `t`. */
+  /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
+  obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {
+    return [...this.parts.keys()].filter((id) => !this.seeThrough(id)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
+  }
+
   partSphere(partId: string, t = this.explodeT): Sphere {
     const part = this.parts.get(partId);
     if (!part) return new Sphere();

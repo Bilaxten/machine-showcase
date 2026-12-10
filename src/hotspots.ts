@@ -200,7 +200,7 @@ export class Hotspots {
       else jobs.push(this.rig.animateExplode(targetT));
     }
     this.stage.homeActive = false;
-    jobs.push(this.stage.applyView(this.viewFor(spot.def, targetT), instant));
+    jobs.push(this.stage.applyView(this.viewFor(spot.def, targetT), instant, this.rig.obstacleSpheres(targetT)));
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();

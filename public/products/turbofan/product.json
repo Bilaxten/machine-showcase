@@ -689,35 +689,29 @@
     },
     {
       "hotspot": "compressor",
-      "explode": 0,
+      "explode": 35,
       "viewMode": "casingoff",
       "highlight": [
         "compressor_ip",
         "compressor_hp"
       ],
       "time": 0.4,
-      "then": {
-        "explode": 35
-      },
       "airflow": true
     },
     {
       "hotspot": "combustor",
-      "explode": 0,
+      "explode": 60,
       "viewMode": "casingoff",
       "highlight": [
         "combustor_case",
         "combustor"
       ],
       "time": 0.4,
-      "then": {
-        "explode": 60
-      },
       "airflow": true
     },
     {
       "hotspot": "turbine",
-      "explode": 0,
+      "explode": 70,
       "viewMode": "casingoff",
       "highlight": [
         "turbine_hp",
@@ -725,7 +719,6 @@
       ],
       "time": 0.4,
       "then": {
-        "explode": 70,
         "spool": true,
         "time": 1.0
       },

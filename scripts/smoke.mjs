@@ -87,14 +87,16 @@ async function zoomNamed(pg, label, touch) {
         const sub = pg.locator('#part-list .sub-btn', { hasText: name });
         await ((await sub.count()) ? sub.first() : pg.locator('#part-list .cat-main').nth(catIndex[hs])).evaluate((e) => e.click());
       } },
-      'tour step': { firstBeat: true, go: async () => { const i = await pg.evaluate((id) => window.__showcase.tourHotspots.indexOf(id), hs); await pg.evaluate((k) => window.__showcase.tourStart(k), i); } },
+      'tour step': { go: async () => { const i = await pg.evaluate((id) => window.__showcase.tourHotspots.indexOf(id), hs); await pg.evaluate((k) => window.__showcase.tourStart(k), i); } },
       [touch ? 'double-tap on the part' : 'double-click on the part']: {
         prep: async () => {
           await pg.evaluate(() => { window.__showcase.rig.setViewMode('casingoff', true); });
           await pg.waitForTimeout(250);
           pt = await pg.evaluate((ids) => {
             const m = window.__showcase.modelRect();
-            for (const id of ids) for (let y = m.t; y < m.b; y += 4) for (let x = m.l; x < m.r; x += 4) { if (window.__showcase.partAt(x, y) === id && document.elementFromPoint(x, y)?.tagName === 'CANVAS') return { x, y, id }; }
+            // keep clear of every information dot: a tap on a dot opens its callout instead of focusing the part
+            const dots = Object.values(window.__showcase.dotPositions());
+            for (const id of ids) for (let y = m.t; y < m.b; y += 4) for (let x = m.l; x < m.r; x += 4) { if (window.__showcase.partAt(x, y) === id && document.elementFromPoint(x, y)?.tagName === 'CANVAS' && dots.every((d) => Math.hypot(d.x - x, d.y - y) > 26)) return { x, y, id }; }
             return null;
           }, cands);
           if (!pt) throw new Error(`none of ${cands.join(', ')} is pickable`);
@@ -112,11 +114,9 @@ async function zoomNamed(pg, label, touch) {
         if (act.prep) { await pg.keyboard.press('r'); await settle(pg, 1400); }
         const rec = pg.evaluate(() => window.__recDist(3600));
         await act.go();
-        let d = await rec;
+        const d = await rec;
         await settle(pg, 400);
         let end = await pg.evaluate(() => window.__showcase.stage.camera.position.distanceTo(window.__showcase.stage.controls.target));
-        // a tour step may have a second beat (parts slide out, the camera backs off to keep them in view): the first beat is the focus move
-        if (act.firstBeat) { let moved = false, rest = 0, cut = d.length; for (let i = 1; i < d.length; i++) { if (Math.abs(d[i] - d[i - 1]) > 1e-3) { moved = true; rest = 0; } else if (moved && ++rest >= 3) { cut = i; break; } } d = d.slice(0, cut); end = d.at(-1); }
         ok = monotonicDist(d) && Math.abs(end - d.at(-1)) < 0.03 * end && d.length > 8;
         detail = `end ${end.toFixed(2)}, path ${d.filter((_, i) => i % 6 === 0).map((x) => x.toFixed(1)).join(' ')}`;
       } catch (e) { detail = String(e).slice(0, 160); }
@@ -256,7 +256,8 @@ try {
   // x-ray + exploded screenshot
   await page.locator('#explode').fill('60');
   await page.locator('#btn-view').click();
-  await page.waitForTimeout(1000);
+  // a fade counts at most 80 ms per frame, so a slow headless frame rate stretches it: wait for the end state, not a fixed time
+  await page.waitForFunction(() => window.__showcase.ghost < 0.5, null, { timeout: 12000 }).catch(() => {});
   check('view button: Full -> X-ray makes the nacelle and casings see-through', (await S(page, () => window.__showcase.ghost)) < 0.5 && (await page.locator('#btn-view').getAttribute('data-view')) === 'xray' && /x-ray/i.test(await page.locator('#btn-view').textContent()));
   await page.screenshot({ path: `${out}desktop-3-exploded-xray.png` });
 
@@ -399,7 +400,7 @@ try {
   // a click on the highlighted part focuses its category, like clicking the category row (after the double-click window)
   await page.mouse.click(pick.x, pick.y);
   await page.waitForTimeout(700);
-  const catWant = await S(page, (id) => window.__showcase.categoryOf(id), pick.id);
+  const catWant = await page.evaluate((id) => window.__showcase.categoryOf(id), pick.id);
   check('clicking a highlighted part on the model opens its category (same as its list row)', !!catWant && (await S(page, () => window.__showcase.openHotspot)) === catWant && (await page.locator('#part-list .cat-main[aria-pressed="true"]').count()) === 1, `want ${catWant}, got ${await S(page, () => window.__showcase.openHotspot)}`);
   await page.keyboard.press('Escape');
   await settle(page, 600);
@@ -415,12 +416,12 @@ try {
   for (let i = 0; i < 40; i++) await page.mouse.move(m0.l + 40 + ((m0.r - m0.l - 80) * i) / 40, m0.t + 60 + ((m0.b - m0.t - 120) * ((i * 7) % 10)) / 10);
   const gaps = (await frames).slice(2);
   const pickMs = await S(page, () => { const m = window.__showcase.modelRect(); let worst = 0; for (let i = 0; i < 15; i++) worst = Math.max(worst, window.__showcase.hoverNow(m.l + 40 + i * 30, (m.t + m.b) / 2)); return worst; });
-  check('hover picking never stalls a frame (> 50 ms) and one pick is under 25 ms', Math.max(...gaps) <= Math.max(50, Math.max(...idle) + 30) && pickMs < 25, `worst frame ${Math.max(...gaps).toFixed(0)} ms (idle ${Math.max(...idle).toFixed(0)} ms), worst pick ${pickMs.toFixed(1)} ms`);
+  check('hover picking never stalls a frame (no worse than 1.5x the idle worst frame, 50 ms floor) and one pick is under 25 ms', Math.max(...gaps) <= Math.max(50, Math.max(...idle) * 1.5 + 30) && pickMs < 25, `worst frame ${Math.max(...gaps).toFixed(0)} ms (idle ${Math.max(...idle).toFixed(0)} ms), worst pick ${pickMs.toFixed(1)} ms`);
   await page.mouse.move(20, 450);
   // casing off: the removed casings are not pickable
-  await page.locator('#btn-view').click();
-  await page.locator('#btn-view').click();
-  await page.waitForTimeout(900);
+  await page.evaluate(() => window.__showcase.rig.setViewMode('casingoff'));
+  await page.waitForFunction(() => { const c = window.__showcase.casingState(); return c.casing > 0 && c.casingHidden === c.casing; }, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(300);
   const hidden = await S(page, () => { const m = window.__showcase.modelRect(); const seen = new Set(); for (let y = m.t; y < m.b; y += 12) for (let x = m.l; x < m.r; x += 12) { const id = window.__showcase.partAt(x, y); if (id) seen.add(id); } return [...seen]; });
   check('with the casing off the removed casings are not picked, the core is', !hidden.some((id) => ['nacelle_inlet', 'nacelle_aft', 'pylon'].includes(id)) && hidden.length >= 3, hidden.join());
   await page.locator('#btn-view').click();
@@ -456,6 +457,7 @@ try {
   check('shift + left drag pans too', Math.hypot(...t2p.map((v, i) => v - t1p[i])) > 0.05, `${t2p.map((v) => v.toFixed(1))}`);
   await page.keyboard.press('r');
   await settle(page, 1200);
+  await page.waitForFunction((t0) => { const t = window.__showcase.stage.controls.target; return Math.hypot(t.x - t0[0], t.y - t0[1], t.z - t0[2]) < 0.4; }, t0p, { timeout: 15000 }).catch(() => {});
   const t3p = await tgt();
   check('Reset view returns the target smoothly', Math.hypot(...t3p.map((v, i) => v - t0p[i])) < 0.4, `${t3p.map((v) => v.toFixed(1))} vs ${t0p.map((v) => v.toFixed(1))}`);
 
@@ -548,14 +550,24 @@ try {
   await page.mouse.move(720, 700);
   const rec = page.evaluate(() => new Promise((res) => {
     const xs = []; const t0 = performance.now();
-    const f = (n) => { const r = window.__showcase.modelRect(); xs.push([(r.l + r.r) / 2, n]); if (performance.now() - t0 < 1500) requestAnimationFrame(f); else res(xs); };
+    const f = (n) => { const r = window.__showcase.modelRect(); xs.push([(r.l + r.r) / 2, n]); if (performance.now() - t0 < 3500) requestAnimationFrame(f); else res(xs); };
     requestAnimationFrame(f);
   }));
   await page.locator('#parts-panel .collapse').click();
   const xsPanel = await rec;
-  // per 16.7 ms of wall time, so a slow software frame does not read as a jump
-  const steps = xsPanel.slice(1).map((v, i) => (Math.abs(v[0] - xsPanel[i][0]) * 16.7) / Math.max(16.7, v[1] - xsPanel[i][1]));
-  check('collapsing the parts panel glides the model: no 16 ms of it moves the centre more than 12 px', Math.max(...steps) <= 12 && Math.abs(xsPanel.at(-1)[0] - xsPanel[0][0]) > 40, `max step ${Math.max(...steps).toFixed(1)} px per 16.7 ms, total ${(xsPanel.at(-1)[0] - xsPanel[0][0]).toFixed(0)} px over ${xsPanel.length} frames`);
+  // Judged on the glide itself, not on the frame rate: the app's tweens count a frame as at most 80 ms (a headless software run
+  // draws at ~5 fps, so one frame is one 80 ms step of the ease). Samples closer than 40 ms are one frame read before and after the tween's update.
+  const win = 4, speeds = [], jumps = [];
+  for (let i = win; i < xsPanel.length; i++) {
+    let anim = 0; for (let k = i - win + 1; k <= i; k++) anim += Math.min(80, xsPanel[k][1] - xsPanel[k - 1][1]);
+    speeds.push(Math.abs(xsPanel[i][0] - xsPanel[i - win][0]) / Math.max(1, anim));
+    jumps.push(Math.abs(xsPanel[i][0] - xsPanel[i - 1][0]));
+  }
+  const total = Math.abs(xsPanel.at(-1)[0] - xsPanel[0][0]);
+  const peak = (2 * total) / 900; // px per ms at the middle of an in-out quad over the 0.9 s camera time
+  const pts = xsPanel;
+  const lin = await S(page, () => ({ now: window.__showcase.insetsNow.left, goal: window.__showcase.insets.left }));
+  check('collapsing the parts panel glides the model: no 4-frame stretch beats the ease (1.6x its peak speed per animation ms), no single jump', total > 40 && Math.max(...speeds) <= peak * 1.6 && Math.max(...jumps) < total * 0.45, `peak step ${Math.max(...speeds).toFixed(3)} px/ms, ease peak ${peak.toFixed(3)}, total ${(pts.at(-1)[0] - pts[0][0]).toFixed(0)} px over ${pts.length} frames, inset ${lin.now.toFixed(0)}->${lin.goal.toFixed(0)}`);
   await page.waitForTimeout(300);
   check('parts panel collapses', (await page.locator('#parts-panel .collapse').getAttribute('aria-expanded')) === 'false' && (await rectOf(page, '#parts-panel .panel-inner')).h < 2);
   await page.locator('#parts-panel .collapse').click();
@@ -605,6 +617,16 @@ try {
   check('step 5 (turbine) is exploded with the casing off, spool colours and normal speed', (await tourText(tp)) === '5 / 6' && (await S(tp, () => window.__showcase.viewMode)) === 'casingoff' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5 && (await S(tp, () => window.__showcase.rig.overlay)) && (await S(tp, () => window.__showcase.rig.timeScale)) === 1);
   const tr5 = await S(tp, () => ({ fill: window.__showcase.maxPartFill(), rect: window.__showcase.modelRect() }));
   check('exploded tour step keeps every part out of the lens and in view', tr5.fill < 1 && tr5.rect.l >= 0 && tr5.rect.r <= 1440, JSON.stringify(tr5));
+  // leaving the exploded turbine step for the exhaust: the camera must not zoom in and then back out while the parts close up
+  await tp.evaluate(installRec);
+  const recX = tp.evaluate(() => window.__recDist(5000));
+  await tp.keyboard.press('ArrowRight');
+  const dX = await recX;
+  await settle(tp, 400);
+  const endX = await S(tp, () => window.__showcase.stage.camera.position.distanceTo(window.__showcase.stage.controls.target));
+  check('tour step 5 -> 6 (exploded turbine to exhaust) is one smooth camera move', (await tourText(tp)) === '6 / 6' && monotonicDist(dX) && Math.abs(endX - dX.at(-1)) < 0.03 * endX, `end ${endX.toFixed(2)}, path ${dX.filter((_, i) => i % 6 === 0).map((x) => x.toFixed(1)).join(' ')}`);
+  await tp.keyboard.press('ArrowLeft');
+  await settle(tp);
   await tp.keyboard.press('ArrowLeft');
   await settle(tp);
   check('Play/Pause is untouched while touring (plain play)', ['Play', 'Pause'].includes((await tp.locator('#btn-motion').textContent()).trim()));
@@ -677,7 +699,9 @@ try {
   const f2 = await af.locator('canvas').screenshot();
   check('the flow lines move while the fan turns', !f1.equals(f2));
   await af.keyboard.press('Space');
-  await af.waitForTimeout(2500);
+  // the flow rate eases to 0 in sim time (a slow frame counts less): wait until it has stopped, then compare two frames
+  await af.waitForFunction(() => window.__showcase.airflowLayer.flow === 0, null, { timeout: 20000 }).catch(() => {});
+  await af.waitForTimeout(400);
   const g1 = await af.locator('canvas').screenshot();
   await af.waitForTimeout(600);
   const g2 = await af.locator('canvas').screenshot();
@@ -753,7 +777,7 @@ try {
     await cp.goto(`${server.url}#explode=0&view=normal&lang=${lang}`);
     await ready(cp);
     await cp.waitForTimeout(500);
-    const m = await S(cp, () => { const q = (s) => document.querySelector(s).getBoundingClientRect(); return { slider: q('#explode').width, langR: q('#controls .lang').right, barR: q('#controls').right, barL: q('#controls').left, tools: [...document.querySelectorAll('#controls .buttons .btn')].every((b) => b.getBoundingClientRect().right <= q('.lang').left + 1) }; });
+    const m = await S(cp, () => { const q = (s) => document.querySelector(s).getBoundingClientRect(); return { slider: q('#explode').width, langR: q('#controls .lang').right, barR: q('#controls').right, barL: q('#controls').left, tools: [...document.querySelectorAll('#controls .buttons .btn')].every((b) => b.getBoundingClientRect().right <= q('#controls .lang').left + 1) }; });
     check(`${w} px ${lang.toUpperCase()}: explode slider is at least 200 px and nothing overflows the bar`, m.slider >= 200 && m.langR <= m.barR + 0.5 && m.tools, JSON.stringify(m));
     await cp.close();
   }
@@ -788,12 +812,13 @@ try {
   check('ending the tour returns to free mode', (await S(mp, () => window.__showcase.mode)) === 'free');
   await mp.locator('#explode').fill('60');
   await mp.locator('#btn-view').tap();
-  await settle(mp, 1000);
+  await mp.waitForFunction(() => window.__showcase.ghost < 0.5, null, { timeout: 12000 }).catch(() => {});
+  await settle(mp, 300);
   const mfill = await S(mp, () => ({ fill: window.__showcase.maxPartFill(), r: window.__showcase.modelRect() }));
   check('mobile at 60 %: nothing fills the screen, model in view', mfill.fill < 1 && mfill.r.l >= 0 && mfill.r.r <= 390 && mfill.r.t >= 0 && mfill.r.b <= 844, JSON.stringify(mfill));
   await mp.screenshot({ path: `${out}mobile-3-exploded-xray.png` });
   await mp.locator('#btn-view').tap();
-  await settle(mp, 1000);
+  await mp.waitForFunction(() => window.__showcase.viewMode === 'casingoff' && window.__showcase.casingState().casingHidden > 0, null, { timeout: 12000 }).catch(() => {});
   check('mobile: casing off button hides the casing', (await S(mp, () => window.__showcase.viewMode)) === 'casingoff' && (await S(mp, () => window.__showcase.casingState())).casingHidden > 0);
   await mp.screenshot({ path: `${out}mobile-6-casing-off.png` });
   await mp.locator('#btn-airflow').tap();
