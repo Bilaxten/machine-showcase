@@ -61,6 +61,47 @@ function installRec() {
 }
 const monotonicDist = (d) => { let dir = 0, flips = 0; for (let i = 1; i < d.length; i++) { const x = d[i] - d[i - 1]; if (Math.abs(x) < 0.01 * d[i]) continue; const sg = Math.sign(x); if (dir && sg !== dir) flips++; dir = sg; } return flips === 0; };
 
+
+/**
+ * Named zoom checks for the two hotspots Uğur saw jump (compressor, exhaust): the four ways to focus a part
+ * (hotspot dot, parts-list row, tour step, double-click / double-tap on the part) each record the camera distance
+ * per frame; it must change monotonically (one move, never in-then-out) and end where the camera stopped.
+ */
+async function zoomNamed(pg, label, touch) {
+  await pg.evaluate(installRec);
+  const parts = { compressor: 'compressor_ip', exhaust: 'exhaust_cone' };
+  for (const [hs, part] of Object.entries(parts)) {
+    const acts = {
+      'hotspot': () => pg.evaluate((id) => window.__showcase.hotspots.open(id), hs),
+      'parts-list row': async () => { const name = await pg.evaluate((id) => window.__showcase.partName(id), part); await pg.locator('#part-list .sub-btn', { hasText: name }).first().evaluate((e) => e.click()); },
+      'tour step': async () => { const i = await pg.evaluate((id) => window.__showcase.tourHotspots.indexOf(id), hs); await pg.evaluate((k) => window.__showcase.tourStart(k), i); },
+      [touch ? 'double-tap on the part' : 'double-click on the part']: async () => {
+        await pg.evaluate(() => { window.__showcase.rig.setViewMode('casingoff', true); });
+        await pg.waitForTimeout(200);
+        const pt = await pg.evaluate((id) => { const m = window.__showcase.modelRect(); for (let y = m.t; y < m.b; y += 6) for (let x = m.l; x < m.r; x += 6) { if (window.__showcase.partAt(x, y) === id && document.elementFromPoint(x, y)?.tagName === 'CANVAS') return { x, y }; } return null; }, part);
+        if (!pt) throw new Error(`${part} is not pickable`);
+        if (touch) { await pg.touchscreen.tap(pt.x, pt.y); await pg.waitForTimeout(60); await pg.touchscreen.tap(pt.x, pt.y); } else await pg.mouse.dblclick(pt.x, pt.y);
+      },
+    };
+    for (const [how, act] of Object.entries(acts)) {
+      let ok = false, detail = '';
+      try {
+        await pg.evaluate(() => { const sc = window.__showcase; if (sc.tour.state !== 'idle') sc.tourStop(); sc.hotspots.close(); sc.rig.setViewMode('normal', true); sc.rig.setExplode?.(0); });
+        await pg.keyboard.press('r');
+        await settle(pg, 1400);
+        const rec = pg.evaluate(() => window.__recDist(3200));
+        await act();
+        const d = await rec;
+        await settle(pg, 400);
+        const end = await pg.evaluate(() => window.__showcase.stage.camera.position.distanceTo(window.__showcase.stage.controls.target));
+        ok = monotonicDist(d) && Math.abs(end - d.at(-1)) < 0.03 * end;
+        detail = `end ${end.toFixed(2)}, path ${d.filter((_, i) => i % 6 === 0).map((x) => x.toFixed(1)).join(' ')}`;
+      } catch (e) { detail = String(e).slice(0, 120); }
+      check(`${label}: ${hs} focus by ${how} is one smooth move`, ok, detail);
+    }
+  }
+}
+
 const server = await serveDist();
 let browser;
 try {
@@ -376,6 +417,8 @@ try {
     ...[...Array(subCount).keys()].filter((i) => i % 2 === 0).map((i) => [`list item ${i}`, () => page.locator('#part-list .sub-btn').nth(i).evaluate((e) => e.click())]),
     ['double-click a part', async () => { await page.mouse.dblclick(pick.x, pick.y); }],
   ]);
+
+  await zoomNamed(page, 'desktop 1440x900', false);
 
   // callout placement: it covers the model's projected box by < 15 % of its own area wherever free space exists
   const calloutRuns = async (pg, label) => {
@@ -744,6 +787,7 @@ try {
     if (!monotonicDist(d) || Math.abs(end - d.at(-1)) > 0.03 * end) mbad.push(`${id}: ${d.map((x) => x.toFixed(1)).join(' ')} end ${end.toFixed(2)}`);
   }
   check('mobile 390x844: every hotspot focus is one smooth move', mbad.length === 0, mbad.join(' | '));
+  await zoomNamed(mp, 'mobile 390x844', true);
   const overflow = await S(mp, () => document.documentElement.scrollWidth > window.innerWidth);
   check('mobile has no horizontal overflow', !overflow);
   await mobile.close();

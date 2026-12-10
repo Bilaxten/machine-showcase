@@ -844,6 +844,11 @@ async function boot() {
     get ghost() { return rig.ghostAlpha; },
     get viewMode() { return rig.viewMode; },
     get hoverPart() { return hoverPart; },
+    /** Tests: the hotspot id of every tour step, start the tour at a step, and a part's name in the current language. */
+    get tourHotspots() { return (product.tour ?? []).map((st) => st.hotspot); },
+    tourStart(i: number) { tour.start(i); },
+    tourStop() { tour.stop(); },
+    partName(id: string) { return t(product.parts.find((p) => p.id === id)!.name, lang); },
     /** Parts-list rows currently lit by a hover on the model. */
     get hoverRows() { return hoverRow.map((b) => b.textContent); },
     /** Part id under a screen point (same pick as the hover). */
