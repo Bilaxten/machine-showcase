@@ -934,8 +934,8 @@
           "tr": "Kullanıma hazır, 10 Mbps, masaüstü"
         },
         "value": {
-          "en": "about 2.3 s",
-          "tr": "yaklaşık 2,3 sn"
+          "en": "about 1.9 s",
+          "tr": "yaklaşık 1,9 sn"
         }
       },
       {
@@ -944,8 +944,8 @@
           "tr": "Kullanıma hazır, 10 Mbps, telefon benzetimi"
         },
         "value": {
-          "en": "about 2.3 s",
-          "tr": "yaklaşık 2,3 sn"
+          "en": "about 3.0 s",
+          "tr": "yaklaşık 3,0 sn"
         }
       },
       {
@@ -980,8 +980,8 @@
       "glTF"
     ],
     "performanceNote": {
-      "en": "Measured on 10 Dec 2026 with headless Chromium on a laptop with an Apple M-series GPU, cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs. 'Ready' means the model is drawn and the intro is usable. The simulated phone is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. The model is sent uncompressed here; a host that serves it with brotli moves less data. Triangles are counted per frame: the see-through casings are drawn twice.",
-      "tr": "10 Aralık 2026'da, Apple M serisi ekran kartlı bir dizüstünde başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Model burada sıkıştırılmadan gönderiliyor; brotli ile sunan bir barındırıcı daha az veri taşır. Üçgenler kare başına sayılır: saydam olabilen gövdeler iki kez çizilir."
+      "en": "Measured on 11 Dec 2026 with headless Chromium on a Windows PC with an NVIDIA RTX 3060 (Direct3D 11), cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs, the model served with brotli like a real host. 'Ready' means the model is drawn and the intro is usable. The simulated phone is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. Lighthouse mobile (simulated Slow 4G, 1.6 Mbps): first contentful paint 0.76 s, largest contentful paint 0.76 s, time to interactive 5.7 s. Triangles are counted per frame: the see-through casings are drawn twice.",
+      "tr": "11 Aralık 2026'da, NVIDIA RTX 3060 ekran kartlı (Direct3D 11) bir Windows bilgisayarda başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası, model gerçek bir barındırıcı gibi brotli ile sunuldu. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Lighthouse mobil (taklit edilen yavaş 4G, 1,6 Mbps): ilk içerik boyaması 0,76 sn, en büyük içerik boyaması 0,76 sn, etkileşime hazır olma 5,7 sn. Üçgenler kare başına sayılır: saydam olabilen gövdeler iki kez çizilir."
     }
   },
   "categories": [

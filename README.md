@@ -110,6 +110,18 @@ Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 
 - GLTFLoader and Meshopt are dynamic imports. Draco and KTX2 are imported (decoders copied to `public/vendor/` at build) only when the GLB's extension list asks for them, so the Meshopt-only sample never downloads them.
 - `npm run build` lists the initial-load and lazy files with raw and gzip sizes.
 
+### Measured (11 Dec 2026)
+
+Method: headless Chromium with GPU (Windows PC, NVIDIA RTX 3060, Direct3D 11), cache off, network emulated through the DevTools protocol at 10 Mbps down, 5 Mbps up, 40 ms round trip, median of 3 runs, the production build served with brotli. "Ready" is `body[data-state=ready]`: the model is drawn and the intro is usable. The loader (logo and a real progress bar) is on screen from the first paint.
+
+| Profile | First contentful paint | Largest contentful paint | Ready (model drawn, usable) |
+|---|---|---|---|
+| 10 Mbps, desktop 1440x900 | 1.0 s | 2.0 s | 1.9 s |
+| 10 Mbps, simulated phone (390x844, pixel ratio 3, CPU 4x slower) | 1.9 s | 2.1 s | 3.0 s |
+| Lighthouse mobile (simulated Slow 4G, 1.6 Mbps) | 0.76 s | 0.76 s | time to interactive 5.7 s, performance score 71 |
+
+The first load is under 5 seconds on a medium-speed connection (10 Mbps); on Slow 4G the 1.2 MB model download dominates and Lighthouse reports time to interactive just above 5 s. Total transfer is about 1.45 MB in 13 requests. One of three desktop runs took 6.7 s (a cold start while another job was using the GPU); the median is reported. The numbers on the live site are in the Deployment section. `./t full` runs Lighthouse; the load-profile script is not part of this repository.
+
 ## Deployment
 
 Serve the model compressed. A Meshopt GLB still shrinks by about 45 % with brotli (1.18 MB raw, 0.65 MB brotli; measured on the sample), which is about 3 s on a slow mobile connection. Many hosts compress text types automatically but not `model/gltf-binary`, so check it on the real host and, if needed, add `.glb` to the compressed types or ship pre-compressed `.glb.br` files with `Content-Encoding: br` (and `Content-Type: model/gltf-binary`). Verify:
@@ -118,7 +130,11 @@ Serve the model compressed. A Meshopt GLB still shrinks by about 45 % with brotl
 curl -sI -H 'Accept-Encoding: br, gzip' https://YOUR-HOST/products/turbofan/model.glb | grep -i -E 'content-encoding|content-length|content-type'
 ```
 
-`content-encoding: br` (or `gzip`) must appear, and `content-length` should be well below 1.2 MB. Give the hashed `/assets/*` files a long cache lifetime (`Cache-Control: public, max-age=31536000, immutable`). No deploy configuration is part of this repository yet.
+`content-encoding: br` (or `gzip`) must appear, and `content-length` should be well below 1.2 MB. Give the hashed `/assets/*` files a long cache lifetime (`Cache-Control: public, max-age=31536000, immutable`). `scripts/publish-site.sh` builds with `BASE_PATH=/showroom/` and publishes the result to the live site (see below); any static host works the same way.
+
+## Live
+
+https://bilaxten.art/showroom/ (static build, served by Vercel). `scripts/publish-site.sh` copies a `BASE_PATH=/showroom/` build into the `showroom/` folder of the bilaxten.art site repository and checks that the live page matches.
 
 ## Credits
 
