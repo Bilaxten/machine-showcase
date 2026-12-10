@@ -1,5 +1,4 @@
 import type { Hotspots } from './hotspots';
-import type { Rig } from './rig';
 import type { Product, TourStep } from './types';
 
 export type TourState = 'idle' | 'active' | 'paused';
@@ -15,7 +14,7 @@ export class Tour {
   onChange?: () => void;
   private token = 0;
 
-  constructor(private hotspots: Hotspots, private rig: Rig, product: Product) {
+  constructor(private hotspots: Hotspots, product: Product) {
     const known = new Set(hotspots.ids());
     const raw = product.tour ?? product.hotspots.map((h) => ({ hotspot: h.id }));
     this.steps = raw.filter((s) => known.has(s.hotspot));
@@ -38,8 +37,7 @@ export class Tour {
     this.index = Math.min(this.length - 1, Math.max(0, i));
     const step = this.steps[this.index];
     this.onChange?.();
-    if (step.ghost !== undefined) this.rig.setGhost(step.ghost, instant);
-    await this.hotspots.open(step.hotspot, { instant, explode: step.explode });
+    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, ghost: step.ghost });
     if (token !== this.token) return;
   }
 

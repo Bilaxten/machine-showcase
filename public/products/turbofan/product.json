@@ -1,0 +1,706 @@
+{
+  "title": {
+    "en": "High-bypass turbofan",
+    "tr": "Yüksek bypass oranlı turbofan"
+  },
+  "tagline": {
+    "en": "Follow the air through a high-bypass turbofan: past the fan, around the core and through it, out to the exhaust.",
+    "tr": "Yüksek bypass oranlı bir turbofanın içinde havayı izleyin: fandan geçerek, çekirdeğin etrafından ve içinden akıp egzoza kadar."
+  },
+  "model": {
+    "src": "model.glb"
+  },
+  "credit": {
+    "text": {
+      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, re-materialed, optimized.",
+      "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: birleştirildi, yeniden gruplandı, malzemeleri yenilendi, optimize edildi."
+    },
+    "url": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce"
+  },
+  "camera": {
+    "position": [
+      -8,
+      4.6,
+      13.6
+    ],
+    "target": [
+      1.0,
+      0,
+      0
+    ],
+    "fov": 35,
+    "minDistance": 3,
+    "maxDistance": 44
+  },
+  "explode": {
+    "duration": 1.8,
+    "stagger": 0.07
+  },
+  "engine": {
+    "geometry": "engine-geometry.json",
+    "axis": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "direction": [
+        1,
+        0,
+        0
+      ],
+      "note": "Engine axis is +X through the origin, inlet at -X, exhaust at +X. Every part group node sits at the origin, so rotating a group about X spins it on the axis. Radius = sqrt(y^2 + z^2). Radii and x ranges of each part and the flow path are in engine-geometry.json."
+    }
+  },
+  "parts": [
+    {
+      "id": "nacelle_inlet",
+      "node": "nacelle_inlet",
+      "name": {
+        "en": "Inlet cowl",
+        "tr": "Giriş kaportası"
+      },
+      "ghost": true,
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 3.4,
+        "order": 0
+      }
+    },
+    {
+      "id": "spinner",
+      "node": "spinner",
+      "name": {
+        "en": "Spinner",
+        "tr": "Spinner (burun konisi)"
+      },
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 3.0,
+        "order": 2
+      }
+    },
+    {
+      "id": "fan",
+      "node": "fan",
+      "name": {
+        "en": "Fan",
+        "tr": "Fan"
+      },
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 1.9,
+        "order": 3
+      }
+    },
+    {
+      "id": "fan_case",
+      "node": "fan_case",
+      "name": {
+        "en": "Outlet guide vanes",
+        "tr": "Çıkış kılavuz kanatları"
+      },
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.9,
+        "order": 4
+      }
+    },
+    {
+      "id": "bypass_duct",
+      "node": "bypass_duct",
+      "name": {
+        "en": "Core cowl and bypass duct",
+        "tr": "Çekirdek kaportası ve bypass kanalı"
+      },
+      "ghost": true
+    },
+    {
+      "id": "compressor_ip",
+      "node": "compressor_ip",
+      "name": {
+        "en": "Intermediate-pressure compressor",
+        "tr": "Orta basınç kompresörü"
+      },
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.6,
+        "order": 5
+      }
+    },
+    {
+      "id": "compressor_hp",
+      "node": "compressor_hp",
+      "name": {
+        "en": "High-pressure compressor",
+        "tr": "Yüksek basınç kompresörü"
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 1.0,
+        "order": 5
+      }
+    },
+    {
+      "id": "combustor",
+      "node": "combustor",
+      "name": {
+        "en": "Combustor",
+        "tr": "Yanma odası"
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 2.6,
+        "order": 6
+      }
+    },
+    {
+      "id": "turbine_hp",
+      "node": "turbine_hp",
+      "name": {
+        "en": "High-pressure turbine",
+        "tr": "Yüksek basınç türbini"
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 3.9,
+        "order": 7
+      }
+    },
+    {
+      "id": "turbine_lp",
+      "node": "turbine_lp",
+      "name": {
+        "en": "Low-pressure turbine",
+        "tr": "Alçak basınç türbini"
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 5.2,
+        "order": 8
+      }
+    },
+    {
+      "id": "exhaust_cone",
+      "node": "exhaust_cone",
+      "name": {
+        "en": "Exhaust cone",
+        "tr": "Egzoz konisi"
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 7.2,
+        "order": 9
+      }
+    },
+    {
+      "id": "shafts",
+      "node": "shafts",
+      "name": {
+        "en": "Shafts",
+        "tr": "Miller"
+      }
+    },
+    {
+      "id": "accessories",
+      "node": "accessories",
+      "name": {
+        "en": "Pipes and fittings",
+        "tr": "Borular ve bağlantılar"
+      },
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.6,
+        "order": 5
+      }
+    },
+    {
+      "id": "nacelle_aft",
+      "node": "nacelle_aft",
+      "name": {
+        "en": "Fan cowl and thrust reverser",
+        "tr": "Fan kaportası ve ters itki bölümü"
+      },
+      "ghost": true,
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 3.4,
+        "order": 0
+      }
+    },
+    {
+      "id": "pylon",
+      "node": "pylon",
+      "name": {
+        "en": "Pylon fairing",
+        "tr": "Pilon kaplaması"
+      },
+      "ghost": true,
+      "explode": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1.4,
+        "order": 1
+      }
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "fan",
+      "part": "fan",
+      "anchor": [
+        -3.31,
+        0.9,
+        0.9
+      ],
+      "title": {
+        "en": "Fan",
+        "tr": "Fan"
+      },
+      "body": {
+        "en": "The big front fan is the first thing the air meets. It feeds the core, but most of the air is pushed around it, and in a high-bypass engine that bypass air makes most of the thrust.",
+        "tr": "Büyük ön fan, havanın ilk karşılaştığı parçadır. Çekirdeği besler ama havanın büyük kısmını onun çevresinden geçirir; yüksek bypass oranlı motorda itkinin çoğunu bu bypass havası üretir."
+      },
+      "view": {
+        "position": [
+          -14,
+          1.0,
+          2.0
+        ],
+        "target": [
+          -3.2,
+          0,
+          0
+        ]
+      },
+      "explode": 0
+    },
+    {
+      "id": "bypass",
+      "part": "bypass_duct",
+      "anchor": [
+        2.3,
+        1.36,
+        0.24
+      ],
+      "ghost": true,
+      "title": {
+        "en": "Bypass duct",
+        "tr": "Bypass kanalı"
+      },
+      "body": {
+        "en": "Air that skips the core flows through the ring-shaped gap between the core cowl and the nacelle. Guide vanes straighten it behind the fan, and it leaves at the back as a cool stream that adds thrust without burning fuel.",
+        "tr": "Çekirdeği atlayan hava, çekirdek kaportası ile nacelle arasındaki halka biçimli boşluktan akar. Fanın arkasındaki kılavuz kanatlar akışı düzeltir; hava arkadan, yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
+      },
+      "view": {
+        "position": [
+          -1.5,
+          5.2,
+          10
+        ],
+        "target": [
+          0.8,
+          0.2,
+          0
+        ]
+      },
+      "explode": 0
+    },
+    {
+      "id": "compressor",
+      "part": "compressor_ip",
+      "anchor": [
+        -1.36,
+        0.29,
+        0.5
+      ],
+      "ghost": true,
+      "title": {
+        "en": "Compressor",
+        "tr": "Kompresör"
+      },
+      "body": {
+        "en": "Rows of spinning blades and fixed vanes squeeze the air that enters the core, raising its pressure step by step. Here the compressor is two blocks on separate shafts, so each can turn at its own speed.",
+        "tr": "Dönen kanat sıraları ve sabit kılavuz kanatlar, çekirdeğe giren havayı adım adım sıkıştırıp basıncını yükseltir. Burada kompresör, ayrı millerde dönen iki bloktur; böylece her biri kendi hızında dönebilir."
+      },
+      "view": {
+        "position": [
+          -5.5,
+          3,
+          6.8
+        ],
+        "target": [
+          -1.2,
+          0,
+          0
+        ]
+      },
+      "explode": 50
+    },
+    {
+      "id": "combustor",
+      "part": "combustor",
+      "anchor": [
+        1.1,
+        0.89,
+        0.89
+      ],
+      "ghost": true,
+      "title": {
+        "en": "Combustor",
+        "tr": "Yanma odası"
+      },
+      "body": {
+        "en": "Fuel is sprayed into the compressed air and burns continuously in a ring-shaped chamber. The rings around the casing belong to the fuel supply and hold the casing together.",
+        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar yakıt beslemesine aittir ve gövdeyi bir arada tutar."
+      },
+      "view": {
+        "position": [
+          -2,
+          3.6,
+          7.4
+        ],
+        "target": [
+          1.0,
+          0,
+          0
+        ]
+      },
+      "explode": 60
+    },
+    {
+      "id": "turbine",
+      "part": "turbine_lp",
+      "anchor": [
+        2.36,
+        0.2,
+        0.78
+      ],
+      "ghost": true,
+      "title": {
+        "en": "Turbine",
+        "tr": "Türbin"
+      },
+      "body": {
+        "en": "The hot gas expands through rings of blades that take energy out of it and spin the shafts. The high-pressure stage drives the high-pressure compressor; the multi-stage low-pressure drum drives the fan.",
+        "tr": "Sıcak gaz, enerjisini alan ve milleri döndüren kanat halkalarından geçerek genişler. Yüksek basınç kademesi yüksek basınç kompresörünü; çok kademeli alçak basınç tamburu ise fanı döndürür."
+      },
+      "view": {
+        "position": [
+          -0.5,
+          3.6,
+          7.8
+        ],
+        "target": [
+          2.0,
+          0,
+          0
+        ]
+      },
+      "explode": 70
+    },
+    {
+      "id": "exhaust",
+      "part": "exhaust_cone",
+      "anchor": [
+        4.1,
+        0.4,
+        0.62
+      ],
+      "title": {
+        "en": "Exhaust",
+        "tr": "Egzoz"
+      },
+      "body": {
+        "en": "The hot core gas leaves around the exhaust cone, which guides it smoothly out of the engine. Together with the bypass stream it forms the jet that pushes the engine forward.",
+        "tr": "Sıcak çekirdek gazı, onu motordan düzgünce çıkaran egzoz konisinin çevresinden çıkar. Bypass akımıyla birlikte motoru ileri iten jeti oluşturur."
+      },
+      "view": {
+        "position": [
+          9.8,
+          3.4,
+          8.2
+        ],
+        "target": [
+          3.8,
+          0,
+          0
+        ]
+      },
+      "explode": 0
+    }
+  ],
+  "animations": [
+    {
+      "id": "fan-spin",
+      "node": "fan",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 8
+    },
+    {
+      "id": "spinner-spin",
+      "node": "spinner",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 8
+    },
+    {
+      "id": "lp-shaft-spin",
+      "node": "shafts",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 8
+    },
+    {
+      "id": "lp-turbine-spin",
+      "node": "turbine_lp",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 8
+    },
+    {
+      "id": "ip-compressor-spin",
+      "node": "compressor_ip",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 11
+    },
+    {
+      "id": "hp-compressor-spin",
+      "node": "compressor_hp",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 14
+    },
+    {
+      "id": "hp-turbine-spin",
+      "node": "turbine_hp",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 14
+    }
+  ],
+  "tour": [
+    {
+      "hotspot": "fan",
+      "explode": 0,
+      "ghost": false
+    },
+    {
+      "hotspot": "bypass",
+      "explode": 0,
+      "ghost": true
+    },
+    {
+      "hotspot": "compressor",
+      "explode": 50,
+      "ghost": true
+    },
+    {
+      "hotspot": "combustor",
+      "explode": 60,
+      "ghost": true
+    },
+    {
+      "hotspot": "turbine",
+      "explode": 70,
+      "ghost": true
+    },
+    {
+      "hotspot": "exhaust",
+      "explode": 0,
+      "ghost": false
+    }
+  ],
+  "specs": [
+    {
+      "label": {
+        "en": "Type",
+        "tr": "Tip"
+      },
+      "value": {
+        "en": "High-bypass turbofan",
+        "tr": "Yüksek bypass oranlı turbofan"
+      }
+    },
+    {
+      "label": {
+        "en": "Architecture",
+        "tr": "Mimari"
+      },
+      "value": {
+        "en": "Front fan, axial-flow core, separate bypass duct",
+        "tr": "Ön fan, eksenel akışlı çekirdek, ayrı bypass kanalı"
+      }
+    },
+    {
+      "label": {
+        "en": "Shafts",
+        "tr": "Miller"
+      },
+      "value": {
+        "en": "Three concentric shafts (low, intermediate, high pressure)",
+        "tr": "Üç eş eksenli mil (alçak, orta, yüksek basınç)"
+      }
+    },
+    {
+      "label": {
+        "en": "Compressor",
+        "tr": "Kompresör"
+      },
+      "value": {
+        "en": "Two blocks: intermediate and high pressure",
+        "tr": "İki blok: orta ve yüksek basınç"
+      }
+    },
+    {
+      "label": {
+        "en": "Turbine",
+        "tr": "Türbin"
+      },
+      "value": {
+        "en": "High-pressure stage and multi-stage low-pressure drum",
+        "tr": "Yüksek basınç kademesi ve çok kademeli alçak basınç tamburu"
+      }
+    },
+    {
+      "label": {
+        "en": "Exhaust",
+        "tr": "Egzoz"
+      },
+      "value": {
+        "en": "Cold bypass stream and hot core stream, exhaust cone",
+        "tr": "Soğuk bypass akımı ve sıcak çekirdek akımı, egzoz konisi"
+      }
+    }
+  ],
+  "about": {
+    "what": {
+      "en": "An interactive 3D showcase of one product. Orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust on a guided tour.",
+      "tr": "Tek bir ürünün etkileşimli 3B vitrini. Döndürün, parçalarına ayırın, nacelle'in içini görün ve rehberli turla havayı fandan egzoza kadar izleyin."
+    },
+    "how": {
+      "en": "Everything on this page comes from one JSON file per product: parts, explode paths, information points, tour steps, specs and texts in both languages. The engine model is an assembled, regrouped and optimized public 3D model; a new product is a new model file and a new JSON, with no code change.",
+      "tr": "Bu sayfadaki her şey ürün başına tek bir JSON dosyasından gelir: parçalar, patlatma yolları, bilgi noktaları, tur adımları, özellikler ve iki dildeki metinler. Motor modeli, birleştirilmiş, yeniden gruplandırılmış ve optimize edilmiş herkese açık bir 3B modeldir; yeni ürün, yeni bir model dosyası ve yeni bir JSON demektir; kod değişmez."
+    },
+    "performance": [
+      {
+        "label": {
+          "en": "Initial JavaScript (gzip)",
+          "tr": "İlk JavaScript (gzip)"
+        },
+        "value": "168 kB"
+      },
+      {
+        "label": {
+          "en": "Triangles on screen",
+          "tr": "Ekrandaki üçgen"
+        },
+        "live": "triangles"
+      },
+      {
+        "label": {
+          "en": "First frame",
+          "tr": "İlk kare"
+        },
+        "live": "firstRender"
+      },
+      {
+        "label": {
+          "en": "Model download",
+          "tr": "Model indirme"
+        },
+        "value": {
+          "en": "1.2 MB, 0.7 MB gzip (Meshopt)",
+          "tr": "1,2 MB, gzip ile 0,7 MB (Meshopt)"
+        }
+      }
+    ],
+    "stack": [
+      "three.js",
+      "TypeScript",
+      "Vite",
+      "glTF"
+    ]
+  }
+}

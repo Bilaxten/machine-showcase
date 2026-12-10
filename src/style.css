@@ -180,7 +180,8 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(4) { transi
 #spec-list div { display: flex; justify-content: space-between; gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); font-size: 13px; }
 #spec-list div:first-child { border-top: 0; }
 #spec-list dt { color: var(--muted); }
-#spec-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#spec-list dt { flex: none; }
+#spec-list dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; text-wrap: balance; }
 #info-pane { display: none; }
 
 /* ---------- controls bar ---------- */

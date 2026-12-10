@@ -4,3 +4,4 @@ test-results/
 public/vendor/
 *.log
 .DS_Store
+.model-cache/

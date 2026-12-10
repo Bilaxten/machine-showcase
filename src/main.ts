@@ -89,7 +89,7 @@ async function boot() {
 
   const hotspots = new Hotspots(stage, rig, product);
   hotspots.radius = restBall.radius;
-  const tour = new Tour(hotspots, rig, product);
+  const tour = new Tour(hotspots, product);
 
   // ---- elements -----------------------------------------------------------------------------
   const body = document.body;
@@ -119,7 +119,7 @@ async function boot() {
   // ---- framing: tell the camera what the model looks like and how much room it has ----------
   const reframe = (first = false) => {
     const box = rig.bounds();
-    stage.setBounds(box, first);
+    stage.setBounds(box, first, rig.explodeT > 0.35);
     stage.updateShadow(box);
     stage.obstacles = product.parts
       .filter((p) => rig.parts.has(p.id) && !(rig.ghostOn && p.ghost))
@@ -394,6 +394,7 @@ async function boot() {
 
   rig.onExplodeChange = () => { reframe(); updateButtons(); writeHash(); };
   hotspots.onChange = (id) => {
+    updateButtons();
     writeHash();
     body.dataset.hotspot = id ?? '';
     $('info-detail').hidden = !id;
@@ -516,7 +517,7 @@ async function boot() {
     const tourStep = Number(h.get('tour'));
     if (h.has('tour') && tourStep >= 1 && tour.length) { startTour(tourStep - 1, instant); return; }
     const hs = h.get('hotspot');
-    if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant });
+    if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();
   };
   window.addEventListener('hashchange', () => { void applyHash(false); });

@@ -19,6 +19,8 @@ export interface OpenOptions {
   instant?: boolean;
   /** Explode amount (0-100) for this opening; overrides the hotspot's own. */
   explode?: number;
+  /** X-ray on or off for this opening; overrides the hotspot's own. */
+  ghost?: boolean;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -34,6 +36,7 @@ export class Hotspots {
   private spots: Spot[] = [];
   private raycaster = new Raycaster();
   private tmp = new Vector3();
+  private occCursor = 0;
   private lastOcclusion = 0;
   private openSpot: Spot | null = null;
   private panelH = 0;
@@ -159,6 +162,8 @@ export class Hotspots {
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
     this.rig.highlight(new Set([spot.def.part]));
     this.fill(spot);
+    const ghost = opts.ghost ?? spot.def.ghost;
+    if (ghost !== undefined) this.rig.setGhost(ghost, instant);
     this.onChange?.(id);
     const jobs: Promise<unknown>[] = [];
     const explode = (opts.explode ?? spot.def.explode);
@@ -225,7 +230,10 @@ export class Hotspots {
   private updateOcclusion(now: number) {
     const pickables = this.rig.pickables();
     const cam = this.stage.camera.position;
-    for (const s of this.spots) {
+    // raycasts against a dense model are not free: test the open spot every time and the others one per pass
+    const turn = this.spots[this.occCursor++ % Math.max(1, this.spots.length)];
+    const tested = this.spots.length <= 3 ? this.spots : this.spots.filter((s) => s === this.openSpot || s === turn);
+    for (const s of tested) {
       s.anchor.getWorldPosition(this.tmp);
       const dist = cam.distanceTo(this.tmp);
       const dir = this.tmp.clone().sub(cam).normalize();

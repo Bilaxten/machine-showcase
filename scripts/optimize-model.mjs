@@ -5,6 +5,8 @@
 //
 //   --simplify <0..1>        keep this fraction of triangles (default: off), e.g. 0.5
 //   --simplify-error <n>     max simplification error, relative to mesh size (default 0.001)
+//   --simplify-map <file>    per-mesh simplification: JSON array of { "match": "<regex on mesh name>", "ratio": 0..1, "error": n }.
+//                            First matching rule wins, meshes that match no rule are left untouched (blades, cones).
 //   --compress <mode>        meshopt (default) | draco | none
 //   --texture-size <px>      resize textures to fit this size (default 2048)
 //   --texture-format <fmt>   webp (default) | ktx2 (CLI step, needs `toktx` on PATH) | none
@@ -13,12 +15,12 @@
 // The node hierarchy is kept as it is (no flatten/join): product.json refers to nodes by name.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, draco, meshopt, prune, simplify, textureCompress, weld } from '@gltf-transform/functions';
+import { createTransform, dedup, draco, meshopt, prune, reorder, simplify, simplifyPrimitive, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,10 +37,11 @@ const compress = flag('compress', 'meshopt');
 const texSize = Number(flag('texture-size', 2048));
 const texFormat = flag('texture-format', 'webp');
 const outOverride = flag('out', null);
+const simplifyMapFile = flag('simplify-map', null);
 const [input, productId] = args;
 
 if (!input || (!productId && !outOverride)) {
-  console.error('usage: node scripts/optimize-model.mjs <raw.glb> <product-id> [--simplify 0.5] [--compress meshopt|draco|none] [--texture-size 2048] [--texture-format webp|ktx2|none] [--out file]');
+  console.error('usage: node scripts/optimize-model.mjs <raw.glb> <product-id> [--simplify 0.5] [--compress meshopt|draco|none] [--texture-size 2048] [--texture-format webp|ktx2|none] [--simplify-map rules.json] [--out file]');
   process.exit(2);
 }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,9 +63,19 @@ const before = { bytes: statSync(resolve(input)).size, tris: triangles() };
 
 const steps = [dedup(), weld(), prune()];
 if (simplifyRatio > 0 && simplifyRatio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: simplifyError }));
+if (simplifyMapFile) {
+  const rules = JSON.parse(readFileSync(resolve(simplifyMapFile), 'utf8')).map((r) => ({ ...r, re: new RegExp(r.match) }));
+  steps.push(createTransform('simplify-map', (d) => {
+    for (const mesh of d.getRoot().listMeshes()) {
+      const rule = rules.find((r) => r.re.test(mesh.getName()));
+      if (!rule || rule.ratio >= 1) continue;
+      for (const prim of mesh.listPrimitives()) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: rule.ratio, error: rule.error ?? simplifyError, lockBorder: !!rule.lockBorder });
+    }
+  }));
+}
 if (texFormat === 'webp') steps.push(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [texSize, texSize], quality: 82 }));
 else if (texFormat === 'ktx2') steps.push(textureCompress({ encoder: sharp, resize: [texSize, texSize] })); // resize now, KTX2 encode after writing
-if (compress === 'meshopt') steps.push(meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+if (compress === 'meshopt') steps.push(reorder({ encoder: MeshoptEncoder, target: 'size' }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 else if (compress === 'draco') steps.push(draco());
 await doc.transform(...steps);
 

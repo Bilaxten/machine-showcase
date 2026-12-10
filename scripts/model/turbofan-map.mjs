@@ -1,0 +1,110 @@
+// Single source of truth for the turbofan model pipeline: which source meshes are kept, which part
+// group each one goes to, what it is called and which material it gets.
+//
+// Source names are the glTF node names in the raw download (scene.gltf), "<node>_<material>_0".
+// `smooth: <crease degrees>` rebuilds smooth normals (flat-shaded source skins) so they survive simplification.
+// A rule matches a source node by exact name; `tris` tells apart two meshes that share a name.
+// `drop: true` removes a mesh on purpose (decals/labels).
+
+/** Neutral PBR materials, no textures. Colours are sRGB hex, converted to linear on write. */
+export const MATERIALS = {
+  panel_grey:     { color: '#a9afb7', metallic: 0.2, roughness: 0.5, doubleSided: true },
+  nacelle_paint:  { color: '#dcdfe3', metallic: 0.0, roughness: 0.38, doubleSided: true },
+  pylon_paint:    { color: '#cfd2d7', metallic: 0.0, roughness: 0.42, doubleSided: true },
+  liner_dark:     { color: '#3b3e44', metallic: 0.6, roughness: 0.62, doubleSided: true },
+  spinner_dark:   { color: '#2a2c31', metallic: 0.7, roughness: 0.3 },
+  titanium:       { color: '#b9bdc3', metallic: 1.0, roughness: 0.3 },
+  steel_brushed:  { color: '#8f949b', metallic: 1.0, roughness: 0.46, doubleSided: true },
+  dark_metal:     { color: '#4b4f56', metallic: 0.9, roughness: 0.52, doubleSided: true },
+  compressor_alloy: { color: '#a5a9af', metallic: 1.0, roughness: 0.34 },
+  nickel_warm:    { color: '#b7a999', metallic: 1.0, roughness: 0.4, doubleSided: true },
+  turbine_bronze: { color: '#7a6a5c', metallic: 1.0, roughness: 0.36 },
+  turbine_blue:   { color: '#56677a', metallic: 1.0, roughness: 0.36 },
+  shaft_steel:    { color: '#a3a8ae', metallic: 1.0, roughness: 0.28 },
+  exhaust_matte:  { color: '#303237', metallic: 0.8, roughness: 0.68, doubleSided: true },
+  pipe_steel:     { color: '#9a9ea4', metallic: 1.0, roughness: 0.4 },
+};
+
+/** Part groups: root-level nodes, pivot on the engine axis. Order = order in the scene. */
+export const GROUPS = [
+  'nacelle_inlet', 'nacelle_aft', 'pylon', 'spinner', 'fan', 'fan_case', 'bypass_duct',
+  'compressor_ip', 'compressor_hp', 'combustor', 'turbine_hp', 'turbine_lp', 'shafts', 'exhaust_cone', 'accessories',
+];
+
+const R = (src, group, name, material, extra = {}) => ({ src, group, name, material, ...extra });
+
+export const RULES = [
+  // nacelle: inlet cowl (forward) and fan cowl + thrust reverser (aft); pylon fairings above
+  R('Engine outer_Material.004_0', 'nacelle_inlet', 'inlet_lip', 'nacelle_paint'),
+  R('Engine outer_Material.003_0', 'nacelle_inlet', 'inlet_skin', 'nacelle_paint'),
+  R('Engine outer_Material.005_0', 'nacelle_inlet', 'inlet_access_panel', 'panel_grey'),
+  R('Engine outer_Material.044_0', null, 'inlet_stripe_decal', null, { drop: true }),
+  R('Engine outer_No human logo for engine_0', null, 'label_decal', null, { drop: true }),
+  R('Engine outer.003_Material.003_0', 'nacelle_aft', 'fan_cowl', 'nacelle_paint'),
+  R('Engine outer.001_Material.017_0', 'nacelle_aft', 'cowl_band_left', 'nacelle_paint'),
+  R('Engine outer.001_Material.018_0', 'nacelle_aft', 'cowl_band_right', 'nacelle_paint'),
+  R('Cube.001_Material.041_0', 'pylon', 'pylon_fairing', 'pylon_paint', { smooth: 40 }),
+  R('Cube.001_Material.043_0', 'pylon', 'pylon_forward_fairing', 'pylon_paint', { smooth: 40 }),
+  R('Cube.001_Material.042_0', 'pylon', 'pylon_aft_fairing', 'pylon_paint', { smooth: 40 }),
+
+  // LP spool, front: spinner + fan
+  R('Cone thingy on front_Material.001_0', 'spinner', 'spinner_cone', 'spinner_dark'),
+  R('Cone thingy on front_Material.002_0', 'spinner', 'spinner_backplate', 'spinner_dark'),
+  R('Cylinder.011_Material.039_0', 'fan', 'fan_blades', 'titanium'),
+  R('Sphere.008__0', 'fan', 'fan_hub_balls', 'steel_brushed'),
+
+  // static casings
+  R('Cylinder.019_Material.038_0', 'fan_case', 'outlet_guide_vanes', 'steel_brushed'),
+  R('Exahuster.001_Material.014_0', 'bypass_duct', 'core_cowl', 'steel_brushed'),
+
+  // intermediate-pressure compressor (forward), high-pressure compressor (aft)
+  R('Blaes in inside 1_Material.008_0', 'compressor_ip', 'ip_blades', 'compressor_alloy', { tris: 73628 }),
+  R('Blaes in inside 1_Material.008_0', 'compressor_ip', 'ip_vanes', 'compressor_alloy', { tris: 17380 }),
+  R('Blaes in inside 1_Material.006_0', 'compressor_ip', 'ip_drum', 'dark_metal'),
+  R('Cylinder.001_Material.030_0', 'compressor_ip', 'ip_blade_roots', 'steel_brushed'),
+  R('Cylinder.010_Material.032_0', 'compressor_ip', 'compressor_case_rings', 'steel_brushed'),
+  R('Cube.014_Material.031_0', 'compressor_ip', 'compressor_bleed_drum', 'dark_metal'),
+  R('parts 1_Material.024_0', 'compressor_ip', 'ip_front_cap', 'steel_brushed'),
+  R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_blades', 'compressor_alloy', { tris: 48228 }),
+  R('Blaes in inside 2.016_Material.008_0', 'compressor_hp', 'hp_vanes', 'compressor_alloy', { tris: 20028 }),
+
+  // combustor: casing rings, fuel manifold rings and aft flanges
+  R('Cube.011_Material.033_0', 'combustor', 'fuel_manifold_rings', 'nickel_warm'),
+  R('Cube.017_Material.013_0', 'combustor', 'flange_brackets', 'nickel_warm'),
+  R('Cube.015_Material.034_0', 'combustor', 'flange_rings', 'nickel_warm'),
+
+  // turbines: HP disc, LP drum
+  R('Blaes in inside 2.001_Material.008_0', 'turbine_hp', 'hp_turbine_blades', 'turbine_bronze'),
+  R('parts 3.002__0', 'turbine_hp', 'hp_turbine_hub', 'turbine_bronze'),
+  R('Cube.004_Material.019_0', 'turbine_lp', 'lp_turbine_drum', 'turbine_blue'),
+  R('parts 3.003_Material.029_0', 'turbine_lp', 'lp_turbine_shaft', 'turbine_blue'),
+
+  // shafts
+  R('Main tube_Material.020_0', 'shafts', 'lp_shaft', 'shaft_steel'),
+  R('parts 3_Material.022_0', 'shafts', 'ip_shaft_outer', 'shaft_steel'),
+  R('parts 2_Material.028_0', 'shafts', 'ip_shaft_inner', 'shaft_steel'),
+  R('parts 3.001_Material.021_0', 'shafts', 'hp_shaft_outer', 'shaft_steel'),
+  R('parts 2.001_Material.027_0', 'shafts', 'hp_shaft_inner', 'shaft_steel'),
+  R('Cube.010_Material.025_0', 'shafts', 'front_bearing_housing', 'steel_brushed'),
+  R('parts 3.004_Material.026_0', 'shafts', 'front_bearing_sleeve', 'shaft_steel'),
+  R('Cube__0', 'shafts', 'front_bearing_key', 'steel_brushed'),
+  R('Cylinder_Material.023_0', 'shafts', 'mid_shaft_collar', 'shaft_steel'),
+
+  // exhaust
+  R('Exahuster.001_Material.040_0', 'exhaust_cone', 'exhaust_plug', 'exhaust_matte', { smooth: 60 }),
+
+  // accessories: oil/fuel pipes and fittings
+  R('NurbsPath.001_Material.010_0', 'accessories', 'pipe_upper', 'pipe_steel'),
+  R('NurbsPath.002_Material.012_0', 'accessories', 'pipe_right', 'pipe_steel'),
+  R('NurbsPath.003_Material.009_0', 'accessories', 'pipe_left', 'pipe_steel'),
+  R('NurbsPath.004_Material.012_0', 'accessories', 'pipe_manifold', 'pipe_steel'),
+  R('Cylinder.007_Material.007_0', 'accessories', 'fitting_ring', 'pipe_steel'),
+  R('Cylinder.012_Material.036_0', 'accessories', 'fitting_a', 'pipe_steel'),
+  R('Cylinder.015_Material.037_0', 'accessories', 'fitting_b', 'pipe_steel'),
+  R('Cylinder.017__0', 'accessories', 'fitting_c', 'pipe_steel'),
+  R('Cube.013_Material.035_0', 'accessories', 'pipe_bracket', 'pipe_steel'),
+  R('Cube.016_Material.013_0', 'accessories', 'pipe_clip', 'pipe_steel'),
+];
+
+/** Anything the rules above do not name ends up here and is reported by the build. */
+export const FALLBACK = { group: 'accessories', material: 'pipe_steel' };

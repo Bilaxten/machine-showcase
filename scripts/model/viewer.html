@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>model viewer</title>
+<style>html,body{margin:0;background:#8c9096}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/repo/node_modules/three/build/three.module.js","three/addons/":"/repo/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.localClippingEnabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6e747c);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.95;
+const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(4, 7, 5); scene.add(key);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 200);
+let model;
+
+const gltf = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('/model.glb', res, undefined, rej));
+model = gltf.scene; scene.add(model);
+const palette = [0xe6194b,0x3cb44b,0xffe119,0x4363d8,0xf58231,0x911eb4,0x46f0f0,0xf032e6,0xbcf60c,0xfabebe,0x008080,0xe6beff,0x9a6324,0x800000,0xaaffc3,0x808000,0x000075];
+
+/** opts: { w,h, pos:[x,y,z], target:[x,y,z], fov, colorByGroup, xray:[regex], hide:[regex], clip:{normal:[..],d}, explodeBy } */
+window.render = (o) => {
+  renderer.setSize(o.w, o.h); camera.aspect = o.w / o.h; camera.fov = o.fov ?? 35;
+  camera.position.set(...o.pos); camera.lookAt(...o.target); camera.updateProjectionMatrix();
+  const planes = o.clip ? [new THREE.Plane(new THREE.Vector3(...o.clip.normal), o.clip.d)] : [];
+  const xr = (o.xray ?? []).map((s) => new RegExp(s, 'i')), hide = (o.hide ?? []).map((s) => new RegExp(s, 'i'));
+  let gi = 0;
+  const groups = new Map();
+  model.children.forEach((c) => groups.set(c.name, gi++));
+  model.traverse((m) => {
+    if (!m.isMesh) return;
+    if (!m.userData.orig) m.userData.orig = m.material;
+    let top = m; while (top.parent && top.parent !== model) top = top.parent;
+    const name = top.name || m.name;
+    m.visible = !hide.some((r) => r.test(name) || r.test(m.name));
+    let mat = m.userData.orig;
+    if (o.colorByGroup) mat = new THREE.MeshStandardMaterial({ color: palette[(groups.get(name) ?? 0) % palette.length], roughness: 0.6, metalness: 0 });
+    else mat = mat.clone();
+    mat.clippingPlanes = planes; mat.side = o.clip ? THREE.DoubleSide : mat.side;
+    if (xr.some((r) => r.test(name) || r.test(m.name))) { mat.transparent = true; mat.opacity = 0.18; mat.depthWrite = false; }
+    m.material = mat;
+  });
+  renderer.render(scene, camera);
+  return true;
+};
+window.info = () => {
+  const out = [];
+  model.children.forEach((c) => { const b = new THREE.Box3().setFromObject(c); let tris = 0; c.traverse((m) => { if (m.isMesh) tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; });
+    out.push({ name: c.name, tris, min: b.min.toArray().map((v) => +v.toFixed(2)), max: b.max.toArray().map((v) => +v.toFixed(2)) }); });
+  return out;
+};
+document.body.dataset.ready = '1';
+</script>

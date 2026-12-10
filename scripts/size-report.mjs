@@ -14,7 +14,8 @@ const html = readFileSync(join(dist, 'index.html'), 'utf8');
 const linked = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => m[1]);
 const css = linked.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dist, f), 'utf8')).join('\n');
 const fonts = [...css.matchAll(/url\(\.?\/?(?:\.\.\/)?(?:assets\/)?([^)]+\.woff2)\)/g)].map((m) => `assets/${m[1]}`);
-const initialSet = new Set(['index.html', 'products/index.json', 'products/placeholder/product.json', ...linked, ...fonts.filter((f) => f.includes('latin-wght'))]);
+const defaultProduct = JSON.parse(readFileSync(join(dist, 'products/index.json'), 'utf8')).default;
+const initialSet = new Set(['index.html', 'products/index.json', `products/${defaultProduct}/product.json`, ...linked, ...fonts.filter((f) => f.includes('latin-wght'))]);
 
 const size = (f) => {
   const buf = readFileSync(join(dist, f));

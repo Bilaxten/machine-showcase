@@ -151,7 +151,7 @@ export class Stage {
   // ---- framing -----------------------------------------------------------------------------
 
   /** The model's bounds changed (first load, explode). Refits the view without a jump. */
-  setBounds(box: Box3, first = false) {
+  setBounds(box: Box3, first = false, keepInView = false) {
     const sphere = box.getBoundingSphere(new Sphere());
     const next: Ball = { c: sphere.center.clone(), r: sphere.radius };
     if (first || !this.fitted) {
@@ -165,7 +165,13 @@ export class Stage {
     }
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     const overview = this.camera.position.distanceTo(this.controls.target) > this.fitBoxDistance(this.box, dir) * 0.8;
-    if (!this.tweening && !this.homeActive && overview) {
+    if (keepInView && !this.tweening && !this.homeActive && !this.dragging) {
+      // zoomed in on a part (hotspot or by hand) while the model is taken apart: zoom out until the whole stack is in view again
+      const c = box.getCenter(new Vector3());
+      const need = this.fitBoxDistance(box, dir, 0.92, c);
+      const cur = this.camera.position.distanceTo(this.controls.target);
+      if (cur < need) { this.goalF = need / cur; this.goalShift.copy(c).sub(this.controls.target); }
+    } else if (!this.tweening && !this.homeActive && overview) {
       this.goalF *= this.fitBoxDistance(box, dir) / this.fitBoxDistance(this.box, dir);
       this.goalShift.add(next.c.clone().sub(this.ball.c));
     }

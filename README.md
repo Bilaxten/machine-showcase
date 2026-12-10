@@ -2,7 +2,7 @@
 
 A browser 3D product showcase for a machine: branded loader, intro, guided tour, orbit and zoom, information hotspots, exploded view, part animation, x-ray (ghost housing), About modal, EN/TR. Vite + TypeScript + three.js, no framework. Desktop gets collapsible side panels; phones get one draggable tabbed bottom sheet.
 
-Everything product-specific lives in `public/products/<id>/product.json` plus the model file. Swapping the product means a new GLB and a new JSON, no code change. Until the real model is chosen, a procedural planetary gearbox (built in code from primitives) stands in and exercises every feature.
+Everything product-specific lives in `public/products/<id>/product.json` plus the model file. Swapping the product means a new GLB and a new JSON, no code change. The default product is a high-bypass turbofan (`public/products/turbofan/`); a procedural planetary gearbox (`?product=placeholder`, built in code from primitives) stays as a second product that exercises every feature.
 
 ## Run
 
@@ -54,7 +54,7 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 | `camera` | `position`, `target`, `fov?`, `minDistance?`, `maxDistance?`. Start view. |
 | `explode` | `{ "duration"?: s, "stagger"?: s }`. Defaults 1.4 s and 0.06 s per order step. |
 | `parts[]` | `id`, `node` (glTF node name), `name` L, `ghost?` (true for housing-like parts), `explode?`: `{ "axis": vec, "distance": units, "order": n }`. Parts move along `axis` by `distance`, staggered by `order` (lowest first; reassembly keeps the same order). The node origin is the pivot, so set pivots in the DCC tool. |
-| `hotspots[]` | `id`, `part`, `anchor?` (point in the part's local space, default: centre of its bounding box) or `worldAnchor?` (fixed point), `title` L, `body` L, `view?` `{ position, target }` camera view, authored for the assembled model, `explode?` (0-100, set when opened from a dot or the parts list). The numbers on the dots and in the parts list are the array order. The view follows the part when it explodes and backs off until the part fits; at explode > 35 % the whole stack is framed instead. |
+| `hotspots[]` | `id`, `part`, `anchor?` (point in the part's local space, default: centre of its bounding box) or `worldAnchor?` (fixed point), `title` L, `body` L, `view?` `{ position, target }` camera view, authored for the assembled model, `explode?` (0-100, set when opened from a dot or the parts list), `ghost?` (x-ray on or off when it opens). The numbers on the dots and in the parts list are the array order. The view follows the part when it explodes and backs off until the part fits; at explode > 35 % the whole stack is framed instead. |
 | `tour[]` | Optional steps `{ hotspot, explode?, ghost? }`; default is every hotspot in order. |
 | `about` | Optional content of the About modal: `what`, `how`, `model` (credit and licence) as L, `performance[]` rows `{ label, value? or live: "triangles" \| "firstRender" }`, `stack[]` strings. |
 | `animations[]` | `id`, `node` (any node, parts or their children), `type` `rotate` or `translate`, `axis`, `speed` (rad/s; for translate the oscillation speed), `amount?` (translate amplitude). All run together from the "Run motion" button. |
@@ -72,9 +72,25 @@ UI strings (buttons, panel headings) live in `src/i18n.ts`.
 
 Model prep rules: name every explodable part as its own node, put pivots on the explode/rotation axis, keep the housing as separate nodes so it can be ghosted.
 
+## The turbofan model
+
+`public/products/turbofan/model.glb` is made from a public Sketchfab model (credit in the footer and in `product.json`) by a reproducible pipeline; the raw download stays outside the repo.
+
+```sh
+node scripts/model/make-turbofan.mjs <raw-dir>     # raw-dir: folder with scene.gltf + scene.bin
+```
+
+1. `scripts/model/build-turbofan.mjs` reads the raw scene, which holds three copies of the engine at different Z offsets. Layer A holds every unique mesh; each mesh of the other two layers is matched to an exact twin in A (vertex hash plus position) and dropped (about 370k duplicate triangles). Layer A is moved so the engine axis runs along +X through the origin, world transforms are baked, meshes are grouped under part nodes and given neutral PBR materials (no textures). Rules, names and materials live in `scripts/model/turbofan-map.mjs`. Flat-shaded parts (blades, vanes, drums) are stored without normals, smooth skins (pylon, cone) get smooth normals first, so simplification stays clean.
+2. `scripts/optimize-model.mjs ... --simplify-map scripts/model/turbofan-simplify.json` welds, simplifies per mesh (fan blades and cones are left alone) and Meshopt-compresses.
+3. `engine-geometry.json` is written next to the model: axis, per-part x ranges and radii, and the flow-path radii the planned airflow animation builds on.
+
+Check the result with `node scripts/model/render.mjs <model.glb> <out-dir> --views 3q,side,front,top,xray,cut,fan,compressor,turbine`.
+
+Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 + z^2); every part group node sits at the origin, so rotating a group about X spins it on the axis, and explode moves it along X.
+
 ## Optimise script
 
-`scripts/optimize-model.mjs <raw.glb> <product-id> [options]` uses gltf-transform: dedup, weld, prune, optional simplify, texture resize and WebP, then Meshopt (or Draco) compression. It keeps the node hierarchy. Options: `--simplify 0.5` (keep a fraction of triangles), `--compress meshopt|draco|none`, `--texture-size 2048`, `--texture-format webp|ktx2|none` (ktx2 needs `toktx` from KTX-Software), `--out file`.
+`scripts/optimize-model.mjs <raw.glb> <product-id> [options]` uses gltf-transform: dedup, weld, prune, optional simplify, texture resize and WebP, then Meshopt (or Draco) compression. It keeps the node hierarchy. Options: `--simplify 0.5` (keep a fraction of triangles), `--simplify-map rules.json` (per-mesh ratio and error by mesh-name regex; unmatched meshes stay untouched), `--compress meshopt|draco|none`, `--texture-size 2048`, `--texture-format webp|ktx2|none` (ktx2 needs `toktx` from KTX-Software), `--out file`.
 
 ## Performance notes
 
@@ -90,3 +106,4 @@ Model prep rules: name every explodable part as its own node, put pivots on the 
 - three.js (MIT), gltf-transform (MIT), Vite (MIT).
 - Inter typeface, SIL Open Font License 1.1, bundled in `src/fonts/` (latin and latin-ext subsets, which include the Turkish letters).
 - The placeholder gearbox is generated in code and released under the project licence.
+- Turbofan model: "Roll Royce Trent XWB Engine" by hakai315 (https://sketchfab.com/hakai315), CC BY 4.0, modified (assembled, regrouped, re-materialed, optimized).

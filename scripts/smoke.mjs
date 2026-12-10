@@ -82,21 +82,26 @@ try {
   check('explore freely: free mode, controls visible', (await S(page, () => window.__showcase.mode)) === 'free' && await page.locator('#controls').isVisible());
   const rest = await S(page, () => window.__showcase.modelRect());
   check('assembled model fits the free area', rest.l > 0 && rest.r < 1440 && rest.t > 0 && rest.b < 900, JSON.stringify(rest));
-  check('at least 3 hotspots, all buttons', (await S(page, () => window.__showcase.hotspotCount)) >= 3 && (await page.locator('button.hs-dot').count()) >= 3);
-  await page.locator('.hs-dot[data-id="housing"]').click();
+  const ids = await page.locator('button.hs-dot').evaluateAll((els) => els.map((e) => e.dataset.id));
+  check('six hotspots on the air path, all buttons', (await S(page, () => window.__showcase.hotspotCount)) === 6 && ids.join() === 'fan,bypass,compressor,combustor,turbine,exhaust', ids.join());
+  check('every part and animation node of the turbofan exists', await S(page, () => {
+    const { rig } = window.__showcase;
+    return rig.parts.size === 15 && ['fan', 'spinner', 'shafts', 'turbine_lp', 'compressor_ip', 'compressor_hp', 'turbine_hp'].every((id) => rig.parts.has(id)) && rig.hasAnimations && rig.hasGhost && rig.hasExplode;
+  }));
+  await page.locator('.hs-dot[data-id="fan"]').click();
   await page.waitForFunction(() => document.getElementById('hs-panel').classList.contains('open'), null, { timeout: 5000 });
   await page.waitForTimeout(700);
-  check('hotspot opens with a title and text', (await S(page, () => window.__showcase.openHotspot)) === 'housing' && (await page.locator('#hs-panel h3').innerText()).length > 0 && (await page.locator('#hs-panel p').innerText()).length > 10);
+  check('hotspot opens with a title and text', (await S(page, () => window.__showcase.openHotspot)) === 'fan' && (await page.locator('#hs-panel h3').innerText()).length > 0 && (await page.locator('#hs-panel p').innerText()).length > 10);
   const geo = await S(page, () => {
     const r = document.getElementById('hs-panel').getBoundingClientRect();
-    const dots = [...document.querySelectorAll('.hs-dot')].filter((d) => d.dataset.id !== 'housing' && getComputedStyle(d).visibility === 'visible')
+    const dots = [...document.querySelectorAll('.hs-dot')].filter((d) => d.dataset.id !== 'fan' && getComputedStyle(d).visibility === 'visible')
       .map((d) => d.getBoundingClientRect()).filter((b) => b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom);
     return { l: r.left, t: r.top, r: r.right, b: r.bottom, under: dots.length, leader: document.querySelector('.leader').getAttribute('d').length > 5 };
   });
   check('callout stays inside the viewport', geo.l >= 0 && geo.t >= 0 && geo.r <= 1440 && geo.b <= 900, JSON.stringify(geo));
   check('no dot shows through the open callout', geo.under === 0, `${geo.under} dots`);
   check('leader line is drawn', geo.leader);
-  check('hash holds hotspot', await page.waitForFunction(() => location.hash.includes('hotspot=housing'), null, { timeout: 2000 }).then(() => true, () => false));
+  check('hash holds hotspot', await page.waitForFunction(() => location.hash.includes('hotspot=fan'), null, { timeout: 2000 }).then(() => true, () => false));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(100);
   check('Esc closes hotspot', (await S(page, () => window.__showcase.openHotspot)) === null);
@@ -118,7 +123,7 @@ try {
   await page.locator('#explode').fill('60');
   await page.locator('#btn-ghost').click();
   await page.waitForTimeout(1000);
-  check('x-ray makes the housing see-through', (await S(page, () => window.__showcase.ghost)) < 0.5 && (await page.locator('#btn-ghost').getAttribute('aria-pressed')) === 'true');
+  check('x-ray makes the nacelle and casings see-through', (await S(page, () => window.__showcase.ghost)) < 0.5 && (await page.locator('#btn-ghost').getAttribute('aria-pressed')) === 'true');
   await page.screenshot({ path: `${out}desktop-3-exploded-xray.png` });
 
   // keyboard shortcuts
@@ -138,6 +143,12 @@ try {
   await page.locator('canvas').click({ position: { x: 720, y: 150 } });
   await page.keyboard.press('Space');
   check('Space plays the part animation', await S(page, () => window.__showcase.playing));
+  await page.waitForTimeout(400);
+  const spin = await S(page, () => {
+    const { rig } = window.__showcase;
+    return ['fan', 'compressor_hp', 'turbine_lp'].map((id) => { const o = rig.parts.get(id).obj; return { id, rx: o.rotation.x, off: Math.abs(o.rotation.y) + Math.abs(o.rotation.z) + o.position.length() }; });
+  });
+  check('fan and spools spin about the engine axis without wobble', spin.every((s) => Math.abs(s.rx) > 0.05 && s.off < 1e-3), JSON.stringify(spin));
   await page.keyboard.press('Space');
 
   // help popover and About modal
@@ -154,7 +165,7 @@ try {
 
   // collapsible panels
   await page.locator('#parts-panel .collapse').click();
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(1000); // a tall panel collapses in about 0.7 s on a slow frame rate
   check('parts panel collapses', (await page.locator('#parts-panel .collapse').getAttribute('aria-expanded')) === 'false' && (await rectOf(page, '#parts-panel .panel-inner')).h < 2);
   await page.locator('#parts-panel .collapse').click();
   await page.waitForTimeout(400);
@@ -162,7 +173,7 @@ try {
   // TR
   await page.locator('.lang button[data-lang="tr"]').click();
   await page.waitForTimeout(300);
-  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').innerText()).includes('dişli') && (await page.locator('#btn-ghost').innerText()).includes('Röntgen'));
+  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').innerText()).includes('turbofan') && (await page.locator('#btn-ghost').innerText()).includes('Röntgen'));
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
   check('About is translated', (await page.locator('#about-body h3').first().textContent()) === 'Nedir');
@@ -184,23 +195,28 @@ try {
   check('tour hides the side panels', await tp.locator('#parts-panel').isHidden() || (await tp.locator('#parts-panel').evaluate((el) => getComputedStyle(el).visibility)) === 'hidden');
   await tp.keyboard.press('ArrowRight');
   await settle(tp);
-  check('arrow key goes to 2 / 6', (await tourText(tp)) === '2 / 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'cover');
+  check('arrow key goes to 2 / 6', (await tourText(tp)) === '2 / 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'bypass');
   await tp.locator('#tour-next').click();
   await tp.locator('#tour-next').click();
   await settle(tp);
   await tp.locator('#tour-next').click();
   await settle(tp);
-  check('step 5 is exploded and see-through', (await tourText(tp)) === '5 / 6' && (await S(tp, () => window.__showcase.explode)) > 0.99 && (await S(tp, () => window.__showcase.ghost)) < 0.5);
+  check('step 5 (turbine) is exploded and see-through', (await tourText(tp)) === '5 / 6' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5);
   const tr5 = await S(tp, () => ({ fill: window.__showcase.maxPartFill(), rect: window.__showcase.modelRect() }));
   check('exploded tour step keeps every part out of the lens and in view', tr5.fill < 1 && tr5.rect.l >= 0 && tr5.rect.r <= 1440, JSON.stringify(tr5));
   await tp.keyboard.press('ArrowLeft');
   await settle(tp);
-  check('arrow left goes back to 4 / 6', (await tourText(tp)) === '4 / 6');
+  check('arrow left goes back to the combustor step, 4 / 6', (await tourText(tp)) === '4 / 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'combustor');
   await tp.screenshot({ path: `${out}desktop-2-tour.png` });
   // any drag takes the camera and pauses the tour
-  await tp.mouse.move(700, 300);
+  // start the drag on a spot where the canvas, not a callout or the tour bar, is under the pointer
+  const free = await S(tp, () => {
+    for (const [x, y] of [[1100, 420], [1180, 300], [260, 450], [700, 600], [700, 120]]) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') return { x, y };
+    return { x: 1100, y: 420 };
+  });
+  await tp.mouse.move(free.x, free.y);
   await tp.mouse.down();
-  await tp.mouse.move(760, 330, { steps: 6 });
+  await tp.mouse.move(free.x + 60, free.y + 30, { steps: 6 });
   await tp.mouse.up();
   await tp.waitForTimeout(500);
   check('dragging pauses the tour into free mode', (await S(tp, () => window.__showcase.tour.state)) === 'paused' && (await S(tp, () => window.__showcase.mode)) === 'free');
@@ -216,11 +232,11 @@ try {
   // deep link in a fresh page
   const deep = await desktop.newPage();
   watch(deep);
-  await deep.goto(`${server.url}#hotspot=cover&explode=40&lang=tr`);
+  await deep.goto(`${server.url}#hotspot=combustor&explode=40&lang=tr`);
   await ready(deep);
   await deep.waitForTimeout(600);
   const d = await S(deep, () => ({ h: window.__showcase.openHotspot, e: window.__showcase.explode, l: window.__showcase.lang, m: window.__showcase.mode }));
-  check('deep link restores state and skips the intro', d.h === 'cover' && Math.abs(d.e - 0.4) < 0.01 && d.l === 'tr' && d.m === 'free', JSON.stringify(d));
+  check('deep link restores state and skips the intro', d.h === 'combustor' && Math.abs(d.e - 0.4) < 0.01 && d.l === 'tr' && d.m === 'free', JSON.stringify(d));
   await deep.close();
   }
   await desktop.close();
@@ -242,8 +258,9 @@ try {
   await mp.locator('#btn-start-tour').tap();
   await settle(mp);
   check('mobile tour opens the sheet on Info', (await S(mp, () => window.__showcase.sheetOpen)) && (await mp.locator('#tab-info').getAttribute('aria-selected')) === 'true' && (await mp.locator('#info-title').innerText()).length > 0);
-  const mt = await S(mp, () => ({ r: window.__showcase.modelRect(), i: window.__showcase.insets }));
-  check('mobile tour step fits above the sheet', mt.r.l >= -6 && mt.r.r <= 396 && mt.r.b <= 844 - mt.i.bottom + 50, JSON.stringify(mt));
+  // the tour step is a close-up: its information point must sit in the free area above the sheet
+  const mt = await S(mp, () => { const b = document.querySelector('.hs-dot.active')?.getBoundingClientRect(); return { dot: b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null, i: window.__showcase.insets }; });
+  check('mobile tour step keeps its information point above the sheet', !!mt.dot && mt.dot.x > 10 && mt.dot.x < 380 && mt.dot.y > mt.i.top && mt.dot.y < 844 - mt.i.bottom, JSON.stringify(mt));
   await mp.screenshot({ path: `${out}mobile-2-tour.png` });
   await mp.locator('#tour-exit').tap();
   await settle(mp, 300);
@@ -282,9 +299,9 @@ try {
   check('a short flick up opens the sheet', await S(mp, () => window.__showcase.sheetOpen));
   await mp.locator('#tab-parts').tap();
   await mp.waitForTimeout(400);
-  await mp.locator('#part-list button').nth(1).tap();
+  await mp.locator('#part-list button').nth(2).tap();
   await settle(mp, 300);
-  check('part list opens the info point on the Info tab', (await S(mp, () => window.__showcase.openHotspot)) === 'cover' && (await mp.locator('#tab-info').getAttribute('aria-selected')) === 'true');
+  check('part list opens the info point on the Info tab', (await S(mp, () => window.__showcase.openHotspot)) === 'fan' && (await mp.locator('#tab-info').getAttribute('aria-selected')) === 'true');
   const overflow = await S(mp, () => document.documentElement.scrollWidth > window.innerWidth);
   check('mobile has no horizontal overflow', !overflow);
   await mobile.close();

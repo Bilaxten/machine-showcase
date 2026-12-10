@@ -30,6 +30,8 @@ export interface HotspotDef {
   view?: View;
   /** Explode amount (0-100) to set when the hotspot opens. */
   explode?: number;
+  /** X-ray (see through the `ghost` parts) to set when the hotspot opens. Omitted: leave as it is. */
+  ghost?: boolean;
 }
 
 export interface AnimDef {
