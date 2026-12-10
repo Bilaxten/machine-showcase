@@ -252,6 +252,10 @@ try {
   check('Inspect keeps the language chosen on the intro (TR) and the hash carries it', st0.lang === 'tr' && st0.html === 'tr' && await page.waitForFunction(() => location.hash.includes('lang=tr'), null, { timeout: 2000 }).then(() => true, () => false), JSON.stringify(st0));
   check('Inspect opens the start state: explode 0, motion playing, X-ray, airflow on, tour off, parts panel open', st0.explode === 0 && st0.playing && st0.view === 'xray' && st0.airflow && st0.tour === 'idle' && st0.panel, JSON.stringify(st0));
   check('Inspect glides to the authored default pose in one move (monotonic distance, ends on the pose)', monotonicDist(gd) && gd[0] - gd.at(-1) > 1 && st0.offTarget < 0.05 && st0.offDir < 0.01, `${gd[0].toFixed(2)} -> ${gd.at(-1).toFixed(2)}, ${gd.length} fr, off ${st0.offTarget.toFixed(3)} / ${st0.offDir.toFixed(3)}`);
+  const accentChk = await S(page, () => { const c = document.createElement('i'); c.style.color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); document.body.append(c); const rgb = getComputedStyle(c).color; c.remove(); const u = getComputedStyle(document.querySelector('.btn.tool[aria-pressed="true"]') || document.body, '::after').backgroundColor; return { rgb, u }; });
+  const pj = await (await fetch(`${server.url}products/turbofan/product.json`)).text().catch(() => '');
+  check('accent is the subtle blue #7c93e8 (rgb 124,147,232), not orange; an active tool underline uses it', accentChk.rgb === 'rgb(124, 147, 232)' && accentChk.u === 'rgb(124, 147, 232)', JSON.stringify(accentChk));
+  check('About EN performance row says "simulated phone", not "phone proxy"', /simulated phone/.test(pj) && !/phone proxy/i.test(pj));
   await page.screenshot({ path: `${out}desktop-2a-default-tr.png` });
   await page.locator('#controls .lang button[data-lang="en"]').click();
   await langDone(page);
@@ -924,6 +928,7 @@ try {
   await settle(mp, 1000);
   const mst = await S(mp, () => { const s = window.__showcase; return { explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, r: s.modelRect() }; });
   check('mobile Inspect opens the start state (X-ray, playing, airflow on) with the model in view', mst.explode === 0 && mst.playing && mst.view === 'xray' && mst.airflow && mst.tour === 'idle' && mst.r.l >= 0 && mst.r.r <= 390, JSON.stringify(mst));
+  check('mobile Inspect keeps the parts sheet closed', !(await S(mp, () => window.__showcase.sheetOpen)));
   await mp.screenshot({ path: `${out}mobile-1b-default.png` });
   await mp.evaluate(() => window.__showcase.rig.setViewMode('normal', true)); // the walk below cycles the view from Normal
   await mp.locator('#btn-tour').tap();

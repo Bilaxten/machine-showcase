@@ -940,7 +940,7 @@
       },
       {
         "label": {
-          "en": "Ready to use, 10 Mbps, phone proxy",
+          "en": "Ready to use, 10 Mbps, simulated phone",
           "tr": "Kullanıma hazır, 10 Mbps, telefon benzetimi"
         },
         "value": {
@@ -980,7 +980,7 @@
       "glTF"
     ],
     "performanceNote": {
-      "en": "Measured on 10 Dec 2026 with headless Chromium on a laptop with an Apple M-series GPU, cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs. 'Ready' means the model is drawn and the intro is usable. The phone proxy is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. The model is sent uncompressed here; a host that serves it with brotli moves less data. Triangles are counted per frame: the see-through casings are drawn twice.",
+      "en": "Measured on 10 Dec 2026 with headless Chromium on a laptop with an Apple M-series GPU, cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs. 'Ready' means the model is drawn and the intro is usable. The simulated phone is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone. The model is sent uncompressed here; a host that serves it with brotli moves less data. Triangles are counted per frame: the see-through casings are drawn twice.",
       "tr": "10 Aralık 2026'da, Apple M serisi ekran kartlı bir dizüstünde başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir. Model burada sıkıştırılmadan gönderiliyor; brotli ile sunan bir barındırıcı daha az veri taşır. Üçgenler kare başına sayılır: saydam olabilen gövdeler iki kez çizilir."
     }
   },

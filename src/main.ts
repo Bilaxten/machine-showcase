@@ -608,6 +608,7 @@ async function boot() {
       partsPanel.classList.remove('collapsed');
       partsPanel.querySelector('.collapse')?.setAttribute('aria-expanded', 'true');
     }
+    if (isMobile() && sheet.open) sheet.setOpen(false);
     updateButtons();
   };
   /** Inspect: open the viewer and glide from wherever the intro's turntable is to the authored default pose (one move). */

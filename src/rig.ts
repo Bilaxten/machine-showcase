@@ -76,7 +76,7 @@ export class Rig {
   timeScale = 1;
   private tmpM = new Matrix4();
   /** Outline colour: the accent, drawn at reduced opacity so it reads as a calm line, not a fill. */
-  private accent = new Color('#ff9a52');
+  private accent = new Color('#7c93e8');
   /**
    * Highlight: no colour fill. Lit meshes get a slight brightening (a soft lift plus a rim that follows the silhouette)
    * and a thin outline; everything else dims a little (no glow, no post pass).
