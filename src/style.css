@@ -183,7 +183,7 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(5) { transi
 #sheet, .sheet-body { display: contents; }
 .sheet-head { display: none; }
 .panel {
-  position: fixed; z-index: 10; top: 112px; width: 264px; max-height: calc(100vh - 112px - var(--ctl-h) - var(--ctl-bottom) - 24px);
+  position: fixed; z-index: 10; top: 112px; width: 264px; max-height: var(--panel-max, calc(100dvh - 112px - var(--ctl-h) - var(--ctl-bottom) - 24px));
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
   display: flex; flex-direction: column;
   transition: opacity var(--dur) var(--ease), translate var(--dur-move) var(--ease), visibility 0s linear 0s;
@@ -325,6 +325,7 @@ body[data-hint='on'][data-mode='free'] #hint { opacity: 0.9; }
 #hotspots, #leaders { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
 #leaders { width: 100%; height: 100%; }
 .leader { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.tick { fill: none; stroke: var(--text-2); stroke-width: 1; opacity: 0.6; }
 .leader.draw { stroke-dashoffset: 0; transition: stroke-dashoffset var(--dur) var(--ease); }
 .hs-dot {
   position: absolute; left: 0; top: 0; width: 26px; height: 26px; padding: 0; border-radius: 50%; pointer-events: auto;
@@ -432,7 +433,7 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   #sheet.is-open .tabs button[aria-selected='true'] { color: var(--text); }
   .tabs button::after { content: ''; position: absolute; left: 25%; right: 25%; bottom: 6px; height: 2px; background: var(--accent); opacity: 0; transition: opacity var(--dur) var(--ease); }
   #sheet.is-open .tabs button[aria-selected='true']::after { opacity: 1; }
-  .sheet-body { display: block; height: min(40vh, 320px); overflow: hidden; border-top: 1px solid var(--line); }
+  .sheet-body { display: block; height: max(300px, min(40dvh, 320px)); overflow: hidden; /* 300 px: all six part rows (6 x 44 + padding) show when the sheet opens, even with the browser bars in the way */ border-top: 1px solid var(--line); }
   .panel {
     position: static; display: none; width: auto; height: 100%; max-height: none; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: auto; touch-action: pan-y;
     opacity: 1; visibility: visible; pointer-events: auto; translate: none !important;

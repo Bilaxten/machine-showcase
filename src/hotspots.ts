@@ -12,8 +12,12 @@ interface Spot {
   local: Vector3;
   obj: Object3D | null;
   dot: HTMLButtonElement;
+  /** Where the dot is drawn (the projected anchor, moved apart from its neighbours when they overlap). */
   x: number;
   y: number;
+  /** The projected anchor itself. */
+  ax: number;
+  ay: number;
   behind: boolean;
   occluded: boolean;
   occludedSince: number;
@@ -35,6 +39,8 @@ export interface OpenOptions {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const mobileQuery = window.matchMedia('(max-width: 720px)');
+/** Dot diameter plus a small gap: dots closer than this are moved apart. */
+const DOT_GAP = 30;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -69,12 +75,16 @@ export class Hotspots {
   private infoIndex = document.getElementById('info-index')!;
   private svg = document.getElementById('leaders') as unknown as SVGSVGElement;
   private path = document.createElementNS(SVG_NS, 'path');
+  /** Short ticks from a moved-apart dot back to the point it marks. */
+  private ticks = document.createElementNS(SVG_NS, 'path');
   private host = document.getElementById('hotspots')!;
 
   constructor(private stage: Stage, private rig: Rig, private product: Product) {
     this.path.setAttribute('pathLength', '1');
     this.path.classList.add('leader');
     this.svg.appendChild(this.path);
+    this.ticks.classList.add('tick');
+    this.svg.appendChild(this.ticks);
 
     product.hotspots.forEach((def, i) => {
       const part = this.rig.parts.get(def.part);
@@ -104,7 +114,7 @@ export class Hotspots {
       dot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.onHover?.(def.part); });
       dot.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.onHover?.(null); });
       this.host.appendChild(dot);
-      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, behind: false, occluded: false, occludedSince: 0 });
+      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, ax: 0, ay: 0, behind: false, occluded: false, occludedSince: 0 });
     });
     this.relabel();
     this.panel.querySelector('.hs-close')!.addEventListener('click', () => this.close());
@@ -225,10 +235,11 @@ export class Hotspots {
       this.worldOf(s, this.tmp);
       this.tmp.project(cam);
       s.behind = this.tmp.z > 1;
-      s.x = (this.tmp.x * 0.5 + 0.5) * w;
-      s.y = (-this.tmp.y * 0.5 + 0.5) * h;
-      s.dot.style.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-50%)`;
+      s.ax = s.x = (this.tmp.x * 0.5 + 0.5) * w;
+      s.ay = s.y = (-this.tmp.y * 0.5 + 0.5) * h;
     }
+    this.declutter();
+    for (const s of this.spots) s.dot.style.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-50%)`;
     if (now - this.lastOcclusion > 120) {
       this.lastOcclusion = now;
       this.updateOcclusion(now);
@@ -240,6 +251,35 @@ export class Hotspots {
       const under = r.r > r.l && s !== this.openSpot && s.x > r.l - 14 && s.x < r.r + 14 && s.y > r.t - 14 && s.y < r.b + 14;
       s.dot.style.visibility = s.behind || under ? 'hidden' : 'visible';
     }
+  }
+
+  /**
+   * Dots whose projected anchors are closer than a dot is wide would stack and overdraw their numbers (the front view
+   * puts five anchors within one dot's reach). They are pushed apart to a clear gap (the open dot stays where it is,
+   * the others give way) and a short tick joins each moved dot to the point it marks.
+   */
+  private declutter() {
+    const tour = document.body.dataset.mode === 'tour';
+    const live = this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot));
+    for (let it = 0; it < 24; it++) {
+      let moved = false;
+      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+        const a = live[i], b = live[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        if (d >= DOT_GAP - 0.5) continue;
+        if (d < 0.01) { const ang = (j * 2.399) % (Math.PI * 2); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
+        const push = (DOT_GAP - d) / d;
+        const wa = a === this.openSpot ? 0 : b === this.openSpot ? 1 : 0.5;
+        a.x -= dx * push * wa; a.y -= dy * push * wa;
+        b.x += dx * push * (1 - wa); b.y += dy * push * (1 - wa);
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    let d = '';
+    if (!this.host.classList.contains('off')) for (const s of live) if (Math.hypot(s.x - s.ax, s.y - s.ay) > 4) d += `M${s.ax.toFixed(1)},${s.ay.toFixed(1)}L${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+    this.ticks.setAttribute('d', d);
   }
 
   private updateOcclusion(now: number) {

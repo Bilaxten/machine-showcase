@@ -169,6 +169,8 @@ async function boot() {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }
     }
+    // the side panel ends above the control bar and scrolls inside (a short landscape phone leaves little room)
+    partsPanel.style.setProperty('--panel-max', mobile ? '' : `${Math.max(120, controls.offsetTop - 12 - partsPanel.offsetTop)}px`);
     stage.setInsets({ top, right, bottom, left });
   };
 
@@ -694,7 +696,16 @@ async function boot() {
   const toggleMotion = () => { rig.playing = !rig.playing; updateButtons(); };
   /** One tour control: starts the tour; while a tour is open (running or paused) it restarts it at step 1. The popup's End tour closes it. */
   const toggleTour = () => { if (tour.state === 'idle') startTour(); else startTour(0); };
-  const resetView = () => { hotspots.close(); stage.resetView(); };
+  /** Reset: back to exactly the state Inspect opens in (view mode, airflow, explode 0, motion, default pose, nothing open, no tour). */
+  const resetView = () => {
+    pinned = null;
+    hotspots.close();
+    applyStart();
+    if (hasAirflow) void setAirflow(airflowDefault);
+    syncPartButtons();
+    restoreHighlight();
+    void stage.resetView();
+  };
 
   slider.addEventListener('input', () => { rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
   btnExplode.addEventListener('click', toggleExplode);

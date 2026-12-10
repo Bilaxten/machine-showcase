@@ -360,7 +360,13 @@ try {
   await page.keyboard.press('v');
   await page.waitForFunction(() => window.__showcase.ghost > 0.9, null, { timeout: 4000 }).catch(() => {});
   check('V cycles Casing off -> Full', (await S(page, () => window.__showcase.ghost)) > 0.9 && (await S(page, () => window.__showcase.viewMode)) === 'normal');
+  await page.locator('#explode').fill('50');
+  await page.keyboard.press('Space');
   await page.keyboard.press('r');
+  await settle(page, 1400);
+  const rs = await S(page, () => { const w = window.__showcase; return { mode: w.viewMode, explode: w.explode, playing: w.playing, open: w.openHotspot }; });
+  check('R (Reset) returns to the Inspect start state: X-ray view, explode 0, animation playing, nothing open', rs.mode === 'xray' && rs.explode === 0 && rs.playing === true && !rs.open, JSON.stringify(rs));
+  await S(page, () => { const w = window.__showcase; w.rig.setViewMode('normal', true); w.rig.playing = false; });
   await page.locator('#explode').fill('0');
   await page.keyboard.press('e');
   await settle(page, 100);

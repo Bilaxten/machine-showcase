@@ -47,6 +47,11 @@ function mixPose(a: Pose, b: Pose, k: number): Pose {
 
 /** Share of the free width (portrait phone) the assembled engine's bounding box fills at home. */
 const PHONE_FILL = 0.88;
+/**
+ * Phone landscape: the box is far taller than the silhouette it holds (a round, tapering engine seen from above at an angle),
+ * and the free area is short, so the box may overshoot it: the engine itself still sits inside.
+ */
+const LANDSCAPE_FILL = 1.35;
 
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;
@@ -302,12 +307,13 @@ export class Stage {
     const off = this.homePose.position.clone().sub(this.homePose.target);
     const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
     const target = this.homePose.target.clone().add(box.getCenter(new Vector3()).sub(ref.getCenter(new Vector3())));
-    if (window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches) {
-      // phone portrait: the width is the limit and the authored distance (fitted for the desktop free area) leaves the
+    if (window.matchMedia('(max-width: 720px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)').matches) {
+      // phone (portrait, or landscape: a short screen): the free area is the limit and the authored distance (fitted for the desktop free area) leaves the
       // model at about two thirds of it, off-centre. Fit the box to PHONE_FILL of the real free area (insets = header,
       // legend, bar) around its own centre instead (poseOf multiplies by frameScale again, so the distance is divided by it).
       const c = box.getCenter(new Vector3());
-      const dist = this.fitBoxDistance(box, this.homeDir, PHONE_FILL, c) / this.frameScale();
+      const fill = window.matchMedia('(orientation: landscape)').matches ? LANDSCAPE_FILL : PHONE_FILL;
+      const dist = this.fitBoxDistance(box, this.homeDir, fill, c) / this.frameScale();
       return { position: c.clone().addScaledVector(this.homeDir, dist).toArray(), target: c.toArray() };
     }
     return { position: target.clone().addScaledVector(off, grow).toArray(), target: target.toArray() };
