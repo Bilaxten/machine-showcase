@@ -137,6 +137,11 @@ html[data-film='1'] #credit { display: none; }
 #btn-tour[data-touring='true'] .ic-tour-reset { display: block; }
 #tour-next[data-last='true'] .ic-arrow { display: none; }
 #tour-next[data-last='true'] .ic-check { display: block; color: var(--accent); }
+/* tour previous / next: square bordered keys (same size, 1 px line, slight radius); disabled dims border and icon together */
+#tour-prev, #tour-next { flex: none; width: 40px; height: 40px; border-color: var(--line); color: var(--text); }
+#tour-prev:disabled, #tour-next:disabled { opacity: 0.35; }
+@media (hover: hover) and (pointer: fine) { #tour-prev:not(:disabled):hover, #tour-next:not(:disabled):hover { border-color: var(--line-strong); } }
+@media (max-width: 720px) { #tour-prev, #tour-next { width: 44px; height: 44px; } }
 
 /* ---------- loader (first paint styles are inline in index.html) ---------- */
 #loader { transition: opacity calc(var(--dur) * 2) var(--ease); }
