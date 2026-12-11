@@ -162,6 +162,30 @@ curl -sI -H 'Accept-Encoding: br, gzip' https://YOUR-HOST/products/turbofan/mode
 
 https://bilaxten.art/showroom/ (static build, served by Vercel). `scripts/publish-site.sh` copies a `BASE_PATH=/showroom/` build into the `showroom/` folder of the bilaxten.art site repository and checks that the live page matches.
 
+## How this was made (AI workflow)
+
+Built by one person working with Claude Code. I made the product and design calls; AI agents did most of the implementation, testing and video production, and every step was checked before it shipped.
+
+**How the work was split**
+- One lead Claude Code session planned the work, kept the decision log and reviewed results. It did not edit code itself.
+- Each piece of work (camera, phone layout, tour, release, README media) went to a fresh agent with a short written brief and its own git worktree and branch. Finished agents were retired, not reused, so their context stayed small.
+- Hard calls (camera framing, a capture that hung, the review of each video cut) went to a stronger reasoning model. Routine edits went to a faster one.
+
+**Checks before anything shipped**
+- `t fast`: type check, production build and a Playwright smoke run of 187 checks (orbit, explode, hotspots, tour, view modes, language switch, hash links, phone layout).
+- Load time measured on a throttled 10 Mbps connection and with Lighthouse; the numbers are in [Performance notes](#performance-notes).
+- Tested by hand on a real mid-range Android phone (Samsung A32) in Chrome and Firefox; the bugs found there were fixed and re-tested on the live URL.
+- Publishing is one script (`scripts/publish-site.sh`), followed by a check that the live files match the build.
+
+**The 30-second video**
+- Every shot is the real site, recorded frame by frame from a headless browser with a scripted cursor and camera, then composed in HTML/CSS and encoded on the GPU. There is no screen recording and no AI-generated footage.
+- After each cut, automatic checks looked for black or frozen frames, single-frame pops, captions that do not stay on screen long enough to read, UI leaving the frame, and audio loudness and clipping.
+- After each cut, a separate AI critic that had not seen how the video was made watched only the finished file and scored it against a written rubric. Its fix list went into the next cut. Eight cuts were scored, from 6.2 up to around 7 out of 10; the final cut was approved by me.
+- The Turkish version is the same edit, re-recorded from the site's Turkish interface, with the same timing.
+
+**Changing the product is a data edit**
+Titles, part descriptions, camera views, tour steps and both languages live in `public/products/turbofan/product.json`. A client revision such as "rename this part" or "add a tour step" is one edit to that file, with no code change.
+
 ## Credits
 
 - three.js (MIT), gltf-transform (MIT), Vite (MIT).
