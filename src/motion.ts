@@ -7,6 +7,10 @@ export const T = {
   /** View-mode fades (x-ray, casing off): quick and eased, so the housing dissolves instead of popping. */
   fade: 0.25,
   camera: 0.9,
+  /** Camera flight to a hotspot or the default pose (in-out). */
+  focus: 1.1,
+  /** The first flight of the guided tour, from wherever the view is to step 1. */
+  tourIn: 1.5,
   explode: 1.4,
   stagger: 0.06,
 };

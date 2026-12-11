@@ -23,6 +23,7 @@ interface Move {
   from?: { target: Vector3; off: Vector3; insets: Insets };
   to?: { position: Vector3; target: Vector3 };
   turn?: Quaternion;
+  seconds: number;
   resolve: () => void;
 }
 import type { Product, View } from './types';
@@ -359,7 +360,7 @@ export class Stage {
    * distance changes monotonically, all on one eased clock (T.camera). `view` may be a function: it is then read on the
    * move's first frame, after that frame's layout pass.
    */
-  applyView(view: View | (() => View), instant = false): Promise<void> {
+  applyView(view: View | (() => View), instant = false, seconds: number = T.focus): Promise<void> {
     this.cancelCamera();
     this.goalF = 1;
     this.goalShift.set(0, 0, 0);
@@ -373,14 +374,14 @@ export class Stage {
       return Promise.resolve();
     }
     this.controls.enabled = false;
-    return new Promise<void>((resolve) => { this.move = { plan, k: 0, resolve }; });
+    return new Promise<void>((resolve) => { this.move = { plan, k: 0, seconds, resolve }; });
   }
 
   /** Fly to an authored focus pose and hold it there. */
-  focusView(view: View | (() => View), instant = false): Promise<void> {
+  focusView(view: View | (() => View), instant = false, seconds: number = T.focus): Promise<void> {
     this.homeActive = false;
     this.focused = true;
-    return this.applyView(view, instant);
+    return this.applyView(view, instant, seconds);
   }
 
   /** Back to the authored default pose (for the model as it will be when a running explode ends). */
@@ -427,8 +428,8 @@ export class Stage {
       this.insetTween?.cancel();
       this.insetsMoving = false;
     }
-    m.k = Math.min(1, m.k + Math.min(MAX_STEP, dt) / T.camera);
-    const e = ease.inOutCubic(m.k);
+    m.k = Math.min(1, m.k + Math.min(MAX_STEP, dt) / m.seconds);
+    const e = ease.inOutQuad(m.k); // peak speed 2x the mean (cubic: 3x), so a flight starts and ends softly and never whips
     const { from, to, turn } = m as Required<Move>;
     const d0 = from.off.length(), d1 = to.position.distanceTo(to.target);
     const tgt = from.target.clone().lerp(to.target, e);

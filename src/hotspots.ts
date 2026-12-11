@@ -35,6 +35,8 @@ export interface OpenOptions {
   highlight?: string[];
   /** Authored camera pose for this opening (a tour step's own); default: the hotspot's `view`. */
   camera?: View;
+  /** Seconds of the camera flight (default: T.focus). */
+  flight?: number;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -212,7 +214,7 @@ export class Hotspots {
     }
     // one move to the authored pose of this opening (read on the move's first frame, once the layout settled)
     const pose = opts.camera ?? spot.def.view;
-    if (pose) jobs.push(this.stage.focusView(() => this.poseAt(pose, spot.def.part, targetT), instant));
+    if (pose) jobs.push(this.stage.focusView(() => this.poseAt(pose, spot.def.part, targetT), instant, opts.flight));
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();

@@ -1,4 +1,5 @@
 import type { Hotspots } from './hotspots';
+import { T } from './motion';
 import type { Rig } from './rig';
 import { resolveView, type Product, type TourStep } from './types';
 
@@ -16,6 +17,7 @@ export class Tour {
   /** A step is about to open (before its camera flight): lets the page apply fields the tour does not know, like `airflow`. */
   onStep?: (step: TourStep, instant: boolean) => void;
   private token = 0;
+  private firstFlight = false;
 
   constructor(private hotspots: Hotspots, private rig: Rig, product: Product) {
     const known = new Set(hotspots.ids());
@@ -32,6 +34,7 @@ export class Tour {
     this.index = from ?? (this.state === 'paused' ? this.index : 0);
     this.hotspots.autoClose = false;
     this.state = 'active';
+    this.firstFlight = true;
     void this.go(this.index, instant);
   }
 
@@ -39,11 +42,13 @@ export class Tour {
     const token = ++this.token;
     this.index = Math.min(this.length - 1, Math.max(0, i));
     const step = this.steps[this.index];
+    const first = this.firstFlight;
+    this.firstFlight = false;
     this.onChange?.();
     this.rig.timeScale = step.time ?? 1;
     this.rig.setOverlay(false, instant);
     this.onStep?.(step, instant);
-    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight, camera: step.view });
+    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight, camera: step.view, flight: first ? T.tourIn : undefined });
     if (token !== this.token || !step.then) return;
     // second beat: slide the parts out, slow down for the spool colours, ...
     const { delay = 1.4, explode, spool, time } = step.then;

@@ -49,10 +49,11 @@
   /* one timing token and one easing (in-out cubic); mirrored in src/motion.ts */
   --dur: 0.3s;
   --dur-move: var(--dur);
-  --sheet-dur: 0.24s; /* bottom sheet (and what rides on it): ease-out slide */
+  --sheet-dur: 0.22s; /* bottom sheet (and what rides on it): ease-out slide, 220 ms closing */
   --ease: cubic-bezier(0.645, 0.045, 0.355, 1);
   --shift: 8px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sheet-ease: cubic-bezier(0.25, 0.4, 0.25, 1); /* ease-out, softened from (0.22,1,0.36,1): that curve moves 41 % of the travel in the first 33 ms frame */
   --rise: 6px; /* callout entrance travel */
   --ctl-bottom: max(24px, env(safe-area-inset-bottom));
   --ctl-h: 76px;
@@ -429,8 +430,9 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   #sheet {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line-strong);
     box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.3); touch-action: none;
-    transition: transform var(--sheet-dur) var(--ease-out), opacity var(--dur) var(--ease);
+    transition: transform var(--sheet-dur) var(--sheet-ease), opacity var(--dur) var(--ease);
   }
+  body[data-sheet='open'] { --sheet-dur: 0.32s; }
   #sheet.dragging, #controls.dragging, #tour.dragging, #hint.dragging { transition-duration: 0s; }
   body[data-mode='intro'] #sheet { opacity: 0; visibility: hidden; pointer-events: none; }
   .sheet-head { display: block; position: relative; height: var(--sheet-head); padding-bottom: env(safe-area-inset-bottom); cursor: grab; }
@@ -457,6 +459,9 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   #info-default .btn { height: 44px; }
 
   #controls { left: var(--s2); right: var(--s2); width: auto; transform: none; padding: var(--s2) var(--s3); }
+  /* what rides on the sheet moves on the sheet's own clock and easing, so nothing lags or jumps */
+  #controls, #tour { transition: opacity var(--dur) var(--ease), transform var(--dur-move) var(--ease), translate var(--sheet-dur) var(--sheet-ease), visibility 0s linear 0s; }
+  #hint { transition: opacity var(--dur) var(--ease), translate var(--sheet-dur) var(--sheet-ease); }
   #airflow-legend { top: calc(max(16px, env(safe-area-inset-top)) + 64px); }
   body[data-mode='intro'] #controls { transform: translateY(12px); }
   #controls .row { flex-wrap: wrap; gap: var(--s1) var(--s2); }
@@ -497,6 +502,7 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 @media (prefers-reduced-motion: reduce) {
   /* gentler, not zero: opacity and colour still ease, nothing travels */
   :root { --dur: 0.15s; --dur-move: 0.01s; --sheet-dur: 0.01s; --shift: 0px; }
+  body[data-sheet='open'] { --sheet-dur: 0.01s; }
   :root { --rise: 0px; }
 }
 

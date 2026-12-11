@@ -551,8 +551,8 @@
         "tr": "Fan"
       },
       "body": {
-        "en": "The big front fan is the first thing the air meets. Most of the air bypasses the core, and that bypass air makes most of the thrust.",
-        "tr": "Büyük ön fan, havanın ilk karşılaştığı parçadır. Havanın çoğu çekirdeği atlar ve itkinin çoğunu bu bypass havası üretir."
+        "en": "Draws in the airflow. Most of it bypasses the core, and this bypass stream produces most of the thrust.",
+        "tr": "Hava akışını içeri çeker. Havanın büyük kısmı çekirdeği atlar; itkinin çoğunu bu bypass akımı üretir."
       },
       "view": {
         "position": [
@@ -582,8 +582,8 @@
         "tr": "Bypass kanalı"
       },
       "body": {
-        "en": "Air that skips the core flows through the ring-shaped gap between the core casing and the nacelle. It leaves as a cool stream that adds thrust without burning fuel.",
-        "tr": "Çekirdeği atlayan hava, çekirdek gövdesi ile nasel arasındaki halka biçimli boşluktan akar. Yakıt yakmadan itki katan soğuk bir akım olarak çıkar."
+        "en": "Annular duct between the core casing and the nacelle. The bypass stream exits cold and adds thrust without combustion.",
+        "tr": "Çekirdek gövdesi ile nasel arasındaki halka biçimli kanal. Bypass akımı soğuk çıkar ve yanma olmadan itkiye katkı sağlar."
       },
       "view": {
         "position": [
@@ -613,8 +613,8 @@
         "tr": "Kompresör"
       },
       "body": {
-        "en": "Rows of spinning blades squeeze the air entering the core, raising its pressure stage by stage. A low-pressure block turns with the fan; a smaller high-pressure block turns on its own, faster shaft.",
-        "tr": "Dönen kanat sıraları çekirdeğe giren havayı kademe kademe sıkıştırır. Alçak basınç bloğu fanla birlikte, daha küçük olan yüksek basınç bloğu ise kendi, daha hızlı dönen milinde döner."
+        "en": "Axial compressor stages raise the core air pressure step by step. The low-pressure block turns with the fan; the high-pressure block runs on its own, faster shaft.",
+        "tr": "Eksenel kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Alçak basınç bloğu fanla birlikte döner; yüksek basınç bloğu kendi, daha hızlı mili üzerinde çalışır."
       },
       "view": {
         "position": [
@@ -645,8 +645,8 @@
         "tr": "Yanma odası"
       },
       "body": {
-        "en": "Fuel is sprayed into the compressed air and burns continuously inside a ring-shaped chamber. The rings around the casing are the manifold that feeds the injectors.",
-        "tr": "Yakıt, sıkıştırılmış havaya püskürtülür ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar, enjektörleri besleyen yakıt manifoldudur."
+        "en": "Fuel is injected into the compressed air and burns continuously in an annular chamber. The rings around the casing are the manifold feeding the injectors.",
+        "tr": "Yakıt, sıkıştırılmış havaya enjekte edilir ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar, enjektörleri besleyen manifolddur."
       },
       "view": {
         "position": [
@@ -677,8 +677,8 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas expands through rings of blades that turn the shafts. The high-pressure turbine drives the high-pressure compressor; the low-pressure turbine drives the fan and the booster.",
-        "tr": "Sıcak gaz, milleri döndüren kanat halkalarından geçerek genişler. Yüksek basınç türbini yüksek basınç kompresörünü, alçak basınç türbini fanı ve alçak basınç kompresörünü döndürür."
+        "en": "The hot gas expands through the turbine stages and drives the shafts: the high-pressure turbine drives the high-pressure compressor, the low-pressure turbine drives the fan.",
+        "tr": "Sıcak gaz türbin kademelerinde genişleyerek milleri döndürür: yüksek basınç türbini yüksek basınç kompresörünü, alçak basınç türbini fanı sürer."
       },
       "view": {
         "position": [
@@ -709,8 +709,8 @@
         "tr": "Egzoz"
       },
       "body": {
-        "en": "The hot core gas leaves around the exhaust cone, which guides it smoothly out of the engine. Together with the bypass stream it forms the jet that pushes the engine forward.",
-        "tr": "Sıcak çekirdek gazı, egzoz konisinin çevresinden akarak motordan düzgünce çıkar. Bypass akımıyla birlikte motoru ileri iten jeti oluşturur."
+        "en": "The hot core gas leaves around the exhaust cone, which guides the flow out of the engine. With the bypass stream it forms the exhaust jet that produces thrust.",
+        "tr": "Sıcak çekirdek gazı, akışı motordan çıkaran egzoz konisinin çevresinden ayrılır. Bypass akımıyla birlikte itkiyi üreten egzoz jetini oluşturur."
       },
       "view": {
         "position": [

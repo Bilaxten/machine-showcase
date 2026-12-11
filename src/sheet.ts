@@ -67,6 +67,7 @@ export class Sheet {
   private apply(animate: boolean) {
     if (!this.open && !this.drag) this.offset = this.bodyH;
     this.el.classList.toggle('dragging', !!this.drag);
+    document.body.dataset.sheet = this.open ? 'open' : 'closed'; // picks the 320 ms open / 220 ms close duration for the sheet and its followers
     this.el.style.transform = `translate3d(0,${this.offset}px,0)`;
     const lift = this.lift;
     for (const f of this.followers) {
