@@ -1,8 +1,32 @@
 # machine-showcase
 
-A browser 3D product showcase for a machine: branded loader, intro, guided tour, orbit and zoom, information hotspots, exploded view, part animation, x-ray (ghost housing), About modal, EN/TR. Vite + TypeScript + three.js, no framework. Desktop gets collapsible side panels; phones get one draggable tabbed bottom sheet.
+[![Live demo](https://img.shields.io/badge/live%20demo-bilaxten.art%2Fshowroom-2a8c5a)](https://bilaxten.art/showroom/) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-Everything product-specific lives in `public/products/<id>/product.json` plus the model file. Swapping the product means a new GLB and a new JSON, no code change. The default product is a high-bypass turbofan (`public/products/turbofan/`); a procedural planetary gearbox (`?product=placeholder`, built in code from primitives) stays as a second product that exercises every feature.
+An interactive 3D product showcase for a machine, in the browser: orbit, explode, x-ray, airflow, guided tour. One JSON file and one model per product.
+
+**Live demo: https://bilaxten.art/showroom/**
+
+![High-bypass turbofan in the viewer: x-ray view with the airflow layer, parts list, hotspots and controls](docs/media/hero.png)
+
+The sample product is a high-bypass turbofan. Vite + TypeScript + three.js, no framework. Desktop gets collapsible side panels; phones get one draggable tabbed bottom sheet. Everything product-specific lives in `public/products/<id>/product.json` plus the model file. Swapping the product means a new GLB and a new JSON, no code change. The default product is the turbofan (`public/products/turbofan/`); a procedural planetary gearbox (`?product=placeholder`, built in code from primitives) stays as a second product that exercises every feature.
+
+## Features
+
+| | |
+|---|---|
+| **Orbit and zoom.** Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to pan. The camera frames the model's exact bounding box for any aspect ratio. | ![Orbit and zoom](docs/media/orbit.gif) |
+| **Exploded view.** The slider (or `E`) moves every part along its own axis, staggered, and back again. | ![Exploded view driven by the slider](docs/media/explode.gif) |
+| **View modes.** Normal, X-ray (housing fades to a ghost) and Cowls off (`V`). | ![Normal, X-ray and Cowls off](docs/media/views.gif) |
+| **Information points.** Numbered hotspots open a card, fly the camera to the part and follow it when it moves. | ![A hotspot opening its card](docs/media/hotspot.gif) |
+| **Guided tour.** Steps through the hotspots with camera glide, explode amount and view mode per step; any drag pauses it into free mode. | ![The guided tour](docs/media/tour.gif) |
+
+Also: an airflow layer (illustration along computed paths, not a simulation), part animation, an About modal, EN/TR, and every state in the URL hash as a shareable link.
+
+### On a phone
+
+![Phone: viewer and information sheet, 390 x 844](docs/media/phone.png)
+
+The pictures above are captured from the running build with `?film=1` (hover labels and the model-credit line off; the credit is under Credits and in the About modal). Model: "Roll Royce Trent XWB Engine" by hakai315, CC BY 4.0, modified.
 
 ## Run
 
@@ -107,7 +131,7 @@ Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 
 
 - Renderer pixel ratio is capped at 2 (1.25 on touch devices and weak machines: 4 cores or fewer, 4 GB or less).
 - The page paints an instant loader with a real progress bar (product.json, then GLB download progress). `index.html` starts `index.json`, `product.json` and the model download before the scripts have arrived; the loader closes on the first rendered frame, all shaders are compiled during load, and the casing keeps one material variant so x-ray and casing off never recompile.
-- Initial JavaScript is 168 kB gzip (budget 250 kB, enforced by `npm run build`).
+- Initial JavaScript is 180 kB gzip (budget 250 kB, enforced by `npm run build`).
 - One timing token (`--dur`, 0.3 s) and one easing (in-out cubic) drive all UI motion; `prefers-reduced-motion` turns camera flights, explode and reveals into cuts and short fades and stops the intro rotation.
 - GLTFLoader and Meshopt are dynamic imports. Draco and KTX2 are imported (decoders copied to `public/vendor/` at build) only when the GLB's extension list asks for them, so the Meshopt-only sample never downloads them.
 - `npm run build` lists the initial-load and lazy files with raw and gzip sizes.
