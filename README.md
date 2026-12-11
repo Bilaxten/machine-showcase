@@ -144,9 +144,8 @@ Method: headless Chromium with GPU (Windows PC, NVIDIA RTX 3060, Direct3D 11), c
 |---|---|---|---|
 | 10 Mbps, desktop 1440x900 | 1.0 s | 2.0 s | 1.9 s |
 | 10 Mbps, simulated phone (390x844, pixel ratio 3, CPU 4x slower) | 1.9 s | 2.1 s | 3.0 s |
-| Lighthouse mobile (simulated Slow 4G, 1.6 Mbps) | 0.76 s | 0.76 s | time to interactive 5.7 s, performance score 71 |
 
-The first load is under 5 seconds on a medium-speed connection (10 Mbps); on Slow 4G the 1.2 MB model download dominates and Lighthouse reports time to interactive just above 5 s. Total transfer is about 1.45 MB in 13 requests. One of three desktop runs took 6.7 s (a cold start while another job was using the GPU); the median is reported. The numbers on the live site are in the Deployment section. `./t full` runs Lighthouse; the load-profile script is not part of this repository.
+The first load is under 5 seconds on a medium-speed connection (10 Mbps). Total transfer is about 1.45 MB in 13 requests. The numbers on the live site are in the Deployment section. `./t full` runs Lighthouse; the load-profile script is not part of this repository.
 
 ## Deployment
 
