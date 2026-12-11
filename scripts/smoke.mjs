@@ -79,7 +79,7 @@ const monotonicDist = (d) => { let dir = 0, flips = 0; for (let i = 1; i < d.len
 
 
 /**
- * Named zoom checks for the two hotspots Uğur saw jump (compressor, exhaust): the four ways to focus a part
+ * Named zoom checks for the two hotspots reported to jump (compressor, exhaust): the four ways to focus a part
  * (hotspot dot, parts-list row, tour step, double-click / double-tap on the part) each record the camera distance
  * per frame; it must change monotonically (one move, never in-then-out) and end where the camera stopped.
  */
