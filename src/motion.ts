@@ -4,8 +4,8 @@
  */
 export const T = {
   dur: 0.3,
-  /** View-mode fades (x-ray, casing off): slower than a UI transition so the housing dissolves instead of flickering. */
-  fade: 0.6,
+  /** View-mode fades (x-ray, casing off): quick and eased, so the housing dissolves instead of popping. */
+  fade: 0.25,
   camera: 0.9,
   explode: 1.4,
   stagger: 0.06,

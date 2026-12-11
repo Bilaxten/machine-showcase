@@ -143,6 +143,9 @@ export class Hotspots {
   defOf(id: string): HotspotDef | undefined { return this.spots.find((s) => s.def.id === id)?.def; }
 
   /** Dots are decoration during the intro; they come back once the user starts. */
+  /** Whether opening a hotspot applies its authored explode amount. */
+  autoExplode = true;
+
   set visible(on: boolean) { this.host.classList.toggle('off', !on); }
 
   relabel() {
@@ -200,7 +203,8 @@ export class Hotspots {
     if (view !== undefined) this.rig.setViewMode(view, instant);
     this.onChange?.(id);
     const jobs: Promise<unknown>[] = [];
-    const explode = (opts.explode ?? spot.def.explode);
+    // `autoExplode` off (?noautoexplode=1): a hotspot no longer explodes/assembles the model by itself; only an explicit amount does
+    const explode = opts.explode ?? (this.autoExplode ? spot.def.explode : undefined);
     const targetT = explode !== undefined ? explode / 100 : this.rig.explodeT;
     if (explode !== undefined) {
       if (instant) this.rig.setExplode(targetT);

@@ -85,6 +85,10 @@ export class Rig {
   private dimOf = new Map<Mesh, { value: number }[]>();
   private liftOf = new Map<Mesh, { value: number }[]>();
   private hulls = new Map<Mesh, Mesh>();
+  /** Outline opacity per hull (eased 0..1 toward the lit state, so an outline fades in and out instead of popping). */
+  private hullA = new Map<Mesh, number>();
+  /** Strength of the current highlight: 1 for a selection, lower for the hover (calmer, easier on the eye). */
+  private strength = 1;
   private outlineMat: ShaderMaterial;
   /** Drawing-buffer size in pixels; the outline keeps a constant pixel width. */
   readonly viewport = new Vector2(1280, 800);
@@ -92,6 +96,8 @@ export class Rig {
   private static readonly DIM = 0.5;
   /** Brightening of a lit part (0..1: share of the rim light added on top of its own shading). */
   private static readonly LIFT = 1;
+  /** Hover strength relative to a selection. */
+  private static readonly SOFT = 0.55;
   static readonly ORDER_OUTLINE = 1;
   static readonly ORDER_INNER = 2;
   static readonly ORDER_SHELL = 3;
@@ -455,14 +461,19 @@ export class Rig {
 
   // ---- highlight ---------------------------------------------------------------------------
 
-  highlight(partIds: Set<string>) {
+  /** `ease`: fade to the new state (hover) instead of cutting to it; `soft`: a subtler look (hover). Reduced motion always cuts. */
+  highlight(partIds: Set<string>, opts: { ease?: boolean; soft?: boolean } = {}) {
+    this.strength = opts.soft ? Rig.SOFT : 1;
     const lit = new Set<Mesh>();
     for (const id of partIds) this.parts.get(id)?.meshes.forEach((m) => lit.add(m));
     this.lit = lit;
     for (const m of this.allMeshes) {
       const on = lit.has(m);
       if (on && !this.hulls.has(m)) {
-        const h = new Mesh(hullGeometry(m.geometry), this.outlineMat);
+        // own material per hull (shared uniforms except the opacity) so each outline fades on its own
+        const hm = this.outlineMat.clone();
+        hm.uniforms = { ...this.outlineMat.uniforms, uAlpha: { value: 0 } };
+        const h = new Mesh(hullGeometry(m.geometry), hm);
         h.renderOrder = Rig.ORDER_OUTLINE;
         h.raycast = () => {};
         h.frustumCulled = m.frustumCulled;
@@ -472,20 +483,29 @@ export class Rig {
         this.hulls.set(m, h);
       }
     }
-    this.syncHighlight(0, true);
+    this.syncHighlight(0, !opts.ease);
   }
 
   /** Eases the dim of the parts that are not lit and shows the outline of the ones that are (called every frame). */
   private syncHighlight(dt: number, jump = false) {
     const any = this.lit.size > 0;
-    const k = jump || reducedMotion() ? 1 : 1 - Math.exp(-dt * 14);
+    const k = jump || reducedMotion() ? 1 : 1 - Math.exp(-dt * 18);
+    const dimGoal = 1 - (1 - Rig.DIM) * this.strength;
     for (const [m, list] of this.dimOf) {
-      const goal = any && !this.lit.has(m) ? Rig.DIM : 1;
+      const goal = any && !this.lit.has(m) ? dimGoal : 1;
       for (const u of list) { const d = goal - u.value; u.value = Math.abs(d) < 0.004 ? goal : u.value + d * k; }
-      const lift = this.lit.has(m) ? Rig.LIFT : 0;
+      const lift = this.lit.has(m) ? Rig.LIFT * this.strength : 0;
       for (const u of this.liftOf.get(m)!) { const d = lift - u.value; u.value = Math.abs(d) < 0.004 ? lift : u.value + d * k; }
     }
-    for (const [m, h] of this.hulls) h.visible = this.lit.has(m) && (this.alpha.get(m) ?? 1) > 0.5;
+    for (const [m, h] of this.hulls) {
+      const goal = this.lit.has(m) && (this.alpha.get(m) ?? 1) > 0.5 ? this.strength : 0;
+      const a0 = this.hullA.get(m) ?? 0;
+      const d = goal - a0;
+      const a = Math.abs(d) < 0.01 ? goal : a0 + d * k;
+      this.hullA.set(m, a);
+      (h.material as ShaderMaterial).uniforms.uAlpha.value = this.outlineMat.uniforms.uAlpha.value * a;
+      h.visible = a > 0.01;
+    }
   }
 
   /** Highlight state of a part (for tests): its dim factor, its lift, whether its outline is drawn, and the outline look. */

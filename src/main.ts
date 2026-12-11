@@ -40,6 +40,9 @@ class LoaderBar {
 async function boot() {
   const loader = new LoaderBar();
   const params = new URLSearchParams(location.search);
+  // ?film=1: recording mode (no model-credit line in the header, no hover highlight or label on parts); everything else is unchanged
+  const film = params.get('film') === '1';
+  document.documentElement.dataset.film = film ? '1' : '0';
   let lang: Lang = readHash().get('lang') === 'tr' ? 'tr' : 'en';
   applyI18n(lang);
 
@@ -300,7 +303,7 @@ async function boot() {
     catButtons.forEach((b, hsId) => b.setAttribute('aria-pressed', String(hsId === hotspots.openId)));
     subButtons.forEach((b, pid) => b.setAttribute('aria-pressed', String(pid === open)));
   };
-  const restoreHighlight = () => rig.highlight(new Set([openPart()].filter(Boolean) as string[]));
+  const restoreHighlight = (ease = false) => rig.highlight(new Set([openPart()].filter(Boolean) as string[]), { ease });
 
   /** Category click: open the part's information point (which flies the camera there). */
   const selectPart = (id: string) => {
@@ -352,7 +355,8 @@ async function boot() {
     const pose = pinned ? poseOfPart(id) : undefined;
     if (pose) void stage.focusView(pose);
   };
-  hotspots.onHover = (partId) => { if (partId) rig.highlight(new Set([partId])); else restoreHighlight(); };
+  hotspots.autoExplode = params.get('noautoexplode') !== '1';
+  hotspots.onHover = (partId) => { if (film) return; if (partId) rig.highlight(new Set([partId]), { ease: true, soft: true }); else restoreHighlight(true); };
 
   const link = (href: string, text: string) => {
     const a = document.createElement('a');
@@ -818,7 +822,7 @@ async function boot() {
     hoverRow = partId ? rowsOf(partId) : [];
     hoverRow.forEach((b) => b.classList.add('hover'));
     hoverRow[0]?.scrollIntoView({ block: 'nearest' });
-    if (partId) rig.highlight(new Set([partId])); else restoreHighlight();
+    if (partId) rig.highlight(new Set([partId]), { ease: true, soft: true }); else restoreHighlight(true);
     clearTimeout(labelTimer);
     hoverLabel.classList.remove('on');
     canvas.style.cursor = partId ? 'pointer' : '';
@@ -827,7 +831,7 @@ async function boot() {
       labelTimer = window.setTimeout(() => { if (def && hoverPart === partId) { hoverLabel.textContent = t(def.name, lang); hoverLabel.classList.add('on'); } }, 180);
     }
   };
-  const hoverOk = () => !!hoverPending && !down && !stage.tweening && !isMobile() && modeOf() !== 'intro';
+  const hoverOk = () => !film && !!hoverPending && !down && !stage.tweening && !isMobile() && modeOf() !== 'intro';
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     hoverLabel.style.transform = `translate3d(${e.clientX + 14}px,${e.clientY + 16}px,0)`;

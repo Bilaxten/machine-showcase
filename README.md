@@ -46,6 +46,8 @@ The camera frames the model's exact bounding box for any aspect ratio and for th
 
 `#hotspot=<id>&explode=60&view=casingoff&airflow=1&tour=3&lang=tr` restores a hotspot, the view mode, the airflow layer, an explode amount (0-100), a tour step (1-based) and the language. The hash updates as you use the page, so any state is a shareable link.
 
+**Film mode** (for screen recordings): `?film=1` hides the model-credit line in the header (the licence stays in About and here) and switches off hover highlight and hover labels on parts, clicks work as usual; add `&noautoexplode=1` so opening a hotspot does not explode or assemble the model by itself (an explicit `explode=` in the hash still applies).
+
 ## product.json
 
 Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. Vectors are `[x, y, z]` in model units.

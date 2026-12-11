@@ -49,6 +49,7 @@
   /* one timing token and one easing (in-out cubic); mirrored in src/motion.ts */
   --dur: 0.3s;
   --dur-move: var(--dur);
+  --sheet-dur: 0.24s; /* bottom sheet (and what rides on it): ease-out slide */
   --ease: cubic-bezier(0.645, 0.045, 0.355, 1);
   --shift: 8px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -80,6 +81,8 @@ ul { padding: 0; list-style: none; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* film mode (?film=1): the model credit line is left out of the header (licence stays in About / README) */
+html[data-film='1'] #credit { display: none; }
 .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .eyebrow { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
@@ -96,9 +99,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
   height: 38px; padding: 0 var(--s3); border-radius: var(--radius); border: 1px solid var(--line-strong); background: transparent;
   color: var(--text); font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
-  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), transform calc(var(--dur) / 2) var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color var(--dur) var(--ease), transform calc(var(--dur) / 2) var(--ease);
 }
 .btn:active, .icon-btn:active { transform: scale(0.97); }
+/* pressed: a faint white wash that fades in and out (~150 ms), never a solid fill */
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
 .btn.tool { border-color: transparent; color: var(--text-2); }
 /* active states are a 2 px accent rule under the label, not a filled colour */
 .btn.tool::after { content: ''; position: absolute; left: var(--s3); right: var(--s3); bottom: 2px; height: 2px; background: var(--accent); opacity: 0; transition: opacity var(--dur) var(--ease); }
@@ -110,7 +115,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icon-btn {
   display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: var(--radius); border: 1px solid transparent;
   background: transparent; color: var(--text-2);
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease), transform calc(var(--dur) / 2) var(--ease);
+  transition: background 0.15s var(--ease), color var(--dur) var(--ease), opacity var(--dur) var(--ease), transform calc(var(--dur) / 2) var(--ease);
 }
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
 @media (hover: hover) and (pointer: fine) {
@@ -424,7 +429,7 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   #sheet {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line-strong);
     box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.3); touch-action: none;
-    transition: transform var(--dur-move) var(--ease), opacity var(--dur) var(--ease);
+    transition: transform var(--sheet-dur) var(--ease-out), opacity var(--dur) var(--ease);
   }
   #sheet.dragging, #controls.dragging, #tour.dragging, #hint.dragging { transition-duration: 0s; }
   body[data-mode='intro'] #sheet { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -491,7 +496,7 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 
 @media (prefers-reduced-motion: reduce) {
   /* gentler, not zero: opacity and colour still ease, nothing travels */
-  :root { --dur: 0.15s; --dur-move: 0.01s; --shift: 0px; }
+  :root { --dur: 0.15s; --dur-move: 0.01s; --sheet-dur: 0.01s; --shift: 0px; }
   :root { --rise: 0px; }
 }
 
