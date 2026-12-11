@@ -37,6 +37,8 @@ export interface OpenOptions {
   camera?: View;
   /** Seconds of the camera flight (default: T.focus). */
   flight?: number;
+  /** Seconds of the view-mode fade (default: T.fade; the tour passes T.tourFade). */
+  viewFade?: number;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -182,6 +184,15 @@ export class Hotspots {
     return { position: add(view.position), target: add(view.target) };
   }
 
+  /** The same pose (direction and distance) aimed at the centre of `part` as it will sit at explode amount `t`. */
+  private centred(view: View, part: string, t: number): View {
+    const box = this.rig.partBox(part, t);
+    if (box.isEmpty()) return view;
+    const target = box.getCenter(new Vector3());
+    const off = new Vector3().fromArray(view.position).sub(new Vector3().fromArray(view.target));
+    return { ...view, position: target.clone().add(off).toArray(), target: target.toArray() };
+  }
+
   /** Opens one hotspot (closing any other first): fly the camera, then play the reveal. */
   async open(id: string, opts: OpenOptions = {}) {
     const spot = this.spots.find((s) => s.def.id === id);
@@ -202,7 +213,7 @@ export class Hotspots {
     this.measurePanel();
     this.reserve = mobileQuery.matches ? 0 : Math.min(this.panelH + 24, window.innerHeight * 0.34);
     const view = opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
-    if (view !== undefined) this.rig.setViewMode(view, instant);
+    if (view !== undefined) this.rig.setViewMode(view, instant, opts.viewFade);
     this.onChange?.(id);
     const jobs: Promise<unknown>[] = [];
     // `autoExplode` off (?noautoexplode=1): a hotspot no longer explodes/assembles the model by itself; only an explicit amount does
@@ -213,8 +224,9 @@ export class Hotspots {
       else jobs.push(this.rig.animateExplode(targetT));
     }
     // one move to the authored pose of this opening (read on the move's first frame, once the layout settled)
+    // a hotspot's own pose is re-aimed at the middle of its part, so the part ends up in the middle of the free area (an authored tour pose stays as written)
     const pose = opts.camera ?? spot.def.view;
-    if (pose) jobs.push(this.stage.focusView(() => this.poseAt(pose, spot.def.part, targetT), instant, opts.flight));
+    if (pose) jobs.push(this.stage.focusView(() => (opts.camera ? this.poseAt(pose, spot.def.part, targetT) : this.centred(this.poseAt(pose, spot.def.part, targetT), spot.def.part, targetT)), instant, opts.flight));
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();

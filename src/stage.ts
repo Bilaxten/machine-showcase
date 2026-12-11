@@ -9,6 +9,8 @@ import { T, ease, reducedMotion, tween, type Tween } from './motion';
 
 /** Longest frame (s) a camera move counts as one step of progress (same rule as motion.ts tweens). */
 const MAX_STEP = 0.08;
+/** Px of give around the line a flight keeps the model above: the hold fades in over it, so it never snaps on. */
+const KEEP_SLACK = 12;
 /** After the user lets go, OrbitControls damping keeps turning the camera this long; it stays theirs meanwhile. */
 const USER_TAIL_MS = 1200;
 
@@ -21,6 +23,8 @@ interface Move {
   plan: () => View;
   k: number;
   from?: { target: Vector3; off: Vector3; insets: Insets };
+  /** Lowest the model's projected box may sit during the flight (px from the top of the screen; at the start and at the end); undefined: not held. */
+  keep?: { fits: boolean; from: number; to: number };
   to?: { position: Vector3; target: Vector3 };
   turn?: Quaternion;
   seconds: number;
@@ -72,6 +76,8 @@ export class Stage {
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   insetsGoal: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   private insetsInit = false;
+  /** Extra upward shift (px) of the image while a flight keeps the model's box above the bottom bar; 0 everywhere else. */
+  private lift = 0;
   /** True while the camera follows the auto-framed home view (nothing has been moved by hand). */
   homeActive = true;
   /** Parts the camera must keep its distance from, so none ever fills the screen. */
@@ -82,6 +88,10 @@ export class Stage {
   surfaceAt?: (t: number) => Vector3[];
   /** The explode amount the model is heading for (`finalBounds` is its box). */
   finalAmount?: () => number;
+  /** Top edge (px) of the bottom bar as drawn now, with its gap (the page supplies it). */
+  barLine?: () => number;
+  /** The explode amount the model is at right now. */
+  currentAmount?: () => number;
   /**
    * Explode framing: while the model is taken apart or put together the camera is a pure function of the explode
    * amount, between anchors taken once from the pose the camera had when the explode started (`p` at amount `s0`),
@@ -187,8 +197,8 @@ export class Stage {
   private applyOffset() {
     const w = window.innerWidth, h = window.innerHeight;
     const { top, right, bottom, left } = this.insets;
-    // shift the whole image so the model sits in the middle of the free area
-    this.camera.setViewOffset(w, h, -(left - right) / 2, (bottom - top) / 2, w, h);
+    // shift the whole image so the model sits in the middle of the free area (`lift`: a flight holding the model above the bottom bar)
+    this.camera.setViewOffset(w, h, -(left - right) / 2, (bottom - top) / 2 + this.lift, w, h);
     this.camera.updateProjectionMatrix();
   }
 
@@ -415,6 +425,61 @@ export class Stage {
     this.camera.lookAt(target);
   }
 
+  /** Screen rows (px from the top) of the lowest and highest point of the model's silhouette at explode amount `t`, seen by `cam`. */
+  private silRows(t: number, cam: PerspectiveCamera): { lo: number; hi: number } {
+    const h = window.innerHeight, v = new Vector3();
+    const rows = (at: number) => {
+      let lo = -Infinity, hi = Infinity;
+      const pts = this.surfaceAt?.(at);
+      if (pts) for (const p of pts) { const sy = (-v.copy(p).project(cam).y * 0.5 + 0.5) * h; if (sy > lo) lo = sy; if (sy < hi) hi = sy; }
+      else {
+        const box = this.boxAt?.(at) ?? this.box;
+        for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) { const sy = (-v.set(x, y, z).project(cam).y * 0.5 + 0.5) * h; lo = Math.max(lo, sy); hi = Math.min(hi, sy); }
+      }
+      return { lo, hi };
+    };
+    // between the tenths the surface sets are cached for: blend the two neighbours, so the rows move smoothly with an explode
+    const q = Math.min(1, Math.max(0, t)) * 10, i = Math.min(9, Math.floor(q)), f = q - i;
+    const a = rows(i / 10), b = f > 1e-3 ? rows((i + 1) / 10) : a;
+    return { lo: a.lo + (b.lo - a.lo) * f, hi: a.hi + (b.hi - a.hi) * f };
+  }
+
+  /**
+   * What a flight to `to` must keep the model's silhouette above: the bar's top edge as it is on screen right now (the bar
+   * slides on its own short clock, the insets glide on the flight's). When the silhouette starts below the bar (a close-up) the
+   * line eases from there to the final bar instead, so the first frame never jumps. Undefined when the silhouette does not fit
+   * above the bar at the end (a close-up): nothing to hold then.
+   */
+  private keepLine(to: { position: Vector3; target: Vector3 }): { fits: boolean; from: number; to: number } | undefined {
+    const h = window.innerHeight, w = window.innerWidth;
+    this.lift = 0; this.applyOffset();
+    const now = this.silRows(this.currentAmount?.() ?? 0, this.camera).lo;
+    const cam = this.camera.clone();
+    cam.position.copy(to.position);
+    cam.lookAt(to.target);
+    const g = this.insetsGoal;
+    cam.setViewOffset(w, h, -(g.left - g.right) / 2, (g.bottom - g.top) / 2, w, h);
+    cam.updateMatrixWorld();
+    const end = this.silRows(this.finalAmount?.() ?? 0, cam).lo;
+    const barEnd = h - g.bottom;
+    if (end > barEnd) return undefined;
+    return { fits: now <= this.barNow(), from: now, to: barEnd };
+  }
+
+  /** Top edge (px) of the bottom bar where it is drawn right now (it slides in a few frames, the insets glide for the whole flight). */
+  private barNow() { return this.barLine?.() ?? window.innerHeight - this.insets.bottom; }
+
+  /** Lifts the image (view offset) just enough that the silhouette stays above the line at flight progress `e`; eases in with the overshoot, never jumps. */
+  private holdAbove(keep: { fits: boolean; from: number; to: number }, e: number) {
+    this.lift = 0; this.applyOffset();
+    const { lo, hi } = this.silRows(this.currentAmount?.() ?? 0, this.camera);
+    const x = lo - ((keep.fits ? this.barNow() : keep.from + (keep.to - keep.from) * e) + KEEP_SLACK);
+    // soft knee over KEEP_SLACK: 0 below -KEEP_SLACK, the full overshoot above +KEEP_SLACK
+    const need = x <= -KEEP_SLACK ? 0 : x >= KEEP_SLACK ? x : ((x + KEEP_SLACK) * (x + KEEP_SLACK)) / (4 * KEEP_SLACK);
+    this.lift = Math.max(0, Math.min(need, hi - this.insets.top * 0.5));
+    this.applyOffset();
+  }
+
   /** Advances the move by one frame. The pose is read on the first call and never changed afterwards. */
   private stepMove(m: Move, dt: number) {
     if (!m.to) {
@@ -427,6 +492,7 @@ export class Stage {
       m.turn = new Quaternion().setFromUnitVectors(off.clone().normalize(), to.position.clone().sub(to.target).normalize());
       this.insetTween?.cancel();
       this.insetsMoving = false;
+      m.keep = this.keepLine(to);
     }
     m.k = Math.min(1, m.k + Math.min(MAX_STEP, dt) / m.seconds);
     const e = ease.inOutQuad(m.k); // peak speed 2x the mean (cubic: 3x), so a flight starts and ends softly and never whips
@@ -439,7 +505,9 @@ export class Stage {
     const g = this.insetsGoal, fi = from.insets;
     const mix = (k: keyof Insets) => fi[k] + (g[k] - fi[k]) * e;
     this.setInsetsNow({ top: mix('top'), right: mix('right'), bottom: mix('bottom'), left: mix('left') });
+    if (m.keep !== undefined && m.k < 1) this.holdAbove(m.keep, e);
     if (m.k >= 1) {
+      this.lift = 0;
       this.setPose(to.position, to.target);
       this.setInsetsNow(this.insetsGoal);
       this.move = undefined;
@@ -591,6 +659,7 @@ export class Stage {
     if (this.move) {
       this.stepMove(this.move, dt);
     } else {
+      if (this.lift) { this.lift = this.lift < 0.5 ? 0 : this.lift * Math.pow(0.001, Math.min(dt, 0.1)); this.applyOffset(); } // a flight that was cut short lets go of its hold softly
       const user = !this.autoOwns();
       if (!user) this.autoStep(dt);
       this.controls.update();

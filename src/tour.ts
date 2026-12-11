@@ -48,7 +48,7 @@ export class Tour {
     this.rig.timeScale = step.time ?? 1;
     this.rig.setOverlay(false, instant);
     this.onStep?.(step, instant);
-    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight, camera: step.view, flight: first ? T.tourIn : undefined });
+    await this.hotspots.open(step.hotspot, { instant, explode: step.explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight, camera: step.view, flight: first ? T.tourIn : undefined, viewFade: T.tourFade });
     if (token !== this.token || !step.then) return;
     // second beat: slide the parts out, slow down for the spool colours, ...
     const { delay = 1.4, explode, spool, time } = step.then;
@@ -58,7 +58,7 @@ export class Tour {
     if (spool !== undefined) this.rig.setOverlay(spool, instant);
     if (explode !== undefined) {
       // open the hotspot again at the new explode amount: that also re-frames the camera on the moved parts
-      await this.hotspots.open(step.hotspot, { instant, explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight });
+      await this.hotspots.open(step.hotspot, { instant, explode, view: resolveView(step.viewMode, step.ghost), highlight: step.highlight, viewFade: T.tourFade });
     }
   }
 

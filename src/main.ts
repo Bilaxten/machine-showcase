@@ -155,6 +155,12 @@ async function boot() {
     return pts;
   };
   stage.finalAmount = () => rig.explodeGoal;
+  stage.currentAmount = () => rig.explodeT;
+  // where the bottom bar (or, in the tour, the tour bar) is drawn right now; it slides in a few frames while the insets glide for the whole flight
+  stage.barLine = () => {
+    const h = innerHeight, edges = [controls, tourEl].filter((el) => el.offsetHeight > 0 && !(el === controls && isMobile() && modeOf() === 'tour')).map((el) => el.getBoundingClientRect().top);
+    return (edges.length ? Math.min(...edges) : h) - 8;
+  };
   const reframe = (first = false) => {
     const box = rig.bounds();
     stage.setBounds(box, first);

@@ -601,6 +601,9 @@ try {
       const end = await pg.evaluate(() => window.__showcase.stage.camera.position.distanceTo(window.__showcase.stage.controls.target));
       const last = d.at(-1);
       if (!monotonic(d) || Math.abs(end - last) > 0.03 * end) bad.push(`${name}: flips ${monotonic(d) ? 0 : '>0'}, end ${end.toFixed(2)} vs ${last.toFixed(2)}`);
+      // the opened hotspot's part ends in the middle of the free area (what no panel or bar covers)
+      const off = await pg.evaluate(() => { const s = window.__showcase, sp = s.hotspots.openSpot; if (!sp) return 0; const c = s.rig.partBox(sp.def.part).getCenter(s.stage.camera.position.clone()); c.project(s.stage.camera); const i = s.stage.insets; return Math.hypot((c.x * 0.5 + 0.5) * innerWidth - (i.left + innerWidth - i.right) / 2, (-c.y * 0.5 + 0.5) * innerHeight - (i.top + innerHeight - i.bottom) / 2); });
+      if (off > 4) bad.push(`${name}: part ${off.toFixed(1)} px off the middle of the free area`);
     }
     check(`${label}: every focus is one smooth move (distance monotonic, ends where it should)`, bad.length === 0, bad.join(' | '));
   };
@@ -730,7 +733,13 @@ try {
   await tp.locator('#btn-inspect').click();
   await settle(tp);
   check('inspect does not start a tour', (await S(tp, () => window.__showcase.tour.state)) === 'idle' && (await tp.locator('#btn-tour').textContent()).trim() === 'Tour');
+  // starting the tour from casing off brings the housing back slowly (about 0.6 s, in step with the first flight), not in a quarter of a second
+  await tp.evaluate(() => window.__showcase.rig.setViewMode('casingoff', true));
+  await tp.waitForTimeout(300);
+  const tfade = tp.evaluate(() => new Promise((res) => { const d = []; const t0 = performance.now(); const f = (n) => { d.push([n - t0, window.__showcase.ghost]); if (n - t0 < 1100) requestAnimationFrame(f); else res(d); }; requestAnimationFrame(f); }));
   await tp.locator('#btn-tour').click();
+  const tf = await tfade, tf0 = tf.find((r) => r[1] > 0.03)?.[0] ?? 0, tf1 = tf.find((r) => r[0] > tf0 && r[1] > 0.97)?.[0] ?? 0;
+  check('tour start: the housing fades back in over ~0.6 s (not the 0.25 s of the view button)', tf0 > 0 && tf1 - tf0 > 330 && tf1 - tf0 < 800, `${(tf1 - tf0).toFixed(0)} ms from 3% to 97%`);
   await settle(tp);
   check('the Tour button opens the tour at 1 / 6 and becomes "Reset tour"', (await tp.locator('#btn-tour').textContent()).trim() === 'Reset tour');
   check('tour starts at 1 / 6', (await S(tp, () => window.__showcase.mode)) === 'tour' && (await tourText(tp)) === '1 / 6' && (await tp.locator('#hs-panel.open').count()) === 1);

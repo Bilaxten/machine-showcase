@@ -405,7 +405,7 @@ export class Rig {
   }
 
   /** Fades and tints the meshes to the current view mode and overlay (one shared tween, so switching never snaps). */
-  private refresh(instant = false) {
+  private refresh(instant = false, seconds: number = T.fade) {
     const mode = this.viewMode;
     this.ghostTween?.cancel();
     const meshes = [...this.fadeMeshes];
@@ -439,13 +439,14 @@ export class Rig {
       this.ghostAlpha = low;
     };
     if (instant || reducedMotion()) apply(1);
-    else this.ghostTween = tween(T.fade, apply, ease.inOutCubic);
+    else this.ghostTween = tween(seconds, apply, ease.inOutCubic);
   }
 
-  setViewMode(mode: ViewMode, instant = false) {
+  /** `seconds`: length of the fade (default T.fade; the guided tour passes T.tourFade). */
+  setViewMode(mode: ViewMode, instant = false, seconds: number = T.fade) {
     const changed = mode !== this.viewMode;
     this.viewMode = mode;
-    this.refresh(instant);
+    this.refresh(instant, seconds);
     if (changed) this.onViewModeChange?.(mode);
   }
 

@@ -6,6 +6,8 @@ export const T = {
   dur: 0.3,
   /** View-mode fades (x-ray, casing off): quick and eased, so the housing dissolves instead of popping. */
   fade: 0.25,
+  /** Casing fade when the guided tour changes the view mode (tour start, a step): slower, to ride along the tour's own flight. */
+  tourFade: 0.6,
   camera: 0.9,
   /** Camera flight to a hotspot or the default pose (in-out). */
   focus: 1.1,
