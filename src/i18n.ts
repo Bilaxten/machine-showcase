@@ -85,3 +85,9 @@ const uiCards = {
 
 export type CardKey = keyof (typeof uiCards)['en'];
 export const tc = (key: CardKey, lang: Lang): string => uiCards[lang][key];
+// ---- environment toggle (scene package) -------------------------------------------------------
+const envUi = {
+  en: { envLabel: 'Environment', envStudio: 'Studio', envWing: 'On the wing', envWingShort: 'Wing', envToWing: 'Show on the wing', envToStudio: 'Show in the studio' },
+  tr: { envLabel: 'Ortam', envStudio: 'Stüdyo', envWing: 'Kanat altında', envWingShort: 'Kanat', envToWing: 'Kanat altında göster', envToStudio: 'Stüdyoda göster' },
+} as const;
+export const te = (key: keyof (typeof envUi)['en'], lang: Lang): string => envUi[lang][key];

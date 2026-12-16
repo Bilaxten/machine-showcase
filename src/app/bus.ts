@@ -1,6 +1,7 @@
 import type { TourState } from '../tour';
 import type { Lang, ViewMode } from '../types';
 import type { Mode } from './dom';
+import type { EnvId } from './environment';
 
 /** Everything a feature can subscribe to instead of being wired into the composition root. */
 export interface AppEvents {
@@ -18,6 +19,8 @@ export interface AppEvents {
   tour: TourState;
   /** The airflow layer was switched. */
   airflow: boolean;
+  /** The environment was switched (studio / on the wing); fired when the switch starts, the fade follows. */
+  env: EnvId;
   /** Once per rendered frame, after the scene was updated. */
   frame: { dt: number; now: number };
 }

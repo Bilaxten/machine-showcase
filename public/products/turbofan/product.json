@@ -1513,5 +1513,18 @@
   "cta": {
     "label": { "en": "Request technical info", "tr": "Teknik bilgi iste" },
     "href": "#request-info"
-  }
+  },
+  "environments": [
+    {
+      "id": "studio",
+      "label": { "en": "Studio", "tr": "Stüdyo" }
+    },
+    {
+      "id": "wing",
+      "label": { "en": "On the wing", "tr": "Kanat altında" },
+      "poses": {
+        "wingWide": { "position": [-17.5, 0.2, 20], "target": [0.6, 2.6, 0] }
+      }
+    }
+  ]
 }

@@ -108,6 +108,7 @@ async function boot() {
   app.picking = installPicking(app);
   app.cards = installCards(app); // also fills app.dock: modules that add dock buttons install after this line
   installBridge(app);
+  app.environment = (await import('./app/environment')).installEnvironment(app);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();

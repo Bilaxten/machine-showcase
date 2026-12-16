@@ -594,3 +594,8 @@ body.lang-swap :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :no
 body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not(.intro-actions), #btn-inspect, #controls .slider-label, #controls .buttons, #btn-explode .lbl, #parts-panel .panel-wrap, #parts-panel .panel-head h2, #info-pane, #sheet .tabs, #hs-panel, #tour, #hint, #airflow-legend, #help, #about .modal-card, #hover-label) {
   opacity: 0 !important;
 }
+
+/* ---- environment toggle (scene package): icon-only on desktop so the explode slider keeps its width; the label shows on phones ---- */
+@media (min-width: 721px) {
+  #btn-env .lbl { display: none; }
+}

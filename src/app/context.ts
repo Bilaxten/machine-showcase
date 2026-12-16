@@ -9,6 +9,7 @@ import type { Lang, Product, View, ViewMode } from '../types';
 import type { Bus } from './bus';
 import type { CardsApi } from './cards';
 import type { DockApi } from './dock';
+import type { EnvironmentApi } from './environment';
 import type { Els, Mode } from './dom';
 
 /** Screen rectangle (px). */
@@ -141,4 +142,6 @@ export interface App {
   cards: CardsApi;
   /** The control dock: modules add their buttons here (installed together with the cards). */
   dock: DockApi;
+  /** Studio / on-the-wing environment (scene package); absent until installed, `has` is false for products without a wing. */
+  environment: EnvironmentApi;
 }

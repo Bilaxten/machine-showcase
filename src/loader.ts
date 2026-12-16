@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { tuneMaterials } from './materials';
 import { buildPlaceholder } from './placeholder';
 import type { Product } from './types';
 
@@ -85,5 +86,6 @@ export async function loadModel(product: Product, base: string, renderer: import
   const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
   disposables.forEach((d) => d.dispose());
   onProgress(1);
+  tuneMaterials(gltf.scene);
   return gltf.scene as Group;
 }
