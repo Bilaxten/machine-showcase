@@ -1489,5 +1489,29 @@
         }
       }
     ]
+  },
+  "specs": [
+    {
+      "key": { "en": "Fan blades", "tr": "Fan kanatları" },
+      "value": 22,
+      "hotspot": "fan",
+      "source": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce"
+    },
+    {
+      "key": { "en": "Outlet guide vanes", "tr": "Çıkış kılavuz kanatları" },
+      "value": 36,
+      "hotspot": "bypass",
+      "source": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce"
+    },
+    {
+      "key": { "en": "HP turbine blades", "tr": "Yüksek basınç türbini kanatları" },
+      "value": 36,
+      "hotspot": "turbine",
+      "source": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce"
+    }
+  ],
+  "cta": {
+    "label": { "en": "Request technical info", "tr": "Teknik bilgi iste" },
+    "href": "#request-info"
   }
 }

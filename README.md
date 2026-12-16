@@ -127,6 +127,14 @@ Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 
 
 `scripts/optimize-model.mjs <raw.glb> <product-id> [options]` uses gltf-transform: dedup, weld, prune, optional simplify, texture resize and WebP, then Meshopt (or Draco) compression. It keeps the node hierarchy. Options: `--simplify 0.5` (keep a fraction of triangles), `--simplify-map rules.json` (per-mesh ratio and error by mesh-name regex; unmatched meshes stay untouched), `--compress meshopt|draco|none`, `--texture-size 2048`, `--texture-format webp|ktx2|none` (ktx2 needs `toktx` from KTX-Software), `--out file`.
 
+## Information cards, specs and the control dock
+
+- **Card** (`src/app/cards.ts`, `src/hotspots.ts`): on desktop it is docked at the right edge, the framing keeps the model out of that strip; on phones it is the sheet's Info tab (the sheet, with its tabs, is at most about 35 % of the window height). Arrows in the card and the left / right keys step through the information points (wrapping around; during the tour they step the tour).
+- **`specs`** in `product.json`: `{ key, value, unit?, source, hotspot? }`. `hotspot` puts the line on that card only. Every line needs a `source` URL (the build fails without one). The turbofan only states what is counted in its own model (`node scripts/model/count-parts.mjs`: 22 fan blades, 36 outlet guide vanes, 36 high-pressure turbine blades, each checked for an even angular pitch); it is a generic model, so there are no thrust, bypass-ratio or speed figures.
+- **`cta`**: `{ label, href }`. An `http(s)` href opens in a new tab, `mailto:` opens the mail client. An href that starts with `#` (the demo setting) opens an inline note instead: in a real deployment the button goes to the manufacturer's sales contact set here.
+- **Copy link**: copies the page address with the URL hash state (open point, explode, view, language).
+- **Dock buttons**: a module adds its button to the control bar with `app.dock.add({ id, icon, label: { en, tr }, key?, order?, onClick })` (`src/app/dock.ts`). `icon` is the inner markup of a 24x24 stroke icon. Built-in buttons sit at order 10-50 (Play, View, Airflow, Reset, Tour); the default 100 puts yours after them. On phones the dock shows icons only, 44 px each, and scrolls sideways beyond about seven buttons. Install the module after the `app.cards = installCards(app)` line in `src/main.ts`; `app.dock.setPressed(id, on)` and `setHidden(id, hidden)` drive the state.
+
 ## Performance notes
 
 - Renderer pixel ratio is capped at 2 (1.25 on touch devices and weak machines: 4 cores or fewer, 4 GB or less).

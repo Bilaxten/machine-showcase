@@ -1,0 +1,203 @@
+import { tc } from '../i18n';
+import { t, type SpecDef } from '../types';
+import type { App } from './context';
+import { installDock, type DockApi } from './dock';
+import { $, modeOf } from './dom';
+
+export interface CardsApi {
+  /** Step to the next (1) or previous (-1) information point; during the tour it steps the tour. */
+  step(dir: 1 | -1): void;
+  /** Copies the address of the current view (the URL hash state) and shows the "Copied" toast. */
+  copyLink(): Promise<void>;
+  /** Small confirmation near the top of the screen. */
+  toast(message: string): void;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const icon = (d: string) => {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'ic');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(SVG_NS, 'path');
+  p.setAttribute('d', d);
+  svg.appendChild(p);
+  return svg;
+};
+
+interface Card { extra: HTMLElement; prev: HTMLButtonElement; next: HTMLButtonElement; note: HTMLElement | null }
+
+/**
+ * The information card, on desktop docked beside the model (src/hotspots.ts places it) and on phones inside the bottom
+ * sheet's Info tab. This module adds to both: previous / next arrows (and the arrow keys), the model facts of the
+ * hotspot with their source, the call to action (product.json `cta`) and "copy link to this view".
+ * It also installs the control dock (src/app/dock.ts) and puts it in `app.dock`.
+ */
+export function installCards(app: App): CardsApi {
+  const { product, hotspots, tour } = app;
+  app.dock = installDock(app) as DockApi;
+
+  const step = (dir: 1 | -1) => {
+    if (tour.state === 'active') { if (dir > 0) tour.next(); else tour.prev(); return; }
+    const ids = hotspots.ids();
+    const at = ids.indexOf(hotspots.openId ?? '');
+    if (at < 0 || ids.length < 2) return;
+    void hotspots.open(ids[(at + dir + ids.length) % ids.length]);
+  };
+
+  // ---- toast and copy -------------------------------------------------------------------------------
+  const toastEl = $('toast');
+  let toastTimer = 0;
+  const toast = (message: string) => {
+    toastEl.textContent = message;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('on'), 1900);
+  };
+  const legacyCopy = (text: string) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  };
+  const copyLink = async () => {
+    app.url.writeHash();
+    // the hash is written 150 ms after a change: wait for it so the link carries the state on screen
+    await new Promise((r) => setTimeout(r, 190));
+    const url = location.href;
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch { ok = legacyCopy(url); }
+    toast(tc(ok ? 'copied' : 'copyFailed', app.lang));
+  };
+
+  // ---- the two card bodies (desktop panel, phone sheet) ------------------------------------------------
+  const cards: Card[] = [];
+  const mount = (root: HTMLElement): Card => {
+    const nav = root.querySelector<HTMLElement>('.card-nav')!;
+    const prev = document.createElement('button');
+    const next = document.createElement('button');
+    for (const [b, d, dir] of [[prev, 'M15 6l-6 6 6 6', -1], [next, 'M9 6l6 6-6 6', 1]] as const) {
+      b.type = 'button';
+      b.className = 'icon-btn card-step';
+      b.appendChild(icon(d));
+      b.addEventListener('click', () => step(dir));
+    }
+    prev.dataset.dir = 'prev';
+    next.dataset.dir = 'next';
+    nav.prepend(prev, next);
+    const card = { extra: root.querySelector<HTMLElement>('.card-extra')!, prev, next, note: null } as Card;
+    cards.push(card);
+    return card;
+  };
+  mount($('hs-panel'));
+  mount($('info-detail'));
+
+  const specsOf = (id: string): SpecDef[] => (product.specs ?? []).filter((s) => !s.hotspot || s.hotspot === id);
+
+  const buildSpecs = (specs: SpecDef[]) => {
+    const lang = app.lang;
+    const box = document.createElement('div');
+    box.className = 'card-specs';
+    const h = document.createElement('h4');
+    h.textContent = tc('specsTitle', lang);
+    const hint = document.createElement('span');
+    hint.textContent = ` · ${tc('specsHint', lang)}`;
+    h.appendChild(hint);
+    const dl = document.createElement('dl');
+    dl.className = 'kv';
+    for (const s of specs) {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = t(s.key, lang);
+      dd.textContent = `${typeof s.value === 'number' ? s.value.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US') : s.value}${s.unit ? ` ${s.unit}` : ''}`;
+      dd.className = 'tabular';
+      row.append(dt, dd);
+      dl.appendChild(row);
+    }
+    box.append(h, dl);
+    // one source link per distinct source
+    for (const url of new Set(specs.map((s) => s.source))) {
+      const a = document.createElement('a');
+      a.className = 'card-src';
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = tc('specSource', lang);
+      box.appendChild(a);
+    }
+    return box;
+  };
+
+  const buildActions = (card: Card) => {
+    const lang = app.lang;
+    const wrap = document.createElement('div');
+    wrap.className = 'card-actions';
+    const cta = product.cta;
+    let note: HTMLElement | null = null; // a div, not a p: the card's own text is the only paragraph
+    if (cta) {
+      const a = document.createElement('a');
+      a.className = 'btn cta sm card-cta';
+      a.href = cta.href;
+      a.textContent = t(cta.label, lang) || tc('ctaDefault', lang);
+      if (cta.href.startsWith('#')) {
+        // demo target: an honest inline note instead of a form that goes nowhere
+        a.setAttribute('role', 'button');
+        a.setAttribute('aria-expanded', 'false');
+        note = document.createElement('div');
+        note.className = 'card-note';
+        note.hidden = true;
+        note.textContent = tc('ctaDemo', lang);
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          note!.hidden = !note!.hidden;
+          a.setAttribute('aria-expanded', String(!note!.hidden));
+        });
+      } else if (/^https?:/i.test(cta.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      wrap.appendChild(a);
+    }
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'btn sm card-copy';
+    copy.append(icon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), tc('copyLink', lang));
+    copy.addEventListener('click', () => { void copyLink(); });
+    wrap.appendChild(copy);
+    card.note = note;
+    return { wrap, note };
+  };
+
+  const render = () => {
+    const id = hotspots.openId;
+    const lang = app.lang;
+    for (const card of cards) {
+      card.prev.setAttribute('aria-label', tc('cardPrev', lang));
+      card.next.setAttribute('aria-label', tc('cardNext', lang));
+      card.prev.title = `${tc('cardPrev', lang)} (←)`;
+      card.next.title = `${tc('cardNext', lang)} (→)`;
+      if (!id) { card.extra.replaceChildren(); continue; }
+      const specs = specsOf(id);
+      const { wrap, note } = buildActions(card);
+      card.extra.replaceChildren(...(specs.length ? [buildSpecs(specs)] : []), wrap, ...(note ? [note] : []));
+    }
+  };
+  app.bus.on('hotspot', render);
+  app.bus.on('lang', render);
+  render();
+
+  // ---- keyboard: left / right step through the information points (the tour has its own handler) ----------------
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (!hotspots.openId || modeOf() !== 'free' || app.about.isOpen) return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, [role="tab"]')) return;
+    e.preventDefault();
+    step(e.key === 'ArrowRight' ? 1 : -1);
+  });
+
+  return { step, copyLink, toast };
+}

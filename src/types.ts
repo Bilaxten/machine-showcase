@@ -206,6 +206,8 @@ export interface SpecDef {
   unit?: string;
   /** http(s) URL the value comes from. */
   source: string;
+  /** Information point (hotspot id) whose card shows this line; without it the line shows on every card. */
+  hotspot?: string;
 }
 
 export interface CtaDef { label: L; href: string }

@@ -115,6 +115,7 @@ export function validateProduct(p) {
     if ((typeof s.value !== 'string' && typeof s.value !== 'number') || s.value === '') err(`${at}.value`, 'missing value');
     if (!isUrl(s.source)) err(`${at}.source`, 'needs a source URL (http/https)');
     if (s.unit !== undefined && typeof s.unit !== 'string') err(`${at}.unit`, 'must be a string');
+    if (s.hotspot !== undefined) needHotspot(`${at}.hotspot`, s.hotspot);
   });
 
   if (p.cta !== undefined) {

@@ -49,8 +49,9 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
  * Screen-space hotspots. Each is a DOM dot projected from a 3D anchor every frame.
- * Opening plays: dot -> solid leader line with one elbow -> label box -> title -> text.
- * On phones the text lives in the bottom sheet's Info tab instead of a floating box.
+ * Opening plays: dot -> solid leader line with one elbow -> card -> title -> text.
+ * On desktop the card is docked at the right edge, beside the model (the framing reserves that strip, see `reserveRight`);
+ * on phones the text lives in the bottom sheet's Info tab instead.
  */
 export class Hotspots {
   private spots: Spot[] = [];
@@ -64,6 +65,7 @@ export class Hotspots {
   private openToken = 0;
   private keepPathUntil = 0;
   private panelRect = { l: 0, t: 0, r: 0, b: 0 };
+  private measuredAt = 0;
   radius = 1;
   lang: Lang = 'en';
   /** Hotspots hidden behind the model close their panel after a moment, except during the tour. */
@@ -209,9 +211,8 @@ export class Hotspots {
       this.fillInfo(spot);
       window.setTimeout(() => { if (token === this.openToken) { this.fill(spot); this.measurePanel(); } }, 160);
     } else this.fill(spot);
-    this.placed = null;
     this.measurePanel();
-    this.reserve = mobileQuery.matches ? 0 : Math.min(this.panelH + 24, window.innerHeight * 0.34);
+    this.reserveRight = mobileQuery.matches ? 0 : this.panelW + this.dockMargin() + 16;
     const view = opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
     if (view !== undefined) this.rig.setViewMode(view, instant, opts.viewFade);
     this.onChange?.(id);
@@ -230,7 +231,6 @@ export class Hotspots {
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();
-    this.placed = null;
     this.panel.classList.add('open');
   }
 
@@ -238,8 +238,7 @@ export class Hotspots {
     if (!this.openSpot) return;
     this.openToken++;
     this.openSpot = null;
-    this.reserve = 0;
-    this.placed = null;
+    this.reserveRight = 0;
     this.spots.forEach((s) => s.dot.classList.remove('active'));
     this.rig.highlight(new Set());
     this.hidePanel();
@@ -335,71 +334,33 @@ export class Hotspots {
     if (this.autoClose && o && o.occluded && !this.stage.tweening && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
   }
 
-  /** Extra room at the top of the stage while a callout is open (desktop): the framing leaves it free so the callout sits above the model. */
+  /** Extra room at the top of the stage (kept for the framing; the docked card no longer needs it). */
   reserve = 0;
-  /** Screen rectangle of the model's projected bounding box; set by the page. */
+  /** Width (px) of the strip at the right edge that the docked card occupies while it is open (desktop); the framing keeps the model out of it. */
+  reserveRight = 0;
+  /** Screen rectangle of the model's projected box; set by the page. */
   modelRect?: () => { l: number; t: number; r: number; b: number };
-  private placed: { left: number; top: number } | null = null;
-  private placedAt = 0;
 
-  /** Fraction of the panel at (left, top) that lies over the model's box. */
-  private overlap(left: number, top: number, W: number, H: number, m: { l: number; t: number; r: number; b: number }) {
-    const iw = Math.min(left + W, m.r) - Math.max(left, m.l);
-    const ih = Math.min(top + H, m.b) - Math.max(top, m.t);
-    return iw > 0 && ih > 0 ? (iw * ih) / (W * H) : 0;
-  }
-
-  /**
-   * Picks the spot for the callout: the free region of the stage where it covers the least of the
-   * model's projected box (above it first, then beside it), never over the open dot, always inside the
-   * area the header, the controls and the side panel leave. Re-evaluated a few times a second, and the
-   * old spot is kept unless the new one is clearly better, so it does not hop around.
-   */
-  private place(s: Spot, W: number, H: number, aL: number, aR: number, aT: number, aB: number, now: number) {
-    if (now - this.placedAt < 120 && this.placed) return this.placed;
-    this.placedAt = now;
-    const m = this.modelRect?.() ?? { l: 0, t: 0, r: 0, b: 0 };
-    const maxL = Math.max(aL, aR - W), maxT = Math.max(aT, aB - H);
-    const score = (left: number, top: number) => {
-      const cx = left + W / 2, cy = top + H / 2;
-      if (s.x > left - 22 && s.x < left + W + 22 && s.y > top - 22 && s.y < top + H + 22) return Infinity;
-      let v = this.overlap(left, top, W, H, m) * 1000 + Math.hypot(cx - s.x, cy - s.y) * 0.12;
-      if (top + H <= m.t + 4) v -= 25; // above the model
-      return v;
-    };
-    let best = { left: maxL, top: aT }, bestV = Infinity;
-    const xs: number[] = [], ys: number[] = [];
-    for (let x = aL; x < maxL; x += 24) xs.push(x);
-    xs.push(maxL);
-    for (let y = aT; y < maxT; y += 20) ys.push(y);
-    ys.push(maxT);
-    for (const top of ys) for (const left of xs) {
-      const v = score(left, top);
-      if (v < bestV) { bestV = v; best = { left, top }; }
-    }
-    const prev = this.placed;
-    if (prev) {
-      const left = Math.min(maxL, Math.max(aL, prev.left)), top = Math.min(maxT, Math.max(aT, prev.top));
-      if (score(left, top) <= bestV + 30) best = { left, top };
-    }
-    this.placed = best;
-    return best;
-  }
+  /** Gap between the docked card and the right edge of the window. */
+  private dockMargin() { return window.innerWidth <= 1100 ? 16 : 32; }
 
   private layout(w: number, h: number) {
     const s = this.openSpot;
     if (!s || !this.panel.classList.contains('open') || mobileQuery.matches) {
       if (performance.now() >= this.keepPathUntil) this.path.setAttribute('d', '');
       this.panelRect = { l: 0, t: 0, r: 0, b: 0 };
-      this.placed = null;
       return;
     }
-    if (this.panelW === 0) this.measurePanel();
-    const W = this.panelW, H = this.panelH;
+    const now = performance.now();
+    if (this.panelW === 0 || now - this.measuredAt > 150) { this.measurePanel(); this.measuredAt = now; }
+    const W = this.panelW;
     const ins = this.stage.insetsGoal;
-    // free area: between the header, the controls and any open side panel (the reserved band belongs to the callout)
-    const aL = ins.left + 16, aR = w - ins.right - 16, aT = Math.max(0, ins.top - this.reserve) + 8, aB = h - ins.bottom - 8;
-    const { left, top } = this.place(s, W, H, aL, aR, aT, aB, performance.now());
+    // docked: the right edge, from just under the header down to the control bar; taller content scrolls inside the card
+    const top = ins.top + 8;
+    const maxH = Math.max(160, h - ins.bottom - 8 - top);
+    this.panel.style.maxHeight = `${maxH.toFixed(0)}px`;
+    const H = Math.min(this.panelH, maxH);
+    const left = w - W - this.dockMargin();
     this.panelRect = { l: left, t: top, r: left + W, b: top + H };
     this.panel.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
     // leader: from the dot to the nearest panel edge, one elbow at most

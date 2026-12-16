@@ -140,9 +140,13 @@
       </aside>
       <div id="info-pane" class="panel info" role="tabpanel" aria-labelledby="tab-info">
         <div id="info-detail" hidden>
-          <span class="hs-index" id="info-index"></span>
+          <div class="card-head">
+            <span class="hs-index" id="info-index"></span>
+            <div class="card-nav"></div>
+          </div>
           <h3 id="info-title"></h3>
           <p id="info-body"></p>
+          <div class="card-extra"></div>
         </div>
         <div id="info-default">
           <p id="info-tagline"></p>
@@ -153,13 +157,20 @@
   </div>
 
   <section id="hs-panel" class="hs-panel" role="region" aria-live="polite">
-    <button type="button" class="hs-close" data-i18n-aria="close">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <span class="hs-index"></span>
+    <div class="card-head">
+      <span class="hs-index"></span>
+      <div class="card-nav">
+        <button type="button" class="icon-btn hs-close" data-i18n-aria="close">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
     <h3></h3>
     <p></p>
+    <div class="card-extra"></div>
   </section>
+  <!-- small confirmation ("Copied"); filled and shown by src/app/cards.ts -->
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <div id="tour" data-state="active" role="group" data-i18n-aria="tourLabel">
     <div class="tour-active">

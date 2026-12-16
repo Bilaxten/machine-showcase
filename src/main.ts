@@ -6,6 +6,7 @@ import type { App } from './app/context';
 import { $, base, getEls, readHash } from './app/dom';
 import { installAirflow } from './app/airflowLayer';
 import { installBridge } from './app/bridge';
+import { installCards } from './app/cards';
 import { installControls } from './app/controls';
 import { installDebug } from './app/debug';
 import { installFraming } from './app/framing';
@@ -105,6 +106,7 @@ async function boot() {
   app.modes = installModes(app);
   app.controls = installControls(app);
   app.picking = installPicking(app);
+  app.cards = installCards(app); // also fills app.dock: modules that add dock buttons install after this line
   installBridge(app);
 
   // ---- go -----------------------------------------------------------------------------------
