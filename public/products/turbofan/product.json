@@ -1567,7 +1567,7 @@
     "turbine_hp": 0.9,
     "turbine_lp": 0.6,
     "turbine_case": 0.4,
-    "exhaust_cone": 0.5
+    "exhaust_cone": 0.8
   },
   "story": {
     "steps": [
@@ -1655,6 +1655,7 @@
       {
         "id": "turbine",
         "hotspot": "turbine",
+        "view": { "position": [11.4, 5.4, 13.4], "target": [4.3, -0.1, 0], "explode": 70 },
         "highlight": [
           "turbine_hp",
           "turbine_lp"

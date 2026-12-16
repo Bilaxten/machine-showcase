@@ -1,4 +1,4 @@
-import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three';
+import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
@@ -22,9 +22,12 @@ interface Look { base: Color; metal: number; rough: number; tint: Color; metalT:
 
 const SPOOL_COLOR = { lp: '#3d8bff', hp: '#ff7a1a' } as const;
 /** Colour the hot section takes on at full heat, as a linear additive tint (a warm metal colour, not a light source). */
-const HEAT_RGB = new Vector3(1, 0.46, 0.17);
+const HEAT_LOW = new Vector3(0.9, 0.2, 0.07);
+/** ...and towards a lighter amber at full heat: bright orange reads as hot metal, a dim saturated orange on a dark base reads as rust or dirt. */
+const HEAT_HIGH = new Vector3(1, 0.62, 0.26);
 /** Strongest additive tint (at regime glow 1 and part share 1). */
-const HEAT_MAX = 0.3;
+const tintScratch = new Vector3();
+const HEAT_MAX = 0.4;
 
 interface Anim { def: AnimDef; obj: Object3D; mover: Mover; phase: number }
 
@@ -518,7 +521,10 @@ export class Rig {
   }
 
   private applyHeat() {
-    for (const h of this.heatShare) h.u.value.copy(HEAT_RGB).multiplyScalar(HEAT_MAX * this.regimeHeat * h.w);
+    // only the hottest regime tints: a dim orange on dark metal reads as rust, so idle and cruise stay untinted and takeoff is clearly hot
+    const k = HEAT_MAX * MathUtils.smoothstep(this.regimeHeat, 0.45, 1);
+    const c = tintScratch.copy(HEAT_LOW).lerp(HEAT_HIGH, this.regimeHeat);
+    for (const h of this.heatShare) h.u.value.copy(c).multiplyScalar(k * h.w);
   }
 
   // ---- section cut -------------------------------------------------------------------------
