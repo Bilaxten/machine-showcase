@@ -57,7 +57,7 @@ async function run(tag, ctxOpts) {
     await page.waitForTimeout(1500);
 
     // story
-    await page.click('#btn-story');
+    await page.click('#btn-story-top');
     const seen = new Set();
     const t0 = Date.now();
     let fpsStory = 0;

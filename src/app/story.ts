@@ -32,6 +32,17 @@ export function installStory(app: App): StoryApi {
 
   app.dock.add({ id: 'story', icon: PLAY_ICON, label: { en: tv('storyEntry', 'en'), tr: tv('storyEntry', 'tr') }, order: 90, onClick: () => start() });
   if (!has) app.dock.setHidden('story', true);
+  // desktop: a labelled entry in the header (the bar keeps the tools; the dock button is the phone entry)
+  const top = document.createElement('button');
+  top.type = 'button'; top.id = 'btn-story-top'; top.className = 'btn tool'; top.dataset.key = '';
+  top.setAttribute('aria-pressed', 'false');
+  top.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.6l5 3.4-5 3.4z"/></svg><span class="lbl"></span>';
+  top.hidden = !has;
+  const paintTop = () => { const x = tv('storyEntry', app.lang); top.querySelector('.lbl')!.textContent = x; top.title = x; };
+  paintTop();
+  bus.on('lang', paintTop);
+  top.addEventListener('click', () => start());
+  document.querySelector('.top-actions')?.prepend(top);
   const start = () => { dismiss(); void load().then((p) => p.start()); };
   invite.addEventListener('click', start);
 
@@ -61,7 +72,7 @@ export function installStory(app: App): StoryApi {
     }, 1800);
   };
   bus.on('mode', (m) => { if (m !== 'intro') offer(); });
-  bus.on('story', (on) => { app.dock.setPressed('story', on); if (on) dismiss(); });
+  bus.on('story', (on) => { app.dock.setPressed('story', on); top.setAttribute('aria-pressed', String(on)); if (on) dismiss(); });
 
   return {
     has,

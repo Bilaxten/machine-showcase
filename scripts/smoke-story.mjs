@@ -66,7 +66,7 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
 
     // story
     await app(() => window.__showcase.app.regimes.set('takeoff', true));
-    await page.click('#btn-story');
+    await page.click('#btn-story-top');
     await page.waitForTimeout(700);
     const st = await app(() => ({ active: window.__showcase.app.story.active, mode: window.__showcase.mode, count: document.querySelector('#story .story-count').textContent, name: document.querySelector('#story .story-name').textContent, caption: document.querySelector('#story .story-caption').textContent, controlsHidden: getComputedStyle(document.getElementById('controls')).visibility === 'hidden', visible: !document.getElementById('story').hidden }));
     check('story: the entry button opens the story card on step 1 of 6 with a caption', st.active && st.visible && st.count === '01 / 06' && st.caption.length > 15 && st.name.length > 1 && st.mode === 'tour', JSON.stringify(st));
@@ -101,7 +101,7 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     check('story: Esc ends it at once and the viewer is back where it was (view mode, explode, regime, no cut)', !after.active && after.hidden && after.mode === 'free' && after.ex === 0 && after.vm === 'xray' && after.regime === 'takeoff' && after.section === 0, JSON.stringify(after));
 
     // exit by dragging the model
-    await page.click('#btn-story');
+    await page.click('#btn-story-top');
     await page.waitForTimeout(900);
     await page.mouse.move(720, 330);
     await page.mouse.down();
@@ -111,7 +111,7 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     check('story: any drag on the model ends it', !(await app(() => window.__showcase.app.story.active)));
 
     // exit by the close button
-    await page.click('#btn-story');
+    await page.click('#btn-story-top');
     await page.waitForTimeout(600);
     await page.click('#story [data-act="close"]');
     await page.waitForTimeout(500);

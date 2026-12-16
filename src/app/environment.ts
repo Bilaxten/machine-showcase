@@ -200,7 +200,24 @@ export function installEnvironment(app: App): EnvironmentApi {
   });
   btn.setAttribute('aria-pressed', 'false');
   const labelOf = (id: EnvId) => { if (isMobile()) return te(id === 'wing' ? 'envWingShort' : 'envStudio', app.lang); const d = defs.find((e) => e.id === id); return d ? t(d.label, app.lang) : te(id === 'wing' ? 'envWing' : 'envStudio', app.lang); };
+  // desktop: a small labelled segmented control in the header (the dock button above is the phone entry)
+  const seg = document.createElement('div');
+  seg.id = 'env-seg'; seg.className = 'seg'; seg.setAttribute('role', 'group');
+  const segBtns = (['studio', 'wing'] as EnvId[]).map((id) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.env = id;
+    b.addEventListener('click', () => { if (id !== current) void setEnv(id); });
+    seg.append(b);
+    return b;
+  });
+  document.querySelector('.top-actions')?.prepend(seg);
   const refreshButton = () => {
+    seg.setAttribute('aria-label', te('envLabel', app.lang));
+    for (const b of segBtns) {
+      const id = b.dataset.env as EnvId;
+      b.textContent = te(id === 'wing' ? 'envWingShort' : 'envStudio', app.lang);
+      b.setAttribute('aria-pressed', String(current === id));
+    }
     btn.querySelector('.lbl')!.textContent = labelOf(current);
     btn.setAttribute('aria-pressed', String(current === 'wing'));
     btn.title = `${te(current === 'wing' ? 'envToStudio' : 'envToWing', app.lang)} (W)`;

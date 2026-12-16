@@ -62,7 +62,7 @@ try {
       await page.waitForTimeout(600);
     }
     if (want.has('story')) {
-      await page.click('#btn-story');
+      await page.click('#btn-story-top');
       const seen = new Set(); const t0 = Date.now();
       while (Date.now() - t0 < 90000) {
         const c = await A(() => document.querySelector('#story .story-count')?.textContent ?? '');

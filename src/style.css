@@ -598,8 +598,13 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 
 /* ---- environment toggle (scene package): icon-only on desktop so the explode slider keeps its width; the label shows on phones ---- */
 @media (min-width: 721px) {
-  #btn-env .lbl, #btn-engine .lbl, #btn-story .lbl { display: none; } /* tooltip + aria name carry the label */
+  /* env and story live in the header on desktop (labelled); the bar keeps the tools, Engine with its label */
+  #btn-env, #btn-story { display: none; }
 }
+@media (max-width: 720px) { #env-seg, #btn-story-top { display: none; } }
+#env-seg { align-self: center; margin-right: var(--s2); }
+#env-seg button { height: 34px; padding: 0 var(--s3); min-width: 64px; }
+.top-actions { align-items: center; }
 /* ---------- v2: engine dock (regimes, section), story mode ---------- */
 #engine-dock { display: none; }
 #controls[data-eng='open'] #engine-dock {
@@ -672,3 +677,14 @@ body[data-story='on'] #controls, body[data-story='on'] #tour, body[data-story='o
   #story-invite { bottom: calc(var(--ctl-bottom) + var(--ctl-h) + 8px); }
 }
 @media (prefers-reduced-motion: reduce) { #story, #story-invite { transition-duration: 0.01s; } }
+
+/* narrow desktops (1180-1360 px): tighter bar spacing so the labelled tools leave the explode slider 200 px or more */
+@media (min-width: 1180px) and (max-width: 1360px) {
+  #controls { padding-inline: var(--s3); }
+  #controls .row { gap: var(--s3); }
+  .explode-group { gap: var(--s2); min-width: 300px; }
+  .buttons { padding-left: var(--s3); gap: 2px; }
+  #controls .lang { padding-left: var(--s3); }
+  #controls .btn.tool { padding: 0 var(--s2); gap: 6px; }
+  #btn-explode .lbl { min-width: 6.4em; }
+}
