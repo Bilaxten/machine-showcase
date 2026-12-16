@@ -1055,7 +1055,8 @@
       "compressorExit": "#e9e2d6",
       "chamber": "#ff6a1a",
       "turbineExit": "#d98a3a",
-      "plumeCool": "#c9722c"
+      "plumeHot": "#ffa63d",
+      "plumeCool": "#eeb07a"
     },
     "streams": [
       {
@@ -1399,7 +1400,7 @@
           1.25
         ]
       ],
-      "hot": "chamber",
+      "hot": "plumeHot",
       "cool": "plumeCool",
       "alpha": 0.26,
       "follow": "exhaust_cone",

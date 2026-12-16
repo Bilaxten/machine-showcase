@@ -22,9 +22,9 @@ interface Look { base: Color; metal: number; rough: number; tint: Color; metalT:
 
 const SPOOL_COLOR = { lp: '#3d8bff', hp: '#ff7a1a' } as const;
 /** Colour the hot section takes on at full heat, as a linear additive tint (a warm metal colour, not a light source). */
-const HEAT_RGB = new Vector3(1, 0.33, 0.07);
+const HEAT_RGB = new Vector3(1, 0.46, 0.17);
 /** Strongest additive tint (at regime glow 1 and part share 1). */
-const HEAT_MAX = 0.22;
+const HEAT_MAX = 0.3;
 
 interface Anim { def: AnimDef; obj: Object3D; mover: Mover; phase: number }
 

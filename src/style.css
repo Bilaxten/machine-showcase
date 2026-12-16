@@ -261,13 +261,13 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(5) { transi
 /* ---------- controls bar ---------- */
 #controls {
   position: fixed; left: 50%; bottom: var(--ctl-bottom); transform: translateX(-50%); z-index: 12;
-  width: min(1180px, calc(100vw - 64px));
+  width: min(1280px, calc(100vw - 64px));
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); padding: var(--s3) var(--s4);
   transition: opacity var(--dur) var(--ease), transform var(--dur-move) var(--ease), translate var(--dur-move) var(--ease);
 }
 #controls .row { display: flex; align-items: center; gap: var(--s4); }
-.explode-group { display: flex; align-items: center; gap: var(--s3); flex: 1 1 340px; min-width: 260px; }
-.slider { display: flex; align-items: center; gap: var(--s3); flex: 1 1 auto; min-width: 200px; }
+.explode-group { display: flex; align-items: center; gap: var(--s3); flex: 1 1 360px; min-width: 340px; }
+.slider { display: flex; align-items: center; gap: var(--s3); flex: 1 1 auto; min-width: 140px; }
 #btn-explode { flex: none; }
 #btn-explode .lbl { min-width: 7.4em; text-align: left; }
 #btn-explode .ic-ex-close { display: none; }
