@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# Publish the built site to https://bilaxten.art/showroom/ (LIVE): a production build with BASE_PATH=/showroom/ is copied into the
-# bilaxten.art repo's `master` branch through a throwaway worktree (the site checkout is never switched). Only showroom/ changes;
-# the write goes through bilaxten.art scripts/push-master.sh (showroom must be listed in its scripts/external-dirs.txt on master).
-# Vercel deploys on push.
+# Publish the built site to https://bilaxten.art/<TARGET>/ (LIVE; TARGET defaults to showroom): a production build with
+# BASE_PATH=/<TARGET>/ is copied into the bilaxten.art repo's `master` branch through a throwaway worktree (the site checkout
+# is never switched). Only <TARGET>/ changes; the write goes through bilaxten.art scripts/push-master.sh (<TARGET> must be listed
+# in its scripts/external-dirs.txt on master). Vercel deploys on push.
 #
-#   scripts/publish-site.sh            build, copy, publish, verify live
-#   scripts/publish-site.sh --dry-run  everything except the push and the live check
+#   scripts/publish-site.sh                     build, copy, publish, verify live (/showroom/)
+#   TARGET=showroomv2 scripts/publish-site.sh   same for /showroomv2/
+#   scripts/publish-site.sh --dry-run           everything except the push and the live check
 #
 # Site repo location: $BILAXTEN_ART_DIR, else ~/bilaxten.art, else ~/Documents/Projects/bilaxten.art.
 set -euo pipefail
 
 repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-url="https://bilaxten.art/showroom/"
+target="${TARGET:-showroom}"
+case "$target" in ''|*[!a-z0-9-]*|-*) echo "HATA  TARGET must be lowercase letters, digits and dashes: $target" >&2; exit 1 ;; esac
+url="https://bilaxten.art/$target/"
 die() { printf 'HATA  %s\n' "$*" >&2; exit 1; }
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 dry=""
@@ -32,35 +35,35 @@ say "1. state"
 rev="$(git -C "$repo" rev-parse --short HEAD)"
 echo "ok    clean, $rev"
 
-say "2. build for /showroom/"
+say "2. build for /$target/"
 out="$(mktemp -d)"
 wt=""
 cleanup() { rm -rf "$out"; [ -z "$wt" ] || git -C "$site" worktree remove --force "$wt" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-(cd "$repo" && node scripts/copy-decoders.mjs >/dev/null && MSYS2_ENV_CONV_EXCL=BASE_PATH BASE_PATH=/showroom/ npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
+(cd "$repo" && node scripts/validate-product.mjs >/dev/null && node scripts/copy-decoders.mjs >/dev/null && MSYS2_ENV_CONV_EXCL=BASE_PATH BASE_PATH="/$target/" npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
 [ -s "$out/index.html" ] && [ -s "$out/products/turbofan/model.glb" ] || die "build output incomplete"
-grep -q '"/showroom/assets/' "$out/index.html" || die "index.html does not use the /showroom/ base"
+grep -q "\"/$target/assets/" "$out/index.html" || die "index.html does not use the /$target/ base"
 # Link previews need an absolute image URL.
-sed -i 's#content="\./og\.png"#content="https://bilaxten.art/showroom/og.png"#' "$out/index.html"
-grep -q 'content="https://bilaxten.art/showroom/og.png"' "$out/index.html" || die "og:image was not made absolute"
+sed -i "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"#" "$out/index.html"
+grep -q "content=\"https://bilaxten.art/$target/og.png\"" "$out/index.html" || die "og:image was not made absolute"
 echo "ok    built, $(find "$out" -type f | wc -l | tr -d ' ') files, $(du -sk "$out" | cut -f1) kB"
 
 say "3. copy into bilaxten.art master"
 git -C "$site" fetch -q origin master
 wt="$(mktemp -d)"
 git -C "$site" worktree add -q --detach "$wt" origin/master
-grep -qx 'showroom' <(sed -e 's/#.*//' "$wt/scripts/external-dirs.txt" | awk 'NF{print $1}') || die "showroom is not in scripts/external-dirs.txt on origin/master: release the site branch with it first"
-rm -rf "$wt/showroom"
-mkdir -p "$wt/showroom"
-cp -R "$out"/. "$wt/showroom/"
-git -C "$wt" add -A showroom
+grep -qx "$target" <(sed -e 's/#.*//' "$wt/scripts/external-dirs.txt" | awk 'NF{print $1}') || die "$target is not in scripts/external-dirs.txt on origin/master: release the site branch with it first"
+rm -rf "$wt/$target"
+mkdir -p "$wt/$target"
+cp -R "$out"/. "$wt/$target/"
+git -C "$wt" add -A "$target"
 if git -C "$wt" diff --cached --quiet; then
-  echo "ok    live showroom already at $rev"
+  echo "ok    live $target already at $rev"
 else
   changed="$(git -C "$wt" diff --cached --name-only)"
-  [ -z "$(printf '%s\n' "$changed" | grep -v '^showroom/')" ] || die "unexpected changes outside showroom/"
-  git -C "$wt" commit -q -m "Showroom: $rev" -m "Published from machine-showcase scripts/publish-site.sh. Only showroom/ changes."
-  bash "$pm" $dry "$wt" showroom/ || die "push-master failed, nothing published"
+  [ -z "$(printf '%s\n' "$changed" | grep -v "^$target/")" ] || die "unexpected changes outside $target/"
+  git -C "$wt" commit -q -m "Showroom ($target): $rev" -m "Published from machine-showcase scripts/publish-site.sh. Only $target/ changes."
+  bash "$pm" $dry "$wt" "$target/" || die "push-master failed, nothing published"
 fi
 [ -z "$dry" ] || { echo "ok    DRY-RUN done (nothing pushed, live check skipped)"; exit 0; }
 
