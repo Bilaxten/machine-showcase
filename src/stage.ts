@@ -10,7 +10,7 @@ import { T, ease, reducedMotion, tween, type Tween } from './motion';
 const ENV_INTENSITY = 1.0;
 const ENV_TURN = 2.2;
 const KEY_INTENSITY = 1.05;
-const RIM_COLOR = 0xc3d0ff;
+const RIM_COLOR = 0xe6ecf8;
 const RIM_INTENSITY = 0.55;
 const SHADOW_OPACITY = 0.42;
 const KEY_DIR = new Vector3(1.6, 7, 2.4).normalize();
