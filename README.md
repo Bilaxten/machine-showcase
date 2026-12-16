@@ -135,6 +135,31 @@ Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 
 - **Copy link**: copies the page address with the URL hash state (open point, explode, view, language).
 - **Dock buttons**: a module adds its button to the control bar with `app.dock.add({ id, icon, label: { en, tr }, key?, order?, onClick })` (`src/app/dock.ts`). `icon` is the inner markup of a 24x24 stroke icon. Built-in buttons sit at order 10-50 (Play, View, Airflow, Reset, Tour); the default 100 puts yours after them. On phones the dock shows icons only, 44 px each, and scrolls sideways beyond about seven buttons. Install the module after the `app.cards = installCards(app)` line in `src/main.ts`; `app.dock.setPressed(id, on)` and `setHidden(id, hidden)` drive the state.
 
+## Showroom v2
+
+The `showroomv2` branch builds on v1 (same art direction: dark grey studio, one green accent, no glow or bloom, credit line under the title) and is published as a separate target (`TARGET=showroomv2 scripts/publish-site.sh`); v1 stays as it is.
+
+New in v2:
+
+- **Story mode** ("How thrust is made"): six timed steps (fan, bypass, compressor, combustor, turbine, exhaust) with camera, explode amount, view mode, section cut and operating regime per step. It opens under a wing, flies in to the engine and returns to the studio; Esc, a drag or the close button ends it and restores what the visitor had.
+- **Operating regimes** (Idle, Cruise, Takeoff) scale fan and spool rotation, airflow speed and density, and tint the hot section only at Takeoff. Factors, not figures: the model is generic, so no rpm or thrust numbers are shown.
+- **Section cut**: a slider moves a clipping plane along the engine axis through the model, the airflow layer and the explode view (`#section=55`).
+- **Studio and wing environments**: a studio HDRI (Poly Haven `studio_small_03`, CC0, 256x128, 105 kB), satin metal materials and a real shadow from the key light; the toggle (`W`) shows the engine under a procedural wing and pylon (`#env=wing`).
+- **Phone layout**: one 44 px dock row, docked information cards with previous / next, model facts counted in the 3D model, an optional call to action, copy link.
+- **Dock**: all controls live in the control bar; the engine row (regimes and section, `G`) expands above it like the phone explode slider, so there is no floating card.
+
+Product data: `product.json` schema v1 adds optional `story`, `regimes`, `specs`, `cta`, `environments` and `camera.phoneYaw`; `npm run build` validates it (`scripts/validate-product.mjs`).
+
+Measured on the merged build (Windows PC, RTX 3060, headless Chromium with GPU, DPR 1; commands in `scripts/`):
+
+| | v1 (main) | v2 |
+|---|---|---|
+| Initial JavaScript, gzip | 180.5 kB | 188.2 kB (budget 250 kB) |
+| Frame time, vsync and frame limiter off (`scripts/perf-frames.mjs`), x-ray with airflow | 1.5 ms | 1.6-1.7 ms |
+| Engine height at home on an iPhone 13 (`scripts/measure-phone.mjs`) | 23 % of the screen | 38 % |
+
+Story, environment and the story player are lazy chunks; the HDRI loads with the model. The 3-second frame average above is a cost per frame on this machine, not a frame rate on other hardware.
+
 ## Performance notes
 
 - Renderer pixel ratio is capped at 2 (1.25 on touch devices and weak machines: 4 cores or fewer, 4 GB or less).

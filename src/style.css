@@ -522,10 +522,11 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   #controls .lang { grid-area: lang; padding-left: 0; border-left: 0; }
   /* a language toggle: it offers the other language (the pressed one is hidden) */
   #controls .lang button[aria-pressed='true'] { display: none; }
-  #controls .lang button { min-width: 44px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text-2); }
+  #controls .lang button { min-width: 40px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text-2); }
   #controls .lang button::after { display: none; }
-  #controls .btn.tool { flex: 1 0 44px; min-width: 44px; height: 48px; padding: 0; }
-  #btn-explode { flex: none; width: 44px; }
+  /* nine tool buttons plus the language toggle must fit a 360-390 px bar without scrolling: 36 px wide, 48 px tall */
+  #controls .btn.tool { flex: 1 1 36px; min-width: 34px; height: 48px; padding: 0; }
+  #btn-explode { flex: none; width: 40px; }
   #controls .btn.tool .lbl { display: none; }
   #controls .btn.tool::after { left: 10px; right: 10px; bottom: 3px; }
   /* airflow legend: inside the bar on phones, hidden while a card or the tour is open */

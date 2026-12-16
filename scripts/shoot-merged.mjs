@@ -6,7 +6,7 @@ import { serveDist } from './serve.mjs';
 
 const [out, given] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const want = new Set((process.env.SHOTS ?? 'intro,inspect,wing,card,takeoff,section,story,tr').split(','));
+const want = new Set((process.env.SHOTS ?? 'intro,inspect,engine,wing,card,takeoff,section,story,tr').split(','));
 const server = given ? { url: given, stop() {} } : await serveDist();
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
@@ -26,6 +26,13 @@ try {
     await page.waitForFunction(() => document.body.dataset.mode === 'free' && !window.__showcase.busy);
     await page.waitForTimeout(2600);
     if (want.has('inspect')) await shot('02-inspect');
+    if (want.has('engine')) {
+      await page.click('#btn-engine');
+      await page.waitForTimeout(700);
+      await shot('02b-engine-row');
+      await page.click('#btn-engine');
+      await page.waitForTimeout(500);
+    }
     if (want.has('wing')) {
       await A(() => window.__showcase.rig.setViewMode('normal', true));
       await A(() => window.__showcase.app.environment.set('wing'));
@@ -78,7 +85,7 @@ try {
     }
     if (want.has('tr')) {
       await A(() => window.__showcase.app.hotspots.close?.());
-      await page.click('.lang button[data-lang="tr"], #controls .lang button[data-lang="tr"]');
+      await page.click('#controls .lang button[data-lang="tr"]');
       await page.waitForTimeout(1200);
       await shot('09-tr');
     }
