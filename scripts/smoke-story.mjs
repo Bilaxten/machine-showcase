@@ -11,8 +11,8 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     await ready(page);
     await page.waitForTimeout(600);
 
-    // intro: the story is offered next to Inspect, never forced (the intro keeps ONE primary button)
-    check('story: the intro offers the story as a secondary link, the viewer is not blocked', await page.locator('#btn-story-intro').isVisible() && !(await app(() => window.__showcase.app.story.active)));
+    // never forced: the intro keeps its ONE button and the story is not running
+    check('story: nothing starts by itself', !(await app(() => window.__showcase.app.story.active)));
     await page.click('#btn-inspect');
     await page.waitForTimeout(2600);
 

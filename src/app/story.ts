@@ -24,11 +24,6 @@ export function installStory(app: App): StoryApi {
   btn.innerHTML = `${PLAY_ICON}<span class="lbl"></span>`;
   $('btn-about').before(btn);
 
-  const introBtn = document.createElement('button');
-  introBtn.type = 'button'; introBtn.id = 'btn-story-intro'; introBtn.className = 'btn story-link'; introBtn.hidden = !has;
-  introBtn.innerHTML = `${PLAY_ICON}<span class="lbl"></span>`;
-  document.querySelector('.intro-actions')?.append(introBtn);
-
   const invite = document.createElement('div');
   invite.id = 'story-invite'; invite.hidden = true;
   invite.setAttribute('role', 'status');
@@ -39,16 +34,20 @@ export function installStory(app: App): StoryApi {
     btn.querySelector('.lbl')!.textContent = label;
     btn.setAttribute('aria-label', `${label}: ${tv('storyTitle', app.lang)}`);
     btn.title = `${label}: ${tv('storyTitle', app.lang)}`;
-    introBtn.querySelector('.lbl')!.textContent = tv('storyTitle', app.lang);
     invite.textContent = tv('storyInvite', app.lang);
   };
   setText();
   bus.on('lang', setText);
 
+  // the UI package's dock hosts the entry when it exists; otherwise the header button above stays
+  const hostDock = (app as unknown as { dock?: { add?: (d: { id: string; icon: string; label: { en: string; tr: string }; order: number; onClick: () => void }) => unknown } }).dock;
+  if (hostDock?.add) {
+    hostDock.add({ id: 'story', icon: PLAY_ICON, label: { en: tv('storyEntry', 'en'), tr: tv('storyEntry', 'tr') }, order: 90, onClick: () => start() });
+    btn.hidden = true;
+  }
   const start = () => { dismiss(); void load().then((p) => p.start()); };
   invite.addEventListener('click', start);
   btn.addEventListener('click', start);
-  introBtn.addEventListener('click', start);
 
   // ---- invitation: one quiet line, gone on the first interaction ------------------------------
   let inviteTimer = 0;

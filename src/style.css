@@ -556,9 +556,6 @@ body[data-mode='intro'] #engine-dock, body[data-story='on'] #engine-dock { opaci
 .seg button[aria-pressed='true']::after { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .seg button:hover { color: var(--text); } }
 
-.story-link { height: 48px; padding: 0 var(--s4); border-color: var(--line); color: var(--text-2); }
-.story-link .ic { color: var(--accent); }
-@media (hover: hover) and (pointer: fine) { .story-link:hover { color: var(--text); border-color: var(--line-strong); } }
 #btn-story .ic { color: var(--text-2); }
 #btn-story[aria-pressed='true'] .ic { color: var(--accent); }
 
