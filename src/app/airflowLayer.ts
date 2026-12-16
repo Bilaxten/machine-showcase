@@ -1,0 +1,60 @@
+import type { Airflow } from '../airflow';
+import type { AirflowApi, App } from './context';
+import { $, readHash } from './dom';
+
+/** The airflow layer (lazy: its code and shaders load on the first toggle). */
+export function installAirflow(app: App): AirflowApi {
+  const { product, rig, stage, hotspots, bus } = app;
+  const { body, btnAirflow } = app.el;
+
+  let layer: Airflow | undefined;
+  let on = false;
+  let load: Promise<void> | undefined;
+  const has = !!product.airflow;
+  /** The product wants the airflow layer on when the viewer opens (product.json `airflow.default`). */
+  const defaultOn = !!product.airflow?.default;
+
+  /** Emphasis for an information point: the airflow step data of that hotspot (all lines at full strength without one). */
+  const emphasize = (hotspotId: string | null | undefined) => {
+    const step = hotspotId ? product.airflow?.steps?.find((x) => x.hotspot === hotspotId) : undefined;
+    layer?.setEmphasis(step?.emphasis, step?.focus);
+  };
+  const set = async (next: boolean) => {
+    if (!has || next === on && (!next || layer)) return;
+    on = next;
+    body.dataset.airflow = on ? 'on' : 'off';
+    $('airflow-legend').hidden = !on;
+    // the lines only travel while the fan turns: switching the layer on starts the motion
+    if (on && !rig.playing) rig.playing = true;
+    app.text.updateButtons();
+    app.url.writeHash();
+    if (on && !layer) {
+      load ??= import('../airflow').then(({ Airflow }) => {
+        layer = new Airflow(product.airflow!, rig, stage.renderer);
+        stage.scene.add(layer.group);
+        layer.setMode(rig.viewMode);
+        emphasize(hotspots.openId);
+      });
+      await load;
+    }
+    layer?.setVisible(on);
+    emphasize(hotspots.openId);
+    bus.emit('airflow', on);
+  };
+
+  btnAirflow.hidden = !has;
+  window.addEventListener('resize', () => layer?.setSize());
+
+  return {
+    has,
+    defaultOn,
+    get on() { return on; },
+    get layer() { return layer; },
+    beforeTour: false,
+    set,
+    toggle() { void set(!on); },
+    /** Viewer opened: the default airflow, unless the link says otherwise (`#airflow=0`). Lazy chunk, after the first frame. */
+    openDefault() { if (defaultOn && !readHash().has('airflow')) void set(true); },
+    emphasize,
+  };
+}

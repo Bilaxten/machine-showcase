@@ -1,0 +1,138 @@
+import type { Hotspots } from '../hotspots';
+import type { Rig } from '../rig';
+import type { Sheet } from '../sheet';
+import type { Stage } from '../stage';
+import type { Tour } from '../tour';
+import type { Modal, Popover } from '../ui';
+import type { Airflow } from '../airflow';
+import type { Lang, Product, View, ViewMode } from '../types';
+import type { Bus } from './bus';
+import type { Els, Mode } from './dom';
+
+/** Screen rectangle (px). */
+export interface Rect { l: number; t: number; r: number; b: number }
+
+export interface FramingApi {
+  /** Screen rectangle of the model's projected bounding box. */
+  modelRect(): Rect;
+  /** Tell the camera what the model looks like now (bounds, shadow, obstacles). */
+  reframe(first?: boolean): void;
+  /** Free screen area for the camera: what the header, bars and panels leave over. */
+  updateInsets(): void;
+}
+
+export interface PartsApi {
+  buildLists(): void;
+  syncPartButtons(): void;
+  restoreHighlight(ease?: boolean): void;
+  /** Category click: open the part's information point. */
+  selectPart(id: string): void;
+  /** Sub-item click: focus the part with the camera, no information point. */
+  focusPart(id: string): void;
+  /** A click on a part of the model does what a click on its category row does. */
+  pickCategory(partId: string): void;
+  /** A tap on a part (touch): highlight it, open its category row. */
+  tapPart(id: string | null): void;
+  poseOfPart(id: string): View | undefined;
+  categoryOf(partId: string): string | undefined;
+  hotspotOfPart(partId: string): Product['hotspots'][number] | undefined;
+  /** Opens a category row that has sub-items (no-op without any). */
+  expandCategory(hsId: string): void;
+  /** The list rows that stand for a part (its own, or its category's). */
+  rowsOf(partId: string): HTMLElement[];
+}
+
+export interface TextApi {
+  /** Rebuild every language-dependent text. */
+  setText(): void;
+  updateButtons(): void;
+  renderTour(): void;
+  buildAbout(): void;
+  /** Switch the language with the cross-fade. */
+  switchLang(next: Lang): void;
+}
+
+export interface UrlApi {
+  writeHash(): void;
+  applyHash(instant: boolean): Promise<void>;
+  /** The view mode the viewer opens in (product.json `start`). */
+  startView(): ViewMode;
+  /** Put the viewer in the state Inspect opens in. */
+  applyStart(instant?: boolean): void;
+}
+
+export interface AirflowApi {
+  readonly has: boolean;
+  readonly defaultOn: boolean;
+  readonly on: boolean;
+  readonly layer: Airflow | undefined;
+  /** Remembered when a tour starts so it can give the layer back the way the visitor had it. */
+  beforeTour: boolean;
+  set(on: boolean): Promise<void>;
+  toggle(): void;
+  /** Viewer opened: the default airflow, unless the link says otherwise. */
+  openDefault(): void;
+  emphasize(hotspotId: string | null | undefined): void;
+}
+
+export interface ModesApi {
+  setMode(mode: Mode): void;
+  hideHint(): void;
+  showHint(): void;
+  startExplore(): void;
+  startTour(from?: number, instant?: boolean): void;
+  endTour(): void;
+}
+
+export interface ControlsApi {
+  toggleExplode(): void;
+  cycleView(): void;
+  toggleMotion(): void;
+  toggleTour(): void;
+  resetView(): void;
+}
+
+export interface PickingApi {
+  readonly hoverPart: string | null;
+  readonly hoverRows: HTMLElement[];
+  /** Part the last double-click / double-tap landed on. */
+  readonly lastDouble: string | null;
+  partAt(x: number, y: number): string | null;
+  hoverStep(): void;
+  /** Runs the hover pick for a screen point right now. */
+  hoverNow(x: number, y: number): void;
+}
+
+/**
+ * Shared state and the module APIs. The composition root (main.ts) creates it with the engine objects and installs the
+ * modules in a fixed order; modules call each other through it at run time, never at install time.
+ */
+export interface App {
+  product: Product;
+  params: URLSearchParams;
+  /** ?film=1: recording mode. */
+  film: boolean;
+  lang: Lang;
+  /** Part pinned by a sub-item click or a tap. */
+  pinned: string | null;
+  firstFrameMs: number;
+  stage: Stage;
+  rig: Rig;
+  hotspots: Hotspots;
+  tour: Tour;
+  sheet: Sheet;
+  help: Popover;
+  about: Modal;
+  el: Els;
+  bus: Bus;
+  /** The view modes this product offers, in cycling order. */
+  viewModes: ViewMode[];
+  framing: FramingApi;
+  parts: PartsApi;
+  text: TextApi;
+  url: UrlApi;
+  airflow: AirflowApi;
+  modes: ModesApi;
+  controls: ControlsApi;
+  picking: PickingApi;
+}

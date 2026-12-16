@@ -1,0 +1,47 @@
+import { softIn } from '../motion';
+import { isMobile } from '../ui';
+import type { App } from './context';
+import { $, modeOf } from './dom';
+
+/**
+ * Engine callbacks (rig, hotspots, tour) -> UI updates and bus events. This is the one place that listens to the engine;
+ * features subscribe to `app.bus` instead of taking over these single-slot callbacks.
+ */
+export function installBridge(app: App) {
+  const { rig, stage, hotspots, tour, sheet, bus } = app;
+  const { body } = app.el;
+
+  let tourWas = tour.state;
+  tour.onStep = (step) => { if (step.airflow !== undefined) void app.airflow.set(step.airflow); };
+  tour.onChange = () => {
+    // a tour that turned the airflow on gives it back the way the visitor had it
+    if (tourWas === 'active' && tour.state === 'idle' && app.airflow.on !== app.airflow.beforeTour) void app.airflow.set(app.airflow.beforeTour);
+    tourWas = tour.state;
+    if (tour.state === 'active') app.modes.setMode('tour');
+    else if (modeOf() === 'tour') app.modes.setMode('free');
+    app.text.renderTour();
+    app.text.updateButtons();
+    app.url.writeHash();
+    bus.emit('tour', tour.state);
+  };
+
+  rig.onExplodeChange = (t) => { stage.explodeFrame(t); app.framing.reframe(); app.text.updateButtons(); app.url.writeHash(); bus.emit('explode', t); };
+  rig.onViewModeChange = (m) => { app.airflow.layer?.setMode(m); app.framing.reframe(); app.text.updateButtons(); app.url.writeHash(); bus.emit('viewMode', m); };
+  hotspots.onChange = (id) => {
+    app.text.updateButtons();
+    app.url.writeHash();
+    app.airflow.emphasize(id);
+    body.dataset.hotspot = id ?? '';
+    const wasHidden = $('info-detail').hidden;
+    $('info-detail').hidden = !id;
+    if (id) softIn($('info-detail'), wasHidden ? 220 : 160);
+    $('info-default').hidden = !!id;
+    if (id) app.parts.expandCategory(id);
+    app.parts.syncPartButtons();
+    if (isMobile()) {
+      if (id) sheet.show('info');
+      else if (sheet.open && sheet.tab === 'info') sheet.setOpen(false);
+    }
+    bus.emit('hotspot', id);
+  };
+}

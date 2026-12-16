@@ -1,0 +1,77 @@
+import { applyI18n } from '../i18n';
+import { isViewMode, type Lang, type ViewMode } from '../types';
+import { isMobile } from '../ui';
+import type { App, UrlApi } from './context';
+import { modeOf, readHash } from './dom';
+
+/** URL state (#hotspot=<id>&explode=60&tour=3&lang=tr): written as the viewer changes, read for deep links. */
+export function installUrl(app: App): UrlApi {
+  const { product, rig, hotspots, tour, sheet } = app;
+  const { partsPanel } = app.el;
+
+  let hashTimer = 0;
+  const writeHash = () => {
+    clearTimeout(hashTimer);
+    hashTimer = window.setTimeout(() => {
+      const p = new URLSearchParams();
+      // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
+      // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
+      if (modeOf() === 'intro') {
+        if (app.lang !== 'en') p.set('lang', app.lang);
+        const h = p.toString();
+        history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
+        return;
+      }
+      if (hotspots.openId) p.set('hotspot', hotspots.openId);
+      const e = Math.round(rig.explodeT * 100);
+      if (e > 0) p.set('explode', String(e));
+      // view and airflow only when they differ from how the viewer opens (product.json start, airflow.default)
+      if (rig.viewMode !== startView()) p.set('view', rig.viewMode);
+      if (app.airflow.on !== app.airflow.defaultOn) p.set('airflow', app.airflow.on ? '1' : '0');
+      if (tour.state === 'active') p.set('tour', String(tour.index + 1));
+      if (app.lang !== 'en') p.set('lang', app.lang);
+      const h = p.toString();
+      history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
+    }, 150);
+  };
+
+  /**
+   * The state the viewer opens in (product.json `start`, airflow.default): explode 0, the part motion playing, the view
+   * mode, the airflow layer on, no tour, the parts panel open. The language is the one chosen on the intro screen.
+   */
+  const startView = (): ViewMode => { const v = product.start?.view; return v && app.viewModes.includes(v) ? v : 'normal'; };
+  const applyStart = (instant = false) => {
+    const st = product.start ?? {};
+    if (tour.state !== 'idle') tour.stop();
+    rig.cancelExplode();
+    if (rig.explodeT !== 0) rig.setExplode(0);
+    if (st.play !== undefined && rig.hasAnimations) rig.playing = st.play;
+    if (rig.viewMode !== startView()) rig.setViewMode(startView(), instant);
+    if (partsPanel.classList.contains('collapsed')) {
+      partsPanel.classList.remove('collapsed');
+      partsPanel.querySelector('.collapse')?.setAttribute('aria-expanded', 'true');
+    }
+    if (isMobile() && sheet.open) sheet.setOpen(false);
+    app.text.updateButtons();
+  };
+
+  const applyHash = async (instant: boolean) => {
+    const h = readHash();
+    const wantLang: Lang = h.get('lang') === 'tr' ? 'tr' : 'en';
+    if (wantLang !== app.lang) { app.lang = wantLang; applyI18n(app.lang); app.text.setText(); }
+    const view = h.get('view');
+    const wantView: ViewMode | undefined = isViewMode(view) ? view : undefined;
+    if (wantView) rig.setViewMode(wantView, instant);
+    if (h.has('airflow')) void app.airflow.set(h.get('airflow') === '1');
+    const ex = Number(h.get('explode'));
+    if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
+    const tourStep = Number(h.get('tour'));
+    if (h.has('tour') && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
+    const hs = h.get('hotspot');
+    if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
+    else if (!hs && hotspots.openId) hotspots.close();
+  };
+  window.addEventListener('hashchange', () => { void applyHash(false); });
+
+  return { writeHash, applyHash, startView, applyStart };
+}
