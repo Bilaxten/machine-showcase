@@ -600,13 +600,13 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
   #btn-env .lbl { display: none; }
 }
 /* ---------- v2: engine dock (regimes, section), story mode ---------- */
-#engine-dock {
-  position: fixed; z-index: 11; top: 88px; right: var(--s4); width: 252px; display: grid; gap: var(--s2); padding: var(--s3);
-  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
-  transition: opacity var(--dur) var(--ease), visibility 0s linear 0s;
+#engine-dock { display: none; }
+#controls[data-eng='open'] #engine-dock {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6, 24px); align-items: center;
+  padding: 0 0 var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--line);
 }
-body[data-mode='intro'] #engine-dock, body[data-story='on'] #engine-dock { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s, var(--dur); }
-#engine-dock:not(:has(.dock-row)) { display: none; }
+#engine-dock:not(:has(.dock-row)) { display: none !important; }
+#btn-engine[aria-expanded='true'] .ic { color: var(--accent); }
 .dock-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto; align-items: center; gap: var(--s2); }
 .dock-row .seg { grid-column: 2 / 4; }
 .dock-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
@@ -656,7 +656,7 @@ body[data-story='on'] #controls, body[data-story='on'] #tour, body[data-story='o
 .story-bar b { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
 
 @media (max-width: 720px) {
-  #engine-dock { left: var(--s2); right: var(--s2); width: auto; padding: var(--s2) var(--s3); gap: var(--s1); }
+  #controls[data-eng='open'] #engine-dock { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s1) var(--s2) var(--s2); margin-bottom: var(--s1); }
   .dock-row { grid-template-columns: 4em minmax(0, 1fr) auto; }
   .seg button { height: 34px; }
   #story { left: var(--s2); width: auto; padding: var(--s2) var(--s3) calc(var(--s3) + 2px); transform: translateY(var(--shift)); }

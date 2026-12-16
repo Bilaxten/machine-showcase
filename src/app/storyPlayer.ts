@@ -1,6 +1,6 @@
 import { tv } from '../i18n';
 import { T } from '../motion';
-import { t, type StoryStep, type View, type ViewMode } from '../types';
+import { t, type StoryStep, type ViewMode } from '../types';
 import type { App } from './context';
 import { modeOf, pad2 } from './dom';
 
@@ -13,13 +13,6 @@ export interface Player {
 }
 
 /** What a scene package exposes (all optional: the story runs on its own without it). */
-interface EnvLike {
-  current?: string;
-  set?(id: string, instant?: boolean): unknown;
-  poses?: Record<string, View | undefined>;
-  pose?(name: string): View | undefined;
-}
-
 const ICON = {
   prev: '<path d="M15 6l-6 6 6 6"/>',
   next: '<path d="M9 6l6 6-6 6"/>',
@@ -77,7 +70,7 @@ export function createPlayer(app: App): Player {
   let beats: Beat[] = [];
   let saved: { explode: number; view: ViewMode; section: number; regime: string | null; airflow: boolean; playing: boolean; overlay: boolean; env?: string } | undefined;
   let switchedEnv = false;
-  const env = () => (app as unknown as { environment?: EnvLike }).environment;
+  const env = () => app.environment;
 
   const render = () => {
     const step = steps[index];
@@ -126,16 +119,26 @@ export function createPlayer(app: App): Player {
     if (step.regime) regimes.set(step.regime);
   };
 
-  /** Timed moments inside one step. The first step opens under the wing and moves in to the engine when a scene package provides that. */
+  /** Back to the studio when the story left the visitor's environment (a no-op once there). */
+  const leaveWing = () => {
+    const e = env();
+    if (switchedEnv && e.current === 'wing' && saved?.env !== 'wing') void e.set('studio', { camera: false });
+  };
+
+  /**
+   * Timed moments inside one step. The first step opens under the wing (when the product has one and the visitor is in the
+   * studio): the home pose swaps without the camera (the story flies itself), the camera starts at the wide wing shot,
+   * flies in to the engine, and the scene returns to the studio as the engine fills the frame.
+   */
   const beatsOf = (i: number): Beat[] => {
     const step = steps[i];
     const e = env();
-    const wing = i === 0 && e?.set ? (e.poses?.wingWide ?? e.pose?.('wingWide')) : undefined;
-    if (wing && e) {
+    const wide = i === 0 && e.has && saved?.env !== 'wing' ? e.pose('wingWide') : undefined;
+    if (wide) {
       return [
-        { at: 0, run: () => { e.set!('wing'); switchedEnv = true; void stage.focusView(wing, false, 1.4); } },
+        { at: 0, run: () => { switchedEnv = true; void e.set('wing', { camera: false }); void stage.focusView(wide, false, 1.4); } },
         { at: 2.6, run: () => flyTo(step, 2.8) },
-        { at: 3.8, run: () => { e.set!('studio'); } },
+        { at: 3.8, run: () => leaveWing() },
       ];
     }
     return [{ at: 0, run: () => flyTo(step, i === 0 ? 2.6 : FLY) }];
@@ -144,6 +147,7 @@ export function createPlayer(app: App): Player {
   const goto = (i: number) => {
     index = Math.min(last, Math.max(0, i));
     elapsed = 0; fired = 0; done = false;
+    if (index > 0) leaveWing();
     beats = beatsOf(index);
     applyState(steps[index]);
     render();
@@ -208,7 +212,7 @@ export function createPlayer(app: App): Player {
     if (s.regime) regimes.set(s.regime);
     if (app.airflow.on !== s.airflow) void app.airflow.set(s.airflow);
     const e = env();
-    if (switchedEnv && s.env && e?.set && e.current !== s.env) e.set(s.env);
+    if (switchedEnv && s.env && e.has && e.current !== s.env) void e.set(s.env as 'studio' | 'wing', { camera: false });
     if (modeOf() === 'tour' && tour.state === 'idle') app.modes.setMode('free');
     if (opts.camera ?? true) { stage.homeActive = true; void stage.resetView(); }
     bus.emit('story', false);

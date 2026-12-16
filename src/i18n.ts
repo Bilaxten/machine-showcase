@@ -99,14 +99,14 @@ const v2 = {
     storyInvite: 'Watch the 50-second story: how thrust is made',
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
-    regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls',
+    regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls', engineBtn: 'Engine',
   },
   tr: {
     storyEntry: 'Hikâye', storyTitle: 'İtki nasıl üretilir', storyLabel: 'Hikâye',
     storyInvite: '50 saniyelik hikâyeyi izleyin: itki nasıl üretilir',
     storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
     storyStep: 'Adım',
-    regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri',
+    regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri', engineBtn: 'Motor',
   },
 } as const;
 

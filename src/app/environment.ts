@@ -161,14 +161,13 @@ export function installEnvironment(app: App): EnvironmentApi {
   bus.on('frame', ({ dt }) => step(dt));
 
   // ---- the button: next to Airflow in the control bar, same look ---------------------------------------------------------
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.id = 'btn-env';
-  btn.className = 'btn tool';
-  btn.dataset.key = 'W';
+  const btn = app.dock.add({
+    id: 'env', key: 'W', order: 35,
+    icon: '<path d="M2.5 6.2c5.6-2.2 13.4-2.2 19 0-5.2 1.9-13.8 1.9-19 0z"/><path d="M11 8.6V12M14.5 8.4V12"/><rect x="5.5" y="12" width="13" height="6.4" rx="3.2"/>',
+    label: { en: te('envStudio', 'en'), tr: te('envStudio', 'tr') },
+    onClick: () => api.toggle(),
+  });
   btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.2c5.6-2.2 13.4-2.2 19 0-5.2 1.9-13.8 1.9-19 0z"/><path d="M11 8.6V12M14.5 8.4V12"/><rect x="5.5" y="12" width="13" height="6.4" rx="3.2"/></svg><span class="lbl"></span>';
-  app.el.btnAirflow.after(btn);
   const labelOf = (id: EnvId) => { if (isMobile()) return te(id === 'wing' ? 'envWingShort' : 'envStudio', app.lang); const d = defs.find((e) => e.id === id); return d ? t(d.label, app.lang) : te(id === 'wing' ? 'envWing' : 'envStudio', app.lang); };
   const refreshButton = () => {
     btn.querySelector('.lbl')!.textContent = labelOf(current);
@@ -196,7 +195,6 @@ export function installEnvironment(app: App): EnvironmentApi {
     await Promise.all([flight, new Promise<void>((res) => { if (instant) res(); else waiting.push(res); })]);
   }
 
-  btn.addEventListener('click', () => api.toggle());
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'w') return;
     if ((e.target as HTMLElement).closest('input, textarea') || document.body.dataset.mode === 'intro') return;
@@ -215,7 +213,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     clearTimeout(hashTimer);
     hashTimer = window.setTimeout(() => {
       const p = new URLSearchParams(location.hash.replace(/^#/, ''));
-      if (current === 'wing') p.set('env', 'wing'); else p.delete('env');
+      if (current === 'wing' && document.body.dataset.mode !== 'intro') p.set('env', 'wing'); else p.delete('env');
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
     }, 170);

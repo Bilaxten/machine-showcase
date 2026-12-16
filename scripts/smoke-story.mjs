@@ -24,6 +24,10 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     check('story: the invitation disappears on the first interaction', await page.locator('#story-invite').isHidden());
 
     // regimes
+    check('dock: Engine button opens the regime + section row (no floating card)', await page.locator('#controls #engine-dock').count() === 1 && await page.locator('#engine-dock').isHidden());
+    await page.keyboard.press('g');
+    await page.waitForTimeout(250);
+    check('dock: G opens the engine row inside the control bar', await page.locator('#engine-dock').isVisible() && await page.locator('#btn-engine[aria-expanded="true"]').count() === 1);
     const dock = await app(() => ({ regimes: [...document.querySelectorAll('#engine-dock .seg button')].map((b) => b.textContent), section: !!document.querySelector('#engine-dock #section'), pressed: document.querySelector('#engine-dock .seg [aria-pressed="true"]')?.dataset.regime }));
     check('regimes: Idle / Cruise / Takeoff in a segmented control, Cruise active (the factor-1 state)', dock.regimes.join('|') === 'Idle|Cruise|Takeoff' && dock.pressed === 'cruise' && dock.section, JSON.stringify(dock));
     const reg = {};

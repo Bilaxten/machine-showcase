@@ -14,15 +14,34 @@ export function installRegimes(app: App): RegimesApi {
   const { product, rig, bus } = app;
   const list = product.regimes ?? [];
 
+  // the engine panel: an expandable row of the control dock (above the bar, like the explode slider on phones); the dock
+  // button below opens it. Regimes and the section slider live in it.
   const dock = document.createElement('div');
   dock.id = 'engine-dock';
   dock.setAttribute('role', 'group');
-  document.body.append(dock);
-  // sits under the header, whatever height the header has on this screen
-  const place = () => { dock.style.top = `${Math.round(app.el.header.getBoundingClientRect().bottom + 10)}px`; };
-  new ResizeObserver(place).observe(app.el.header);
-  addEventListener('resize', place);
-  place();
+  app.el.controls.prepend(dock);
+  const openPanel = (open: boolean) => {
+    app.el.controls.dataset.eng = open ? 'open' : 'closed';
+    app.dock.setPressed('engine', open);
+    document.getElementById('btn-engine')?.setAttribute('aria-expanded', String(open));
+    app.framing.updateInsets();
+    app.framing.reframe();
+  };
+  app.dock.add({
+    id: 'engine', key: 'G', order: 60,
+    icon: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+    label: { en: tv('engineBtn', 'en'), tr: tv('engineBtn', 'tr') },
+    onClick: () => openPanel(app.el.controls.dataset.eng !== 'open'),
+  });
+  document.getElementById('btn-engine')?.setAttribute('aria-controls', 'engine-dock');
+  openPanel(false);
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'g') return;
+    if ((e.target as HTMLElement).closest('input, textarea') || document.body.dataset.mode === 'intro' || document.body.dataset.story === 'on') return;
+    if (!document.getElementById('about')?.hidden) return;
+    e.preventDefault();
+    openPanel(app.el.controls.dataset.eng !== 'open');
+  });
 
   let current: string | null = null;
   const buttons = new Map<string, HTMLButtonElement>();

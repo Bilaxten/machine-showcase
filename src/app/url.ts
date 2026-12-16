@@ -76,7 +76,8 @@ export function installUrl(app: App): UrlApi {
     if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();
   };
-  window.addEventListener('hashchange', () => { void applyHash(false); });
+  // through app.url so modules that wrap applyHash (environment: #env=wing) see hash changes too
+  window.addEventListener('hashchange', () => { void app.url.applyHash(false); });
 
   return { writeHash, applyHash, startView, applyStart };
 }
