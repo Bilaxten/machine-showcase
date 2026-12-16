@@ -32,7 +32,7 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
       await page.waitForTimeout(250);
       const mid = await app(() => window.__showcase.rig.regimeFan);
       await page.waitForTimeout(1500);
-      reg[id] = await app(() => ({ fan: window.__showcase.rig.regimeFan, heat: window.__showcase.rig.regimeHeat, mid }));
+      reg[id] = await app((mid) => ({ fan: window.__showcase.rig.regimeFan, heat: window.__showcase.rig.regimeHeat, mid }), mid);
     }
     check('regimes: the fan factor follows Takeoff > Cruise > Idle and settles (no jump: a value in between after 250 ms)', reg.takeoff.fan > 1.3 && Math.abs(reg.cruise.fan - 1) < 0.02 && reg.idle.fan < 0.35 && reg.takeoff.mid > 1 && reg.takeoff.mid < reg.takeoff.fan, JSON.stringify(reg));
     check('regimes: the hot-section tint rises with the regime', reg.takeoff.heat > reg.cruise.heat && reg.cruise.heat > reg.idle.heat, JSON.stringify(reg));
