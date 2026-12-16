@@ -1,4 +1,4 @@
-import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
+import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
@@ -21,6 +21,10 @@ interface Mover {
 interface Look { base: Color; metal: number; rough: number; tint: Color; metalT: number; roughT: number; amt: number }
 
 const SPOOL_COLOR = { lp: '#3d8bff', hp: '#ff7a1a' } as const;
+/** Colour the hot section takes on at full heat, as a linear additive tint (a warm metal colour, not a light source). */
+const HEAT_RGB = new Vector3(1, 0.33, 0.07);
+/** Strongest additive tint (at regime glow 1 and part share 1). */
+const HEAT_MAX = 0.22;
 
 interface Anim { def: AnimDef; obj: Object3D; mover: Mover; phase: number }
 
@@ -74,6 +78,24 @@ export class Rig {
   overlay = false;
   /** Playback speed of the part animations (1 = as defined). */
   timeScale = 1;
+  /**
+   * Section cut plane in world space: a fragment with `dot(p, n) > d` is not drawn. One uniform object shared by the model's
+   * shader, the outlines, the cut-face caps and the airflow layer. Lives in the (already precompiled) model shader instead of
+   * renderer clipping planes, which would change the program of every material and recompile all of them on first use.
+   */
+  readonly cut = { value: new Vector4(0, 0, 1, 1e5) };
+  /** Section amount 0-1 (0: no cut, 1: the plane passes through the engine axis). */
+  sectionT = 0;
+  /** Operating regime factors, eased: part animation speed and the hot-section tint (0-1). */
+  regimeFan = 1;
+  regimeHeat = 0;
+  private regimeGoal = { fan: 1, heat: 0 };
+  /** Hot-section tint: per hot mesh, the share of the regime's heat it takes (product.json `hot`) and the additive colour uniform that drives its shader. */
+  private heatUniform = new Map<Mesh, { value: Vector3 }>();
+  private heatShare: { u: { value: Vector3 }; w: number }[] = [];
+  private caps: Mesh[] = [];
+  private capMat?: ShaderMaterial;
+  private sectionBox = new Box3();
   private tmpM = new Matrix4();
   /** Outline colour: the accent, drawn at reduced opacity so it reads as a calm line, not a fill. */
   private accent = new Color('#2a8c5a');
@@ -122,23 +144,26 @@ export class Rig {
       // a casing in front covers it, an x-ray shell tints it, and the airflow lines stay on top
       transparent: true,
       depthWrite: false,
-      uniforms: { uColor: { value: this.accent }, uAlpha: { value: 0.85 }, uPx: { value: 1.5 }, uRes: { value: this.viewport } },
-      vertexShader: `uniform float uPx; uniform vec2 uRes;
+      uniforms: { uColor: { value: this.accent }, uAlpha: { value: 0.85 }, uPx: { value: 1.5 }, uRes: { value: this.viewport }, uCut: this.cut },
+      vertexShader: `uniform float uPx; uniform vec2 uRes; varying vec3 vCutPos;
         void main() {
+          vCutPos = (modelMatrix * vec4(position, 1.0)).xyz;
           vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           vec2 d = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy;
           d = length(d) > 1e-5 ? normalize(d) : vec2(0.0);
           p.xy += d * uPx * 2.0 / uRes * p.w;
           gl_Position = p;
         }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uAlpha;
-        void main() { gl_FragColor = vec4(uColor, uAlpha);
+      fragmentShader: `uniform vec3 uColor; uniform float uAlpha; uniform vec4 uCut; varying vec3 vCutPos;
+        void main() { if (dot(vCutPos, uCut.xyz) > uCut.w) discard;
+          gl_FragColor = vec4(uColor, uAlpha);
           #include <colorspace_fragment>
         }`,
     });
     // Every material takes a dim factor and a highlight lift on its lit colour (uniforms, one program for all: compiled
     // during load, never recompiled). The lift is a faint overall brightening plus a rim along the silhouette, so a lit
     // part reads as lit from any side, also an inner part behind an x-ray shell, without changing its colour.
+    const zeroHeat = { value: new Vector3() };
     for (const m of this.allMeshes) {
       const list: { value: number }[] = [], lifts: { value: number }[] = [];
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
@@ -147,12 +172,17 @@ export class Rig {
         mat.onBeforeCompile = (sh) => {
           sh.uniforms.uDim = u;
           sh.uniforms.uLift = l;
+          sh.uniforms.uCut = this.cut;
+          sh.uniforms.uHeat = this.heatUniform.get(m) ?? zeroHeat;
           const rim = sh.fragmentShader.includes('vViewPosition') && sh.fragmentShader.includes('<normal_fragment_begin>')
             ? 'float rimF = 1.0 - abs(dot(normalize(normal), normalize(-vViewPosition)));\n\toutgoingLight += uLift * (0.1 + 0.55 * pow(rimF, 2.0)) * vec3(1.0, 0.98, 0.95);'
             : 'outgoingLight += uLift * 0.08;';
-          sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nvoid main() {').replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\t#include <opaque_fragment>`);
+          sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCutPos;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n\tvCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nuniform vec4 uCut;\nuniform vec3 uHeat;\nvarying vec3 vCutPos;\nvoid main() {\n\tif (dot(vCutPos, uCut.xyz) > uCut.w) discard;')
+            .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
         };
-        mat.customProgramCacheKey = () => 'dim2';
+        mat.customProgramCacheKey = () => 'dim3';
       }
       this.dimOf.set(m, list);
       this.liftOf.set(m, lifts);
@@ -170,6 +200,8 @@ export class Rig {
         mv.distance = def.explode.distance;
         mv.order = def.explode.order;
       }
+      const hot = product.hot?.[def.id];
+      if (hot) for (const m of part.meshes) { const u = { value: new Vector3() }; this.heatUniform.set(m, u); this.heatShare.push({ u, w: hot }); }
       if (def.ghost) this.ghostMeshes.push(...part.meshes);
       if (def.casing) this.casingMeshes.push(...part.meshes);
       for (const m of part.meshes) {
@@ -370,8 +402,10 @@ export class Rig {
 
   update(dt: number) {
     this.syncHighlight(dt);
+    this.stepRegime(dt);
+    this.updateCaps();
     if (!this.playing || this.anims.length === 0) return;
-    dt *= this.timeScale;
+    dt *= this.timeScale * this.regimeFan;
     for (const a of this.anims) {
       if (a.def.type === 'rotate') {
         a.obj.rotateOnAxis(new Vector3().fromArray(a.def.axis).normalize(), a.def.speed * dt);
@@ -459,6 +493,93 @@ export class Rig {
 
   /** Older entry point: x-ray on or off. */
   setGhost(on: boolean, instant = false) { this.setViewMode(on ? 'xray' : 'normal', instant); }
+
+  // ---- operating regime --------------------------------------------------------------------
+
+  /**
+   * Operating regime: `fan` scales the part animations, `heat` (0-1) tints the hot section. Both ease toward the goal
+   * (about a second to settle: a spool-up), or jump when `instant` (and with reduced motion).
+   */
+  setRegime(fan: number, heat: number, instant = false) {
+    this.regimeGoal = { fan, heat };
+    if (instant || reducedMotion()) { this.regimeFan = fan; this.regimeHeat = heat; this.applyHeat(); }
+  }
+
+  /** True while the regime factors have not reached their goal yet. */
+  get regimeSettling() { return Math.abs(this.regimeFan - this.regimeGoal.fan) > 0.002 || Math.abs(this.regimeHeat - this.regimeGoal.heat) > 0.002; }
+
+  private stepRegime(dt: number) {
+    if (!this.regimeSettling) return;
+    const k = 1 - Math.exp(-dt * 3.2);
+    this.regimeFan += (this.regimeGoal.fan - this.regimeFan) * k;
+    this.regimeHeat += (this.regimeGoal.heat - this.regimeHeat) * k;
+    if (!this.regimeSettling) { this.regimeFan = this.regimeGoal.fan; this.regimeHeat = this.regimeGoal.heat; }
+    this.applyHeat();
+  }
+
+  private applyHeat() {
+    for (const h of this.heatShare) h.u.value.copy(HEAT_RGB).multiplyScalar(HEAT_MAX * this.regimeHeat * h.w);
+  }
+
+  // ---- section cut -------------------------------------------------------------------------
+
+  /**
+   * Longitudinal section: a plane parallel to the engine axis (+X) that removes the half of the model facing the viewer's
+   * default side (+Z). `t` 0 = no cut, 1 = the plane passes through the axis (a half cutaway); in between it slides in from
+   * beyond the outer casing, so the cut first slices the nacelle, then the core. Cut faces are drawn as flat caps (see `buildCaps`).
+   */
+  setSection(t: number) {
+    t = clamp01(t);
+    this.sectionT = t;
+    if (t <= 0) { this.cut.value.set(0, 0, 1, 1e5); this.updateCaps(); return; }
+    if (this.sectionBox.isEmpty()) this.sectionBox.copy(this.bounds());
+    const c = this.sectionBox.getCenter(new Vector3()), size = this.sectionBox.getSize(new Vector3());
+    const r = Math.max(size.y, size.z) / 2;
+    this.cut.value.set(0, 0, 1, c.z + r * 1.02 * (1 - t));
+    if (!this.caps.length) this.buildCaps();
+    this.updateCaps();
+  }
+
+  /**
+   * Cut faces: the back faces of every mesh, drawn flat in one material and clipped by the same plane. Looking into a cut
+   * part you see its far wall from the inside; painted as a calm solid it reads as the cut face instead of a hole.
+   * Built on the first cut (shared geometry, one material), shown only while a cut is on and the part is opaque.
+   */
+  private buildCaps() {
+    this.capMat = new ShaderMaterial({
+      side: BackSide, toneMapped: false,
+      uniforms: { uCut: this.cut, uColor: { value: new Color('#6a6f78') }, uLine: { value: new Color('#8a909a') } },
+      vertexShader: `varying vec3 vCutPos; varying vec3 vN;
+        void main() { vCutPos = (modelMatrix * vec4(position, 1.0)).xyz; vN = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec4 uCut; uniform vec3 uColor; uniform vec3 uLine; varying vec3 vCutPos; varying vec3 vN;
+        void main() {
+          if (dot(vCutPos, uCut.xyz) > uCut.w) discard;
+          // flat section colour, a little darker toward grazing angles, with a faint hatch (screen-space, like a section drawing)
+          float shade = 0.82 + 0.18 * abs(vN.z);
+          float hatch = smoothstep(0.42, 0.5, abs(fract((gl_FragCoord.x + gl_FragCoord.y) / 9.0) - 0.5));
+          gl_FragColor = vec4(mix(uColor * shade, uLine, 0.22 * hatch), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    for (const m of this.allMeshes) {
+      if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
+      const cap = new Mesh(m.geometry, this.capMat);
+      cap.name = 'cap';
+      cap.raycast = () => {};
+      cap.frustumCulled = m.frustumCulled;
+      cap.visible = false;
+      m.add(cap);
+      this.caps.push(cap);
+    }
+  }
+
+  /** Caps follow the cut and the part: shown while cutting, and only on parts that are opaque (not x-ray shells). */
+  private updateCaps() {
+    if (!this.caps.length) return;
+    const on = this.sectionT > 0;
+    for (const cap of this.caps) cap.visible = on && ((this.alpha.get(cap.parent as Mesh) ?? 1) > 0.98);
+  }
 
   // ---- highlight ---------------------------------------------------------------------------
 

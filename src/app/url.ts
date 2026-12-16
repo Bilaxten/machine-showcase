@@ -28,6 +28,7 @@ export function installUrl(app: App): UrlApi {
       // view and airflow only when they differ from how the viewer opens (product.json start, airflow.default)
       if (rig.viewMode !== startView()) p.set('view', rig.viewMode);
       if (app.airflow.on !== app.airflow.defaultOn) p.set('airflow', app.airflow.on ? '1' : '0');
+      if (app.section.value > 0) p.set('section', String(Math.round(app.section.value * 100)));
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
       if (app.lang !== 'en') p.set('lang', app.lang);
       const h = p.toString();
@@ -45,6 +46,8 @@ export function installUrl(app: App): UrlApi {
     if (tour.state !== 'idle') tour.stop();
     rig.cancelExplode();
     if (rig.explodeT !== 0) rig.setExplode(0);
+    if (app.section.value > 0) void app.section.set(0, instant);
+    app.regimes.reset(instant);
     if (st.play !== undefined && rig.hasAnimations) rig.playing = st.play;
     if (rig.viewMode !== startView()) rig.setViewMode(startView(), instant);
     if (partsPanel.classList.contains('collapsed')) {
@@ -65,6 +68,8 @@ export function installUrl(app: App): UrlApi {
     if (h.has('airflow')) void app.airflow.set(h.get('airflow') === '1');
     const ex = Number(h.get('explode'));
     if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
+    const sec = Number(h.get('section'));
+    if (h.has('section') && Number.isFinite(sec)) void app.section.set(sec / 100, instant);
     const tourStep = Number(h.get('tour'));
     if (h.has('tour') && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
     const hs = h.get('hotspot');

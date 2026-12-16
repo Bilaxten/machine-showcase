@@ -91,3 +91,24 @@ const envUi = {
   tr: { envLabel: 'Ortam', envStudio: 'Stüdyo', envWing: 'Kanat altında', envWingShort: 'Kanat', envToWing: 'Kanat altında göster', envToStudio: 'Stüdyoda göster' },
 } as const;
 export const te = (key: keyof (typeof envUi)['en'], lang: Lang): string => envUi[lang][key];
+// ---- v2: story mode, operating regimes, section (kept apart from the v1 table above) -------------------------------------
+
+const v2 = {
+  en: {
+    storyEntry: 'Story', storyTitle: 'How thrust is made', storyLabel: 'Story',
+    storyInvite: 'Watch the 50-second story: how thrust is made',
+    storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
+    storyStep: 'Step',
+    regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls',
+  },
+  tr: {
+    storyEntry: 'Hikâye', storyTitle: 'İtki nasıl üretilir', storyLabel: 'Hikâye',
+    storyInvite: '50 saniyelik hikâyeyi izleyin: itki nasıl üretilir',
+    storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
+    storyStep: 'Adım',
+    regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri',
+  },
+} as const;
+
+export type V2Key = keyof (typeof v2)['en'];
+export const tv = (key: V2Key, lang: Lang): string => v2[lang][key];
