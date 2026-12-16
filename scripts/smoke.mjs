@@ -941,6 +941,7 @@ try {
   }
   }
   await desktop.close();
+  if (on('desktop') || on('story')) await (await import('./smoke-story.mjs')).smokeStory({ newContext, url: server.url, check, watch, ready, out });
 
   // ================= mobile 390x844 =================
   if (on('mobile')) {

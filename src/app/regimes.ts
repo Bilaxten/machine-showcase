@@ -18,6 +18,11 @@ export function installRegimes(app: App): RegimesApi {
   dock.id = 'engine-dock';
   dock.setAttribute('role', 'group');
   document.body.append(dock);
+  // sits under the header, whatever height the header has on this screen
+  const place = () => { dock.style.top = `${Math.round(app.el.header.getBoundingClientRect().bottom + 10)}px`; };
+  new ResizeObserver(place).observe(app.el.header);
+  addEventListener('resize', place);
+  place();
 
   let current: string | null = null;
   const buttons = new Map<string, HTMLButtonElement>();

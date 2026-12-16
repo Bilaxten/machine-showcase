@@ -1636,6 +1636,7 @@
       {
         "id": "thrust",
         "hotspot": "exhaust",
+        "view": { "position": [12.5, 3.2, 14], "target": [3.2, -0.1, 0] },
         "highlight": [
           "exhaust_cone"
         ],
