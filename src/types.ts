@@ -155,8 +155,68 @@ export interface AboutDef {
   stack?: string[];
 }
 
+/** Version of the product.json schema; scripts/validate-product.mjs rejects any other value. */
+export const SCHEMA_VERSION = 1;
+
+/** Viewer state a story step (or any scripted moment) sets; omitted fields are left as they are. */
+export interface ViewState {
+  /** Explode amount, 0-100. */
+  explode?: number;
+  viewMode?: ViewMode;
+  airflow?: boolean;
+  /** Part animations playing. */
+  play?: boolean;
+  /** Section cut position along the model axis, 0-1 (0: no cut). */
+  section?: number;
+}
+
+/** One beat of the story mode: a caption, a camera pose, the viewer state, an operating regime. */
+export interface StoryStep {
+  id: string;
+  caption: L;
+  /** Hotspot whose information point belongs to this step (must exist). */
+  hotspot?: string;
+  /** Part ids to highlight (must exist). */
+  highlight?: string[];
+  /** Authored camera pose (default: the hotspot's `view`). */
+  view?: View;
+  state?: ViewState;
+  /** Operating regime (id of `Product.regimes`) active during this step. */
+  regime?: string;
+  /** Seconds the step stays before the next one. */
+  duration: number;
+}
+
+/** An operating regime of the machine (idle, cruise, ...): scales the motion and the airflow, heats the hot section. */
+export interface RegimeDef {
+  id: string;
+  label: L;
+  /** Part animation speed factor (1 = as defined in `animations`). */
+  fanRpm: number;
+  /** Airflow line speed factor (1 = as defined). */
+  airflowSpeed: number;
+  /** Glow of the hot section, 0-1. */
+  hotGlow: number;
+}
+
+/** A specification line. A spec without a source is not allowed: the build fails. */
+export interface SpecDef {
+  key: L;
+  value: string | number;
+  unit?: string;
+  /** http(s) URL the value comes from. */
+  source: string;
+}
+
+export interface CtaDef { label: L; href: string }
+
+/** A lighting / environment preset the viewer can switch to. */
+export interface EnvironmentDef { id: string; label: L }
+
 export interface Product {
   id: string;
+  /** Schema version of this file (see SCHEMA_VERSION). */
+  schemaVersion: number;
   /** Maker or brand name, shown above the product name. */
   brand?: { name: string };
   title: L;
@@ -183,8 +243,16 @@ export interface Product {
   start?: { view?: ViewMode; play?: boolean };
   tour?: TourStep[];
   about?: AboutDef;
-  /** Legacy: the specifications panel was removed; the field is accepted and ignored. */
-  specs?: { label: L; value: L }[];
+  /** Story mode: a scripted walk through the machine. */
+  story?: { steps: StoryStep[] };
+  /** Operating regimes the story (or a switch) can select. */
+  regimes?: RegimeDef[];
+  /** Specifications, each with its source. */
+  specs?: SpecDef[];
+  /** Call to action shown with the info cards. */
+  cta?: CtaDef;
+  /** Lighting / environment presets; the first one is the default. */
+  environments?: EnvironmentDef[];
 }
 
 export function t(value: L, lang: Lang): string {

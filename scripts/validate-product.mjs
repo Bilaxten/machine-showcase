@@ -1,0 +1,146 @@
+// Build-time check of every public/products/*/product.json: schema version, references between parts, hotspots,
+// tour, airflow, story and regimes, both languages on every text, a source on every spec. Exits 1 on any error
+// (runs in `prebuild`, so a broken product file fails the build instead of showing up in the browser).
+//   node scripts/validate-product.mjs [product-id ...]
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+
+const SCHEMA_VERSION = 1; // keep in step with src/types.ts
+const VIEW_MODES = ['normal', 'xray', 'casingoff'];
+const root = fileURLToPath(new URL('../public/products/', import.meta.url));
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isUrl = (v) => typeof v === 'string' && /^https?:\/\/[^\s/]+\.[^\s/]+/.test(v);
+
+/** Validates one parsed product; returns a list of error strings (path: message). */
+export function validateProduct(p) {
+  const errors = [];
+  const err = (path, msg) => errors.push(`${path}: ${msg}`);
+
+  /** An L value: a non-empty string, or an object with non-empty `en` and `tr`. */
+  const text = (path, v, { both = true } = {}) => {
+    if (typeof v === 'string') { if (!v.trim()) err(path, 'empty text'); else if (both) err(path, 'plain string: needs { en, tr } (both languages)'); return; }
+    if (!isObj(v)) { err(path, 'missing text'); return; }
+    for (const l of ['en', 'tr']) if (typeof v[l] !== 'string' || !v[l].trim()) err(path, `missing "${l}"`);
+  };
+  /** Collect ids of a list and report duplicates / missing ids. */
+  const ids = (path, list) => {
+    const seen = new Set();
+    (list ?? []).forEach((x, i) => {
+      if (!x || typeof x.id !== 'string' || !x.id) { err(`${path}[${i}]`, 'missing id'); return; }
+      if (seen.has(x.id)) err(`${path}[${i}]`, `duplicate id "${x.id}"`);
+      seen.add(x.id);
+    });
+    return seen;
+  };
+
+  if (p.schemaVersion !== SCHEMA_VERSION) err('schemaVersion', `must be ${SCHEMA_VERSION}, found ${JSON.stringify(p.schemaVersion)}`);
+  text('title', p.title);
+  text('tagline', p.tagline);
+  if (!p.model || (!p.model.src && !p.model.procedural)) err('model', 'needs src or procedural');
+
+  const parts = ids('parts', p.parts);
+  const hotspots = ids('hotspots', p.hotspots);
+  const needPart = (path, id) => { if (!parts.has(id)) err(path, `unknown part "${id}"`); };
+  const needHotspot = (path, id) => { if (!hotspots.has(id)) err(path, `unknown hotspot "${id}"`); };
+
+  (p.parts ?? []).forEach((x, i) => text(`parts[${i}].name`, x.name));
+  const categoryNumbers = new Set((p.categories ?? []).map((c) => c.n));
+  (p.parts ?? []).forEach((x, i) => { if (x.category !== undefined && !categoryNumbers.has(x.category)) err(`parts[${i}].category`, `unknown category ${x.category}`); });
+  (p.categories ?? []).forEach((c, i) => {
+    text(`categories[${i}].name`, c.name);
+    if (c.hotspot !== undefined) needHotspot(`categories[${i}].hotspot`, c.hotspot);
+  });
+  (p.hotspots ?? []).forEach((h, i) => {
+    text(`hotspots[${i}].title`, h.title);
+    text(`hotspots[${i}].body`, h.body);
+    if (h.part !== undefined) needPart(`hotspots[${i}].part`, h.part);
+    else if (!h.worldAnchor) err(`hotspots[${i}]`, 'needs part or worldAnchor');
+    (h.children ?? []).forEach((c, j) => needPart(`hotspots[${i}].children[${j}]`, c));
+    if (h.viewMode !== undefined && !VIEW_MODES.includes(h.viewMode)) err(`hotspots[${i}].viewMode`, `unknown view mode "${h.viewMode}"`);
+  });
+
+  (p.tour ?? []).forEach((s, i) => {
+    needHotspot(`tour[${i}].hotspot`, s.hotspot);
+    (s.highlight ?? []).forEach((id, j) => needPart(`tour[${i}].highlight[${j}]`, id));
+    if (s.viewMode !== undefined && !VIEW_MODES.includes(s.viewMode)) err(`tour[${i}].viewMode`, `unknown view mode "${s.viewMode}"`);
+  });
+
+  if (p.airflow) {
+    const colors = new Set(Object.keys(p.airflow.colors ?? {}));
+    const needColor = (path, c) => { if (!colors.has(c)) err(path, `unknown colour "${c}"`); };
+    (p.airflow.streams ?? []).forEach((s, i) => {
+      (s.ramp ?? []).forEach((r, j) => needColor(`airflow.streams[${i}].ramp[${j}]`, r[1]));
+      (s.follow ?? []).forEach((f, j) => needPart(`airflow.streams[${i}].follow[${j}]`, f[1]));
+    });
+    (p.airflow.steps ?? []).forEach((s, i) => needHotspot(`airflow.steps[${i}].hotspot`, s.hotspot));
+    (p.airflow.legend ?? []).forEach((l, i) => { needColor(`airflow.legend[${i}].color`, l.color); text(`airflow.legend[${i}].label`, l.label); });
+    if (p.airflow.plume?.follow) needPart('airflow.plume.follow', p.airflow.plume.follow);
+  }
+
+  // regimes
+  const regimes = ids('regimes', p.regimes);
+  (p.regimes ?? []).forEach((r, i) => {
+    text(`regimes[${i}].label`, r.label);
+    for (const k of ['fanRpm', 'airflowSpeed', 'hotGlow']) if (typeof r[k] !== 'number' || !Number.isFinite(r[k]) || r[k] < 0) err(`regimes[${i}].${k}`, 'needs a number >= 0');
+    if (typeof r.hotGlow === 'number' && r.hotGlow > 1) err(`regimes[${i}].hotGlow`, 'must be 0-1');
+  });
+
+  // story
+  if (p.story !== undefined) {
+    if (!Array.isArray(p.story.steps) || !p.story.steps.length) err('story.steps', 'needs at least one step');
+    const stepIds = ids('story.steps', p.story.steps);
+    void stepIds;
+    (p.story.steps ?? []).forEach((s, i) => {
+      const at = `story.steps[${i}]`;
+      text(`${at}.caption`, s.caption);
+      if (typeof s.duration !== 'number' || !(s.duration > 0)) err(`${at}.duration`, 'needs a number > 0 (seconds)');
+      if (s.hotspot !== undefined) needHotspot(`${at}.hotspot`, s.hotspot);
+      (s.highlight ?? []).forEach((id, j) => needPart(`${at}.highlight[${j}]`, id));
+      if (s.regime !== undefined && !regimes.has(s.regime)) err(`${at}.regime`, `unknown regime "${s.regime}"`);
+      if (s.state?.viewMode !== undefined && !VIEW_MODES.includes(s.state.viewMode)) err(`${at}.state.viewMode`, `unknown view mode "${s.state.viewMode}"`);
+      if (s.state?.explode !== undefined && !(s.state.explode >= 0 && s.state.explode <= 100)) err(`${at}.state.explode`, 'must be 0-100');
+      if (s.state?.section !== undefined && !(s.state.section >= 0 && s.state.section <= 1)) err(`${at}.state.section`, 'must be 0-1');
+      const v = s.view;
+      if (v !== undefined && !(Array.isArray(v.position) && v.position.length === 3 && Array.isArray(v.target) && v.target.length === 3)) err(`${at}.view`, 'needs position and target as [x, y, z]');
+      if (!s.hotspot && !v) err(at, 'needs a hotspot or its own view (no camera pose otherwise)');
+    });
+  }
+
+  // specs: every one with a source
+  (p.specs ?? []).forEach((s, i) => {
+    const at = `specs[${i}]`;
+    text(`${at}.key`, s.key);
+    if ((typeof s.value !== 'string' && typeof s.value !== 'number') || s.value === '') err(`${at}.value`, 'missing value');
+    if (!isUrl(s.source)) err(`${at}.source`, 'needs a source URL (http/https)');
+    if (s.unit !== undefined && typeof s.unit !== 'string') err(`${at}.unit`, 'must be a string');
+  });
+
+  if (p.cta !== undefined) {
+    text('cta.label', p.cta.label);
+    if (typeof p.cta.href !== 'string' || !/^(https?:\/\/|mailto:|\/|#)/.test(p.cta.href)) err('cta.href', 'needs an http(s), mailto, absolute-path or # link');
+  }
+
+  const envs = ids('environments', p.environments);
+  void envs;
+  (p.environments ?? []).forEach((e, i) => text(`environments[${i}].label`, e.label));
+
+  return errors;
+}
+
+function main() {
+  const only = process.argv.slice(2);
+  const dirs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(root, d.name, 'product.json'))).map((d) => d.name).filter((n) => !only.length || only.includes(n));
+  let bad = 0;
+  for (const name of dirs) {
+    let product;
+    try { product = JSON.parse(readFileSync(join(root, name, 'product.json'), 'utf8')); } catch (e) { console.error(`validate-product: ${name}/product.json is not valid JSON: ${e.message}`); bad++; continue; }
+    const errors = validateProduct(product);
+    if (errors.length) { bad += errors.length; console.error(`validate-product: ${name}/product.json`); for (const e of errors) console.error(`  ${e}`); }
+    else console.log(`validate-product: ${name} ok`);
+  }
+  if (bad) { console.error(`validate-product: ${bad} error(s), build stopped`); process.exit(1); }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
