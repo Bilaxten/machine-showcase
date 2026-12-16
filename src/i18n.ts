@@ -71,6 +71,7 @@ const uiCards = {
     ctaDemo: 'This is a demo. In a real deployment this button goes to the manufacturer\'s sales contact, set in product.json (cta).',
     copyLink: 'Copy link to this view', copied: 'Copied', copyFailed: 'Could not copy the link',
     specsTitle: 'Model facts', specsHint: 'counted in the 3D model', specSource: 'Source: model page',
+    realTitle: 'Real engine', realName: 'Rolls-Royce Trent XWB-84',
     dockLabel: 'Controls',
   },
   tr: {
@@ -79,6 +80,7 @@ const uiCards = {
     ctaDemo: 'Bu bir demodur. Gerçek bir kurulumda bu düğme, product.json dosyasında (cta) belirlenen üreticinin satış iletişimine yönlendirir.',
     copyLink: 'Bu görünümün linkini kopyala', copied: 'Kopyalandı', copyFailed: 'Link kopyalanamadı',
     specsTitle: 'Model verileri', specsHint: '3B modelde sayıldı', specSource: 'Kaynak: model sayfası',
+    realTitle: 'Gerçek motor', realName: 'Rolls-Royce Trent XWB-84',
     dockLabel: 'Kontroller',
   },
 } as const;

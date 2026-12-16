@@ -182,6 +182,8 @@ export interface StoryStep {
   highlight?: string[];
   /** Authored camera pose (default: the hotspot's `view`). */
   view?: View;
+  /** Pose used instead of `view` on a portrait phone (a narrow screen crops a pose authored for the desktop). */
+  phoneView?: View;
   state?: ViewState;
   /** Operating regime (id of `Product.regimes`) active during this step. */
   regime?: string;
@@ -210,6 +212,10 @@ export interface SpecDef {
   source: string;
   /** Information point (hotspot id) whose card shows this line; without it the line shows on every card. */
   hotspot?: string;
+  /** `real` = a figure of the real engine the model approximates (shown in its own block); default `model` = counted in the 3D model. */
+  group?: 'model' | 'real';
+  /** Link text for the source (defaults to a generic label). */
+  sourceLabel?: L;
 }
 
 export interface CtaDef { label: L; href: string }

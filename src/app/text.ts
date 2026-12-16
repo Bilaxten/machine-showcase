@@ -72,7 +72,7 @@ export function installText(app: App): TextApi {
     };
     let n = 0;
     const num = () => pad2(++n);
-    section(num(), tu('aboutWhat', lang), p(tu('aboutWhatText', lang)));
+    section(num(), tu('aboutWhat', lang), p(tu('aboutWhatText', lang)), ...(a.model ? [p(t(a.model, lang))] : []));
     // performance: the measured rows and the live ones (no notes under them)
     if (a.performance?.length) {
       const dl = rows(a.performance.map((row) => {

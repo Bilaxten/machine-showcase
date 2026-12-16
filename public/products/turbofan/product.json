@@ -881,6 +881,7 @@
     }
   ],
   "about": {
+    "model": {"en": "The 3D model is a third-party approximation of the Rolls-Royce Trent XWB, not Rolls-Royce data. The figures in the \"Real engine\" blocks describe the real engine and come from Rolls-Royce and EASA documents linked on each card; they are not measured on the model. Thrust is the net take-off rating (5 minutes).", "tr": "3B model, Rolls-Royce Trent XWB'nin üçüncü tarafça hazırlanmış bir yaklaşımıdır; Rolls-Royce verisi değildir. \"Gerçek motor\" bloklarındaki değerler gerçek motoru anlatır, her kartta bağlantısı verilen Rolls-Royce ve EASA belgelerinden alınmıştır; model üzerinde ölçülmemiştir. İtki, net kalkış değeridir (5 dakika)."},
     "what": {
       "en": "A high-bypass turbofan: orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust.",
       "tr": "Yüksek bypass oranlı bir turbofan: döndürün, parçalarına ayırın, naselin içini görün ve havayı fandan egzoza kadar izleyin."
@@ -1510,7 +1511,15 @@
       "value": 36,
       "hotspot": "turbine",
       "source": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce"
-    }
+    },
+    {"key": {"en": "Fan diameter", "tr": "Fan çapı"}, "value": "3.00 m (118 in)", "hotspot": "fan", "group": "real", "source": "https://www.easa.europa.eu/en/downloads/7635/en", "sourceLabel": {"en": "Source: EASA type-certificate data sheet E.111", "tr": "Kaynak: EASA tip sertifikası veri sayfası E.111"}},
+    {"key": {"en": "Fan blades", "tr": "Fan kanatları"}, "value": 22, "hotspot": "fan", "group": "real", "source": "https://www.rolls-royce.com/~/media/Files/R/Rolls-Royce/documents/civil-aerospace-downloads/High-Res-posters/High-Res-poster_Trent-XWB.pdf", "sourceLabel": {"en": "Source: Rolls-Royce Trent XWB data poster", "tr": "Kaynak: Rolls-Royce Trent XWB veri posteri"}},
+    {"key": {"en": "Bypass ratio", "tr": "Bypass oranı"}, "value": "9.6:1", "hotspot": "bypass", "group": "real", "source": "https://www.rolls-royce.com/~/media/Files/R/Rolls-Royce/documents/civil-aerospace-downloads/High-Res-posters/High-Res-poster_Trent-XWB.pdf", "sourceLabel": {"en": "Source: Rolls-Royce Trent XWB data poster", "tr": "Kaynak: Rolls-Royce Trent XWB veri posteri"}},
+    {"key": {"en": "Compressor stages", "tr": "Kompresör kademeleri"}, "value": "Fan 1 + IP 8 + HP 6", "hotspot": "compressor", "group": "real", "source": "https://www.easa.europa.eu/en/downloads/7635/en", "sourceLabel": {"en": "Source: EASA type-certificate data sheet E.111", "tr": "Kaynak: EASA tip sertifikası veri sayfası E.111"}},
+    {"key": {"en": "Overall pressure ratio", "tr": "Toplam basınç oranı"}, "value": "50:1", "hotspot": "compressor", "group": "real", "source": "https://www.rolls-royce.com/~/media/Files/R/Rolls-Royce/documents/civil-aerospace-downloads/High-Res-posters/High-Res-poster_Trent-XWB.pdf", "sourceLabel": {"en": "Source: Rolls-Royce Trent XWB data poster", "tr": "Kaynak: Rolls-Royce Trent XWB veri posteri"}},
+    {"key": {"en": "Fuel spray nozzles", "tr": "Yakıt püskürtme nozulları"}, "value": 20, "hotspot": "combustor", "group": "real", "source": "https://www.easa.europa.eu/en/downloads/7635/en", "sourceLabel": {"en": "Source: EASA type-certificate data sheet E.111", "tr": "Kaynak: EASA tip sertifikası veri sayfası E.111"}},
+    {"key": {"en": "Turbine stages", "tr": "Türbin kademeleri"}, "value": "HP 1 + IP 2 + LP 6", "hotspot": "turbine", "group": "real", "source": "https://www.easa.europa.eu/en/downloads/7635/en", "sourceLabel": {"en": "Source: EASA type-certificate data sheet E.111", "tr": "Kaynak: EASA tip sertifikası veri sayfası E.111"}},
+    {"key": {"en": "Take-off thrust", "tr": "Kalkış itkisi"}, "value": "374.5 kN (84,200 lbf)", "hotspot": "exhaust", "group": "real", "source": "https://www.easa.europa.eu/en/downloads/7635/en", "sourceLabel": {"en": "Source: EASA type-certificate data sheet E.111", "tr": "Kaynak: EASA tip sertifikası veri sayfası E.111"}}
   ],
   "cta": {
     "label": { "en": "Request technical info", "tr": "Teknik bilgi iste" },
@@ -1655,7 +1664,7 @@
       {
         "id": "turbine",
         "hotspot": "turbine",
-        "view": { "position": [11.4, 5.4, 13.4], "target": [4.3, -0.1, 0], "explode": 70 },
+        "view": { "position": [11.4, 5.4, 13.4], "target": [4.3, -0.1, 0], "explode": 70 }, "phoneView": { "position": [12.5, 6, 15.5], "target": [3.2, -0.1, 0], "explode": 70 },
         "highlight": [
           "turbine_hp",
           "turbine_lp"

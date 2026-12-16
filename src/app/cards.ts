@@ -100,14 +100,14 @@ export function installCards(app: App): CardsApi {
 
   const specsOf = (id: string): SpecDef[] => (product.specs ?? []).filter((s) => !s.hotspot || s.hotspot === id);
 
-  const buildSpecs = (specs: SpecDef[]) => {
+  const buildSpecBlock = (specs: SpecDef[], real: boolean) => {
     const lang = app.lang;
     const box = document.createElement('div');
-    box.className = 'card-specs';
+    box.className = real ? 'card-specs card-specs-real' : 'card-specs';
     const h = document.createElement('h4');
-    h.textContent = tc('specsTitle', lang);
+    h.textContent = tc(real ? 'realTitle' : 'specsTitle', lang);
     const hint = document.createElement('span');
-    hint.textContent = ` · ${tc('specsHint', lang)}`;
+    hint.textContent = ` · ${real ? tc('realName', lang) : tc('specsHint', lang)}`;
     h.appendChild(hint);
     const dl = document.createElement('dl');
     dl.className = 'kv';
@@ -122,16 +122,26 @@ export function installCards(app: App): CardsApi {
     }
     box.append(h, dl);
     // one source link per distinct source
-    for (const url of new Set(specs.map((s) => s.source))) {
+    const seen = new Set<string>();
+    for (const s of specs) {
+      if (seen.has(s.source)) continue;
+      seen.add(s.source);
       const a = document.createElement('a');
       a.className = 'card-src';
-      a.href = url;
+      a.href = s.source;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      a.textContent = tc('specSource', lang);
+      a.textContent = s.sourceLabel ? t(s.sourceLabel, lang) : tc('specSource', lang);
       box.appendChild(a);
     }
     return box;
+  };
+
+  /** Model facts (counted in the 3D model) and, separately, figures of the real engine. */
+  const buildSpecs = (specs: SpecDef[]): HTMLElement[] => {
+    const model = specs.filter((s) => s.group !== 'real');
+    const real = specs.filter((s) => s.group === 'real');
+    return [...(model.length ? [buildSpecBlock(model, false)] : []), ...(real.length ? [buildSpecBlock(real, true)] : [])];
   };
 
   const buildActions = (card: Card) => {
@@ -182,7 +192,7 @@ export function installCards(app: App): CardsApi {
       if (!id) { card.extra.replaceChildren(); continue; }
       const specs = specsOf(id);
       const { wrap, note } = buildActions(card);
-      card.extra.replaceChildren(...(specs.length ? [buildSpecs(specs)] : []), wrap, ...(note ? [note] : []));
+      card.extra.replaceChildren(...buildSpecs(specs), wrap, ...(note ? [note] : []));
     }
   };
   app.bus.on('hotspot', render);

@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, FramebufferTexture, Group, LinearFilter, Mesh, ShaderMaterial, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, FramebufferTexture, Group, LinearFilter, MathUtils, Mesh, ShaderMaterial, Vector2, Vector3,
   type Camera, type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
 import { reducedMotion } from './motion';
@@ -147,7 +147,7 @@ void main() {
 }`;
 
 const PLUME_FRAG = /* glsl */ `
-uniform float uPhase; uniform float uAlpha; uniform vec3 uHot; uniform vec3 uCool; uniform vec4 uCut;
+uniform float uPhase; uniform float uAlpha; uniform float uHeat; uniform vec3 uHot; uniform vec3 uCool; uniform vec4 uCut;
 varying float vAx; varying vec3 vN; varying vec3 vW;
 ${NOISE}
 void main() {
@@ -155,6 +155,9 @@ void main() {
   vec3 v = normalize(cameraPosition - vW);
   float body = pow(clamp(abs(dot(normalize(vN), v)), 0.0, 1.0), 1.6);
   float t = vAx;
+  // the first part of the jet lies over the dark exhaust cone: an orange film there reads as rust, so only the hottest regime shows it
+  float overCone = 1.0 - smoothstep(0.0, 0.32, t);
+  body *= 1.0 - overCone * (1.0 - uHeat) * 0.95;
   float n = fbm(vec3(vW.x * 1.3 - uPhase * 1.6, vW.y * 2.4, vW.z * 2.4));
   float breakup = mix(0.55 + 0.9 * n, n * 1.8, smoothstep(0.1, 0.7, t));
   float fall = pow(1.0 - t, 1.7) * smoothstep(0.0, 0.14, t);
@@ -361,7 +364,7 @@ export class Airflow {
   private buildPlume(p: NonNullable<AirflowDef['plume']>) {
     const mat = new ShaderMaterial({
       vertexShader: TUBE_VERT, fragmentShader: PLUME_FRAG, transparent: true, depthWrite: false,
-      uniforms: { uPhase: { value: 0 }, uAlpha: { value: 0 }, uHot: { value: this.color(p.hot) }, uCool: { value: this.color(p.cool) }, uCut: this.rig.cut },
+      uniforms: { uPhase: { value: 0 }, uAlpha: { value: 0 }, uHeat: { value: 0 }, uHot: { value: this.color(p.hot) }, uCool: { value: this.color(p.cool) }, uCut: this.rig.cut },
     });
     const mesh = new Mesh(tubeGeometry(p.profile), mat);
     mesh.frustumCulled = false;
@@ -458,6 +461,7 @@ export class Airflow {
       pl.goal = this.emphasisGoal.plume ?? 1;
       pl.emph += (pl.goal - pl.emph) * k;
       pl.mat.uniforms.uPhase.value = this.phase;
+      pl.mat.uniforms.uHeat.value = MathUtils.smoothstep(this.rig.regimeHeat, 0.45, 1);
       pl.mat.uniforms.uAlpha.value = (this.def.plume?.alpha ?? 0.5) * this.vis * pl.emph;
       const dx = exploded && pl.follow ? this.rig.displacementAt(pl.follow, this.rig.explodeT).x : 0;
       pl.mesh.position.x = dx;

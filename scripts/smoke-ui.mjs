@@ -38,9 +38,13 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     const facts = await page.evaluate(() => ({ title: document.querySelector('#hs-panel .card-specs h4')?.textContent, rows: [...document.querySelectorAll('#hs-panel .card-specs dl div')].map((r) => r.textContent), src: document.querySelector('#hs-panel .card-src')?.href }));
     check('ui desktop: the fan card shows its counted model fact (22 fan blades) labelled as a model fact, with the Sketchfab model page as source', /model facts/i.test(facts.title ?? '') && facts.rows.some((r) => /Fan blades/.test(r) && /22/.test(r)) && /^https:\/\/sketchfab\.com\/3d-models\//.test(facts.src ?? ''), JSON.stringify(facts));
     const spec = await page.evaluate(async () => { const p = await (await fetch('./products/turbofan/product.json')).json(); return { specs: p.specs, credit: p.credit.url, cta: p.cta }; });
-    check('ui desktop: every spec has a source (the credit page) and no performance figure is stated', spec.specs.every((s) => s.source === spec.credit) && !spec.specs.some((s) => /thrust|bypass ratio|rpm|kn|lbf/i.test(`${JSON.stringify(s.key)}${s.unit ?? ''}`)));
+    const modelSpecs = spec.specs.filter((s) => s.group !== 'real'), realSpecs = spec.specs.filter((s) => s.group === 'real');
+    check('ui desktop: every counted model fact has the credit page as source and states no performance figure', modelSpecs.length > 0 && modelSpecs.every((s) => s.source === spec.credit) && !modelSpecs.some((s) => /thrust|bypass ratio|rpm|kn|lbf/i.test(`${JSON.stringify(s.key)}${s.unit ?? ''}`)));
+    check('ui desktop: every real-engine figure sits in its own block and cites a Rolls-Royce or EASA document', realSpecs.length >= 6 && realSpecs.every((s) => /^https:\/\/(www\.rolls-royce\.com|www\.easa\.europa\.eu)\//.test(s.source)));
+    const fanBlocks = await page.evaluate(() => [...document.querySelectorAll('#hs-panel .card-specs')].map((b) => ({ real: b.classList.contains('card-specs-real'), title: b.querySelector('h4')?.textContent ?? '' })));
+    check('ui desktop: the fan card has a separate "Real engine · Rolls-Royce Trent XWB-84" block after the model facts', fanBlocks.length === 2 && !fanBlocks[0].real && fanBlocks[1].real && /real engine.*Rolls-Royce Trent XWB-84/i.test(fanBlocks[1].title), JSON.stringify(fanBlocks));
     await open(page, 'combustor');
-    check('ui desktop: a card without a counted fact shows no facts block (nothing invented)', (await page.locator('#hs-panel .card-specs').count()) === 0);
+    check('ui desktop: a card without a counted fact shows no model-facts block (nothing invented)', (await page.locator('#hs-panel .card-specs:not(.card-specs-real)').count()) === 0);
     // call to action: href from product.json; the demo target opens an inline note
     await open(page, 'turbine');
     const cta = page.locator('#hs-panel .card-cta');

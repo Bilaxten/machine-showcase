@@ -57,6 +57,7 @@ export class Hotspots {
   private spots: Spot[] = [];
   private raycaster = new Raycaster();
   private tmp = new Vector3();
+  private tmp2 = new Vector3();
   private occCursor = 0;
   private lastOcclusion = 0;
   private openSpot: Spot | null = null;
@@ -341,6 +342,24 @@ export class Hotspots {
   /** Screen rectangle of the model's projected box; set by the page. */
   modelRect?: () => { l: number; t: number; r: number; b: number };
 
+  private silCache?: { at: number; rect: { l: number; t: number; r: number; b: number } };
+  /** Screen rectangle of the model's real surface (not its box, which has empty corners), refreshed a few times a second; the leader keeps off it. */
+  private surfaceRect(w: number, h: number) {
+    const now = performance.now();
+    if (this.silCache && now - this.silCache.at < 200) return this.silCache.rect;
+    const pts = this.stage.surfaceAt?.(this.stage.currentAmount?.() ?? 0);
+    if (!pts?.length) return undefined;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    const v = this.tmp2;
+    for (const p of pts) {
+      v.copy(p).project(this.stage.camera);
+      const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+      if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+    }
+    this.silCache = { at: now, rect: { l, t, r, b } };
+    return this.silCache.rect;
+  }
+
   /** Gap between the docked card and the right edge of the window. */
   private dockMargin() { return window.innerWidth <= 1100 ? 16 : 32; }
 
@@ -376,8 +395,18 @@ export class Hotspots {
       const ex = s.x <= left ? 1 : -1;
       const edgeX = ex > 0 ? left : left + W;
       const ly = Math.min(top + H - 14, Math.max(top + 14, s.y));
-      const kx = s.x + ex * Math.min(Math.abs(ly - s.y), Math.abs(edgeX - s.x));
-      d = `M${s.x + ex * r * 0.7},${s.y + (ly < s.y ? -1 : ly > s.y ? 1 : 0) * r * 0.7} L${kx},${ly} L${edgeX},${ly}`;
+      // the run to the card must not cut across the model (more than a short stretch of it, like a dot at the tip): when it would, leave the dot straight up (or down) to just
+      // outside the model's projected box and run along that line to the card edge instead
+      const m = this.surfaceRect(w, h);
+      const crosses = !!m && ex > 0 && m.r > s.x + 140 && ly > m.t && ly < m.b;
+      const clear = [m ? m.t - 10 : NaN, m ? m.b + 10 : NaN].filter((y) => y >= top + 14 && y <= top + H - 14).sort((p, q) => Math.abs(p - s.y) - Math.abs(q - s.y))[0];
+      if (crosses && clear !== undefined) {
+        const up = clear < s.y ? -1 : 1;
+        d = `M${s.x},${s.y + up * r} L${s.x},${clear} L${edgeX},${clear}`;
+      } else {
+        const kx = s.x + ex * Math.min(Math.abs(ly - s.y), Math.abs(edgeX - s.x));
+        d = `M${s.x + ex * r * 0.7},${s.y + (ly < s.y ? -1 : ly > s.y ? 1 : 0) * r * 0.7} L${kx},${ly} L${edgeX},${ly}`;
+      }
     }
     this.path.setAttribute('d', d);
     if (!this.path.classList.contains('draw')) {

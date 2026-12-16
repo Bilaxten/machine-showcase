@@ -102,8 +102,11 @@ export function validateProduct(p) {
       if (s.state?.viewMode !== undefined && !VIEW_MODES.includes(s.state.viewMode)) err(`${at}.state.viewMode`, `unknown view mode "${s.state.viewMode}"`);
       if (s.state?.explode !== undefined && !(s.state.explode >= 0 && s.state.explode <= 100)) err(`${at}.state.explode`, 'must be 0-100');
       if (s.state?.section !== undefined && !(s.state.section >= 0 && s.state.section <= 1)) err(`${at}.state.section`, 'must be 0-1');
+      for (const key of ['view', 'phoneView']) {
+        const v = s[key];
+        if (v !== undefined && !(Array.isArray(v.position) && v.position.length === 3 && Array.isArray(v.target) && v.target.length === 3)) err(`${at}.${key}`, 'needs position and target as [x, y, z]');
+      }
       const v = s.view;
-      if (v !== undefined && !(Array.isArray(v.position) && v.position.length === 3 && Array.isArray(v.target) && v.target.length === 3)) err(`${at}.view`, 'needs position and target as [x, y, z]');
       if (!s.hotspot && !v) err(at, 'needs a hotspot or its own view (no camera pose otherwise)');
     });
   }
@@ -114,6 +117,8 @@ export function validateProduct(p) {
     text(`${at}.key`, s.key);
     if ((typeof s.value !== 'string' && typeof s.value !== 'number') || s.value === '') err(`${at}.value`, 'missing value');
     if (!isUrl(s.source)) err(`${at}.source`, 'needs a source URL (http/https)');
+    if (s.group !== undefined && s.group !== 'model' && s.group !== 'real') err(`${at}.group`, 'must be model or real');
+    if (s.sourceLabel !== undefined) text(`${at}.sourceLabel`, s.sourceLabel);
     if (s.unit !== undefined && typeof s.unit !== 'string') err(`${at}.unit`, 'must be a string');
     if (s.hotspot !== undefined) needHotspot(`${at}.hotspot`, s.hotspot);
   });

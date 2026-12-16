@@ -1,4 +1,5 @@
 import { tv } from '../i18n';
+import { isMobile } from '../ui';
 import { T } from '../motion';
 import { t, type StoryStep, type ViewMode } from '../types';
 import type { App } from './context';
@@ -98,7 +99,7 @@ export function createPlayer(app: App): Player {
   /** Camera pose of a step: its own `view`, else its hotspot's; moved with the part when the explode amount differs from the authored one. */
   const flyTo = (step: StoryStep, seconds = FLY) => {
     const hs = step.hotspot ? hotspots.defOf(step.hotspot) : undefined;
-    const pose = step.view ?? hs?.view;
+    const pose = (isMobile() && step.phoneView) || step.view || hs?.view;
     if (!pose) return;
     const part = hs?.part ?? step.highlight?.[0];
     const goal = (step.state?.explode ?? rig.explodeGoal * 100) / 100;
