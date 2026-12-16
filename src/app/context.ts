@@ -7,6 +7,8 @@ import type { Modal, Popover } from '../ui';
 import type { Airflow } from '../airflow';
 import type { Lang, Product, View, ViewMode } from '../types';
 import type { Bus } from './bus';
+import type { CardsApi } from './cards';
+import type { DockApi } from './dock';
 import type { Els, Mode } from './dom';
 
 /** Screen rectangle (px). */
@@ -135,4 +137,8 @@ export interface App {
   modes: ModesApi;
   controls: ControlsApi;
   picking: PickingApi;
+  /** Information cards: prev/next, specs, call to action, copy link (installed by src/app/cards.ts). */
+  cards: CardsApi;
+  /** The control dock: modules add their buttons here (installed together with the cards). */
+  dock: DockApi;
 }

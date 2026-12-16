@@ -66,6 +66,8 @@ export function installFraming(app: App): FramingApi {
       else { left = Math.min(640, w * 0.46); bottom = 24; }
     } else {
       top = Math.max(0, rect(header).bottom + 4) + (mobile ? 0 : hotspots.reserve);
+      // desktop: the docked information card takes a strip at the right edge; the model is framed beside it
+      if (!mobile) right = hotspots.reserveRight;
       // layout positions, not the animated ones (offsetTop ignores transform and translate: the bar sliding in after
       // Inspect must not change the framing the glide planned); on phones the bar rides on the sheet while it moves
       const at = (el: HTMLElement) => el.offsetTop - sheet.lift;

@@ -62,3 +62,26 @@ export function applyI18n(lang: Lang): void {
     el.setAttribute('aria-label', tu(el.dataset.i18nAria as UiKey, lang));
   });
 }
+
+// ---- information cards, dock and call to action (src/app/cards.ts, src/app/dock.ts) -------------------------------------
+const uiCards = {
+  en: {
+    cardPrev: 'Previous information point', cardNext: 'Next information point',
+    ctaDefault: 'Request technical info',
+    ctaDemo: 'This is a demo. In a real deployment this button goes to the manufacturer\'s sales contact, set in product.json (cta).',
+    copyLink: 'Copy link to this view', copied: 'Copied', copyFailed: 'Could not copy the link',
+    specsTitle: 'Model facts', specsHint: 'counted in the 3D model', specSource: 'Source: model page',
+    dockLabel: 'Controls',
+  },
+  tr: {
+    cardPrev: 'Önceki bilgi noktası', cardNext: 'Sonraki bilgi noktası',
+    ctaDefault: 'Teknik bilgi iste',
+    ctaDemo: 'Bu bir demodur. Gerçek bir kurulumda bu düğme, product.json dosyasında (cta) belirlenen üreticinin satış iletişimine yönlendirir.',
+    copyLink: 'Bu görünümün linkini kopyala', copied: 'Kopyalandı', copyFailed: 'Link kopyalanamadı',
+    specsTitle: 'Model verileri', specsHint: '3B modelde sayıldı', specSource: 'Kaynak: model sayfası',
+    dockLabel: 'Kontroller',
+  },
+} as const;
+
+export type CardKey = keyof (typeof uiCards)['en'];
+export const tc = (key: CardKey, lang: Lang): string => uiCards[lang][key];
