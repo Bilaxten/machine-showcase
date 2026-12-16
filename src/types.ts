@@ -211,7 +211,12 @@ export interface SpecDef {
 export interface CtaDef { label: L; href: string }
 
 /** A lighting / environment preset the viewer can switch to. */
-export interface EnvironmentDef { id: string; label: L }
+export interface EnvironmentDef {
+  id: string;
+  label: L;
+  /** Named camera poses of this environment (the wing environment authors `wingWide`: the wide opening shot). */
+  poses?: Record<string, View>;
+}
 
 export interface Product {
   id: string;

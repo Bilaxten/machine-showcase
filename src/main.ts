@@ -106,6 +106,7 @@ async function boot() {
   app.controls = installControls(app);
   app.picking = installPicking(app);
   installBridge(app);
+  app.environment = (await import('./app/environment')).installEnvironment(app);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();

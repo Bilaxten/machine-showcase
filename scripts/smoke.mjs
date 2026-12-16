@@ -1053,6 +1053,7 @@ try {
   await mobile.close();
   }
 
+  if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems });
   check('no console errors or warnings', problems.length === 0, problems.slice(0, 3).join(' | '));
 } catch (err) {
   console.error(err);

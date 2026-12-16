@@ -7,6 +7,7 @@ import type { Modal, Popover } from '../ui';
 import type { Airflow } from '../airflow';
 import type { Lang, Product, View, ViewMode } from '../types';
 import type { Bus } from './bus';
+import type { EnvironmentApi } from './environment';
 import type { Els, Mode } from './dom';
 
 /** Screen rectangle (px). */
@@ -135,4 +136,6 @@ export interface App {
   modes: ModesApi;
   controls: ControlsApi;
   picking: PickingApi;
+  /** Studio / on-the-wing environment (scene package); absent until installed, `has` is false for products without a wing. */
+  environment: EnvironmentApi;
 }
