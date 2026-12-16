@@ -80,7 +80,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
       return { row, h: Math.round(c.height), slider: getComputedStyle(document.querySelector('#controls .slider')).display };
     });
     const tops = dock.row.map((b) => b.t);
-    check(`ui ${label}: one compact dock row (all buttons on one line), 44 px touch targets, slider folded away`, Math.max(...tops) - Math.min(...tops) <= 4 && dock.row.length >= 6 && dock.row.every((b) => b.w >= 43.5 && b.h >= 43.5) && dock.slider === 'none', JSON.stringify(dock));
+    check(`ui ${label}: one compact dock row (all buttons on one line), tools at least 34 x 44 px (nine tools and the language toggle fit one row), slider folded away`, Math.max(...tops) - Math.min(...tops) <= 4 && dock.row.length >= 6 && dock.row.every((b) => b.w >= 33.5 && b.h >= 43.5) && dock.slider === 'none', JSON.stringify(dock));
     check(`ui ${label}: the whole dock (with the airflow legend) is at most 12% of the window height`, dock.h <= H * 0.12, `${dock.h} px of ${H}`);
     // the explode button expands the slider; dragging it explodes
     await page.locator('#btn-explode').tap();

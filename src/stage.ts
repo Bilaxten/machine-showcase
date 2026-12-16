@@ -63,7 +63,7 @@ const PHONE_FILL = 0.88;
 /** Phone landscape: share of the free area the engine's real silhouette (surface points, not its box) fills at home. */
 const LANDSCAPE_FILL = 0.97;
 /** Phone portrait: share of the free area the silhouette fills at home (the box fit left it at ~23% of the screen height). */
-const PORTRAIT_FILL = 0.94;
+const PORTRAIT_FILL = 0.9;
 
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;

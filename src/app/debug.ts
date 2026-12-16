@@ -32,6 +32,12 @@ export function installDebug(app: App) {
     partName(id: string) { return t(product.parts.find((p) => p.id === id)!.name, app.lang); },
     /** Parts-list rows currently lit by a hover on the model. */
     get hoverRows() { return app.picking.hoverRows.map((b) => b.textContent); },
+    /** Screen rectangle of the model's real surface (not its bounding box, which has empty corners in a front-quarter view). */
+    silhouetteRect() {
+      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+      for (const p of stage.surfaceAt?.(rig.explodeT) ?? []) { const [x, y] = toScreen(p); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+      return { l, t, r, b };
+    },
     categoryOf: (id: string) => app.parts.categoryOf(id),
     look: (id: string) => rig.look(id),
     /** Part id under a screen point (same pick as the hover). */

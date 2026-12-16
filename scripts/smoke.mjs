@@ -956,13 +956,13 @@ try {
   await mp.waitForTimeout(1000);
   check('mobile canvas not blank', (await spread(await mp.locator('canvas').screenshot())) > 8);
   check('mobile intro shows the single Inspect button', await mp.locator('#btn-inspect').isVisible() && (await mp.locator('#intro button:not([data-lang])').count()) === 1);
-  const mrect0 = await S(mp, () => window.__showcase.modelRect());
+  const mrect0 = await S(mp, () => window.__showcase.silhouetteRect());
   const ins0 = await S(mp, () => window.__showcase.insets);
   check('intro model sits above the text', mrect0.b <= 844 - ins0.bottom + 40 && mrect0.l >= 0 && mrect0.r <= 390, JSON.stringify(mrect0));
   await mp.screenshot({ path: `${out}mobile-1-intro.png` });
   await mp.locator('#btn-inspect').tap();
   await settle(mp, 1000);
-  const mst = await S(mp, () => { const s = window.__showcase; return { explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, r: s.modelRect() }; });
+  const mst = await S(mp, () => { const s = window.__showcase; return { explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, r: s.silhouetteRect() }; });
   check('mobile Inspect opens the start state (X-ray, playing, airflow on) with the model in view', mst.explode === 0 && mst.playing && mst.view === 'xray' && mst.airflow && mst.tour === 'idle' && mst.r.l >= 0 && mst.r.r <= 390, JSON.stringify(mst));
   check('mobile Inspect keeps the parts sheet closed', !(await S(mp, () => window.__showcase.sheetOpen)));
   await mp.screenshot({ path: `${out}mobile-1b-default.png` });
@@ -982,7 +982,7 @@ try {
   await mp.locator('#btn-view').tap();
   await mp.waitForFunction(() => window.__showcase.ghost < 0.5, null, { timeout: 12000 }).catch(() => {});
   await settle(mp, 300);
-  const mfill = await S(mp, () => ({ fill: window.__showcase.maxPartFill(), r: window.__showcase.modelRect() }));
+  const mfill = await S(mp, () => ({ fill: window.__showcase.maxPartFill(), r: window.__showcase.silhouetteRect() }));
   check('mobile at 60 %: nothing fills the screen, model in view', mfill.fill < 1 && mfill.r.l >= 0 && mfill.r.r <= 390 && mfill.r.t >= 0 && mfill.r.b <= 844, JSON.stringify(mfill));
   await mp.screenshot({ path: `${out}mobile-3-exploded-xray.png` });
   await mp.locator('#btn-view').tap();

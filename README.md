@@ -156,7 +156,7 @@ Measured on the merged build (Windows PC, RTX 3060, headless Chromium with GPU, 
 |---|---|---|
 | Initial JavaScript, gzip | 180.5 kB | 188.2 kB (budget 250 kB) |
 | Frame time, vsync and frame limiter off (`scripts/perf-frames.mjs`), x-ray with airflow | 1.5 ms | 1.6-1.7 ms |
-| Engine height at home on an iPhone 13 (`scripts/measure-phone.mjs`) | 23 % of the screen | 38 % |
+| Engine height at home on an iPhone 13 (`scripts/measure-phone.mjs`) | 23 % of the screen | 37 % |
 
 Story, environment and the story player are lazy chunks; the HDRI loads with the model. The 3-second frame average above is a cost per frame on this machine, not a frame rate on other hardware.
 

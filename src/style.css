@@ -598,7 +598,7 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 
 /* ---- environment toggle (scene package): icon-only on desktop so the explode slider keeps its width; the label shows on phones ---- */
 @media (min-width: 721px) {
-  #btn-env .lbl { display: none; }
+  #btn-env .lbl, #btn-engine .lbl, #btn-story .lbl { display: none; } /* tooltip + aria name carry the label */
 }
 /* ---------- v2: engine dock (regimes, section), story mode ---------- */
 #engine-dock { display: none; }
