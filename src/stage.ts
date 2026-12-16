@@ -62,6 +62,8 @@ function mixPose(a: Pose, b: Pose, k: number): Pose {
 const PHONE_FILL = 0.88;
 /** Phone landscape: share of the free area the engine's real silhouette (surface points, not its box) fills at home. */
 const LANDSCAPE_FILL = 0.97;
+/** Phone portrait: share of the free area the silhouette fills at home (the box fit left it at ~23% of the screen height). */
+const PORTRAIT_FILL = 0.94;
 
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;
@@ -124,6 +126,9 @@ export class Stage {
   private insetTween?: Tween;
   private insetsMoving = false;
   private homeDir = new Vector3();
+  /** Phone portrait: yaw (degrees from the engine axis) of the home view direction, from product.camera.phoneYaw; 0 = keep the authored direction. */
+  private phoneYaw = 0;
+  private homeIsBase = true;
   private box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
   private ball: Ball = { c: new Vector3(), r: 1 };
   private fitted = false;
@@ -178,6 +183,7 @@ export class Stage {
     this.camera = new PerspectiveCamera(cam.fov ?? 35, 1, 0.05, 200);
     this.camera.position.fromArray(cam.position);
     this.homeDir.fromArray(cam.position).sub(new Vector3().fromArray(cam.target)).normalize();
+    this.phoneYaw = cam.phoneYaw ?? 0;
     this.homePose = { position: new Vector3().fromArray(cam.position), target: new Vector3().fromArray(cam.target) };
     this.baseHome = { position: [...cam.position], target: [...cam.target] };
     const tv0 = Math.tan(MathUtils.degToRad((cam.fov ?? 35) / 2));
@@ -375,13 +381,24 @@ export class Stage {
       // legend, bar) around its own centre instead (poseOf multiplies by frameScale again, so the distance is divided by it).
       const c = box.getCenter(new Vector3());
       const landscape = window.matchMedia('(orientation: landscape)').matches;
-      const pts = landscape && t !== undefined ? this.surfaceAt?.(t) : undefined;
-      // landscape: aim at the middle of the silhouette (not of the box), then fit it
-      if (pts) c.add(this.silhouetteShift(pts, this.homeDir, c));
-      const dist = (pts ? this.fitPointsDistance(pts, this.homeDir, LANDSCAPE_FILL, c) : this.fitBoxDistance(box, this.homeDir, PHONE_FILL, c)) / this.frameScale();
-      return { position: c.clone().addScaledVector(this.homeDir, dist).toArray(), target: c.toArray() };
+      const pts = t !== undefined ? this.surfaceAt?.(t) : undefined;
+      // portrait: a front-quarter direction (the fan end towards the viewer) so the engine's long axis foreshortens and the
+      // width limit leaves a taller silhouette; the authored side-on direction stays for landscape and for other home poses
+      const dir = !landscape && this.homeIsBase ? this.phoneDir() : this.homeDir;
+      // aim at the middle of the silhouette (not of the box), then fit it
+      if (pts) c.add(this.silhouetteShift(pts, dir, c));
+      const dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
+      return { position: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray() };
     }
     return { position: target.clone().addScaledVector(off, grow).toArray(), target: target.toArray() };
+  }
+
+  /** The authored home direction turned about the vertical axis so it sits `phoneYaw` degrees off the engine axis (X), same side and elevation. */
+  private phoneDir(): Vector3 {
+    if (!this.phoneYaw) return this.homeDir;
+    const d = this.homeDir, hz = Math.hypot(d.x, d.z) || 1;
+    const yaw = MathUtils.degToRad(this.phoneYaw), sx = d.x < 0 ? -1 : 1, sz = d.z < 0 ? -1 : 1;
+    return new Vector3(sx * Math.cos(yaw) * hz, d.y, sz * Math.sin(yaw) * hz).normalize();
   }
 
   get tweening() { return !!this.move; }
@@ -433,6 +450,7 @@ export class Stage {
     const p = view ?? this.baseHome;
     this.homePose = { position: new Vector3().fromArray(p.position), target: new Vector3().fromArray(p.target) };
     this.homeDir.copy(this.homePose.position).sub(this.homePose.target).normalize();
+    this.homeIsBase = view === null;
     this.ex = undefined;
     this.resizeLimits();
   }

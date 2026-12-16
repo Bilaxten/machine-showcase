@@ -240,6 +240,8 @@ export interface Product {
     position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number;
     /** Half-angle tangents (vertical, horizontal) of the free area the authored poses were fitted for. */
     frame?: { v: number; h: number };
+    /** Phone portrait: angle (degrees) between the home view direction and the product's long axis. A smaller angle looks more from the front, so a long product fills more of a tall, narrow screen. */
+    phoneYaw?: number;
   };
   explode?: { duration?: number; stagger?: number };
   categories?: CategoryDef[];

@@ -34,6 +34,7 @@
     "fov": 35,
     "minDistance": 3,
     "maxDistance": 44,
+    "phoneYaw": 34,
     "frame": {
       "v": 0.3153,
       "h": 0.5045
