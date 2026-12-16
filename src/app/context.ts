@@ -103,6 +103,39 @@ export interface PickingApi {
   hoverNow(x: number, y: number): void;
 }
 
+/** Operating regimes (idle / cruise / takeoff): the switch and what it drives. */
+export interface RegimesApi {
+  readonly has: boolean;
+  /** Id of the active regime (product.json `regimes`). */
+  readonly current: string | null;
+  /** Switch regime: the fan, the airflow and the hot-section tint ease to the new factors (`instant`: no easing). */
+  set(id: string, instant?: boolean): void;
+  /** Back to the regime the product opens in. */
+  reset(instant?: boolean): void;
+  /** Re-applies the active regime to the airflow layer (it loads lazily). */
+  syncAirflow(): void;
+  /** The dock the engine controls (regime switch, section slider) live in. */
+  readonly dock: HTMLElement;
+}
+
+/** Live section cut (a longitudinal plane through the engine). */
+export interface SectionApi {
+  /** 0 = no cut, 1 = the plane passes through the engine axis. */
+  readonly value: number;
+  /** Set the cut; animated unless `instant`. Resolves when the move ended. */
+  set(value: number, instant?: boolean): Promise<void>;
+}
+
+/** Story mode: a narrated walk through the machine (product.json `story`). */
+export interface StoryApi {
+  readonly has: boolean;
+  readonly active: boolean;
+  /** Pixels the story card covers at the bottom of the screen (0 while it is not shown): the camera frames above it. */
+  insetBottom(): number;
+  start(): void;
+  stop(): void;
+}
+
 /**
  * Shared state and the module APIs. The composition root (main.ts) creates it with the engine objects and installs the
  * modules in a fixed order; modules call each other through it at run time, never at install time.
@@ -135,4 +168,7 @@ export interface App {
   modes: ModesApi;
   controls: ControlsApi;
   picking: PickingApi;
+  regimes: RegimesApi;
+  section: SectionApi;
+  story: StoryApi;
 }

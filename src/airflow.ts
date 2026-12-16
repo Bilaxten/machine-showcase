@@ -53,6 +53,7 @@ uniform int uN;
 uniform float uEmph;
 uniform vec2 uFocus;
 uniform float uFocusAmt;
+varying vec3 vCutPos;
 attribute vec3 aPrev;
 attribute vec3 aNext;
 attribute float aSide;
@@ -76,6 +77,7 @@ vec4 clipOf(vec3 p) { p.x += offsetAt(p.x); return projectionMatrix * modelViewM
 void main() {
   vec4 c = clipOf(position), a = clipOf(aPrev), b = clipOf(aNext);
   vU = aU; vSide = aSide; vLine = aLine; vT = aT; vCol = aCol;
+  vCutPos = vec3(position.x + offsetAt(position.x), position.yz);
   float x = position.x;
   float inRange = smoothstep(uFocus.x - 0.4, uFocus.x + 0.1, x) * (1.0 - smoothstep(uFocus.y - 0.1, uFocus.y + 0.4, x));
   vAmp = uEmph * mix(1.0, mix(0.28, 1.0, inRange), uFocusAmt);
@@ -93,8 +95,11 @@ const LINE_FRAG = /* glsl */ `
 uniform float uPhase;
 uniform float uAlpha;
 uniform float uPeriod;
+uniform vec4 uCut;
+varying vec3 vCutPos;
 varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp;
 void main() {
+  if (dot(vCutPos, uCut.xyz) > uCut.w) discard;
   float s = fract((vU - uPhase * (0.86 + 0.28 * vLine)) / uPeriod + vLine * 17.0);
   // a soft tail behind a sharper leading edge: light travelling along the line
   float p = smoothstep(0.35, 0.98, s) * (1.0 - smoothstep(0.985, 1.0, s));
@@ -142,10 +147,11 @@ void main() {
 }`;
 
 const PLUME_FRAG = /* glsl */ `
-uniform float uPhase; uniform float uAlpha; uniform vec3 uHot; uniform vec3 uCool;
+uniform float uPhase; uniform float uAlpha; uniform vec3 uHot; uniform vec3 uCool; uniform vec4 uCut;
 varying float vAx; varying vec3 vN; varying vec3 vW;
 ${NOISE}
 void main() {
+  if (dot(vW, uCut.xyz) > uCut.w) discard;
   vec3 v = normalize(cameraPosition - vW);
   float body = pow(clamp(abs(dot(normalize(vN), v)), 0.0, 1.0), 1.6);
   float t = vAx;
@@ -160,10 +166,11 @@ void main() {
 }`;
 
 const HAZE_FRAG = /* glsl */ `
-uniform sampler2D uScene; uniform vec2 uOrigin; uniform vec2 uSize; uniform float uPhase; uniform float uAmp; uniform float uPx;
+uniform sampler2D uScene; uniform vec2 uOrigin; uniform vec2 uSize; uniform float uPhase; uniform float uAmp; uniform float uPx; uniform vec4 uCut;
 varying float vAx; varying vec3 vN; varying vec3 vW;
 ${NOISE}
 void main() {
+  if (dot(vW, uCut.xyz) > uCut.w) discard;
   vec3 v = normalize(cameraPosition - vW);
   float body = pow(clamp(abs(dot(normalize(vN), v)), 0.0, 1.0), 1.1);
   float fall = smoothstep(0.0, 0.12, vAx) * (1.0 - smoothstep(0.3, 1.0, vAx));
@@ -239,6 +246,8 @@ export class Airflow {
   hazeOn = false;
   /** CPU time of update() plus the haze copy (ms, smoothed): what the layer costs on the main thread. */
   cpuMs = 0;
+  /** Operating regime: flow speed factor and line density factor, eased toward their goals. */
+  private regime = { speed: 1, density: 1, goalSpeed: 1, goalDensity: 1 };
   private focus = new Vector2(0, 1);
   private focusAmt = 0;
   private focusGoal = 0;
@@ -258,7 +267,7 @@ export class Airflow {
   }
 
   get visible() { return this.goalVis > 0; }
-  get lines() { return this.layers.reduce((n, l) => n + Math.round(l.lines * this.lineShare), 0); }
+  get lines() { return this.layers.reduce((n, l) => n + Math.round(l.lines * this.lineShare * this.regime.density), 0); }
   get info() { return { lines: this.lines, haze: this.hazeOn, weak: this.weak, frameMs: this.frameMs, cpuMs: this.cpuMs, share: this.lineShare, stage: this.stage }; }
 
   private color(key: string): Color { return this.colors.get(key) ?? new Color('#888'); }
@@ -338,7 +347,7 @@ export class Airflow {
       uniforms: {
         uRes: { value: this.res }, uPx: { value: LINE_PX }, uPhase: { value: 0 }, uAlpha: { value: 0 }, uPeriod: { value: PERIOD },
         uOffX: { value: new Array(MAX_FOLLOW).fill(0) }, uOffV: { value: new Array(MAX_FOLLOW).fill(0) }, uN: { value: follow.length },
-        uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 },
+        uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 }, uCut: this.rig.cut,
       },
     });
     follow.forEach((f, i) => { mat.uniforms.uOffX.value[i] = f.x; });
@@ -352,7 +361,7 @@ export class Airflow {
   private buildPlume(p: NonNullable<AirflowDef['plume']>) {
     const mat = new ShaderMaterial({
       vertexShader: TUBE_VERT, fragmentShader: PLUME_FRAG, transparent: true, depthWrite: false,
-      uniforms: { uPhase: { value: 0 }, uAlpha: { value: 0 }, uHot: { value: this.color(p.hot) }, uCool: { value: this.color(p.cool) } },
+      uniforms: { uPhase: { value: 0 }, uAlpha: { value: 0 }, uHot: { value: this.color(p.hot) }, uCool: { value: this.color(p.cool) }, uCut: this.rig.cut },
     });
     const mesh = new Mesh(tubeGeometry(p.profile), mat);
     mesh.frustumCulled = false;
@@ -364,7 +373,7 @@ export class Airflow {
     if (p.haze) {
       const hazeMat = new ShaderMaterial({
         vertexShader: TUBE_VERT, fragmentShader: HAZE_FRAG, transparent: true, depthWrite: false,
-        uniforms: { uScene: { value: null as Texture | null }, uOrigin: { value: new Vector2() }, uSize: { value: new Vector2(1, 1) }, uPhase: { value: 0 }, uAmp: { value: 5 * p.haze.strength }, uPx: { value: 1 } },
+        uniforms: { uScene: { value: null as Texture | null }, uOrigin: { value: new Vector2() }, uSize: { value: new Vector2(1, 1) }, uPhase: { value: 0 }, uAmp: { value: 5 * p.haze.strength }, uPx: { value: 1 }, uCut: this.rig.cut },
       });
       const hmesh = new Mesh(tubeGeometry(p.profile.map(([x, r]) => [x + 0.2, r * p.haze!.radius / p.profile[0][1] * 0.95 + 0.25] as [number, number])), hazeMat);
       hmesh.frustumCulled = false;
@@ -403,8 +412,17 @@ export class Airflow {
     for (const l of this.layers) l.mat.depthTest = !(l.def.overlay && mode !== 'normal');
   }
 
-  /** Flow rate 0..1 that follows the fan spin: 0 while the motion is paused. */
-  private target(): number { return this.rig.playing ? Math.min(1, 0.35 + 0.65 * this.rig.timeScale) : 0; }
+  /**
+   * Operating regime: `speed` scales how fast the light travels along the lines (1 = as authored), `density` (0-1) the share of
+   * lines drawn (an idle engine moves less air). Both ease, so a regime change reads as the engine spooling up or down.
+   */
+  setRegime(speed: number, density: number, instant = false) {
+    this.regime.goalSpeed = speed; this.regime.goalDensity = density;
+    if (instant || reducedMotion()) { this.regime.speed = speed; this.regime.density = density; }
+  }
+
+  /** Flow rate that follows the fan spin (0 while the motion is paused) and the regime's speed factor. */
+  private target(): number { return this.rig.playing ? Math.min(1, 0.35 + 0.65 * this.rig.timeScale) * this.regime.speed : 0; }
 
   update(dt: number) {
     if (this.vis <= 0.001 && this.goalVis === 0) { this.group.visible = false; return; }
@@ -412,6 +430,8 @@ export class Airflow {
     const k = reducedMotion() ? 1 : 1 - Math.exp(-dt * 6);
     this.vis += (this.goalVis - this.vis) * k;
     if (Math.abs(this.goalVis - this.vis) < 0.002) this.vis = this.goalVis;
+    this.regime.speed += (this.regime.goalSpeed - this.regime.speed) * k * 0.5;
+    this.regime.density += (this.regime.goalDensity - this.regime.density) * k * 0.5;
     this.flow += (this.target() - this.flow) * (reducedMotion() ? 0 : 1 - Math.exp(-dt * 2.5));
     if (this.flow < 0.01 && this.target() === 0) this.flow = 0;
     if (!reducedMotion()) this.phase += dt * TRAVEL * this.flow;
@@ -431,7 +451,7 @@ export class Airflow {
       if (l.follow.length) {
         for (let i = 0; i < l.follow.length; i++) u.uOffV.value[i] = exploded ? this.rig.displacementAt(l.follow[i].part, this.rig.explodeT).x : 0;
       }
-      l.mesh.geometry.setDrawRange(0, Math.round(l.lines * this.lineShare) * (LINE_POINTS - 1) * 6);
+      l.mesh.geometry.setDrawRange(0, Math.round(l.lines * this.lineShare * this.regime.density) * (LINE_POINTS - 1) * 6);
     }
     if (this.plume) {
       const pl = this.plume;

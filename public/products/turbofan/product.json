@@ -1489,5 +1489,169 @@
         }
       }
     ]
+  },
+  "regimes": [
+    {
+      "id": "idle",
+      "label": {
+        "en": "Idle",
+        "tr": "Rölanti"
+      },
+      "fanRpm": 0.3,
+      "airflowSpeed": 0.35,
+      "hotGlow": 0.12
+    },
+    {
+      "id": "cruise",
+      "label": {
+        "en": "Cruise",
+        "tr": "Seyir"
+      },
+      "fanRpm": 1,
+      "airflowSpeed": 1,
+      "hotGlow": 0.4
+    },
+    {
+      "id": "takeoff",
+      "label": {
+        "en": "Takeoff",
+        "tr": "Kalkış"
+      },
+      "fanRpm": 1.4,
+      "airflowSpeed": 1.6,
+      "hotGlow": 0.85
+    }
+  ],
+  "hot": {
+    "combustor": 1,
+    "combustor_case": 0.55,
+    "turbine_hp": 0.9,
+    "turbine_lp": 0.6,
+    "turbine_case": 0.4,
+    "exhaust_cone": 0.5
+  },
+  "story": {
+    "steps": [
+      {
+        "id": "inlet",
+        "hotspot": "fan",
+        "highlight": [
+          "fan",
+          "spinner"
+        ],
+        "regime": "idle",
+        "duration": 9,
+        "state": {
+          "explode": 0,
+          "viewMode": "normal",
+          "airflow": true,
+          "play": true,
+          "section": 0,
+          "spool": false
+        },
+        "caption": {
+          "en": "A large fan draws air into the engine.",
+          "tr": "Büyük bir fan, havayı motorun içine çeker."
+        }
+      },
+      {
+        "id": "bypass",
+        "hotspot": "bypass",
+        "highlight": [
+          "ogv",
+          "nacelle_aft"
+        ],
+        "regime": "cruise",
+        "duration": 9,
+        "state": {
+          "explode": 0,
+          "viewMode": "normal",
+          "airflow": true,
+          "section": 0.55
+        },
+        "caption": {
+          "en": "Most of that air never enters the core. It flows around it, and this cool bypass stream makes most of the thrust.",
+          "tr": "Bu havanın büyük kısmı çekirdeğe hiç girmez, çevresinden akar. İtkinin büyük bölümünü bu soğuk akış üretir."
+        }
+      },
+      {
+        "id": "compressor",
+        "hotspot": "compressor",
+        "highlight": [
+          "compressor_ip",
+          "compressor_hp"
+        ],
+        "regime": "cruise",
+        "duration": 8,
+        "state": {
+          "explode": 35,
+          "viewMode": "casingoff",
+          "airflow": true,
+          "section": 0
+        },
+        "caption": {
+          "en": "The rest enters the core, where the compressor squeezes it to a much higher pressure.",
+          "tr": "Geri kalanı çekirdeğe girer. Kompresör onu çok daha yüksek bir basınca kadar sıkıştırır."
+        }
+      },
+      {
+        "id": "combustor",
+        "hotspot": "combustor",
+        "highlight": [
+          "combustor_case",
+          "combustor"
+        ],
+        "regime": "cruise",
+        "duration": 8,
+        "state": {
+          "explode": 60,
+          "viewMode": "casingoff",
+          "airflow": true
+        },
+        "caption": {
+          "en": "Fuel is sprayed into the compressed air and burned. The gas leaves hot and fast.",
+          "tr": "Sıkıştırılmış havaya yakıt püskürtülür ve yanar. Gaz, sıcak ve hızlı çıkar."
+        }
+      },
+      {
+        "id": "turbine",
+        "hotspot": "turbine",
+        "highlight": [
+          "turbine_hp",
+          "turbine_lp"
+        ],
+        "regime": "cruise",
+        "duration": 9,
+        "state": {
+          "explode": 70,
+          "viewMode": "casingoff",
+          "airflow": true,
+          "spool": true
+        },
+        "caption": {
+          "en": "The turbines take energy from the hot gas. Two shafts carry it forward to turn the fan and the compressor.",
+          "tr": "Türbinler sıcak gazdan enerji alır. İki mil bu enerjiyi öne taşıyarak fanı ve kompresörü döndürür."
+        }
+      },
+      {
+        "id": "thrust",
+        "hotspot": "exhaust",
+        "highlight": [
+          "exhaust_cone"
+        ],
+        "regime": "takeoff",
+        "duration": 10,
+        "state": {
+          "explode": 0,
+          "viewMode": "normal",
+          "airflow": true,
+          "spool": false
+        },
+        "caption": {
+          "en": "Hot core gas and cool bypass air leave together at the rear. Air thrown backward is what pushes the engine forward.",
+          "tr": "Sıcak çekirdek gazı ve soğuk akış arkadan birlikte çıkar. Geriye doğru atılan hava, motoru ileri iter."
+        }
+      }
+    ]
   }
 }

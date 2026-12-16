@@ -14,6 +14,9 @@ import { startLoop } from './app/loop';
 import { installModes } from './app/modes';
 import { installParts } from './app/parts';
 import { installPicking } from './app/picking';
+import { installRegimes } from './app/regimes';
+import { installSection } from './app/section';
+import { installStory } from './app/story';
 import { installText } from './app/text';
 import { installUrl } from './app/url';
 import { Hotspots } from './hotspots';
@@ -106,10 +109,13 @@ async function boot() {
   app.controls = installControls(app);
   app.picking = installPicking(app);
   installBridge(app);
+  app.regimes = installRegimes(app);
+  app.section = installSection(app);
+  app.story = installStory(app);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
-  const startFree = ['hotspot', 'explode', 'tour', 'view', 'airflow'].some((k) => deep.has(k));
+  const startFree = ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section'].some((k) => deep.has(k));
   el.body.dataset.mode = startFree ? 'free' : 'intro';
   hotspots.visible = startFree;
   stage.autoRotate = !startFree;

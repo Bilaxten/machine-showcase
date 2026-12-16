@@ -18,6 +18,12 @@ export interface AppEvents {
   tour: TourState;
   /** The airflow layer was switched. */
   airflow: boolean;
+  /** The operating regime changed (id of `Product.regimes`). */
+  regime: string;
+  /** The section cut changed (0-1). */
+  section: number;
+  /** Story mode started (true) or ended (false). */
+  story: boolean;
   /** Once per rendered frame, after the scene was updated. */
   frame: { dt: number; now: number };
 }

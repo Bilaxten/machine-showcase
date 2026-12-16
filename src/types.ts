@@ -166,8 +166,10 @@ export interface ViewState {
   airflow?: boolean;
   /** Part animations playing. */
   play?: boolean;
-  /** Section cut position along the model axis, 0-1 (0: no cut). */
+  /** Section cut, 0-1 (0: no cut, 1: the cutting plane passes through the engine axis). */
   section?: number;
+  /** Spool colour overlay (low-pressure parts blue, high-pressure parts orange). */
+  spool?: boolean;
 }
 
 /** One beat of the story mode: a caption, a camera pose, the viewer state, an operating regime. */
@@ -247,6 +249,8 @@ export interface Product {
   story?: { steps: StoryStep[] };
   /** Operating regimes the story (or a switch) can select. */
   regimes?: RegimeDef[];
+  /** Parts the hot-section tint reaches: part id to share (0-1) of the regime's `hotGlow`. */
+  hot?: Record<string, number>;
   /** Specifications, each with its source. */
   specs?: SpecDef[];
   /** Call to action shown with the info cards. */
