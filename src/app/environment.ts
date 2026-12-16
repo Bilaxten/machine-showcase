@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Shape, Vector3,
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3,
 } from 'three';
 import { te } from '../i18n';
 import { isMobile } from '../ui';
@@ -79,17 +79,48 @@ function wingGeometry(): BufferGeometry {
   return g;
 }
 
-/** Pylon: a swept fairing between the nacelle top and the wing's lower surface, rounded edges. Side profile in X-Y, thin in Z. */
+/**
+ * Pylon: a swept fairing between the nacelle top and the wing's lower surface. Side profile (leading edge swept back going up,
+ * trailing edge raked) in X-Y; every horizontal slice is a symmetric 7%-thick aerofoil section (rounded nose, sharp trailing
+ * edge), thicker at the foot where it blends into the nacelle, so it reads as a streamlined strut, not a flat slab.
+ */
 function pylonGeometry(): BufferGeometry {
-  const s = new Shape();
-  s.moveTo(-1.02, 0.86);
-  s.bezierCurveTo(-0.78, 1.2, -0.6, 1.5, -0.36, 1.84);
-  s.lineTo(2.2, 1.82);
-  s.bezierCurveTo(2.5, 1.45, 2.05, 1.0, 1.9, 0.86);
-  s.lineTo(-1.02, 0.86);
-  const depth = 0.11;
-  const g = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3, curveSegments: 14 });
-  g.translate(0, 0, -depth / 2);
+  const bez = (p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number], t: number): [number, number] => {
+    const u = 1 - t;
+    return [u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0], u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1]];
+  };
+  const Y0 = 0.86, Y1 = 1.84;
+  const lePts: [number, number][] = [], tePts: [number, number][] = [];
+  for (let i = 0; i <= 48; i++) {
+    lePts.push(bez([-1.02, 0.86], [-0.78, 1.2], [-0.6, 1.5], [-0.36, 1.84], i / 48));
+    tePts.push(bez([1.9, 0.86], [2.05, 1.0], [2.5, 1.45], [2.2, 1.82], i / 48));
+  }
+  /** x of a profile curve at height y (the curves rise monotonically in y). */
+  const xAt = (pts: [number, number][], y: number) => {
+    for (let i = 1; i < pts.length; i++) if (pts[i][1] >= y) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return x0 + ((x1 - x0) * (y - y0)) / Math.max(1e-6, y1 - y0); }
+    return pts[pts.length - 1][0];
+  };
+  const NY = 18, NX = 28;
+  const half = (x: number) => 5 * 0.07 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4);
+  const pos: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= NY; j++) {
+    const k = j / NY, y = Y0 + (Y1 - Y0) * k;
+    const x0 = xAt(lePts, y), chord = xAt(tePts, y) - x0;
+    const foot = 1 + 0.45 * (1 - k) ** 3; // swells towards the nacelle (a fillet), straight above
+    const ring: [number, number][] = [];
+    for (let i = 0; i <= NX; i++) ring.push([0.5 - 0.5 * Math.cos((Math.PI * i) / NX), 1]);
+    for (let i = NX - 1; i >= 1; i--) ring.push([0.5 - 0.5 * Math.cos((Math.PI * i) / NX), -1]);
+    for (const [x, sd] of ring) pos.push(x0 + x * chord, y, sd * half(x) * chord * foot);
+  }
+  const per = NX * 2;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < per; i++) {
+    const a = j * per + i, b = j * per + ((i + 1) % per), c = (j + 1) * per + i, d = (j + 1) * per + ((i + 1) % per);
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }
 
@@ -123,7 +154,7 @@ export function installEnvironment(app: App): EnvironmentApi {
   const center = box0.getCenter(new Vector3());
 
   const wingMat = new MeshStandardMaterial({ color: 0x9aa1ab, metalness: 0.25, roughness: 0.56, vertexColors: true, transparent: true, side: DoubleSide });
-  const pylonMat = new MeshStandardMaterial({ color: 0x80878f, metalness: 0.55, roughness: 0.46, transparent: true });
+  const pylonMat = new MeshStandardMaterial({ color: 0x80878f, metalness: 0.55, roughness: 0.46, transparent: true, side: DoubleSide });
   const wing = new Mesh(wingGeometry(), wingMat);
   const pylon = new Mesh(pylonGeometry(), pylonMat);
   const group = new Group();
