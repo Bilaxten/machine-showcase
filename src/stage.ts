@@ -1,11 +1,19 @@
 import {
-  ACESFilmicToneMapping, Box3, CanvasTexture, Sphere, DirectionalLight, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera,
-  PlaneGeometry, Quaternion, PMREMGenerator, Scene, Spherical, SRGBColorSpace, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, EquirectangularReflectionMapping, MathUtils, Mesh, MeshBasicMaterial,
+  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
+
+/** Studio lighting. The HDRI is turned so its softbox sits above-left of the fan; the key and rim are plain directional lights. */
+const ENV_INTENSITY = 1.0;
+const ENV_TURN = 2.2;
+const KEY_INTENSITY = 1.05;
+const RIM_COLOR = 0xc3d0ff;
+const RIM_INTENSITY = 0.55;
+const SHADOW_OPACITY = 0.42;
+const KEY_DIR = new Vector3(1.6, 7, 2.4).normalize();
 
 /** Longest frame (s) a camera move counts as one step of progress (same rule as motion.ts tweens). */
 const MAX_STEP = 0.08;
@@ -106,6 +114,7 @@ export class Stage {
   private userUntil = 0;
   /** Authored default pose (product.camera) and the free area its distances were fitted for. */
   private homePose: { position: Vector3; target: Vector3 };
+  private baseHome: View;
   private frameRef: { v: number; h: number };
   /** Model box the default pose was authored for (explode 0); the home pose follows the model relative to it. */
   private homeRefBox?: Box3;
@@ -122,6 +131,13 @@ export class Stage {
   private goalShift = new Vector3();
   private dragging = false;
   private shadow?: Mesh;
+  /** Floor that receives the key light's shadow map (transparent, shows nothing but the shadow). */
+  private floor?: Mesh;
+  private readonly key: DirectionalLight;
+  private shadowEvery = 2;
+  private shadowTick = 0;
+  /** Resolves when the studio environment map is in place (the first frame must not show unlit metal). */
+  readonly envReady: Promise<void>;
 
   constructor(container: HTMLElement, product: Product) {
     const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -135,20 +151,35 @@ export class Stage {
     container.appendChild(renderer.domElement);
     this.renderer = renderer;
 
-    // Neutral studio: image-based light from a plain room, one soft key, no coloured lights.
-    const pmrem = new PMREMGenerator(renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.95;
-    pmrem.dispose();
-    const key = new DirectionalLight(0xffffff, 1.0);
-    key.position.set(4, 7, 5);
-    this.scene.add(key);
+    // Studio: image-based light from a small CC0 studio HDRI (public/env/studio.hdr, fetched in parallel with the model;
+    // precompile() waits for it), one soft key that casts the floor shadow, a faint cool rim from behind. No coloured lights.
+    this.scene.environmentIntensity = ENV_INTENSITY;
+    this.scene.environmentRotation.y = ENV_TURN;
+    this.envReady = this.loadEnvironment(renderer);
+    const key = new DirectionalLight(0xffffff, KEY_INTENSITY);
+    key.position.copy(KEY_DIR).multiplyScalar(10);
+    key.castShadow = true;
+    key.shadow.mapSize.set(weak ? 1024 : 2048, weak ? 1024 : 2048);
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.03;
+    key.shadow.radius = 9;
+    key.shadow.blurSamples = 12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = VSMShadowMap;
+    renderer.shadowMap.autoUpdate = false; // refreshed on a schedule (render): the spinning fan does not need 60 shadow passes a second
+    this.shadowEvery = weak ? 3 : 2;
+    this.key = key;
+    this.scene.add(key, key.target);
+    const rim = new DirectionalLight(RIM_COLOR, RIM_INTENSITY);
+    rim.position.set(-6, 3.5, -7);
+    this.scene.add(rim);
 
     const cam = product.camera;
     this.camera = new PerspectiveCamera(cam.fov ?? 35, 1, 0.05, 200);
     this.camera.position.fromArray(cam.position);
     this.homeDir.fromArray(cam.position).sub(new Vector3().fromArray(cam.target)).normalize();
     this.homePose = { position: new Vector3().fromArray(cam.position), target: new Vector3().fromArray(cam.target) };
+    this.baseHome = { position: [...cam.position], target: [...cam.target] };
     const tv0 = Math.tan(MathUtils.degToRad((cam.fov ?? 35) / 2));
     this.frameRef = cam.frame ?? { v: tv0, h: tv0 * 1.6 };
 
@@ -394,11 +425,23 @@ export class Stage {
     return this.applyView(view, instant, seconds);
   }
 
+  /**
+   * Swaps the authored default pose (the wing environment's wide shot, or back to product.camera with null). Reset and the
+   * home auto-framing follow it from the next frame on; the camera itself is not moved here (resetView does that).
+   */
+  setHomePose(view: View | null) {
+    const p = view ?? this.baseHome;
+    this.homePose = { position: new Vector3().fromArray(p.position), target: new Vector3().fromArray(p.target) };
+    this.homeDir.copy(this.homePose.position).sub(this.homePose.target).normalize();
+    this.ex = undefined;
+    this.resizeLimits();
+  }
+
   /** Back to the authored default pose (for the model as it will be when a running explode ends). */
-  resetView() {
+  resetView(instant = false) {
     this.homeActive = true;
     this.focused = false;
-    return this.applyView(() => this.homeView());
+    return this.applyView(() => this.homeView(), instant);
   }
 
   private cancelCamera() {
@@ -562,20 +605,44 @@ export class Stage {
 
   // ---- contact shadow ----------------------------------------------------------------------
 
+  /** Fetches the studio HDRI (lazy chunk, ~100 KB), prefilters it once and drops the source. Falls back to a built-in room if it cannot load. */
+  private async loadEnvironment(renderer: WebGLRenderer): Promise<void> {
+    const pmrem = new PMREMGenerator(renderer);
+    try {
+      try {
+        const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
+        const tex = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/studio.hdr`);
+        tex.mapping = EquirectangularReflectionMapping;
+        this.scene.environment = pmrem.fromEquirectangular(tex).texture;
+        tex.dispose();
+      } catch (err) {
+        console.warn('studio environment not available, using the fallback room', err);
+        const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+        this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      }
+    } finally {
+      pmrem.dispose();
+    }
+  }
+
   /** Compiles every shader of the scene (in parallel where the browser can) so the first frame and the first fade never stall. */
-  precompile(): Promise<unknown> {
+  async precompile(): Promise<unknown> {
+    await this.envReady;
     return this.renderer.compileAsync(this.scene, this.camera).catch(() => this.renderer.compile(this.scene, this.camera));
   }
 
-  /** Soft contact shadow below the model: a baked radial gradient on a plane, no shadow maps. */
+  /**
+   * Ground under the model: a baked radial gradient (the soft contact darkening) plus a floor that receives the key
+   * light's real shadow map. Everything in the scene so far (the model) casts; the model does not receive (no self-shadow acne).
+   */
   addGroundShadow() {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const ctx = c.getContext('2d')!;
     const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, 'rgba(0,0,0,0.62)');
-    g.addColorStop(0.35, 'rgba(0,0,0,0.34)');
-    g.addColorStop(0.7, 'rgba(0,0,0,0.1)');
+    g.addColorStop(0, 'rgba(0,0,0,0.5)');
+    g.addColorStop(0.35, 'rgba(0,0,0,0.26)');
+    g.addColorStop(0.7, 'rgba(0,0,0,0.08)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
@@ -584,15 +651,43 @@ export class Stage {
     plane.renderOrder = -1;
     this.scene.add(plane);
     this.shadow = plane;
+    const floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ color: new Color(0x000000), opacity: SHADOW_OPACITY, transparent: true, depthWrite: false }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    floor.renderOrder = -1;
+    this.scene.add(floor);
+    this.floor = floor;
+    this.scene.traverse((o) => { const m = o as Mesh; if (m.isMesh && m !== plane && m !== floor) m.castShadow = true; });
   }
 
-  /** Keeps the shadow under the model's footprint as parts move. */
+  /** Strength of the floor shadows (0-1); the wing environment lowers it a little. Eases are the caller's job. */
+  setGroundStrength(k: number) {
+    if (this.shadow) (this.shadow.material as MeshBasicMaterial).opacity = k;
+    if (this.floor) (this.floor.material as ShadowMaterial).opacity = SHADOW_OPACITY * k;
+  }
+
+  /** Lets the key light and its shadow camera follow the model's footprint, and the ground planes sit under it as parts move. */
   updateShadow(box: Box3) {
     if (!this.shadow) return;
     const size = box.getSize(new Vector3());
     const c = box.getCenter(new Vector3());
-    this.shadow.position.set(c.x, box.min.y - 0.01, c.z);
+    const floorY = box.min.y - 0.01;
+    this.shadow.position.set(c.x, floorY, c.z);
     this.shadow.scale.set(Math.max(size.x, size.y * 0.4) * 1.45, Math.max(size.z, size.y * 0.4) * 1.45, 1);
+    if (this.floor) {
+      const span = Math.max(size.x, size.y, size.z) * 3.2;
+      this.floor.position.set(c.x, floorY + 0.004, c.z);
+      this.floor.scale.set(span, span, 1);
+    }
+    // tight frustum: the light looks at the middle of the model from a fixed direction; the box is a sphere in light space
+    const r = Math.max(0.5, box.getBoundingSphere(new Sphere()).radius) * 1.04;
+    this.key.target.position.copy(c);
+    this.key.position.copy(c).addScaledVector(KEY_DIR, r * 3);
+    const cam = this.key.shadow.camera;
+    cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r;
+    cam.near = r * 1.8; cam.far = r * 4.2;
+    cam.updateProjectionMatrix();
+    this.shadowTick = 0; // refresh at once
   }
 
   // ---- frame -------------------------------------------------------------------------------
@@ -667,6 +762,7 @@ export class Stage {
       // the damping of a pan can outlast the user tail: a camera nobody frames (no focus, home view or explode framing) stays clamped
       else if (!this.focused && !this.homeActive && !this.ex) this.clampTarget();
     }
+    if (this.shadowTick++ % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
   }
 }
