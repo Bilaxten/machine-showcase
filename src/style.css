@@ -689,3 +689,57 @@ body[data-story='on'] #controls, body[data-story='on'] #tour, body[data-story='o
   #controls .btn.tool { padding: 0 var(--s2); gap: 6px; }
   #btn-explode .lbl { min-width: 6.4em; }
 }
+
+/* ---------- v2: embed mode (?embed=1, src/app/embed.ts) and the embed configurator ---------- */
+[data-embed-off] { display: none !important; }
+html[data-embed='1'] { --ctl-bottom: 8px; }
+/* chrome-light: no title block, parts list, sheet, intro, hotspot dots or hints; the model credit line stays (CC BY) */
+html[data-embed='1'] :is(#sheet, #parts-panel, #intro, #hint, #frame, #hotspots, #leaders, #story-invite, #env-seg, #btn-story-top, #btn-embed, #brand-name, h1) { display: none !important; }
+html[data-embed='1'] #top { padding: 8px 10px 0; gap: var(--s2); }
+html[data-embed='1'] .credit { margin: 0; white-space: normal; max-width: min(46ch, 72vw); font-size: 10px; text-wrap: balance; }
+html[data-embed='1'] .top-actions > :not(#btn-about):not(#btn-help) { display: none; }
+html[data-embed='1'] :is(#btn-about, #btn-help) { width: 36px; height: 36px; padding: 0; }
+html[data-embed='1'] :is(#btn-about, #btn-help)::after { display: none; }
+/* a compact bar: icons only, the name is the tooltip */
+html[data-embed='1'] .btn.tool .lbl { display: none; }
+html[data-embed='1'] #controls { padding: var(--s1) var(--s2); }
+html[data-embed='1'] #controls .btn.tool { padding: 0 var(--s3); }
+html[data-embed='1'] #controls .lbl, html[data-embed='1'] .slider-label { display: none; }
+html[data-embed='1'] #btn-env, html[data-embed='1'] #btn-story { display: inline-flex; }
+html[data-embed='1'] .explode-group { min-width: 0; }
+html[data-embed='1'] .buttons { padding-left: var(--s2); }
+html[data-embed='1'] #controls .lang { padding-left: var(--s2); }
+@media (min-width: 721px) { html[data-embed='1'] #controls { width: min(720px, calc(100vw - 16px)); } }
+html[data-embed-bg='transparent'], html[data-embed-bg='transparent'] body { background: transparent !important; }
+
+/* the "Save PNG" tool: in the header outside an embed (labelled on desktop, icon on phones), in the bar of an embed */
+@media (max-width: 720px) { .top-actions #btn-png, .top-actions #btn-embed { width: 40px; padding: 0; } .top-actions :is(#btn-embed, #btn-png) .lbl { display: none; } .top-actions #btn-embed::after, .top-actions #btn-png::after { display: none; } }
+
+.ecfg-card { width: min(940px, 100%); }
+.ecfg-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s5); padding: var(--s4) var(--s5) var(--s5); }
+.ecfg-h { margin: 0 0 var(--s2); font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+.ecfg-view .ecfg-h + .ecfg-stage ~ .ecfg-h { margin-top: var(--s4); }
+.ecfg-stage { width: 100%; padding: var(--s2); border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); display: grid; place-items: center; }
+.ecfg-scaler { position: relative; overflow: hidden; border: 1px solid var(--line-strong); }
+.ecfg-frame { display: block; border: 0; transform-origin: 0 0; background: var(--bg-0); }
+.ecfg-code { width: 100%; resize: none; padding: var(--s2) var(--s3); color: var(--text-2); background: var(--bg-0); border: 1px solid var(--line-strong); border-radius: var(--radius); font-family: var(--mono); font-size: 11px; line-height: 1.5; }
+.ecfg-row { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s2); }
+.ecfg-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.ecfg-copy[data-state='copied'] { border-color: var(--accent); color: var(--accent); }
+.ecfg-opts { display: grid; align-content: start; gap: var(--s3); }
+.ecfg-opts .ecfg-h { margin-bottom: 0; }
+.ecfg-field { display: grid; gap: var(--s1); }
+.ecfg-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); padding: 0; }
+.ecfg-inline { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.ecfg-inline label { display: grid; gap: 2px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.ecfg-color { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: none; cursor: pointer; }
+.ecfg-opts input[type='number'] { width: 92px; height: 32px; padding: 0 var(--s2); color: var(--text); background: var(--bg-0); border: 1px solid var(--line-strong); border-radius: var(--radius); font-family: var(--mono); font-size: 12px; }
+.ecfg-check { display: flex; align-items: center; gap: var(--s2); min-height: 28px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.ecfg-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.ecfg-tools { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--s1); }
+.ecfg-toollist { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s3); }
+.ecfg-opts [data-f='lang'] .seg, .ecfg-opts [data-f='env'] .seg, .ecfg-opts [data-f='bg'] .seg { max-width: 320px; }
+@media (max-width: 720px) {
+  .ecfg-body { grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); }
+  .ecfg-card { max-height: 92vh; }
+}

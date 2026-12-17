@@ -148,6 +148,9 @@ New in v2:
 - **Phone layout**: one 44 px dock row, docked information cards with previous / next, model facts counted in the 3D model, an optional call to action, copy link.
 - **Dock**: all controls live in the control bar; the engine row (regimes and section, `G`) expands above it like the phone explode slider, so there is no floating card.
 
+- **Embed mode and configurator**: `?embed=1` (or `#embed=1`) gives a chrome-light viewer for an iframe: no title block, parts list, sheet, intro, hotspot dots or hints; a compact icon bar; works from 375 x 600 up. The model credit line stays (CC BY 4.0). Parameters (query or hash, the hash wins; unknown or invalid values are ignored, only checked values ever reach the DOM or CSS): `lang=en|tr`, `accent=<hex>` (3 or 6 digits, `#` optional), `env=studio|wing`, `airflow=0|1`, `view=normal|xray|casingoff`, `tools=<csv of explode,play,view,airflow,reset,tour,env,engine,story,png,lang,about,help>` (default `explode,view,airflow,reset,tour,png`), `story=1` (start the story), `bg=transparent`. The header's Embed / Göm button opens a configurator (lazy chunk) with a live preview iframe and a copy-ready `<iframe>` snippet (`src/app/embed.ts`, `embedConfig.ts`).
+- **Save view as PNG** (`P`; a header button, a bar tool in an embed): draws one frame and downloads the canvas at its device resolution as `turbofan-<open point or view>.png`, on the studio gradient (transparent in a `bg=transparent` embed). `src/app/snapshot.ts`.
+
 Product data: `product.json` schema v1 adds optional `story`, `regimes`, `specs`, `cta`, `environments` and `camera.phoneYaw`; `npm run build` validates it (`scripts/validate-product.mjs`).
 
 Measured on the merged build (Windows PC, RTX 3060, headless Chromium with GPU, DPR 1; commands in `scripts/`):

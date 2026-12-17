@@ -114,3 +114,35 @@ const v2 = {
 
 export type V2Key = keyof (typeof v2)['en'];
 export const tv = (key: V2Key, lang: Lang): string => v2[lang][key];
+// ---- v2: embed mode, embed configurator, save as PNG (src/app/embed.ts, embedConfig.ts, snapshot.ts) -------------------------
+const ex = {
+  en: {
+    snapLabel: 'Save PNG', snapSaved: 'Image saved', snapFailed: 'Could not save the image',
+    embedBtn: 'Embed', embedTitle: 'Embed this showcase',
+    embedIntro: 'Pick what the embedded viewer shows, then paste the code into your page.',
+    ePreview: 'Preview', eOptions: 'Options', eCode: 'Code to paste',
+    eLang: 'Language', eAccent: 'Accent colour', eAccentReset: 'Default', eEnv: 'Environment', eStudio: 'Studio', eWing: 'On the wing',
+    eAirflow: 'Airflow on at the start', eStory: 'Start the story automatically', eBg: 'Background', eBgSolid: 'Studio', eBgClear: 'Transparent',
+    eTools: 'Tools in the bar', eSize: 'Size (px)', eWidth: 'Width', eHeight: 'Height',
+    eCopy: 'Copy', eCopied: 'Copied', eCopyFailed: 'Could not copy: select the code and copy it', eCredit: 'The model credit line stays in the embed (CC BY 4.0).',
+    eFrameTitle: '3D showcase',
+    tool_explode: 'Explode', tool_play: 'Play', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
+    tool_engine: 'Engine', tool_story: 'Story', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
+  },
+  tr: {
+    snapLabel: 'PNG kaydet', snapSaved: 'Görsel kaydedildi', snapFailed: 'Görsel kaydedilemedi',
+    embedBtn: 'Göm', embedTitle: 'Bu vitrini sitenize gömün',
+    embedIntro: 'Gömülü görüntüleyicinin neyi göstereceğini seçin, sonra kodu sayfanıza yapıştırın.',
+    ePreview: 'Önizleme', eOptions: 'Seçenekler', eCode: 'Yapıştırılacak kod',
+    eLang: 'Dil', eAccent: 'Vurgu rengi', eAccentReset: 'Varsayılan', eEnv: 'Ortam', eStudio: 'Stüdyo', eWing: 'Kanat altında',
+    eAirflow: 'Hava akışı başlangıçta açık', eStory: 'Hikâyeyi kendiliğinden başlat', eBg: 'Arka plan', eBgSolid: 'Stüdyo', eBgClear: 'Saydam',
+    eTools: 'Çubuktaki araçlar', eSize: 'Boyut (px)', eWidth: 'Genişlik', eHeight: 'Yükseklik',
+    eCopy: 'Kopyala', eCopied: 'Kopyalandı', eCopyFailed: 'Kopyalanamadı: kodu seçip kopyalayın', eCredit: 'Model atıf satırı gömülü görünümde de kalır (CC BY 4.0).',
+    eFrameTitle: '3B vitrin',
+    tool_explode: 'Patlat', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
+    tool_engine: 'Motor', tool_story: 'Hikâye', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
+  },
+} as const;
+
+export type ExKey = keyof (typeof ex)['en'];
+export const tx = (key: ExKey, lang: Lang): string => ex[lang][key];

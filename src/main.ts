@@ -9,6 +9,7 @@ import { installBridge } from './app/bridge';
 import { installCards } from './app/cards';
 import { installControls } from './app/controls';
 import { installDebug } from './app/debug';
+import { installEmbed, installEmbedEntry, parseEmbed, prepareEmbed } from './app/embed';
 import { installFraming } from './app/framing';
 import { fetchProduct, LoaderBar, showError } from './app/load';
 import { startLoop } from './app/loop';
@@ -16,6 +17,7 @@ import { installModes } from './app/modes';
 import { installParts } from './app/parts';
 import { installPicking } from './app/picking';
 import { installRegimes } from './app/regimes';
+import { installSnapshot } from './app/snapshot';
 import { installSection } from './app/section';
 import { installStory } from './app/story';
 import { installText } from './app/text';
@@ -36,6 +38,9 @@ async function boot() {
   // ?film=1: recording mode (no model-credit line in the header, no hover highlight or label on parts); everything else is unchanged
   const film = params.get('film') === '1';
   document.documentElement.dataset.film = film ? '1' : '0';
+  // ?embed=1: the chrome-light viewer for an iframe (src/app/embed.ts); its options land in the hash before anything reads it
+  const embed = parseEmbed(location.search, location.hash);
+  if (embed) prepareEmbed(embed);
   const lang: Lang = readHash().get('lang') === 'tr' ? 'tr' : 'en';
   applyI18n(lang);
 
@@ -115,10 +120,12 @@ async function boot() {
   app.regimes = installRegimes(app);
   app.section = installSection(app);
   app.story = installStory(app);
+  installSnapshot(app);
+  if (embed) installEmbed(embed); else installEmbedEntry(app);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
-  const startFree = ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section'].some((k) => deep.has(k));
+  const startFree = !!embed || ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section'].some((k) => deep.has(k));
   el.body.dataset.mode = startFree ? 'free' : 'intro';
   hotspots.visible = startFree;
   stage.autoRotate = !startFree;
@@ -141,6 +148,8 @@ async function boot() {
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
 
   installDebug(app);
+  // an embed that asked for the story starts it once the first frame is on screen
+  if (embed?.story && app.story.has) app.story.start();
 }
 
 boot().catch((err) => { console.error(err); showError(String(err?.message ?? err)); });
