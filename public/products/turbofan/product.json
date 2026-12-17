@@ -18,7 +18,7 @@
         "usdz": "ar/engine.usdz",
         "glb": "ar/engine-ar.glb",
         "lengthM": 4.483,
-        "label": {"en": "Real size · 4.5 m", "tr": "Gerçek boyut · 4,5 m"}
+        "label": {"en": "Real length · 4.5 m", "tr": "Gerçek uzunluk · 4,5 m"}
       },
       {
         "id": "table",

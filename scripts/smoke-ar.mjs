@@ -76,7 +76,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       await page.locator('#btn-ar').tap();
       await page.waitForTimeout(450);
       let l = await links(page);
-      check('ar iPhone: the tap opens a two-option choice (real size / tabletop) and aria-expanded follows', (await popOpen(page)) && l.length === 2 && (await btn(page)).expanded === 'true' && l[0].text === 'Real size · 4.5 m' && l[1].text === 'Tabletop · 50 cm', JSON.stringify(l.map((x) => x.text)));
+      check('ar iPhone: the tap opens a two-option choice (real size / tabletop) and aria-expanded follows', (await popOpen(page)) && l.length === 2 && (await btn(page)).expanded === 'true' && l[0].text === 'Real length · 4.5 m' && l[1].text === 'Tabletop · 50 cm', JSON.stringify(l.map((x) => x.text)));
       check('ar iPhone: each option is its own <a rel="ar"> with an <img> child, linking the USDZ (no allowsContentScaling=0, so pinch stays on)',
         l.length === 2 && l.every((x) => x.rel === 'ar' && x.img && x.vis) && l[0].href === rel('products/turbofan/ar/engine.usdz') && l[1].href === rel('products/turbofan/ar/engine-50cm.usdz') && l.every((x) => !/allowsContentScaling/i.test(x.href)), JSON.stringify(l.map((x) => [x.href, x.rel, x.img])));
       check('ar iPhone: the options are 44+ px high and inside the screen', l.every((x) => x.box.height >= 44 && x.box.left >= 0 && x.box.right <= 390 && x.box.bottom <= 844), JSON.stringify(l.map((x) => x.box)));
@@ -102,7 +102,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       await page.locator('#btn-ar').tap();
       await page.waitForTimeout(450);
       l = await links(page);
-      check('ar iPhone: Turkish labels follow the language switch', tr.label === "AR'da gör" && l[0].text === 'Gerçek boyut · 4,5 m' && l[1].text === 'Masa üstü · 50 cm', JSON.stringify({ tr, t: l.map((x) => x.text) }));
+      check('ar iPhone: Turkish labels follow the language switch', tr.label === "AR'da gör" && l[0].text === 'Gerçek uzunluk · 4,5 m' && l[1].text === 'Masa üstü · 50 cm', JSON.stringify({ tr, t: l.map((x) => x.text) }));
       // keyboard: Enter on the button opens the choice and focus moves to the first option
       await page.keyboard.press('Escape');
       await page.waitForTimeout(450);
@@ -136,12 +136,12 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       const l = await links(page);
       const title = (s) => `High-bypass turbofan · ${s}`;
       check('ar Android Chrome: the Scene Viewer intents are exact (GLB, ar_preferred, resizable=true, title, link and fallback back to the page)',
-        l.length === 2 && l[0].href === intent('ar/engine-ar.glb', title('Real size · 4.5 m')) && l[1].href === intent('ar/engine-ar-50cm.glb', title('Tabletop · 50 cm')) && l.every((x) => !x.rel), JSON.stringify(l.map((x) => x.href)));
+        l.length === 2 && l[0].href === intent('ar/engine-ar.glb', title('Real length · 4.5 m')) && l[1].href === intent('ar/engine-ar-50cm.glb', title('Tabletop · 50 cm')) && l.every((x) => !x.rel), JSON.stringify(l.map((x) => x.href)));
       check('ar Android Chrome: no AR file requested on load or when the choice opens', arAsks(asked).length === 0, arAsks(asked).join());
       await page.evaluate(() => document.querySelector('#controls .lang button[data-lang="tr"]').click());
       await page.waitForTimeout(700);
       const t = await links(page);
-      check('ar Android Chrome: the intent title follows the language', t[0].href === intent('ar/engine-ar.glb', 'Yüksek bypass oranlı turbofan · Gerçek boyut · 4,5 m'), t[0].href);
+      check('ar Android Chrome: the intent title follows the language', t[0].href === intent('ar/engine-ar.glb', 'Yüksek bypass oranlı turbofan · Gerçek uzunluk · 4,5 m'), t[0].href);
     } finally { await ctx.close(); }
   }
   for (const [name, ua] of [['Android WebView', UA.webview], ['Android Firefox', UA.firefox]]) {
