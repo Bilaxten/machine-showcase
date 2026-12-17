@@ -290,6 +290,8 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(5) { transi
   opacity: 0; transition: opacity var(--dur) var(--ease);
 }
 body[data-airflow='on'] #airflow-legend { opacity: 1; }
+/* desktop: under the header row, centred (in the header row it ran into Story once Embed and Save PNG joined the header) */
+@media (min-width: 721px) { html:not([data-embed='1']) #airflow-legend { top: 84px; } }
 body[data-mode='intro'] #airflow-legend { opacity: 0; }
 #airflow-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #airflow-legend i { display: block; width: 16px; height: 3px; }
@@ -308,6 +310,8 @@ input[type='range']::-moz-range-thumb { width: 10px; height: 18px; border-radius
   padding: 0 var(--s4); pointer-events: none; opacity: 0; transition: opacity var(--dur) var(--ease), translate var(--dur-move) var(--ease);
 }
 body[data-hint='on'][data-mode='free'] #hint { opacity: 0.9; }
+/* the dimension caption takes the hint's place: a hint that wraps (TR, narrow desktop) would run into it */
+body:has(#dims-caption:not([hidden])) #hint { opacity: 0 !important; }
 
 /* hover label that follows the pointer over a part of the model */
 #hover-label {
@@ -609,13 +613,13 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 /* ---------- v2: engine dock (regimes, section), story mode ---------- */
 #engine-dock { display: none; }
 #controls[data-eng='open'] #engine-dock {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6, 24px); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s6, 24px); align-items: center;
   padding: 0 0 var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--line);
 }
 #engine-dock:not(:has(.dock-row)) { display: none !important; }
 #btn-engine[aria-expanded='true'] .ic { color: var(--accent); }
-/* the Dimensions toggle: a labelled switch in the engine row, full width under regimes and section */
-.dock-row.dock-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* the Dimensions toggle: a labelled switch in the engine row, after regimes and section on desktop, its own line on phones */
+.dock-row.dock-tools { display: flex; flex-wrap: wrap; gap: var(--s2); }
 #btn-png-dock { display: none; }
 .dock-toggle {
   position: relative; display: inline-flex; align-items: center; gap: var(--s2); height: 32px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius);
