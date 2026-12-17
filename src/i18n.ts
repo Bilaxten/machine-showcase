@@ -102,6 +102,7 @@ const v2 = {
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
     regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls', engineBtn: 'Engine',
+    dimsBtn: 'Dimensions', dimsOn: 'Dimensions on', dimsOff: 'Dimensions off',
   },
   tr: {
     storyEntry: 'Hikâye', storyTitle: 'İtki nasıl üretilir', storyLabel: 'Hikâye',
@@ -109,6 +110,7 @@ const v2 = {
     storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
     storyStep: 'Adım',
     regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri', engineBtn: 'Motor',
+    dimsBtn: 'Ölçüler', dimsOn: 'Ölçüler açık', dimsOff: 'Ölçüler kapalı',
   },
 } as const;
 

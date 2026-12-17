@@ -129,6 +129,14 @@ export interface SectionApi {
   set(value: number, instant?: boolean): Promise<void>;
 }
 
+/** Dimension lines (measure overlay, product.json `dimensions`). */
+export interface DimensionsApi {
+  readonly has: boolean;
+  readonly on: boolean;
+  set(on: boolean): void;
+  toggle(): void;
+}
+
 /** Story mode: a narrated walk through the machine (product.json `story`). */
 export interface StoryApi {
   readonly has: boolean;
@@ -180,4 +188,5 @@ export interface App {
   regimes: RegimesApi;
   section: SectionApi;
   story: StoryApi;
+  dimensions: DimensionsApi;
 }
