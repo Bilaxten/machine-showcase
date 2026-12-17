@@ -338,7 +338,7 @@ body:has(#dims-caption:not([hidden])) #hint { opacity: 0 !important; }
   html[lang='tr']:not([data-embed='1']) #btn-view .lbl { min-width: 6.7em; }
   html[lang='tr']:not([data-embed='1']) #btn-motion .lbl { min-width: 4.1em; }
   /* Turkish words are longer: slimmer button padding pays for it so the explode slider keeps its 200 px */
-  html[lang='tr']:not([data-embed='1']) #controls .btn.tool { padding-inline: var(--s2); }
+  html[lang='tr']:not([data-embed='1']) #controls .btn.tool { padding-inline: 7px; }
 }
 
 /* ---------- tour bar ---------- */

@@ -438,10 +438,19 @@ export function buildHangar(o: HangarOptions): Hangar {
   mk(merge(L), lampMat, -5);
 
   const standSet = new Set<Object3D>(standObjs);
+  // Lit surfaces with no alpha in their maps are drawn opaque once fully faded in: blending the full-screen floor and the
+  // stand every frame cost the hangar ~10 % of the frame rate against the studio. They turn transparent again for a fade.
+  const solid = new Set<MeshStandardMaterial | MeshBasicMaterial>([yellow, rubber, steel, figMat, floorMat]);
+  const fade = (m: MeshStandardMaterial | MeshBasicMaterial, v: number) => {
+    m.opacity = v;
+    if (!solid.has(m)) return;
+    const t = v < 0.999;
+    if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
+  };
   const setOpacity = (r: number, s: number) => {
-    for (const m of room) m.opacity = r;
+    for (const m of room) fade(m, r);
     lampMat.opacity = r * 0.45;
-    for (const m of stand) m.opacity = s;
+    for (const m of stand) fade(m, s);
     for (const ch of group.children) ch.visible = standSet.has(ch) ? s > 0.004 : r > 0.004;
   };
   setOpacity(0, 0);
