@@ -330,10 +330,15 @@ body:has(#dims-caption:not([hidden])) #hint { opacity: 0 !important; }
 /* Tour, View and Play swap their labels ("Reset tour", "Normal", "Pause"): hold the widths so the dock does not re-flow when the tour starts or the mode changes */
 @media (min-width: 1180px) {
   html:not([data-embed='1']) :is(#btn-tour, #btn-view, #btn-motion) .lbl { display: inline-block; text-align: left; }
-  /* English only: the longer Turkish labels would take the explode slider below 200 px */
+  /* the widest label of each button per language (TR: Turu sıfırla / Kaportasız / Durdur) */
   html:not([lang='tr']):not([data-embed='1']) #btn-tour .lbl { min-width: 6.8em; }
   html:not([lang='tr']):not([data-embed='1']) #btn-view .lbl { min-width: 6em; }
   html:not([lang='tr']):not([data-embed='1']) #btn-motion .lbl { min-width: 3.5em; }
+  html[lang='tr']:not([data-embed='1']) #btn-tour .lbl { min-width: 8em; }
+  html[lang='tr']:not([data-embed='1']) #btn-view .lbl { min-width: 6.7em; }
+  html[lang='tr']:not([data-embed='1']) #btn-motion .lbl { min-width: 4.1em; }
+  /* Turkish words are longer: slimmer button padding pays for it so the explode slider keeps its 200 px */
+  html[lang='tr']:not([data-embed='1']) #controls .btn.tool { padding-inline: var(--s2); }
 }
 
 /* ---------- tour bar ---------- */

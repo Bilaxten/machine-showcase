@@ -25,8 +25,8 @@ const ui = {
     modelFallback: 'Model credit not provided.',
   },
   tr: {
-    parts: 'Parçalar', info: 'Bilgi', explode: 'Patlat', explodeAll: 'Tümünü patlat', assemble: 'Birleştir',
-    play: 'Oynat', pause: 'Duraklat', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Kaportasız', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu baştan başlat', help: 'Yardım', about: 'Hakkında',
+    parts: 'Parçalar', info: 'Bilgi', explode: 'Patlat', explodeAll: 'Patlat', assemble: 'Birleştir',
+    play: 'Oynat', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Kaportasız', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', inspect: 'İncele',
     introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin. Ürün başına bir JSON dosyası ve bir model: döndürün, parçalarına ayırın, içini görün, hava akışını izleyin, rehberli turla gezin.', sampleLabel: 'Örnek ürün',
