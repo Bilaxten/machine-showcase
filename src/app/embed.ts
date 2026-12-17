@@ -10,7 +10,7 @@ import type { App } from './context';
  *   embed=1            switch on (anything else leaves the normal page)
  *   lang=en|tr         language
  *   accent=<hex>       accent colour, 3 or 6 hex digits, with or without `#`
- *   env=studio|wing    environment the viewer opens in
+ *   env=studio|hangar|wing    environment the viewer opens in
  *   airflow=0|1        airflow layer off / on (product default without it)
  *   view=normal|xray|casingoff
  *   tools=a,b,c        which tools the bar shows (DEFAULT_TOOLS without it)
@@ -26,7 +26,7 @@ export interface EmbedConfig {
   lang?: Lang;
   /** `#rrggbb`, lower case. */
   accent?: string;
-  env?: 'studio' | 'wing';
+  env?: 'studio' | 'hangar' | 'wing';
   airflow?: boolean;
   view?: ViewMode;
   tools: ReadonlySet<EmbedTool>;
@@ -57,7 +57,7 @@ export function parseEmbed(search: string, hash: string): EmbedConfig | null {
   return {
     lang: lang === 'tr' || lang === 'en' ? lang : undefined,
     accent: parseHex(get('accent')),
-    env: env === 'wing' || env === 'studio' ? env : undefined,
+    env: env === 'wing' || env === 'hangar' || env === 'studio' ? env : undefined,
     airflow: airflow === '1' ? true : airflow === '0' ? false : undefined,
     view: isViewMode(view) ? view : undefined,
     tools: new Set(asked.length ? asked : DEFAULT_TOOLS),
@@ -83,7 +83,7 @@ export function prepareEmbed(cfg: EmbedConfig): void {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
   p.delete('embed');
   if (cfg.lang === 'tr') p.set('lang', 'tr');
-  if (cfg.env === 'wing') p.set('env', 'wing');
+  if (cfg.env === 'wing' || cfg.env === 'hangar') p.set('env', cfg.env);
   if (cfg.airflow !== undefined) p.set('airflow', cfg.airflow ? '1' : '0');
   if (cfg.view) p.set('view', cfg.view);
   const h = p.toString();
@@ -97,7 +97,7 @@ const ELEMENTS: Record<EmbedTool, string[]> = {
   about: ['btn-about'], help: ['btn-help'],
 };
 /** Shortcut key of each tool: a disabled tool's key does nothing. */
-const KEYS: Record<string, EmbedTool> = { e: 'explode', v: 'view', a: 'airflow', r: 'reset', t: 'tour', w: 'env', g: 'engine', m: 'dims', p: 'png', ' ': 'play', '?': 'help' };
+const KEYS: Record<string, EmbedTool> = { e: 'explode', v: 'view', a: 'airflow', r: 'reset', t: 'tour', w: 'env', h: 'env', g: 'engine', m: 'dims', p: 'png', ' ': 'play', '?': 'help' };
 
 /** After the modules are installed: hides the tools the address did not ask for (the story autostart is in main.ts, after the first frame). */
 export function installEmbed(cfg: EmbedConfig): void {

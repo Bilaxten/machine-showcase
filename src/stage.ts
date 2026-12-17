@@ -136,6 +136,9 @@ export class Stage {
   private goalShift = new Vector3();
   private dragging = false;
   private shadow?: Mesh;
+  /** Fixed floor height of an environment with its own floor (the hangar) and how far the ground planes have moved onto it (0 = under the model). */
+  private groundFixed = 0;
+  private groundBlend = 0;
   /** Floor that receives the key light's shadow map (transparent, shows nothing but the shadow). */
   private floor?: Mesh;
   private readonly key: DirectionalLight;
@@ -684,12 +687,15 @@ export class Stage {
     if (this.floor) (this.floor.material as ShadowMaterial).opacity = SHADOW_OPACITY * k;
   }
 
+  /** Moves the contact-shadow planes from under the model (blend 0) to a fixed floor height (blend 1); call updateShadow after. */
+  setGround(y: number, blend: number) { this.groundFixed = y; this.groundBlend = blend; }
+
   /** Lets the key light and its shadow camera follow the model's footprint, and the ground planes sit under it as parts move. */
   updateShadow(box: Box3) {
     if (!this.shadow) return;
     const size = box.getSize(new Vector3());
     const c = box.getCenter(new Vector3());
-    const floorY = box.min.y - 0.01;
+    const floorY = MathUtils.lerp(box.min.y - 0.01, this.groundFixed, this.groundBlend);
     this.shadow.position.set(c.x, floorY, c.z);
     this.shadow.scale.set(Math.max(size.x, size.y * 0.4) * 1.45, Math.max(size.z, size.y * 0.4) * 1.45, 1);
     if (this.floor) {

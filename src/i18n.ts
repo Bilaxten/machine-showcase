@@ -95,9 +95,10 @@ export type CardKey = keyof (typeof uiCards)['en'];
 export const tc = (key: CardKey, lang: Lang): string => uiCards[lang][key];
 // ---- environment toggle (scene package) -------------------------------------------------------
 const envUi = {
-  en: { envLabel: 'Environment', envStudio: 'Studio', envWing: 'On the wing', envWingShort: 'Wing', envToWing: 'Show on the wing', envToStudio: 'Show in the studio' },
-  tr: { envLabel: 'Ortam', envStudio: 'Stüdyo', envWing: 'Kanat altında', envWingShort: 'Kanat', envToWing: 'Kanat altında göster', envToStudio: 'Stüdyoda göster' },
+  en: { envLabel: 'Environment', envStudio: 'Studio', envWing: 'On the wing', envWingShort: 'Wing', envHangar: 'Hangar', envToHangar: 'Show in the hangar', envToWing: 'Show on the wing', envToStudio: 'Show in the studio' },
+  tr: { envLabel: 'Ortam', envStudio: 'Stüdyo', envWing: 'Kanat altında', envWingShort: 'Kanat', envHangar: 'Hangar', envToHangar: 'Hangarda göster', envToWing: 'Kanat altında göster', envToStudio: 'Stüdyoda göster' },
 } as const;
+export type EnvKey = keyof (typeof envUi)['en'];
 export const te = (key: keyof (typeof envUi)['en'], lang: Lang): string => envUi[lang][key];
 // ---- v2: story mode, operating regimes, section (kept apart from the v1 table above) -------------------------------------
 
@@ -129,7 +130,7 @@ const ex = {
     embedBtn: 'Embed', embedTitle: 'Embed this showcase',
     embedIntro: 'Pick what the embedded viewer shows, then paste the code into your page.',
     ePreview: 'Preview', eOptions: 'Options', eCode: 'Code to paste',
-    eLang: 'Language', eAccent: 'Accent colour', eAccentReset: 'Default', eEnv: 'Environment', eStudio: 'Studio', eWing: 'On the wing',
+    eLang: 'Language', eAccent: 'Accent colour', eAccentReset: 'Default', eEnv: 'Environment', eStudio: 'Studio', eHangar: 'Hangar', eWing: 'On the wing',
     eAirflow: 'Airflow on at the start', eStory: 'Start the story automatically', eBg: 'Background', eBgSolid: 'Studio', eBgClear: 'Transparent',
     eTools: 'Tools in the bar', eSize: 'Size (px)', eWidth: 'Width', eHeight: 'Height',
     eCopy: 'Copy', eCopied: 'Copied', eCopyFailed: 'Could not copy: select the code and copy it', eCredit: 'The model credit line stays in the embed (CC BY 4.0).',
@@ -142,7 +143,7 @@ const ex = {
     embedBtn: 'Göm', embedTitle: 'Bu vitrini sitenize gömün',
     embedIntro: 'Gömülü görüntüleyicinin neyi göstereceğini seçin, sonra kodu sayfanıza yapıştırın.',
     ePreview: 'Önizleme', eOptions: 'Seçenekler', eCode: 'Yapıştırılacak kod',
-    eLang: 'Dil', eAccent: 'Vurgu rengi', eAccentReset: 'Varsayılan', eEnv: 'Ortam', eStudio: 'Stüdyo', eWing: 'Kanat altında',
+    eLang: 'Dil', eAccent: 'Vurgu rengi', eAccentReset: 'Varsayılan', eEnv: 'Ortam', eStudio: 'Stüdyo', eHangar: 'Hangar', eWing: 'Kanat altında',
     eAirflow: 'Hava akışı başlangıçta açık', eStory: 'Hikâyeyi kendiliğinden başlat', eBg: 'Arka plan', eBgSolid: 'Stüdyo', eBgClear: 'Saydam',
     eTools: 'Çubuktaki araçlar', eSize: 'Boyut (px)', eWidth: 'Genişlik', eHeight: 'Yükseklik',
     eCopy: 'Kopyala', eCopied: 'Kopyalandı', eCopyFailed: 'Kopyalanamadı: kodu seçip kopyalayın', eCredit: 'Model atıf satırı gömülü görünümde de kalır (CC BY 4.0).',

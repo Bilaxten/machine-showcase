@@ -8,7 +8,7 @@ import { DEFAULT_TOOLS, EMBED_TOOLS, type EmbedTool } from './embed';
 interface Options {
   lang: Lang;
   accent?: string;
-  env: 'studio' | 'wing';
+  env: 'studio' | 'hangar' | 'wing';
   airflow: boolean;
   tools: Set<EmbedTool>;
   story: boolean;
@@ -26,7 +26,7 @@ export function embedUrl(app: App, o: Options): string {
   const p = new URLSearchParams({ embed: '1' });
   if (o.lang !== 'en') p.set('lang', o.lang);
   if (o.accent) p.set('accent', o.accent.slice(1));
-  if (o.env === 'wing') p.set('env', 'wing');
+  if (o.env !== 'studio') p.set('env', o.env);
   if (app.airflow.has && o.airflow !== app.airflow.defaultOn) p.set('airflow', o.airflow ? '1' : '0');
   const tools = EMBED_TOOLS.filter((x) => o.tools.has(x));
   if (tools.join() !== DEFAULT_TOOLS.filter((x) => offered(app).includes(x)).join()) p.set('tools', tools.join(','));
@@ -115,7 +115,7 @@ function build(app: App) {
   };
   const repaint: (() => void)[] = [];
   repaint.push(segment($$('[data-f=lang] .seg'), [{ id: 'en', label: () => 'EN' }, { id: 'tr', label: () => 'TR' }], () => o.lang, (v) => { o.lang = v as Lang; }));
-  repaint.push(segment($$('[data-f=env] .seg'), [{ id: 'studio', label: () => tx('eStudio', lang()) }, { id: 'wing', label: () => tx('eWing', lang()) }], () => o.env, (v) => { o.env = v as Options['env']; }));
+  repaint.push(segment($$('[data-f=env] .seg'), [{ id: 'studio', label: () => tx('eStudio', lang()) }, ...(app.environment.hasHangar ? [{ id: 'hangar', label: () => tx('eHangar', lang()) }] : []), ...(app.environment.hasWing ? [{ id: 'wing', label: () => tx('eWing', lang()) }] : [])], () => o.env, (v) => { o.env = v as Options['env']; }));
   repaint.push(segment($$('[data-f=bg] .seg'), [{ id: 'solid', label: () => tx('eBgSolid', lang()) }, { id: 'clear', label: () => tx('eBgClear', lang()) }], () => (o.transparent ? 'clear' : 'solid'), (v) => { o.transparent = v === 'clear'; }));
   $$('[data-f=env]').hidden = !app.environment.has;
   $$('[data-f=airflow]').hidden = !app.airflow.has;
