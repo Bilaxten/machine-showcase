@@ -2,6 +2,7 @@ import { tc } from '../i18n';
 import { t, type L } from '../types';
 import { isMobile } from '../ui';
 import type { App } from './context';
+import { installTechWords } from './techWords';
 
 /** One button of the control dock (the tool row of the control bar). */
 export interface DockButtonDef {
@@ -104,6 +105,7 @@ export function installDock(app: App): DockApi {
   };
   mq.addEventListener('change', place);
   place();
+  installTechWords(document.getElementById('about-body'));
 
   return api;
 }
