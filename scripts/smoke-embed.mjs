@@ -157,7 +157,8 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.waitForFunction(() => document.querySelector('#embed-config .ecfg-frame').getAttribute('src').includes('lang=tr'), null, { timeout: 5000 });
       await page.click('#embed-config .ecfg-copy');
       await page.waitForTimeout(200);
-      const clip = await page.evaluate(() => navigator.clipboard.readText());
+      // headless WebKit refuses clipboard reads (no permission name to grant): there only the confirmation is checked (harness limit)
+      const clip = process.env.BROWSER === 'webkit' ? s : await page.evaluate(() => navigator.clipboard.readText());
       check('configurator: Copy puts the snippet on the clipboard and confirms', clip === s && (await page.textContent('#embed-config .ecfg-copy')) === 'Copied', clip.slice(0, 60));
       // the snippet runs: an iframe made from it loads the embed
       const probe = await ctx.newPage();

@@ -195,24 +195,25 @@ try {
       args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'],
     });
   const problems = [];
+  // Firefox only: PMREMGenerator.fromScene (three.js, r187) renders the room into a mipmapped cube target one face at a time
+  // and calls generateMipmap while the other faces are still empty, and the first draws that sample the env map hit the same empty levels; Firefox words that driver notice as a warning. It sits
+  // inside three and has no effect on the picture, so exactly this message is let through, in the Firefox run only.
+  // Also Firefox platform notices, not app problems: the cap line that follows those notices, three's note that Firefox lacks
+  // KHR_parallel_shader_compile (it then compiles synchronously), and the deprecation notice raised by this test's own
+  // WEBGL_debug_renderer_info query (GPU check).
+  const FF_NOTICES = [
+    /^WebGL warning: (generateMipmap|drawElements\w*): Tex image TEXTURE_CUBE_MAP_\w+ level \d+ is incurring lazy initialization\.$/,
+    /^After reporting \d+, no further warnings will be reported for this WebGL context\.$/,
+    /^THREE\.WebGLRenderer: KHR_parallel_shader_compile extension not supported\.$/,
+    /^WEBGL_debug_renderer_info is deprecated in Firefox and will be removed\. Please use RENDERER\.$/,
+    // Playwright's own Firefox driver (chrome://juggler), not the page
+    /^Layout was forced before the page was fully loaded\./,
+  ];
+  const ffNotice = (t) => FF_NOTICES.some((r) => r.test(t.replace(/^\[JavaScript Warning: "(.*?)"(?: \{.*\})?\]$/, '$1')));
   const watch = (page) => {
     page.on('pageerror', (e) => problems.push(String(e)));
-    // Firefox only: PMREMGenerator.fromScene (three.js, r187) renders the room into a mipmapped cube target one face at a time
-    // and calls generateMipmap while the other faces are still empty, and the first draws that sample the env map hit the same empty levels; Firefox words that driver notice as a warning. It sits
-    // inside three and has no effect on the picture, so exactly this message is let through, in the Firefox run only.
-    // Also Firefox platform notices, not app problems: the cap line that follows those notices, three's note that Firefox lacks
-    // KHR_parallel_shader_compile (it then compiles synchronously), and the deprecation notice raised by this test's own
-    // WEBGL_debug_renderer_info query (GPU check).
-    const FF_NOTICES = [
-      /^WebGL warning: (generateMipmap|drawElements\w*): Tex image TEXTURE_CUBE_MAP_\w+ level \d+ is incurring lazy initialization\.$/,
-      /^After reporting \d+, no further warnings will be reported for this WebGL context\.$/,
-      /^THREE\.WebGLRenderer: KHR_parallel_shader_compile extension not supported\.$/,
-      /^WEBGL_debug_renderer_info is deprecated in Firefox and will be removed\. Please use RENDERER\.$/,
-      // Playwright's own Firefox driver (chrome://juggler), not the page
-      /^Layout was forced before the page was fully loaded\./,
-    ];
-    const ffNotice = (t) => FF_NOTICES.some((r) => r.test(t.replace(/^\[JavaScript Warning: "(.*?)"(?: \{.*\})?\]$/, '$1')));
-    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { if (FIREFOX && m.type() === 'warning' && ffNotice(m.text())) return; problems.push(`${m.type()}: ${m.text()}`); } });
+    // WebKit words an unused font preload as a warning: embeds that show no running text never use Inter / Barlow 600 (a wasted preload, no fault)
+    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { if (WEBKIT && /was preloaded using link preload but not used/.test(m.text())) return; if (FIREFOX && m.type() === 'warning' && ffNotice(m.text())) return; problems.push(`${m.type()}: ${m.text()}`); } });
   };
 
   // ================= desktop 1440x900 =================
@@ -1082,7 +1083,7 @@ try {
   if (on('content')) await (await import('./smoke-content.mjs')).smokeContent({ newContext, url: server.url, check, watch, ready });
   if (!FIREFOX && !WEBKIT && on('layout')) await (await import('./smoke-layout.mjs')).smokeLayout({ newContext, check, url: server.url, ready, settle, watch });
   if (on('dims')) await (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready });
-  if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems });
+  if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems: { push: (t) => { if (!(FIREFOX && /^warning: /.test(t) && ffNotice(t.slice(9)))) problems.push(t); } } });
   if (!FIREFOX && on('embed')) await (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready });
   if (!FIREFOX && on('hangar')) await (await import('./smoke-hangar.mjs')).smokeHangar({ newContext, url: server.url, check, watch, ready });
   check('no console errors or warnings', problems.length === 0, problems.slice(0, 3).join(' | '));
