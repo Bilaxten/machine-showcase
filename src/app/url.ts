@@ -1,4 +1,4 @@
-import { applyI18n } from '../i18n';
+import { applyI18n, defaultLang, langFrom } from '../i18n';
 import { isViewMode, type Lang, type ViewMode } from '../types';
 import { isMobile } from '../ui';
 import type { App, UrlApi } from './context';
@@ -17,7 +17,7 @@ export function installUrl(app: App): UrlApi {
       // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
       // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
       if (modeOf() === 'intro') {
-        if (app.lang !== 'en') p.set('lang', app.lang);
+        if (app.lang !== defaultLang()) p.set('lang', app.lang);
         const h = p.toString();
         history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
         return;
@@ -31,7 +31,7 @@ export function installUrl(app: App): UrlApi {
       if (app.dimensions.on) p.set('dims', '1');
       if (app.section.value > 0) p.set('section', String(Math.round(app.section.value * 100)));
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
-      if (app.lang !== 'en') p.set('lang', app.lang);
+      if (app.lang !== defaultLang()) p.set('lang', app.lang);
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
     }, 150);
@@ -62,7 +62,7 @@ export function installUrl(app: App): UrlApi {
 
   const applyHash = async (instant: boolean) => {
     const h = readHash();
-    const wantLang: Lang = h.get('lang') === 'tr' ? 'tr' : 'en';
+    const wantLang: Lang = langFrom(h);
     if (wantLang !== app.lang) { app.lang = wantLang; applyI18n(app.lang); app.text.setText(); }
     const view = h.get('view');
     const wantView: ViewMode | undefined = isViewMode(view) ? view : undefined;

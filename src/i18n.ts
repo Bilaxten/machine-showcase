@@ -154,3 +154,14 @@ const ex = {
 
 export type ExKey = keyof (typeof ex)['en'];
 export const tx = (key: ExKey, lang: Lang): string => ex[lang][key];
+
+/** The language a visitor gets without `lang` in the address: Turkish when the browser's first language is Turkish, else English. */
+export function defaultLang(): Lang {
+  const l = ((typeof navigator !== 'undefined' && (navigator.languages?.[0] ?? navigator.language)) || '').toLowerCase();
+  return l.startsWith('tr') ? 'tr' : 'en';
+}
+/** `lang` from the address when it is valid, else the browser default. */
+export function langFrom(h: URLSearchParams): Lang {
+  const v = h.get('lang');
+  return v === 'tr' || v === 'en' ? v : defaultLang();
+}

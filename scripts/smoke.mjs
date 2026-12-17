@@ -162,7 +162,7 @@ const PACE_60 = () => {
   window.cancelAnimationFrame = (k) => { queue.delete(k); };
 };
 /** New context with the 60 Hz pacing (Chromium only: Firefox paces itself). */
-const newContext = async (opts) => { const ctx = await browser.newContext(opts); if (!FIREFOX) await ctx.addInitScript(PACE_60); return ctx; };
+const newContext = async (opts) => { const ctx = await browser.newContext({ locale: 'en-US', ...opts }); if (!FIREFOX) await ctx.addInitScript(PACE_60); return ctx; };
 /** WebGL renderer string and the measured frame rate: a software rasteriser (SwiftShader) is a harness fault, not a slow app. */
 async function logGpu(page, label) {
   const g = await page.evaluate(() => new Promise((res) => {

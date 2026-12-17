@@ -1,6 +1,6 @@
 import './style.css';
 import { Sphere } from 'three';
-import { applyI18n, tu } from './i18n';
+import { applyI18n, langFrom, tu } from './i18n';
 import { Bus } from './app/bus';
 import type { App } from './app/context';
 import { $, base, getEls, readHash } from './app/dom';
@@ -42,7 +42,7 @@ async function boot() {
   // ?embed=1: the chrome-light viewer for an iframe (src/app/embed.ts); its options land in the hash before anything reads it
   const embed = parseEmbed(location.search, location.hash);
   if (embed) prepareEmbed(embed);
-  const lang: Lang = readHash().get('lang') === 'tr' ? 'tr' : 'en';
+  const lang: Lang = langFrom(readHash());
   applyI18n(lang);
 
   warmLoader();

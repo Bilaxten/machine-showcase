@@ -38,7 +38,7 @@
         // The product name is the first thing on screen: paint it as soon as product.json is here, and only then
         // (after that frame) start the heavy model download, so the download never competes with the first paint.
         e.glb = e.product.then(function (p) {
-          var nm = document.getElementById('loader-name'), tr = /(^|[#&])lang=tr/.test(location.hash);
+          var nm = document.getElementById('loader-name'), tr = /(^|[#&])lang=tr/.test(location.hash) || (!/(^|[#&])lang=en/.test(location.hash) && /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''));
           if (nm && !nm.textContent) {
             nm.textContent = (p.brand && p.brand.name) || (p.title && (tr ? p.title.tr || p.title.en : p.title.en)) || '';
             nm.className = 'name on';

@@ -7,6 +7,18 @@ import { fileURLToPath } from 'node:url';
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 
 export async function smokeContent({ newContext, url, check, watch, ready }) {
+  // no lang in the address: a Turkish browser gets Turkish, an English one English, and an explicit lang wins
+  for (const [locale, hash, want] of [['tr-TR', '', 'tr'], ['en-US', '', 'en'], ['tr-TR', '#lang=en', 'en']]) {
+    const c = await newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale });
+    const pg = await c.newPage();
+    watch(pg);
+    try {
+      await pg.goto(`${url}${hash}`);
+      await ready(pg);
+      const got = await pg.evaluate(() => document.documentElement.lang);
+      check(`content: ${locale} browser, address "${hash || '(none)'}" opens in ${want}`, got === want, got);
+    } finally { await c.close(); }
+  }
   const ctx = await newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true });
   const page = await ctx.newPage();
   watch(page);
