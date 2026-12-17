@@ -5,6 +5,7 @@ import { Bus } from './app/bus';
 import type { App } from './app/context';
 import { $, base, getEls, readHash } from './app/dom';
 import { installAirflow } from './app/airflowLayer';
+import { installAr } from './app/ar';
 import { installBridge } from './app/bridge';
 import { installCards } from './app/cards';
 import { installControls } from './app/controls';
@@ -124,6 +125,7 @@ async function boot() {
   app.story = installStory(app);
   installSnapshot(app);
   app.dimensions = installDimensions(app);
+  installAr(app);
   if (embed) installEmbed(embed); else installEmbedEntry(app);
 
   // ---- go -----------------------------------------------------------------------------------

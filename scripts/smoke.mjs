@@ -1063,6 +1063,7 @@ try {
   if (on('dims')) await (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready });
   if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems });
   if (!FIREFOX && on('embed')) await (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready });
+  if (!FIREFOX && on('ar')) await (await import('./smoke-ar.mjs')).smokeAr({ newContext, url: server.url, check, watch, ready });
   if (!FIREFOX && on('hangar')) await (await import('./smoke-hangar.mjs')).smokeHangar({ newContext, url: server.url, check, watch, ready });
   check('no console errors or warnings', problems.length === 0, problems.slice(0, 3).join(' | '));
 } catch (err) {

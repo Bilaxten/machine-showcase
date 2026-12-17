@@ -1,5 +1,5 @@
 import { fmtBytes, fmtNumber, fmtValue } from '../format';
-import { applyI18n, tu, type UiKey } from '../i18n';
+import { applyI18n, tu, tx, type UiKey } from '../i18n';
 import { reducedMotion, softIn } from '../motion';
 import { site } from '../site';
 import { t, type Lang } from '../types';
@@ -130,6 +130,7 @@ export function installText(app: App): TextApi {
       if (c.author) credit.push([tu('creditBy', lang).replace(/:$/, ''), c.author]);
       if (c.license) credit.push([tu('creditLicense', lang), link(c.license.url, c.license.name)]);
       if (c.modified) credit.push([tu('creditChanges', lang), t(c.modified, lang)]);
+      if (product.ar) credit.push([tx('arAbout', lang), t(product.ar.note, lang)]);
       section(num(), tu('aboutCredits', lang), rows(credit));
     } else {
       const text = p('');

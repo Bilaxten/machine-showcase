@@ -924,3 +924,14 @@ body[data-mode='tour'] #dims-caption, body[data-story='on'] #dims-caption { opac
 #loader.failed .fail-title { margin: 0; font-family: var(--display, inherit); font-size: 22px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); text-transform: none; }
 #loader.failed .fail-msg { margin: 0; font-size: 15px; color: var(--text); }
 #loader.failed .fail-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+
+/* ---------- v2: AR (src/app/ar.ts): the size choice under the AR button ---------- */
+@media (max-width: 720px) { .top-actions #btn-ar { width: 40px; padding: 0; } .top-actions #btn-ar .lbl, .top-actions #btn-ar::after { display: none; } } /* an icon in the header on phones, like Embed */
+#ar-pop { padding: var(--s3); }
+#ar-pop h2 { margin-bottom: var(--s2); }
+#ar-pop .ar-opt { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--text); font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; text-decoration: none; transition: background 0.15s var(--ease), border-color 0.15s var(--ease); }
+#ar-pop .ar-opt + .ar-opt { margin-top: var(--s2); }
+#ar-pop .ar-opt img { width: 20px; height: 20px; flex: none; filter: invert(0.85); }
+#ar-pop .ar-opt:active { background: var(--surface-3, rgba(255,255,255,0.06)); }
+#ar-pop .ar-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { #ar-pop .ar-opt:hover { border-color: var(--accent); } }
