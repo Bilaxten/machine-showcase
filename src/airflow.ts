@@ -97,6 +97,7 @@ uniform float uAlpha;
 uniform float uPeriod;
 uniform vec4 uCut;
 uniform float uHeat; uniform float uConeX;
+uniform float uXray; uniform float uXrayFade;
 varying vec3 vCutPos;
 varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp; varying float vX;
 void main() {
@@ -115,10 +116,15 @@ void main() {
   float overCone = smoothstep(uConeX - 0.25, uConeX + 0.35, vX) * warm * (1.0 - uHeat);
   base = mix(base, vec3(dot(base, vec3(0.299, 0.587, 0.114))) * 1.08, overCone * 0.85);
   a *= 1.0 - overCone * 0.35;
+  // x-ray: the cool air in front of the combustor (fan, compressor) is drawn lighter so the parts it overlaps stay readable; the hot core is not touched
+  a *= mix(1.0, uXrayFade, uXray * (1.0 - smoothstep(0.55, 1.1, vX)));
   vec3 col = mix(base, mix(base, vec3(1.0), 0.3), p);
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
+
+/** X-ray: how much of the cool lines stays (`fade` alpha, `density` line share) per stream, so fan and compressor show through. */
+const XRAY_COOL: Record<string, { fade: number; density: number }> = { core: { fade: 0.35, density: 0.6 }, bypass: { fade: 0.5, density: 0.5 } };
 
 interface StreamLayer {
   def: AirflowStream;
@@ -128,6 +134,8 @@ interface StreamLayer {
   /** Eased emphasis and its target. */
   emph: number;
   goal: number;
+  /** Eased 0-1 share of the x-ray look (lighter, thinner cool air). */
+  xr: number;
   /** Part displacements (x) the line follows when the model explodes. */
   follow: { x: number; part: string }[];
 }
@@ -359,7 +367,7 @@ export class Airflow {
         uRes: { value: this.res }, uPx: { value: LINE_PX }, uPhase: { value: 0 }, uAlpha: { value: 0 }, uPeriod: { value: PERIOD },
         uOffX: { value: new Array(MAX_FOLLOW).fill(0) }, uOffV: { value: new Array(MAX_FOLLOW).fill(0) }, uN: { value: follow.length },
         uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 }, uCut: this.rig.cut,
-        uHeat: { value: 0 }, uConeX: { value: this.def.plume?.profile[0][0] ?? 1e6 },
+        uHeat: { value: 0 }, uConeX: { value: this.def.plume?.profile[0][0] ?? 1e6 }, uXray: { value: 0 }, uXrayFade: { value: XRAY_COOL[def.id]?.fade ?? 0.5 },
       },
     });
     follow.forEach((f, i) => { mat.uniforms.uOffX.value[i] = f.x; });
@@ -367,7 +375,7 @@ export class Airflow {
     mesh.frustumCulled = false;
     mesh.renderOrder = 20;
     this.group.add(mesh);
-    return { def, mesh, mat, lines: n, emph: 1, goal: 1, follow };
+    return { def, mesh, mat, lines: n, emph: 1, goal: 1, xr: 0, follow };
   }
 
   private buildPlume(p: NonNullable<AirflowDef['plume']>) {
@@ -459,12 +467,16 @@ export class Airflow {
       u.uPhase.value = this.phase * (l.def.speed ?? 1);
       u.uAlpha.value = 0.82 * this.vis * modeBoost;
       u.uEmph.value = l.emph;
+      const xg = this.mode === 'xray' ? 1 : 0;
+      l.xr += (xg - l.xr) * k;
+      if (Math.abs(l.xr - xg) < 0.002) l.xr = xg;
+      u.uXray.value = l.xr;
       u.uFocusAmt.value = this.focusAmt;
       u.uHeat.value = MathUtils.smoothstep(this.rig.regimeHeat, 0.45, 1);
       if (l.follow.length) {
         for (let i = 0; i < l.follow.length; i++) u.uOffV.value[i] = exploded ? this.rig.displacementAt(l.follow[i].part, this.rig.explodeT).x : 0;
       }
-      l.mesh.geometry.setDrawRange(0, Math.round(l.lines * this.lineShare * this.regime.density) * (LINE_POINTS - 1) * 6);
+      l.mesh.geometry.setDrawRange(0, Math.round(l.lines * this.lineShare * this.regime.density * (1 - l.xr * (1 - (XRAY_COOL[l.def.id]?.density ?? 0.6)))) * (LINE_POINTS - 1) * 6);
     }
     if (this.plume) {
       const pl = this.plume;

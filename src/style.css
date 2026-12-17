@@ -36,6 +36,7 @@
   --text-2: #c9cdd2;
   --muted: #a3a9b1; /* 6.6:1 on --surface */
   --accent: #2a8c5a; /* line tone: thin lines, dots, outlines, accent text */
+  --accent-text: #4cb784; /* accent for small text on the dark surfaces: 6:1 on --surface (the line tone is 3.6:1) */
   --accent-fill: #145234; /* fill tone: filled bars and tracks */
   --accent-ink: #f4f7f5; /* text on the fill tone */
   --shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
@@ -352,7 +353,7 @@ body:has(#dims-caption:not([hidden])) #hint { opacity: 0 !important; }
 .tour-active, .tour-paused { display: none; align-items: center; gap: var(--s1); }
 #tour[data-state='active'] .tour-active, #tour[data-state='paused'] .tour-paused { display: flex; }
 .tour-step { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s3); padding: 0 var(--s2); }
-.tour-step > :first-child { color: var(--accent); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.tour-step > :first-child { color: var(--accent-text); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
 #tour-name, .tour-paused .tour-step > :first-child + * { font-family: var(--display); font-weight: 600; font-size: 18px; letter-spacing: 0.03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tour-paused .tour-step > :first-child { color: var(--text); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .tour-paused .tour-step > :last-child { color: var(--muted); font-family: var(--mono); font-size: 12px; }
@@ -374,7 +375,8 @@ body:has(#dims-caption:not([hidden])) #hint { opacity: 0 !important; }
   transition: opacity var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .hs-dot::before { content: ''; position: absolute; inset: -9px; } /* 44px touch target */
-.hs-dot.occluded { opacity: 0.35; }
+/* behind the nacelle: reads as "behind", not "off" — darker fill, thin ring at ~0.6, the number stays legible (text on the dark fill is above 7:1) */
+.hs-dot.occluded { background: rgba(10, 11, 13, 0.97); border-color: rgba(236, 238, 240, 0.6); color: rgba(236, 238, 240, 0.86); }
 .hs-dot.active { border-color: var(--accent); border-width: 2px; color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .hs-dot:hover { border-color: var(--accent); color: var(--accent); } }
 #hotspots.off .hs-dot, #hotspots.off .hs-dot.occluded, body[data-mode='tour'] .hs-dot:not(.active) { opacity: 0; pointer-events: none; }
@@ -388,7 +390,7 @@ body:has(#dims-caption:not([hidden])) #hint { opacity: 0 !important; }
 }
 /* open: the leader line fades in first (120 ms), then the card rises into place (220 ms) */
 .hs-panel.open { visibility: visible; pointer-events: auto; opacity: 1; translate: 0 0; transition: opacity 220ms var(--ease-out) 120ms, translate 220ms var(--ease-out) 120ms, visibility 0s; }
-.hs-index { display: block; margin-bottom: var(--s1); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.hs-index { display: block; margin-bottom: var(--s1); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 h3 { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.1; }
 .hs-panel h3 { margin: 0 0 var(--s2); }
 .hs-panel p, .card-extra p { color: var(--text-2); font-size: 13px; line-height: 1.5; }
@@ -401,12 +403,13 @@ h3 { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spac
 .card-extra { display: grid; gap: var(--s3); margin-top: var(--s3); }
 .card-extra:empty { display: none; }
 .card-specs { padding-top: var(--s3); border-top: 1px solid var(--line); }
-.card-specs h4 { margin: 0 0 var(--s1); font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
-.card-specs h4 span { color: var(--muted); }
+.card-specs h4 { margin: 0 0 var(--s1); font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+.card-specs h4 span { color: var(--text-2); }
+.card-specs .kv dt { font-size: 11.5px; color: var(--text-2); }
 .card-specs .kv div { padding: 5px 0; font-size: 12.5px; }
 .card-specs .kv dd { font-size: 13px; color: var(--text); }
 .card-specs-real { margin-top: var(--s3); border-top-style: dashed; }
-.card-src { display: inline-block; margin-top: var(--s1); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.02em; color: var(--muted); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.card-src { display: inline-block; margin-top: var(--s1); font-family: var(--mono); font-size: 12px; letter-spacing: 0.02em; color: var(--text-2); text-decoration-color: rgba(236, 238, 240, 0.5); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .card-src:hover { color: var(--text); text-decoration-color: var(--accent); } }
 .card-actions { display: grid; gap: var(--s2); }
 .card-actions .btn { width: 100%; height: 36px; padding: 0 var(--s3); text-decoration: none; }
@@ -914,7 +917,7 @@ body[data-mode='tour'] #dims-caption, body[data-story='on'] #dims-caption { opac
 
 /* content package: a small note under a spec line (abbreviations, what the count means) */
 .card-specs .kv div:has(> .kv-note) { flex-wrap: wrap; }
-.kv-note { flex: 1 0 100%; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.kv-note { flex: 1 0 100%; margin-top: 2px; color: var(--text-2); font-size: 12px; line-height: 1.4; }
 
 /* content package: failure screen (no WebGL, model download failed): no spinner, a poster, the message and what to try */
 #loader.failed .box { width: min(88vw, 460px); gap: 12px; text-align: center; }

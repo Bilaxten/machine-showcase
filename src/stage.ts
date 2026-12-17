@@ -59,6 +59,7 @@ function mixPose(a: Pose, b: Pose, k: number): Pose {
 }
 
 /** Share of the free width (portrait phone) the assembled engine's bounding box fills at home. */
+const DESKTOP_EXPLODE_FILL = 0.86;
 const PHONE_FILL = 0.88;
 /** Phone landscape: share of the free area the engine's real silhouette (surface points, not its box) fills at home. */
 const LANDSCAPE_FILL = 0.97;
@@ -392,6 +393,19 @@ export class Stage {
       if (pts) c.add(this.silhouetteShift(pts, dir, c));
       const dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
       return { position: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray() };
+    }
+    // taken apart, the authored distance (fitted for the assembled engine, wide in the hangar) leaves the stack small: bring
+    // it in until the exploded silhouette fills DESKTOP_EXPLODE_FILL of the free area, never further out than the authored distance
+    const pts = t !== undefined && t > 0 ? this.surfaceAt?.(t) : undefined;
+    if (pts) {
+      const k = MathUtils.clamp(t! / 0.5, 0, 1), cur = off.length() * grow;
+      const c = target.clone().add(this.silhouetteShift(pts, this.homeDir, target));
+      const fit = this.fitPointsDistance(pts, this.homeDir, DESKTOP_EXPLODE_FILL, c) / this.frameScale();
+      if (fit < cur) {
+        const dist = cur + (fit - cur) * k;
+        const to = target.clone().lerp(c, k);
+        return { position: to.clone().addScaledVector(this.homeDir, dist).toArray(), target: to.toArray() };
+      }
     }
     return { position: target.clone().addScaledVector(off, grow).toArray(), target: target.toArray() };
   }
