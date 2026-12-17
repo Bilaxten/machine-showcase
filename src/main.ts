@@ -40,6 +40,7 @@ async function boot() {
   applyI18n(lang);
 
   warmLoader();
+  const environmentModule = import('./app/environment'); // a few kB: fetched while the model downloads, not after it (a round trip on slow 4G)
   const { product, early } = await fetchProduct(params);
   loader.set(0.12);
   const nameEl = $('loader-name');
@@ -111,7 +112,7 @@ async function boot() {
   app.picking = installPicking(app);
   app.cards = installCards(app); // also fills app.dock: modules that add dock buttons install after this line
   installBridge(app);
-  app.environment = (await import('./app/environment')).installEnvironment(app);
+  app.environment = (await environmentModule).installEnvironment(app);
   app.regimes = installRegimes(app);
   app.section = installSection(app);
   app.story = installStory(app);

@@ -28,7 +28,22 @@
           e.id = m.default;
           return json(e.base + 'products/' + e.id + '/product.json');
         });
+        // The product name is the first thing on screen: paint it as soon as product.json is here, and only then
+        // (after that frame) start the heavy model download, so the download never competes with the first paint.
         e.glb = e.product.then(function (p) {
+          var nm = document.getElementById('loader-name'), tr = /(^|[#&])lang=tr/.test(location.hash);
+          if (nm && !nm.textContent) {
+            nm.textContent = (p.brand && p.brand.name) || (p.title && (tr ? p.title.tr || p.title.en : p.title.en)) || '';
+            nm.className = 'name on';
+          }
+          // go = the name has been painted (the browser reports it as the largest contentful paint); a timer covers a hidden tab or no support
+          return new Promise(function (go) {
+            try {
+              new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { if (x.element && x.element.id === 'loader-name') go(); }); }).observe({ type: 'largest-contentful-paint', buffered: true });
+            } catch (err) { go(); }
+            setTimeout(go, 2000);
+          }).then(function () { return p; });
+        }).then(function (p) {
           var src = p.model && p.model.src;
           if (!src) return null;
           return fetch(e.base + 'products/' + e.id + '/' + src).then(function (r) {
