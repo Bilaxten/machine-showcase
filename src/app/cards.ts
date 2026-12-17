@@ -106,10 +106,13 @@ export function installCards(app: App): CardsApi {
     const box = document.createElement('div');
     box.className = real ? 'card-specs card-specs-real' : 'card-specs';
     const h = document.createElement('h4');
-    h.textContent = tc(real ? 'realTitle' : 'specsTitle', lang);
+    // two unbreakable pieces ("REAL ENGINE ·" and the model name): in a narrow card the line breaks between them, never inside the title
+    const lead = document.createElement('span');
+    lead.className = 'lead';
+    lead.textContent = `${tc(real ? 'realTitle' : 'specsTitle', lang)} ·`;
     const hint = document.createElement('span');
-    hint.textContent = ` · ${real ? tc('realName', lang) : tc('specsHint', lang)}`;
-    h.appendChild(hint);
+    hint.textContent = real ? tc('realName', lang) : tc('specsHint', lang);
+    h.append(lead, ' ', hint);
     const dl = document.createElement('dl');
     dl.className = 'kv';
     for (const s of specs) {

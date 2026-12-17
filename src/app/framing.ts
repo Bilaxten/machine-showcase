@@ -62,7 +62,8 @@ export function installFraming(app: App): FramingApi {
     let top = 0, bottom = 0, left = 0, right = 0;
     if (mode === 'intro') {
       top = 24;
-      if (mobile) bottom = Math.max(0, h - rect(introBody).top + 8);
+      // phones and portrait tablets stack: the model above the text block (side by side, the text runs under the engine in a tall window)
+      if (mobile || matchMedia('(min-width: 721px) and (max-width: 1100px) and (orientation: portrait)').matches) bottom = Math.max(0, h - rect(introBody).top + 8);
       else { left = Math.min(640, w * 0.46); bottom = 24; }
     } else {
       top = Math.max(0, rect(header).bottom + 4) + (mobile ? 0 : hotspots.reserve);

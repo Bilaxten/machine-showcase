@@ -10,6 +10,9 @@ export function installModes(app: App): ModesApi {
   const hideHint = () => { clearTimeout(hintTimer); body.dataset.hint = 'off'; };
   const showHint = () => { body.dataset.hint = 'on'; clearTimeout(hintTimer); hintTimer = window.setTimeout(hideHint, 7000); };
 
+  // an open information card is what the visitor is reading: the usage line has done its job
+  bus.on('hotspot', (id) => { if (id) hideHint(); });
+
   const setMode = (mode: Mode) => {
     if (modeOf() === mode) return;
     body.dataset.mode = mode;

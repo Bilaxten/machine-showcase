@@ -379,7 +379,8 @@ export class Stage {
     const off = this.homePose.position.clone().sub(this.homePose.target);
     const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
     const target = this.homePose.target.clone().add(box.getCenter(new Vector3()).sub(ref.getCenter(new Vector3())));
-    if (window.matchMedia('(max-width: 720px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)').matches) {
+    // a portrait tablet (iPad 768 wide: the open parts panel leaves a narrow free area) gets the same fit: the authored pose left the engine at about 40 % of the width
+    if (window.matchMedia('(max-width: 720px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape), (min-width: 721px) and (max-width: 1100px) and (orientation: portrait)').matches) {
       // phone (portrait, or landscape: a short screen): the free area is the limit and the authored distance (fitted for the desktop free area) leaves the
       // model at about two thirds of it, off-centre. Fit the box to PHONE_FILL of the real free area (insets = header,
       // legend, bar) around its own centre instead (poseOf multiplies by frameScale again, so the distance is divided by it).

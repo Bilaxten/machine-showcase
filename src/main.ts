@@ -140,7 +140,7 @@ async function boot() {
   // a deep link opens on the same start state as Inspect; the link's own keys then override it
   if (startFree) app.url.applyStart(true);
   void app.url.applyHash(true);
-  if (startFree && !deep.has('tour')) app.modes.showHint();
+  if (startFree && !deep.has('tour') && !deep.has('hotspot')) app.modes.showHint();
   // a deep link opens the viewer at once: its default airflow loads after the first frame, never in front of it
   if (startFree) requestAnimationFrame(() => setTimeout(() => app.airflow.openDefault(), 0));
 

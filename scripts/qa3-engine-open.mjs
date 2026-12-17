@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.connectOverCDP('http://localhost:9222'); const ctx = b.contexts()[0]; const page = await ctx.newPage();
+await page.goto(process.argv[2] + '#lang=' + (process.argv[4] || 'en'), { waitUntil: 'commit' });
+await page.waitForFunction(() => window.__showcase?.triangles > 0, null, { timeout: 60000 });
+const cdp = await ctx.newCDPSession(page);
+const tap = async (sel) => { const bb = await page.locator(sel).boundingBox(); const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await page.waitForTimeout(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+await tap('#btn-inspect'); await page.waitForTimeout(2500); await tap('#btn-engine'); await page.waitForTimeout(1500);
+await page.screenshot({ path: process.argv[3] });
+console.log(await page.evaluate(() => JSON.stringify([...document.querySelectorAll('#engine-dock button, #engine-dock .seg button')].map((b) => [b.textContent.trim().slice(0, 14), Math.round(b.getBoundingClientRect().height)]))));
+await page.close(); await b.close();
