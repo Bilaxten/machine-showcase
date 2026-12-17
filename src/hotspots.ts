@@ -401,8 +401,10 @@ export class Hotspots {
       const crosses = !!m && ex > 0 && m.r > s.x + 140 && ly > m.t && ly < m.b;
       const clear = [m ? m.t - 10 : NaN, m ? m.b + 10 : NaN].filter((y) => y >= top + 14 && y <= top + H - 14).sort((p, q) => Math.abs(p - s.y) - Math.abs(q - s.y))[0];
       if (crosses && clear !== undefined) {
+        // same 45° elbow as the direct route (a straight-up run plus a right angle read as a different, L-shaped style): climb diagonally towards the card to the clear line
         const up = clear < s.y ? -1 : 1;
-        d = `M${s.x},${s.y + up * r} L${s.x},${clear} L${edgeX},${clear}`;
+        const kx = s.x + ex * Math.min(Math.abs(clear - s.y), Math.abs(edgeX - s.x));
+        d = `M${s.x + ex * r * 0.7},${s.y + up * r * 0.7} L${kx},${clear} L${edgeX},${clear}`;
       } else {
         const kx = s.x + ex * Math.min(Math.abs(ly - s.y), Math.abs(edgeX - s.x));
         d = `M${s.x + ex * r * 0.7},${s.y + (ly < s.y ? -1 : ly > s.y ? 1 : 0) * r * 0.7} L${kx},${ly} L${edgeX},${ly}`;

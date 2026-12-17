@@ -61,7 +61,7 @@ attribute float aU;
 attribute float aLine;
 attribute float aT;
 attribute vec3 aCol;
-varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp;
+varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp; varying float vX;
 
 float offsetAt(float x) {
   if (uN < 1) return 0.0;
@@ -76,7 +76,7 @@ vec4 clipOf(vec3 p) { p.x += offsetAt(p.x); return projectionMatrix * modelViewM
 
 void main() {
   vec4 c = clipOf(position), a = clipOf(aPrev), b = clipOf(aNext);
-  vU = aU; vSide = aSide; vLine = aLine; vT = aT; vCol = aCol;
+  vU = aU; vSide = aSide; vLine = aLine; vT = aT; vCol = aCol; vX = position.x;
   vCutPos = vec3(position.x + offsetAt(position.x), position.yz);
   float x = position.x;
   float inRange = smoothstep(uFocus.x - 0.4, uFocus.x + 0.1, x) * (1.0 - smoothstep(uFocus.y - 0.1, uFocus.y + 0.4, x));
@@ -96,8 +96,9 @@ uniform float uPhase;
 uniform float uAlpha;
 uniform float uPeriod;
 uniform vec4 uCut;
+uniform float uHeat; uniform float uConeX;
 varying vec3 vCutPos;
-varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp;
+varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp; varying float vX;
 void main() {
   if (dot(vCutPos, uCut.xyz) > uCut.w) discard;
   float s = fract((vU - uPhase * (0.86 + 0.28 * vLine)) / uPeriod + vLine * 17.0);
@@ -107,7 +108,14 @@ void main() {
   float ends = smoothstep(0.0, 0.09, vT) * (1.0 - smoothstep(0.93, 1.0, vT));
   float a = uAlpha * vAmp * (0.26 + 0.74 * p) * edge * ends;
   if (a < 0.004) discard;
-  vec3 col = mix(vCol, mix(vCol, vec3(1.0), 0.3), p);
+  vec3 base = vCol;
+  // past the nozzle the lines lie over the dark exhaust cone: a warm line there reads as rust (as the jet's film did), so below the
+  // hottest regime warm colours fade to a pale neutral there and dim a little
+  float warm = clamp((base.r - base.b) * 2.5, 0.0, 1.0);
+  float overCone = smoothstep(uConeX - 0.25, uConeX + 0.35, vX) * warm * (1.0 - uHeat);
+  base = mix(base, vec3(dot(base, vec3(0.299, 0.587, 0.114))) * 1.08, overCone * 0.85);
+  a *= 1.0 - overCone * 0.35;
+  vec3 col = mix(base, mix(base, vec3(1.0), 0.3), p);
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
@@ -351,6 +359,7 @@ export class Airflow {
         uRes: { value: this.res }, uPx: { value: LINE_PX }, uPhase: { value: 0 }, uAlpha: { value: 0 }, uPeriod: { value: PERIOD },
         uOffX: { value: new Array(MAX_FOLLOW).fill(0) }, uOffV: { value: new Array(MAX_FOLLOW).fill(0) }, uN: { value: follow.length },
         uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 }, uCut: this.rig.cut,
+        uHeat: { value: 0 }, uConeX: { value: this.def.plume?.profile[0][0] ?? 1e6 },
       },
     });
     follow.forEach((f, i) => { mat.uniforms.uOffX.value[i] = f.x; });
@@ -451,6 +460,7 @@ export class Airflow {
       u.uAlpha.value = 0.82 * this.vis * modeBoost;
       u.uEmph.value = l.emph;
       u.uFocusAmt.value = this.focusAmt;
+      u.uHeat.value = MathUtils.smoothstep(this.rig.regimeHeat, 0.45, 1);
       if (l.follow.length) {
         for (let i = 0; i < l.follow.length; i++) u.uOffV.value[i] = exploded ? this.rig.displacementAt(l.follow[i].part, this.rig.explodeT).x : 0;
       }
