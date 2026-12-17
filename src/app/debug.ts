@@ -50,8 +50,10 @@ export function installDebug(app: App) {
     /** Visibility of every mesh of the parts flagged `casing`, and of all other meshes. */
     casingState() {
       const casing = product.parts.filter((p) => p.casing && rig.parts.has(p.id)).flatMap((p) => rig.parts.get(p.id)!.meshes);
-      const other = rig.allMeshes.filter((m) => !casing.includes(m));
-      return { casing: casing.length, casingHidden: casing.filter((m) => !m.visible).length, other: other.length, otherHidden: other.filter((m) => !m.visible).length };
+      // meshes that fade out while the model is exploded (`hideWhenExploded`) are counted apart: their state follows the explode, not the view
+      const loose = new Set(product.parts.flatMap((p) => p.hideWhenExploded ?? []));
+      const other = rig.allMeshes.filter((m) => !casing.includes(m) && !loose.has(m.name));
+      return { casing: casing.length, casingHidden: casing.filter((m) => !m.visible).length, other: other.length, otherHidden: other.filter((m) => !m.visible).length, loose: loose.size };
     },
     /** Screen position (px) of every hotspot dot, and the world anchor of one hotspot. */
     dotPositions() { return Object.fromEntries(hotspots.ids().map((id) => { const w = hotspots.anchorOf(id)!; const [x, y] = toScreen(w); return [id, { x, y }]; })); },

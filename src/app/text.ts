@@ -106,11 +106,12 @@ export function installText(app: App): TextApi {
         const dd = document.createElement('span');
         dd.className = 'tabular';
         if (row.live) dd.dataset.live = row.live;
+        // why the drawn count is above the model's own triangles: a tooltip, so the section keeps no notes under it
+        if (row.live === 'triangles') dd.title = tu('aboutDrawnNote', lang);
         dd.textContent = row.value !== undefined ? `${row.approx ? `${tu('aboutApprox', lang)} ` : ''}${fmtValue(row.value, lang)}` : row.stat ? statValue(row.stat) : liveValue(row.live);
         return [row.live ? `${t(row.label, lang)} · ${tu('live', lang)}` : t(row.label, lang), dd] as [string, Node];
       }));
-      const notes = [tu('aboutDrawnNote', lang)].map((x) => { const el = p(x); el.className = 'note'; return el; });
-      section(num(), tu('aboutPerf', lang), dl, ...notes);
+      section(num(), tu('aboutPerf', lang), dl);
     }
     if (a.stack?.length) {
       const ul = document.createElement('ul');

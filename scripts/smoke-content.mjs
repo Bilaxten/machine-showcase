@@ -80,8 +80,8 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     check('content: About model geometry is counted from the loaded model', row(/geometry|geometrisi/i).replace(/\D/g, '').startsWith(String(geo)), `${row(/geometry|geometrisi/i)} vs ${geo}`);
     const unitRows = about.filter((r) => /Ready to use|Kullanıma hazır|first frame|ilk kare/i.test(r[0])).map((r) => r[1]);
     check('content: About times use the unit of the language (EN s)', unitRows.length >= 3 && unitRows.every((v) => /\d s$/.test(v)), JSON.stringify(unitRows));
-    const drawn = await page.evaluate(() => document.querySelector('#about p.note')?.textContent ?? '');
-    check('content: About explains why the per-frame count is higher than the model', drawn.length > 40, drawn);
+    const drawn = await page.evaluate(() => document.querySelector('#about [data-live="triangles"]')?.getAttribute('title') ?? '');
+    check('content: About explains (tooltip on the drawn-triangles row) why the per-frame count is higher than the model', drawn.length > 40, drawn);
     await page.keyboard.press('Escape');
 
     // story invitation: the length is the sum of the steps

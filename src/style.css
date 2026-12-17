@@ -234,7 +234,7 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(5) { transi
   font-family: var(--display); font-size: 17px; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-2);
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-#part-list .n { color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: 0; min-width: 22px; }
+#part-list .n { color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: 0; min-width: 22px; flex: none; white-space: nowrap; }
 #part-list .n::after { content: ' \2014'; }
 #part-list button::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; background: var(--accent); opacity: 0; transition: opacity var(--dur) var(--ease); }
 @media (hover: hover) and (pointer: fine) { #part-list button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); } }
@@ -254,7 +254,7 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(5) { transi
 @media (hover: hover) and (pointer: fine) { #part-list .cat-toggle:hover .box { border-color: var(--text-2); color: var(--text); background: rgba(255, 255, 255, 0.06); } }
 #part-list .cat-toggle:focus-visible .box { border-color: var(--accent); }
 #part-list .cat.open .cat-toggle .box { border-color: var(--text-2); color: var(--text); }
-#part-list .cat.open .cat-toggle .ic { rotate: 90deg; }
+#part-list .cat.open .cat-toggle .ic { rotate: 180deg; }
 #part-list .cat.open .cat-toggle .ic .v { scale: 1 0; opacity: 0; }
 #part-list .sub-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-move) var(--ease), visibility var(--dur-move) var(--ease); visibility: hidden; }
 #part-list .cat.open .sub-wrap { grid-template-rows: 1fr; visibility: visible; }
@@ -602,6 +602,8 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 
 /* ---------- phone landscape (wide but short): a slim header and bar give the model the height ---------- */
 @media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) {
+  /* no room for the story invitation next to a card on a phone held sideways: Story stays in the header */
+  #story-invite { display: none; }
   :root { --ctl-bottom: max(10px, env(safe-area-inset-bottom)); --ctl-h: 52px; --panel-top-min: 56px; }
   #top { padding-top: max(10px, env(safe-area-inset-top)); }
   h1 { font-size: 20px; }
