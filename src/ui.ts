@@ -1,5 +1,9 @@
 import { reducedMotion } from './motion';
 
+/** The button pressed last (a click does not focus a button in Safari). */
+let lastPressed: HTMLElement | null = null;
+document.addEventListener('pointerdown', (e) => { lastPressed = (e.target as HTMLElement | null)?.closest?.('button') ?? null; }, true);
+
 export const isMobile = () => window.matchMedia('(max-width: 720px)').matches;
 
 /** Shows an element that is `hidden`, then lets CSS fade it in on the next frame. */
@@ -84,7 +88,9 @@ export class Modal {
   get isOpen() { return this.el.classList.contains('open'); }
 
   open() {
-    this.opener = document.activeElement as HTMLElement | null;
+    // Safari does not focus a button on click: fall back to the button that was pressed last, so Esc returns focus to it
+    const act = document.activeElement as HTMLElement | null;
+    this.opener = act && act !== document.body ? act : lastPressed;
     for (const p of popovers) p.close();
     reveal(this.el);
     this.card.focus({ preventScroll: true });

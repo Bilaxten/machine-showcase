@@ -125,7 +125,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
 
   // ---- the configurator ------------------------------------------------------------------------------------------------
   {
-    const ctx = await newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] });
+    const ctx = await newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, permissions: process.env.BROWSER === 'webkit' ? [] : ['clipboard-read', 'clipboard-write'] }); // WebKit has no clipboard permission names (harness only)
     const page = await ctx.newPage();
     watch(page);
     try {

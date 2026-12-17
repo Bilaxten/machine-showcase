@@ -3,7 +3,7 @@
 // callout vs dots, explode framing, x-ray, shortcuts, help popover, About modal, collapsible
 // panels), the guided tour (steps, arrows, drag pauses it, resume), TR, deep link, and on a phone
 // the draggable bottom sheet. Screenshots go to test-results/.
-import { chromium, firefox } from 'playwright';
+import { chromium, devices, firefox, webkit } from 'playwright';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,6 +61,8 @@ const rectOf = (page, sel) => page.evaluate((q) => { const r = document.querySel
 // SMOKE_ONLY=desktop,tour,mobile re-runs only those parts
 const only = process.env.SMOKE_ONLY?.split(',');
 const FIREFOX = process.env.BROWSER === 'firefox';
+// BROWSER=webkit: Playwright's WebKit (the Safari engine). Desktop, mobile (iPhone profile), content, hangar, embed; the pixel-measuring ui / layout parts stay Chromium-only.
+const WEBKIT = process.env.BROWSER === 'webkit';
 /** Waits until a language switch has finished its fade (text swapped and faded back in). */
 const langDone = (page) => page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
 const on = (name) => !only || only.includes(name);
@@ -161,8 +163,8 @@ const PACE_60 = () => {
   window.requestAnimationFrame = (cb) => { queue.set(++id, cb); if (!pending) { pending = true; raf(pump); } return id; };
   window.cancelAnimationFrame = (k) => { queue.delete(k); };
 };
-/** New context with the 60 Hz pacing (Chromium only: Firefox paces itself). */
-const newContext = async (opts) => { const ctx = await browser.newContext({ locale: 'en-US', ...opts }); if (!FIREFOX) await ctx.addInitScript(PACE_60); return ctx; };
+/** New context with the 60 Hz pacing (Chromium only: Firefox and WebKit pace themselves). */
+const newContext = async (opts) => { const ctx = await browser.newContext({ locale: 'en-US', ...opts }); if (!FIREFOX && !WEBKIT) await ctx.addInitScript(PACE_60); return ctx; };
 /** WebGL renderer string and the measured frame rate: a software rasteriser (SwiftShader) is a harness fault, not a slow app. */
 async function logGpu(page, label) {
   const g = await page.evaluate(() => new Promise((res) => {
@@ -178,7 +180,10 @@ const server = await serveDist();
 let browser, ffHome;
 try {
   // BROWSER=firefox runs the desktop checks in Playwright's Firefox (the engine of Zen); default is Chromium with the GPU.
-  browser = FIREFOX
+  browser = WEBKIT
+    // no Chromium flags, no init scripts: WebKit draws on its own GPU path and paces requestAnimationFrame itself
+    ? await webkit.launch({ headless: true })
+    : FIREFOX
     // the app-data folder override in firefox-app.mjs gets past sandboxes that deny ~/Library/Application Support/Firefox
     // plus a throwaway HOME, so nothing of the run lands in the real home folder (removed in finally)
     ? await firefox.launch({ headless: true, env: { ...process.env, HOME: (ffHome = mkdtempSync(join(tmpdir(), 'pw-ff-home-'))) }, executablePath: firefoxApp(firefox.executablePath()), firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.volume_scale': '0.0', 'layout.frame_rate': 60 } })
@@ -203,6 +208,8 @@ try {
       /^After reporting \d+, no further warnings will be reported for this WebGL context\.$/,
       /^THREE\.WebGLRenderer: KHR_parallel_shader_compile extension not supported\.$/,
       /^WEBGL_debug_renderer_info is deprecated in Firefox and will be removed\. Please use RENDERER\.$/,
+      // Playwright's own Firefox driver (chrome://juggler), not the page
+      /^Layout was forced before the page was fully loaded\./,
     ];
     const ffNotice = (t) => FF_NOTICES.some((r) => r.test(t.replace(/^\[JavaScript Warning: "(.*?)"(?: \{.*\})?\]$/, '$1')));
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { if (FIREFOX && m.type() === 'warning' && ffNotice(m.text())) return; problems.push(`${m.type()}: ${m.text()}`); } });
@@ -843,7 +850,9 @@ try {
   await af.keyboard.press('Space');
   // the flow rate eases to 0 in sim time (a slow frame counts less): wait until it has stopped, then compare two frames
   await af.waitForFunction(() => window.__showcase.airflowLayer.flow === 0, null, { timeout: 20000 }).catch(() => {});
-  await af.waitForTimeout(400);
+  // the usage hint fades out on the first key press (and by its own 7 s timer): let that finish, it is not the lines
+  await af.waitForFunction(() => document.body.dataset.hint !== 'on', null, { timeout: 8000 }).catch(() => {});
+  await af.waitForTimeout(700);
   const g1 = await af.locator('canvas').screenshot();
   await af.waitForTimeout(600);
   const g2 = await af.locator('canvas').screenshot();
@@ -947,7 +956,8 @@ try {
 
   // ================= mobile 390x844 =================
   if (on('mobile')) {
-  const mobile = await newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // WebKit: the iPhone profile (Safari user agent, touch, DPR 3) at the 390x844 the checks below assume
+  const mobile = await newContext(WEBKIT ? { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const mp = await mobile.newPage();
   watch(mp);
   await mp.goto(server.url);
@@ -1009,11 +1019,22 @@ try {
   await mp.screenshot({ path: `${out}mobile-4-sheet-open.png` });
   const head = await mp.locator('.sheet-head').boundingBox();
   const hx = head.x + head.width / 2, hy = head.y + 14;
-  await mp.mouse.move(hx, hy);
-  await mp.mouse.down();
-  await mp.mouse.move(hx, hy + 60, { steps: 4 });
-  await mp.mouse.move(hx, hy + 250, { steps: 4 });
-  await mp.mouse.up();
+  if (FIREFOX) {
+    // Firefox with touch emulation turns Playwright's mouse into mousedown only (no pointer events): drive the same gesture with pointer events (harness limit, not an app one)
+    await mp.evaluate(([x, y]) => {
+      const head = document.querySelector('.sheet-head');
+      const ev = (type, yy) => new PointerEvent(type, { clientX: x, clientY: yy, pointerId: 9, isPrimary: true, bubbles: true });
+      head.dispatchEvent(ev('pointerdown', y));
+      for (const d of [15, 30, 60, 120, 180, 250]) window.dispatchEvent(ev('pointermove', y + d));
+      window.dispatchEvent(ev('pointerup', y + 250));
+    }, [hx, hy]);
+  } else {
+    await mp.mouse.move(hx, hy);
+    await mp.mouse.down();
+    await mp.mouse.move(hx, hy + 60, { steps: 4 });
+    await mp.mouse.move(hx, hy + 250, { steps: 4 });
+    await mp.mouse.up();
+  }
   await mp.waitForTimeout(700);
   check('dragging the sheet down closes it', !(await S(mp, () => window.__showcase.sheetOpen)));
   // a flick: 40 px in a few milliseconds is far short of half the sheet, but velocity wins
@@ -1057,9 +1078,9 @@ try {
   await mobile.close();
   }
 
-  if (!FIREFOX && on('ui')) await (await import('./smoke-ui.mjs')).smokeUi({ newContext, check, url: server.url, ready, settle, watch });
+  if (!FIREFOX && !WEBKIT && on('ui')) await (await import('./smoke-ui.mjs')).smokeUi({ newContext, check, url: server.url, ready, settle, watch });
   if (on('content')) await (await import('./smoke-content.mjs')).smokeContent({ newContext, url: server.url, check, watch, ready });
-  if (!FIREFOX && on('layout')) await (await import('./smoke-layout.mjs')).smokeLayout({ newContext, check, url: server.url, ready, settle, watch });
+  if (!FIREFOX && !WEBKIT && on('layout')) await (await import('./smoke-layout.mjs')).smokeLayout({ newContext, check, url: server.url, ready, settle, watch });
   if (on('dims')) await (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready });
   if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems });
   if (!FIREFOX && on('embed')) await (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready });

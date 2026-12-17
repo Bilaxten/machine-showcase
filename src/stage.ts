@@ -647,6 +647,13 @@ export class Stage {
       try {
         const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
         const tex = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/studio.hdr`);
+        // the loader asks for flipY, and uploading a typed array with UNPACK_FLIP_Y is deprecated (Firefox warns on it): turn the rows over once here instead
+        const img = tex.image as { data: ArrayLike<number> & { length: number }; width: number; height: number };
+        if (tex.flipY && img?.data && 'set' in img.data) {
+          const d = img.data as unknown as Uint16Array | Float32Array, row = img.width * 4, copy = d.slice();
+          for (let y = 0; y < img.height; y++) d.set(copy.subarray((img.height - 1 - y) * row, (img.height - y) * row), y * row);
+          tex.flipY = false;
+        }
         tex.mapping = EquirectangularReflectionMapping;
         this.scene.environment = pmrem.fromEquirectangular(tex).texture;
         tex.dispose();
