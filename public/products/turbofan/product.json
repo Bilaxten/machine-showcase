@@ -11,6 +11,29 @@
   "model": {
     "src": "model.glb"
   },
+  "ar": {
+    "sizes": [
+      {
+        "id": "real",
+        "usdz": "ar/engine.usdz",
+        "glb": "ar/engine-ar.glb",
+        "lengthM": 4.483,
+        "label": {"en": "Real length · 4.5 m", "tr": "Gerçek uzunluk · 4,5 m"}
+      },
+      {
+        "id": "table",
+        "usdz": "ar/engine-50cm.usdz",
+        "glb": "ar/engine-ar-50cm.glb",
+        "lengthM": 0.5,
+        "triangles": 60000,
+        "label": {"en": "Tabletop · 50 cm", "tr": "Masa üstü · 50 cm"}
+      }
+    ],
+    "note": {
+      "en": "AR shows the engine at its real overall length, 4.483 m (EASA TCDS E.111), or as a 50 cm tabletop model, on a transport stand. The model is generic: its proportions are not those of the real engine.",
+      "tr": "AR, motoru gerçek toplam uzunluğunda, 4,483 m (EASA TCDS E.111), ya da 50 cm'lik masa üstü model olarak nakliye sehpası üzerinde gösterir. Model geneldir: oranları gerçek motorunki değildir."
+    }
+  },
   "credit": {
     "text": {
       "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, given new materials, optimized.",

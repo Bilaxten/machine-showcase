@@ -14,7 +14,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isUrl = (v) => typeof v === 'string' && /^https?:\/\/[^\s/]+\.[^\s/]+/.test(v);
 
 /** Validates one parsed product; returns a list of error strings (path: message). */
-export function validateProduct(p) {
+export function validateProduct(p, { dir } = {}) {
   const errors = [];
   const err = (path, msg) => errors.push(`${path}: ${msg}`);
 
@@ -175,6 +175,24 @@ export function validateProduct(p) {
     });
   }
 
+  // AR (optional; without it the viewer shows no AR button): one USDZ (iOS) and one GLB (Android) per size, built by scripts/build-ar.mjs
+  if (p.ar !== undefined) {
+    text('ar.note', p.ar.note);
+    if (!Array.isArray(p.ar.sizes) || !p.ar.sizes.length) err('ar.sizes', 'needs at least one size');
+    ids('ar.sizes', p.ar.sizes);
+    (p.ar.sizes ?? []).forEach((z, i) => {
+      const at = `ar.sizes[${i}]`;
+      text(`${at}.label`, z.label);
+      if (typeof z.lengthM !== 'number' || !(z.lengthM > 0) || z.lengthM > 100) err(`${at}.lengthM`, 'needs the overall length in metres (a number > 0)');
+      if (typeof z.triangles === 'number' ? !(z.triangles >= 1000) : z.triangles !== undefined) err(`${at}.triangles`, 'must be a number >= 1000');
+      for (const [k, ext] of [['usdz', /\.usdz$/i], ['glb', /\.glb$/i]]) {
+        if (typeof z[k] !== 'string' || !ext.test(z[k]) || /^([a-z]+:|\/|\.\.)/i.test(z[k])) { err(`${at}.${k}`, `needs a relative path to a ${k} file inside the product folder`); continue; }
+        if (dir && !existsSync(join(dir, z[k]))) err(`${at}.${k}`, `file not found: ${z[k]} (run: node scripts/build-ar.mjs <product>)`);
+      }
+    });
+    if (Array.isArray(p.ar.sizes) && p.ar.sizes[0] && p.credit?.license === undefined) err('credit.license', 'AR files carry the credit: needs credit.license');
+  }
+
   if (p.cta !== undefined) {
     text('cta.label', p.cta.label);
     if (typeof p.cta.href !== 'string' || !/^(https?:\/\/|mailto:|\/|#)/.test(p.cta.href)) err('cta.href', 'needs an http(s), mailto, absolute-path or # link');
@@ -208,7 +226,7 @@ function main() {
   for (const name of dirs) {
     let product;
     try { product = JSON.parse(readFileSync(join(root, name, 'product.json'), 'utf8')); } catch (e) { console.error(`validate-product: ${name}/product.json is not valid JSON: ${e.message}`); bad++; continue; }
-    const errors = validateProduct(product);
+    const errors = validateProduct(product, { dir: join(root, name) });
     if (errors.length) { bad += errors.length; console.error(`validate-product: ${name}/product.json`); for (const e of errors) console.error(`  ${e}`); }
     else console.log(`validate-product: ${name} ok`);
   }

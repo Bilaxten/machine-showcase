@@ -317,6 +317,8 @@ export interface Product {
   hot?: Record<string, number>;
   /** Specifications, each with its source. */
   specs?: SpecDef[];
+  /** AR on phones: one pair of files (USDZ for iOS, GLB for Android) per size the visitor can pick; built offline by scripts/build-ar.mjs. */
+  ar?: { sizes: { id: string; usdz: string; glb: string; lengthM: number; label: L; triangles?: number }[]; note: L };
   /** Dimension lines (measure overlay) with the real machine's sourced figures. */
   dimensions?: DimensionsDef;
   /** Call to action shown with the info cards. */

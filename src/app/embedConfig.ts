@@ -46,7 +46,7 @@ function offered(app: App): EmbedTool[] {
   const { rig, tour, viewModes } = app;
   const off: Partial<Record<EmbedTool, boolean>> = {
     explode: !rig.hasExplode, play: !rig.hasAnimations, view: viewModes.length < 2, airflow: !app.airflow.has, tour: !tour.length,
-    env: !app.environment.has, engine: !app.regimes.has, story: !app.story.has, dims: !app.dimensions.has,
+    env: !app.environment.has, engine: !app.regimes.has, story: !app.story.has, dims: !app.dimensions.has, ar: !app.product.ar,
   };
   return EMBED_TOOLS.filter((x) => !off[x]);
 }
