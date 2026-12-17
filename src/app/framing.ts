@@ -78,6 +78,8 @@ export function installFraming(app: App): FramingApi {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }
     }
+    // the side panel starts under the header block (a wrapped title or credit line, a narrow tablet) and ends above the control bar; it scrolls inside
+    partsPanel.style.setProperty('--panel-top', mobile ? '' : `${Math.max(parseFloat(getComputedStyle(partsPanel).getPropertyValue('--panel-top-min')) || 112, Math.ceil(rect(header).bottom) + 12)}px`);
     // the side panel ends above the control bar and scrolls inside (a short landscape phone leaves little room)
     partsPanel.style.setProperty('--panel-max', mobile ? '' : `${Math.max(120, controls.offsetTop - 12 - partsPanel.offsetTop)}px`);
     stage.setInsets({ top, right, bottom, left });

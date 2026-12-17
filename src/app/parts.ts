@@ -19,7 +19,9 @@ export function installParts(app: App): PartsApi {
   // the sheet is short: a category opened earlier (a hotspot, a tapped part) would push the last rows out, so every opening of the parts tab starts with all six rows showing
   sheet.onShow = (tab, fresh) => { if (tab === 'parts' && fresh) for (const id of [...expanded]) setExpanded(id, false); };
 
-  function setExpanded(hsId: string, on: boolean) {
+  /** `only`: an accordion step (a hotspot or a picked part opens its category): every other open category folds. A click on a disclosure box stays independent. */
+  function setExpanded(hsId: string, on: boolean, only = false) {
+    if (on && only) for (const other of [...expanded]) if (other !== hsId) setExpanded(other, false);
     if (on) expanded.add(hsId); else expanded.delete(hsId);
     const li = catItems.get(hsId);
     if (!li) return;
@@ -168,7 +170,7 @@ export function installParts(app: App): PartsApi {
       else if (!def.casing && !def.ghost && rig.viewMode === 'normal') rig.setViewMode('casingoff');
     }
     const owner = keyOfPart.get(id);
-    if (owner && app.pinned) setExpanded(owner, true);
+    if (owner && app.pinned) setExpanded(owner, true, true);
     syncPartButtons();
     restoreHighlight();
     if (isMobile() && sheet.open) sheet.setOpen(false);
@@ -192,12 +194,15 @@ export function installParts(app: App): PartsApi {
   const tapPart = (id: string | null) => {
     app.pinned = id;
     const owner = id ? keyOfPart.get(id) : undefined;
-    if (owner) setExpanded(owner, true);
+    if (owner) setExpanded(owner, true, true);
     syncPartButtons();
     restoreHighlight();
   };
 
-  const expandCategory = (hsId: string) => { if (kidsOfKey.get(hsId)?.length) setExpanded(hsId, true); };
+  const expandCategory = (hsId: string) => {
+    if (kidsOfKey.get(hsId)?.length) setExpanded(hsId, true, true);
+    else for (const other of [...expanded]) setExpanded(other, false); // a leaf category (Exhaust): nothing to open, the others still fold
+  };
 
   return { buildLists, syncPartButtons, restoreHighlight, selectPart, focusPart, pickCategory, tapPart, poseOfPart, categoryOf, hotspotOfPart, expandCategory, rowsOf };
 }

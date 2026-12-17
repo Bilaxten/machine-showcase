@@ -197,6 +197,27 @@ export function installCards(app: App): CardsApi {
       card.extra.replaceChildren(...buildSpecs(specs), wrap, ...(note ? [note] : []));
     }
   };
+  // ---- focus: a step re-targets the card (it fades, its text swaps, the tour bar changes state); the pressed key keeps the keyboard ----
+  // The pressed button (or, when it just became disabled at the end of the tour, its neighbour) takes the focus back as soon as it can hold it.
+  const keepFocus = (btn: HTMLElement) => {
+    const t0 = performance.now();
+    const group = btn.parentElement;
+    const tick = () => {
+      const a = document.activeElement;
+      const lost = !a || a === document.body || a === document.documentElement;
+      if (!lost && !(group && group.contains(a))) return; // the focus is somewhere else on purpose (Tab, another control)
+      if (lost) {
+        const cands = [btn, ...(group ? [...group.querySelectorAll<HTMLButtonElement>('button')] : [])];
+        for (const c of cands) { c.focus({ preventScroll: true }); if (document.activeElement === c) break; }
+      }
+      if (performance.now() - t0 < 2200) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.card-step, #tour-prev, #tour-next');
+    if (b) keepFocus(b);
+  });
   app.bus.on('hotspot', render);
   app.bus.on('lang', render);
   render();

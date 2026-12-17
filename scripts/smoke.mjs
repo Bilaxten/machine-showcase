@@ -1059,6 +1059,7 @@ try {
 
   if (!FIREFOX && on('ui')) await (await import('./smoke-ui.mjs')).smokeUi({ newContext, check, url: server.url, ready, settle, watch });
   if (on('content')) await (await import('./smoke-content.mjs')).smokeContent({ newContext, url: server.url, check, watch, ready });
+  if (!FIREFOX && on('layout')) await (await import('./smoke-layout.mjs')).smokeLayout({ newContext, check, url: server.url, ready, settle, watch });
   if (on('dims')) await (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready });
   if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems });
   if (!FIREFOX && on('embed')) await (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready });
