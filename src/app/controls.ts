@@ -46,8 +46,8 @@ export function installControls(app: App): ControlsApi {
   $('tour-exit').addEventListener('click', () => app.modes.endTour());
   $('tour-resume').addEventListener('click', () => app.modes.startTour());
   $('tour-dismiss').addEventListener('click', () => tour.stop());
-  $('btn-about').addEventListener('click', () => { app.text.buildAbout(); about.open(); });
-  $('btn-about-sheet').addEventListener('click', () => { app.text.buildAbout(); about.open(); });
+  $('btn-about').addEventListener('click', () => { app.text.buildAbout(true); about.open(); });
+  $('btn-about-sheet').addEventListener('click', () => { app.text.buildAbout(true); about.open(); });
   wireCollapsibles(() => app.framing.updateInsets());
 
   // ---- keyboard -----------------------------------------------------------------------------

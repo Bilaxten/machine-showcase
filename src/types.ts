@@ -45,6 +45,8 @@ export interface PartDef {
   spool?: 'lp' | 'hp' | 'static';
   /** Opacity of a static part while the spool colour overlay is on, so the turning parts stand out. */
   overlayFade?: number;
+  /** Names of this part's meshes that fade out as soon as the engine is exploded (the model gives them nothing to hang on). */
+  hideWhenExploded?: string[];
 }
 
 /** A numbered group of parts in the parts list. Clicking it opens `hotspot`. */
@@ -149,7 +151,7 @@ export interface AboutDef {
   /** Optional paragraph about this sample (falls back to `what`). */
   sample?: L;
   /** `live` fields are measured in the browser: triangles drawn, first frame time. */
-  performance?: { label: L; value?: L; live?: 'triangles' | 'firstRender' | 'heap' }[];
+  performance?: { label: L; value?: ValueDef; /** "about" in front of the value */ approx?: boolean; live?: 'triangles' | 'firstRender' | 'heap' | 'geometry'; /** Figure written at build time into build-stats.json (scripts/build-stats.mjs), so it cannot drift from the build. */ stat?: 'model' | 'jsGzip' | 'firstVisit' }[];
   /** How the `value` numbers were measured (machine, network, runs); shown under the table. */
   performanceNote?: L;
   stack?: string[];
@@ -203,10 +205,27 @@ export interface RegimeDef {
   hotGlow: number;
 }
 
+/**
+ * A measured figure, formatted from its numbers per language (src/format.ts): `{ n: 374.5, dp: 1, unit: "kN", alt: { n: 84200, unit: "lbf" } }`
+ * or a ratio `{ ratio: [9.6, 1], dp: 1 }`. `dp` is the number of decimals shown; `unit` may be `{ en, tr }`.
+ */
+export interface Quantity {
+  n?: number;
+  ratio?: [number, number];
+  dp?: number;
+  unit?: L;
+  alt?: Quantity;
+}
+
+/** A displayed value: text (as is, or `{ en, tr }`), a plain number, or a quantity. */
+export type ValueDef = L | number | Quantity;
+
 /** A specification line. A spec without a source is not allowed: the build fails. */
 export interface SpecDef {
   key: L;
-  value: string | number;
+  value: ValueDef;
+  /** Short note under the line (abbreviations used in the value, what the model count means). */
+  note?: L;
   unit?: string;
   /** http(s) URL the value comes from. */
   source: string;
@@ -229,8 +248,8 @@ export interface DimensionDef {
   a: V3;
   b: V3;
   offset: V3;
-  /** Real figure as shown, with units (for example "4.483 m / 176.5 in"). */
-  value: string;
+  /** Real figure as shown, with units: a quantity (`{ n: 4.483, dp: 3, unit: "m", alt: { n: 176.5, dp: 1, unit: "in" } }`) formatted per language. */
+  value: ValueDef;
   /** http(s) URL of the official document. */
   source: string;
   sourceLabel: L;
@@ -267,7 +286,7 @@ export interface Product {
    * Model attribution. `text` is the free-form line (fallback); with `author` and `license` the viewer
    * header shows "Model by <author> · <licence>" as links and the About modal the full credit.
    */
-  credit: { text: L; url?: string; title?: string; author?: string; license?: { name: string; url: string }; modified?: L };
+  credit: { text: L; url?: string; title?: string; author?: string; license?: { name: string; url: string }; modified?: L; titleNote?: L };
   camera: {
     position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number;
     /** Half-angle tangents (vertical, horizontal) of the free area the authored poses were fitted for. */

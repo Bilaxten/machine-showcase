@@ -1,9 +1,10 @@
+import { fmtBytes, fmtNumber, fmtValue } from '../format';
 import { applyI18n, tu, type UiKey } from '../i18n';
 import { reducedMotion, softIn } from '../motion';
 import { site } from '../site';
 import { t, type Lang } from '../types';
 import type { App, TextApi } from './context';
-import { $, pad2 } from './dom';
+import { $, base, pad2 } from './dom';
 
 /** Everything that depends on the language: texts, button labels, the About modal, the tour bar, the language switch. */
 export function installText(app: App): TextApi {
@@ -33,13 +34,39 @@ export function installText(app: App): TextApi {
     return frag;
   };
 
+  /** Figures written at build time (dist/build-stats.json: bundle and model sizes); fetched when About is first opened. */
+  interface BuildStats { jsGzip: number; modelBytes: number; modelBrotli: number; firstVisitBytes: number }
+  let stats: BuildStats | null = null, statsAsked = false;
+  const askStats = () => {
+    if (statsAsked) return;
+    statsAsked = true;
+    fetch(`${base}build-stats.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.jsGzip === 'number') { stats = j as BuildStats; buildAbout(); } }).catch(() => {});
+  };
+  const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+  /** Triangles and meshes counted in the loaded model itself (not a number typed into a file). */
+  const geometry = () => {
+    let tri = 0;
+    for (const m of rig.allMeshes) { const g = m.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; }
+    return { tri: Math.round(tri), mesh: rig.allMeshes.length };
+  };
   const liveValue = (live?: string) => {
-    if (live === 'triangles') return stage.renderer.info.render.triangles.toLocaleString(app.lang === 'tr' ? 'tr-TR' : 'en-US');
-    if (live === 'firstRender') return app.firstFrameMs ? `${(app.firstFrameMs / 1000).toFixed(1)} s` : '-';
+    const lang = app.lang;
+    if (live === 'triangles') return fmtNumber(stage.renderer.info.render.triangles, lang, 0);
+    if (live === 'firstRender') return app.firstFrameMs ? `${fmtNumber(app.firstFrameMs / 1000, lang, 1)} ${tu('aboutSecond', lang)}` : '-';
+    if (live === 'geometry') { const g = geometry(); return fill(tu('aboutGeometry', lang), { tri: fmtNumber(g.tri, lang, 0), mesh: fmtNumber(g.mesh, lang, 0) }); }
+    return '-';
+  };
+  const statValue = (stat?: string) => {
+    const lang = app.lang;
+    if (!stats) return '-';
+    if (stat === 'jsGzip') return fmtBytes(stats.jsGzip, lang);
+    if (stat === 'firstVisit') return fmtBytes(stats.firstVisitBytes, lang);
+    if (stat === 'model') return fill(tu('aboutModelFile', lang), { a: fmtBytes(stats.modelBytes, lang), b: fmtBytes(stats.modelBrotli, lang) });
     return '-';
   };
 
-  const buildAbout = () => {
+  const buildAbout = (opened = false) => {
+    if (opened) askStats();
     const lang = app.lang;
     const a = product.about ?? {};
     const c = product.credit;
@@ -79,10 +106,11 @@ export function installText(app: App): TextApi {
         const dd = document.createElement('span');
         dd.className = 'tabular';
         if (row.live) dd.dataset.live = row.live;
-        dd.textContent = row.value !== undefined ? t(row.value, lang) : liveValue(row.live);
+        dd.textContent = row.value !== undefined ? `${row.approx ? `${tu('aboutApprox', lang)} ` : ''}${fmtValue(row.value, lang)}` : row.stat ? statValue(row.stat) : liveValue(row.live);
         return [row.live ? `${t(row.label, lang)} · ${tu('live', lang)}` : t(row.label, lang), dd] as [string, Node];
       }));
-      section(num(), tu('aboutPerf', lang), dl);
+      const notes = [tu('aboutDrawnNote', lang)].map((x) => { const el = p(x); el.className = 'note'; return el; });
+      section(num(), tu('aboutPerf', lang), dl, ...notes);
     }
     if (a.stack?.length) {
       const ul = document.createElement('ul');
@@ -94,7 +122,10 @@ export function installText(app: App): TextApi {
     const credit: [string, Node | string][] = [];
     if (c.title || c.author) {
       const title = c.title ? `"${c.title}"` : t(c.text, lang);
-      credit.push([tu('creditSource', lang), c.url && c.title ? link(c.url, title) : title]);
+      const src = document.createDocumentFragment();
+      src.append(c.url && c.title ? link(c.url, title) : title);
+      if (c.titleNote) src.append(` (${t(c.titleNote, lang)})`);
+      credit.push([tu('creditSource', lang), src]);
       if (c.author) credit.push([tu('creditBy', lang).replace(/:$/, ''), c.author]);
       if (c.license) credit.push([tu('creditLicense', lang), link(c.license.url, c.license.name)]);
       if (c.modified) credit.push([tu('creditChanges', lang), t(c.modified, lang)]);

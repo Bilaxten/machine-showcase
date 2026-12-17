@@ -1,17 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#1b1c1f" />
-  <title>Interactive 3D showcase for machine manufacturers | Sample: High-bypass turbofan</title>
-  <meta name="description" content="An interactive 3D showcase for machine manufacturers: one JSON file and one model per product. Sample product: a high-bypass turbofan. English and Turkish." />
+  <title>Makineniz için etkileşimli 3B vitrin | Örnek ürün: yüksek bypass oranlı turbofan</title>
+  <meta name="description" content="Makine üreticileri için etkileşimli 3B vitrin: motoru döndürün, parçalarına ayırın, içini ve hava akışını görün. Örnek ürün: yüksek bypass oranlı turbofan. Türkçe ve İngilizce." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Interactive 3D showcase for machine manufacturers" />
-  <meta property="og:description" content="One JSON file and one model per product. Sample product: a high-bypass turbofan you can orbit, explode and see through." />
+  <meta property="og:site_name" content="Bilaxten" />
+  <meta property="og:title" content="Makineniz için etkileşimli 3B vitrin" />
+  <meta property="og:description" content="Örnek ürün: yüksek bypass oranlı turbofan. Parçalarına ayırın, içini görün, havanın izini sürün. Türkçe ve İngilizce." />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <!-- og:url and og:image are made absolute for the target by scripts/publish-site.sh (link previews need full URLs) -->
+  <meta property="og:url" content="./og-url" />
   <meta property="og:image" content="./og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Yüksek bypass oranlı bir turbofan motorun içi: hava akışı çizgileri ve ölçü çizgileri, koyu gri stüdyo zemininde." />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -20,7 +26,8 @@
     /* Start the data and model downloads now, in parallel with the scripts (index.json -> product.json -> model),
        instead of after the app has booted. src/main.ts and src/loader.ts pick the results up from window.__early. */
     (function () {
-      var e = (window.__early = { base: new URL('./', document.baseURI).href, loaded: 0, total: 0 });
+      /* the build's base (Vite fills it in): absolute for a published sub-path, so /showroomv2 without the slash fetches the same files as /showroomv2/ */
+      var e = (window.__early = { base: new URL('%BASE_URL%', document.baseURI).href, loaded: 0, total: 0 });
       function json(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); }
       var pid = new URLSearchParams(location.search).get('product');
       try {

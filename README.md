@@ -36,7 +36,7 @@ npm run dev          # local dev server
 npm run build        # type check, production build, prints bundle size
 npm run preview      # serve dist/
 ./t fast             # tsc + build (250 kB JS budget) + browser smoke test (screenshots in test-results/)
-npm run og           # re-render public/og.png (Open Graph still) from the built site
+npm run og           # re-render public/og.png (Open Graph still, v2 look, Turkish copy) from the built site, then: python scripts/og-shrink.py (370 kB -> 70 kB)
 ./t full             # fast + Lighthouse mobile (LCP, TTI, total transfer)
 ./t list
 BROWSER=firefox SMOKE_ONLY=desktop node scripts/smoke.mjs   # desktop checks in Playwright Firefox (the engine of Zen); run `npm run build` first
@@ -150,15 +150,19 @@ New in v2:
 - **Dock**: all controls live in the control bar; the engine row (regimes and section, `G`) expands above it like the phone explode slider, so there is no floating card.
 
 - **Embed mode and configurator**: `?embed=1` (or `#embed=1`) gives a chrome-light viewer for an iframe: no title block, parts list, sheet, intro, hotspot dots or hints; a compact icon bar; works from 375 x 600 up. The model credit line stays (CC BY 4.0). Parameters (query or hash, the hash wins; unknown or invalid values are ignored, only checked values ever reach the DOM or CSS): `lang=en|tr`, `accent=<hex>` (3 or 6 digits, `#` optional), `env=studio|wing`, `airflow=0|1`, `view=normal|xray|casingoff`, `tools=<csv of explode,play,view,airflow,reset,tour,env,engine,story,dims,png,lang,about,help>` (default `explode,view,airflow,reset,tour,png`), `story=1` (start the story), `bg=transparent`. The header's Embed / Göm button opens a configurator (lazy chunk) with a live preview iframe and a copy-ready `<iframe>` snippet (`src/app/embed.ts`, `embedConfig.ts`).
-- **Save view as PNG** (`P`; a header button, a bar tool in an embed): draws one frame and downloads the canvas at its device resolution as `turbofan-<open point or view>.png`, on the studio gradient (transparent in a `bg=transparent` embed). `src/app/snapshot.ts`.
+- **Save view as PNG** (`P`; a header button, a bar tool in an embed): draws one frame and downloads the canvas at its device resolution as `turbofan-<open point or view>.png`, on the studio gradient (transparent in a `bg=transparent` embed), with the model's CC BY credit line (title, author, licence, "modified") drawn into the bottom-left corner. `src/app/snapshot.ts`.
 
 Product data: `product.json` schema v1 adds optional `story`, `regimes`, `specs`, `cta`, `environments`, `dimensions` and `camera.phoneYaw`; `npm run build` validates it (`scripts/validate-product.mjs`).
+
+Numbers and units are data, formatted per language (`src/format.ts`, `Intl.NumberFormat`): a spec or dimension `value` is a number, a text, a `{ en, tr }` text or a quantity, `{ "n": 374.5, "dp": 1, "unit": "kN", "alt": { "n": 84200, "unit": "lbf" } }` (ratio: `{ "ratio": [9.6, 1], "dp": 1 }`), which reads "374.5 kN (84,200 lbf)" in English and "374,5 kN (84.200 lbf)" in Turkish. A spec may carry a `note` (short line under it, used for the IP / HP / LP expansions). A part may list `hideWhenExploded` mesh names: the model's ring of balls at the fan hub has nothing to hold it once the hub opens, so that mesh fades out as soon as the engine is exploded.
+
+About figures cannot drift: the JavaScript, model and first-visit sizes are written at every build to `dist/build-stats.json` (`scripts/build-stats.mjs`, a Vite plugin, so the publish script gets it too) and read by the About dialog when it opens (`about.performance[].stat`); the model geometry is counted from the loaded model (`live: "geometry"`); the per-frame triangle count is live and explained under the table. Only the load times are typed in (measured on a date, in `about.performanceNote`). The story invitation takes its length from the sum of the step durations. The request-info button (a `#` link in the sample) opens a short customer-facing note; point `cta.href` at a real contact URL or `mailto:` and it opens that instead.
 
 Measured on the merged build (Windows PC, RTX 3060, headless Chromium with GPU, DPR 1; commands in `scripts/`):
 
 | | v1 (main) | v2 |
 |---|---|---|
-| Initial JavaScript, gzip | 180.5 kB | 188.2 kB (budget 250 kB) |
+| Initial JavaScript, gzip | 180.5 kB | about 195 kB at the content package (budget 250 kB; the exact figure of each build is in About and `dist/build-stats.json`) |
 | Frame time, vsync and frame limiter off (`scripts/perf-frames.mjs`), x-ray with airflow | 1.5 ms | 1.6-1.7 ms |
 | Engine height at home on an iPhone 13 (`scripts/measure-phone.mjs`) | 23 % of the screen | 37 % |
 
@@ -168,7 +172,7 @@ Story, environment and the story player are lazy chunks; the HDRI loads with the
 
 - Renderer pixel ratio is capped at 2 (1.25 on touch devices and weak machines: 4 cores or fewer, 4 GB or less).
 - The page paints an instant loader with a real progress bar (product.json, then GLB download progress). `index.html` starts `index.json`, `product.json` and the model download before the scripts have arrived; the loader closes on the first rendered frame, all shaders are compiled during load, and the casing keeps one material variant so x-ray and casing off never recompile.
-- Initial JavaScript is 180 kB gzip (budget 250 kB, enforced by `npm run build`).
+- Initial JavaScript is about 195 kB gzip in v2 (budget 250 kB, enforced by `npm run build`; `dist/build-stats.json` has the current figure).
 - One timing token (`--dur`, 0.3 s) and one easing (in-out cubic) drive all UI motion; `prefers-reduced-motion` turns camera flights, explode and reveals into cuts and short fades and stops the intro rotation.
 - GLTFLoader and Meshopt are dynamic imports. Draco and KTX2 are imported (decoders copied to `public/vendor/` at build) only when the GLB's extension list asks for them, so the Meshopt-only sample never downloads them.
 - Mobile first load (v2): the product name is painted by the inline script in `index.html` as soon as `product.json` arrives, and the model download starts only after the browser reports that paint (a timer covers hidden tabs), so the first paint never competes with the 1.1 MB model. The small `environment` chunk is fetched in parallel with the model, not after it. The studio HDRI is 128x64 (27 kB). `node scripts/load-profile.mjs` replays a phone on Slow 4G with a 4x slower CPU and prints FCP and the time until the model is drawn; `node scripts/load-shots.mjs <dir> <tag>` saves settled-view screenshots for before/after checks.

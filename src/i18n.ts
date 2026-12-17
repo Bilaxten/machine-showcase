@@ -11,6 +11,7 @@ const ui = {
     tourLabel: 'Guided tour', collapse: 'Collapse', expand: 'Expand', sheet: 'Details',
     hint: 'Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom, double-click a part to focus',
     loadError: 'The model could not be loaded.', webglError: 'WebGL is not available in this browser.',
+    failTitle: 'The 3D view could not start', webglHint: 'Try another browser, or switch on hardware acceleration in this browser\'s settings, then reload the page.', loadHint: 'Check your connection and reload the page.',
     helpTitle: 'Help', hMouse: 'Mouse', hTouch: 'Touch screen',
     gDrag: 'Drag', gRight: 'Right-drag', gWheel: 'Wheel', gHover: 'Hover', gClick: 'Click part', gDouble: 'Double-click', gOne: 'One finger', gTwo: 'Two fingers', gTap: 'Tap', gDoubleTap: 'Double-tap', gSheet: 'Bottom sheet',
     mDrag: 'Orbit around the model', mRight: 'Pan (Shift + drag does the same)', mWheel: 'Zoom in and out (trackpad: two-finger scroll)', mHover: 'Highlights the part and its row in the list', mClick: 'Focuses the part\'s category (same as its list row)', mDouble: 'Focuses that part; on empty space, resets the view',
@@ -18,6 +19,8 @@ const ui = {
     aboutTitle: 'About this showcase', aboutWhat: 'What this is', aboutPerf: 'Performance', aboutStack: 'Built with', aboutCredits: 'Credits',
     aboutWhatText: 'A web showcase that lets customers inspect a machine in 3D: orbit it, explode it into parts, see through the casing, follow the airflow and take a guided tour, in English and Turkish.',
     tbd: 'to be measured', live: 'live',
+    aboutModelFile: '{a} as served; {b} with brotli', aboutGeometry: '{tri} triangles, {mesh} meshes', aboutApprox: 'about', aboutSecond: 's',
+    aboutDrawnNote: 'The per-frame count is higher than the model\'s own triangles: see-through casings, part outlines and the shadow pass draw some parts more than once.',
     airflowLegend: 'Airflow colours', creditBy: 'Model by', creditSource: 'Source', creditLicense: 'Licence', creditChanges: 'Changes',
     modelFallback: 'Model credit not provided.',
   },
@@ -31,6 +34,7 @@ const ui = {
     tourLabel: 'Rehberli tur', collapse: 'Daralt', expand: 'Genişlet', sheet: 'Ayrıntılar',
     hint: 'Döndürmek için sürükleyin, kaydırmak için sağ tuşla sürükleyin ya da iki parmak kullanın, yakınlaştırmak için tekerleği çevirin ya da iki parmağınızı açın, odaklanmak için parçaya çift tıklayın',
     loadError: 'Model yüklenemedi.', webglError: 'Bu tarayıcıda WebGL kullanılamıyor.',
+    failTitle: '3B görünüm başlatılamadı', webglHint: 'Başka bir tarayıcı deneyin ya da bu tarayıcının ayarlarından donanım hızlandırmayı açıp sayfayı yenileyin.', loadHint: 'Bağlantınızı kontrol edip sayfayı yenileyin.',
     helpTitle: 'Yardım', hMouse: 'Fare', hTouch: 'Dokunmatik ekran',
     gDrag: 'Sürükle', gRight: 'Sağ tuşla sürükle', gWheel: 'Tekerlek', gHover: 'Üzerine gel', gClick: 'Parçaya tıkla', gDouble: 'Çift tıkla', gOne: 'Tek parmak', gTwo: 'İki parmak', gTap: 'Dokun', gDoubleTap: 'Çift dokun', gSheet: 'Alt panel',
     mDrag: 'Modelin etrafında döndürür', mRight: 'Kaydırır (Shift + sürükle de aynısı)', mWheel: 'Yakınlaştırır ve uzaklaştırır (dokunmatik yüzey: iki parmakla kaydırma)', mHover: 'Parçayı ve listedeki satırını vurgular', mClick: 'Parçanın kategorisine odaklanır (listedeki satırıyla aynı)', mDouble: 'O parçaya odaklanır; boş yerde görünümü sıfırlar',
@@ -38,6 +42,8 @@ const ui = {
     aboutTitle: 'Bu vitrin hakkında', aboutWhat: 'Bu nedir?', aboutPerf: 'Performans', aboutStack: 'Kullanılan teknolojiler', aboutCredits: 'Künye',
     aboutWhatText: 'Müşterilerin bir makineyi 3B incelemesini sağlayan web vitrini: döndürün, parçalarına ayırın, gövdenin içini görün, hava akışını izleyin ve rehberli turla gezin; Türkçe ve İngilizce.',
     tbd: 'ölçülecek', live: 'canlı',
+    aboutModelFile: 'Sunulduğu hâliyle {a}; brotli ile {b}', aboutGeometry: '{tri} üçgen, {mesh} parça (mesh)', aboutApprox: 'yaklaşık', aboutSecond: 'sn',
+    aboutDrawnNote: 'Kare başına sayı, modelin kendi üçgen sayısından yüksektir: saydam gövdeler, parça dış hatları ve gölge geçişi bazı parçaları birden fazla kez çizer.',
     airflowLegend: 'Hava akışı renkleri', creditBy: 'Model:', creditSource: 'Kaynak', creditLicense: 'Lisans', creditChanges: 'Değişiklikler',
     modelFallback: 'Model için atıf bilgisi verilmedi.',
   },
@@ -68,7 +74,7 @@ const uiCards = {
   en: {
     cardPrev: 'Previous information point', cardNext: 'Next information point',
     ctaDefault: 'Request technical info',
-    ctaDemo: 'This is a demo. In a real deployment this button goes to the manufacturer\'s sales contact, set in product.json (cta).',
+    ctaDemo: 'In your own product this button opens your sales form or an e-mail to your team.',
     copyLink: 'Copy link to this view', copied: 'Copied', copyFailed: 'Could not copy the link',
     specsTitle: 'Model facts', specsHint: 'counted in the 3D model', specSource: 'Source: model page',
     realTitle: 'Real engine', realName: 'Rolls-Royce Trent XWB-84',
@@ -77,7 +83,7 @@ const uiCards = {
   tr: {
     cardPrev: 'Önceki bilgi noktası', cardNext: 'Sonraki bilgi noktası',
     ctaDefault: 'Teknik bilgi iste',
-    ctaDemo: 'Bu bir demodur. Gerçek bir kurulumda bu düğme, product.json dosyasında (cta) belirlenen üreticinin satış iletişimine yönlendirir.',
+    ctaDemo: 'Kendi ürününüzde bu düğme satış formunuzu ya da ekibinize e-posta penceresini açar.',
     copyLink: 'Bu görünümün linkini kopyala', copied: 'Kopyalandı', copyFailed: 'Link kopyalanamadı',
     specsTitle: 'Model verileri', specsHint: '3B modelde sayıldı', specSource: 'Kaynak: model sayfası',
     realTitle: 'Gerçek motor', realName: 'Rolls-Royce Trent XWB-84',
@@ -98,7 +104,7 @@ export const te = (key: keyof (typeof envUi)['en'], lang: Lang): string => envUi
 const v2 = {
   en: {
     storyEntry: 'Story', storyTitle: 'How thrust is made', storyLabel: 'Story',
-    storyInvite: 'Watch the 50-second story: how thrust is made',
+    storyInvite: 'Watch the {s}-second story: how thrust is made',
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
     regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls', engineBtn: 'Engine',
@@ -106,7 +112,7 @@ const v2 = {
   },
   tr: {
     storyEntry: 'Hikâye', storyTitle: 'İtki nasıl üretilir', storyLabel: 'Hikâye',
-    storyInvite: '50 saniyelik hikâyeyi izleyin: itki nasıl üretilir',
+    storyInvite: '{s} saniyelik hikâyeyi izleyin: itki nasıl üretilir',
     storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
     storyStep: 'Adım',
     regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri', engineBtn: 'Motor',
@@ -119,7 +125,7 @@ export const tv = (key: V2Key, lang: Lang): string => v2[lang][key];
 // ---- v2: embed mode, embed configurator, save as PNG (src/app/embed.ts, embedConfig.ts, snapshot.ts) -------------------------
 const ex = {
   en: {
-    snapLabel: 'Save PNG', snapSaved: 'Image saved', snapFailed: 'Could not save the image',
+    snapLabel: 'Save PNG', snapSaved: 'Image saved', snapFailed: 'Could not save the image', snapModel: 'Model', snapModified: 'modified',
     embedBtn: 'Embed', embedTitle: 'Embed this showcase',
     embedIntro: 'Pick what the embedded viewer shows, then paste the code into your page.',
     ePreview: 'Preview', eOptions: 'Options', eCode: 'Code to paste',
@@ -132,7 +138,7 @@ const ex = {
     tool_engine: 'Engine', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
-    snapLabel: 'PNG kaydet', snapSaved: 'Görsel kaydedildi', snapFailed: 'Görsel kaydedilemedi',
+    snapLabel: 'PNG kaydet', snapSaved: 'Görsel kaydedildi', snapFailed: 'Görsel kaydedilemedi', snapModel: 'Model', snapModified: 'değiştirildi',
     embedBtn: 'Göm', embedTitle: 'Bu vitrini sitenize gömün',
     embedIntro: 'Gömülü görüntüleyicinin neyi göstereceğini seçin, sonra kodu sayfanıza yapıştırın.',
     ePreview: 'Önizleme', eOptions: 'Seçenekler', eCode: 'Yapıştırılacak kod',

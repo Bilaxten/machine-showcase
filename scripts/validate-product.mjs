@@ -24,6 +24,24 @@ export function validateProduct(p) {
     if (!isObj(v)) { err(path, 'missing text'); return; }
     for (const l of ['en', 'tr']) if (typeof v[l] !== 'string' || !v[l].trim()) err(path, `missing "${l}"`);
   };
+  /**
+   * A displayed value: a number, a non-empty string, a { en, tr } text, or a quantity { n, dp?, unit?, alt? } / { ratio: [a, b], dp? }
+   * that is formatted per language (so Turkish gets 4,483 m and not 4.483 m).
+   */
+  const quantity = (path, v, { depth = 0 } = {}) => {
+    if (!isObj(v)) { err(path, 'needs a number'); return; }
+    if (Array.isArray(v.ratio)) { if (v.ratio.length !== 2 || !v.ratio.every((n) => typeof n === 'number' && Number.isFinite(n))) err(`${path}.ratio`, 'needs [a, b] numbers'); }
+    else if (typeof v.n !== 'number' || !Number.isFinite(v.n)) err(`${path}.n`, 'needs a number (or ratio: [a, b])');
+    if (v.dp !== undefined && !(Number.isInteger(v.dp) && v.dp >= 0 && v.dp <= 6)) err(`${path}.dp`, 'must be an integer 0-6');
+    if (v.unit !== undefined) text(`${path}.unit`, v.unit, { both: false });
+    if (v.alt !== undefined) { if (depth > 0) err(`${path}.alt`, 'only one alternate unit'); else quantity(`${path}.alt`, v.alt, { depth: 1 }); }
+  };
+  const value = (path, v) => {
+    if (typeof v === 'number') { if (!Number.isFinite(v)) err(path, 'not a finite number'); return; }
+    if (typeof v === 'string') { if (!v.trim()) err(path, 'empty value'); return; }
+    if (isObj(v) && ('n' in v || 'ratio' in v)) { quantity(path, v); return; }
+    text(path, v);
+  };
   /** Collect ids of a list and report duplicates / missing ids. */
   const ids = (path, list) => {
     const seen = new Set();
@@ -46,6 +64,7 @@ export function validateProduct(p) {
   const needHotspot = (path, id) => { if (!hotspots.has(id)) err(path, `unknown hotspot "${id}"`); };
 
   (p.parts ?? []).forEach((x, i) => text(`parts[${i}].name`, x.name));
+  (p.parts ?? []).forEach((x, i) => { if (x.hideWhenExploded !== undefined && !(Array.isArray(x.hideWhenExploded) && x.hideWhenExploded.every((n) => typeof n === 'string' && n))) err(`parts[${i}].hideWhenExploded`, 'needs a list of mesh names'); });
   const categoryNumbers = new Set((p.categories ?? []).map((c) => c.n));
   (p.parts ?? []).forEach((x, i) => { if (x.category !== undefined && !categoryNumbers.has(x.category)) err(`parts[${i}].category`, `unknown category ${x.category}`); });
   (p.categories ?? []).forEach((c, i) => {
@@ -111,11 +130,24 @@ export function validateProduct(p) {
     });
   }
 
+  // About: performance rows are text, a quantity, or a figure from the build (stat) or the running page (live)
+  (p.about?.performance ?? []).forEach((r, i) => {
+    const at = `about.performance[${i}]`;
+    text(`${at}.label`, r.label);
+    const sources = ['value', 'stat', 'live'].filter((k) => r[k] !== undefined);
+    if (sources.length !== 1) err(at, `needs exactly one of value, stat, live (found ${sources.join(', ') || 'none'})`);
+    if (r.value !== undefined) value(`${at}.value`, r.value);
+    if (r.stat !== undefined && !['model', 'jsGzip', 'firstVisit'].includes(r.stat)) err(`${at}.stat`, `unknown stat "${r.stat}"`);
+    if (r.live !== undefined && !['triangles', 'firstRender', 'heap', 'geometry'].includes(r.live)) err(`${at}.live`, `unknown live figure "${r.live}"`);
+  });
+  if (p.credit?.titleNote !== undefined) text('credit.titleNote', p.credit.titleNote);
+
   // specs: every one with a source
   (p.specs ?? []).forEach((s, i) => {
     const at = `specs[${i}]`;
     text(`${at}.key`, s.key);
-    if ((typeof s.value !== 'string' && typeof s.value !== 'number') || s.value === '') err(`${at}.value`, 'missing value');
+    value(`${at}.value`, s.value);
+    if (s.note !== undefined) text(`${at}.note`, s.note);
     if (!isUrl(s.source)) err(`${at}.source`, 'needs a source URL (http/https)');
     if (s.group !== undefined && s.group !== 'model' && s.group !== 'real') err(`${at}.group`, 'must be model or real');
     if (s.sourceLabel !== undefined) text(`${at}.sourceLabel`, s.sourceLabel);
@@ -134,7 +166,8 @@ export function validateProduct(p) {
       text(`${at}.label`, d.label);
       for (const k of ['a', 'b', 'offset']) if (!(Array.isArray(d[k]) && d[k].length === 3 && d[k].every((n) => typeof n === 'number' && Number.isFinite(n)))) err(`${at}.${k}`, 'needs [x, y, z] numbers');
       if (Array.isArray(d.a) && Array.isArray(d.b) && d.a.join() === d.b.join()) err(at, 'a and b must differ');
-      if (typeof d.value !== 'string' || !/\d/.test(d.value)) err(`${at}.value`, 'needs the real figure with its unit');
+      if (typeof d.value === 'string' ? !/\d/.test(d.value) : !isObj(d.value) || !('n' in d.value || 'ratio' in d.value)) err(`${at}.value`, 'needs the real figure with its unit (a quantity { n, dp, unit } is formatted per language)');
+      else if (typeof d.value !== 'string') quantity(`${at}.value`, d.value);
       if (!isUrl(d.source)) err(`${at}.source`, 'needs a source URL (http/https)');
       else if (!OFFICIAL.test(d.source)) err(`${at}.source`, 'real-machine figures must come from an official document (rolls-royce.com or easa.europa.eu)');
       text(`${at}.sourceLabel`, d.sourceLabel);

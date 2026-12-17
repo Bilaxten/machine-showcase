@@ -1,3 +1,4 @@
+import { fmtValue } from '../format';
 import { tc } from '../i18n';
 import { t, type SpecDef } from '../types';
 import type { App } from './context';
@@ -115,9 +116,10 @@ export function installCards(app: App): CardsApi {
       const row = document.createElement('div');
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = t(s.key, lang);
-      dd.textContent = `${typeof s.value === 'number' ? s.value.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US') : s.value}${s.unit ? ` ${s.unit}` : ''}`;
+      dd.textContent = `${fmtValue(s.value, lang)}${s.unit ? ` ${s.unit}` : ''}`;
       dd.className = 'tabular';
       row.append(dt, dd);
+      if (s.note) { const n = document.createElement('small'); n.className = 'kv-note'; n.textContent = t(s.note, lang); row.append(n); }
       dl.appendChild(row);
     }
     box.append(h, dl);

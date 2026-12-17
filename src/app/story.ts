@@ -13,6 +13,8 @@ export function installStory(app: App): StoryApi {
   const { product, bus } = app;
   const steps = product.story?.steps ?? [];
   const has = steps.length > 0;
+  /** The story runs on its own clock (steps advance after their duration; flights happen inside it), so the length is the sum. */
+  const seconds = Math.round(steps.reduce((a, s) => a + s.duration, 0));
   let player: Player | undefined;
   let loading: Promise<Player> | undefined;
 
@@ -25,7 +27,7 @@ export function installStory(app: App): StoryApi {
   document.body.append(invite);
 
   const setText = () => {
-    invite.textContent = tv('storyInvite', app.lang);
+    invite.textContent = tv('storyInvite', app.lang).replace('{s}', String(seconds));
   };
   setText();
   bus.on('lang', setText);

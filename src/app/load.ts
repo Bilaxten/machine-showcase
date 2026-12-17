@@ -17,11 +17,27 @@ export class LoaderBar {
   finish() { this.set(1); }
 }
 
-export function showError(msg: string) {
-  const el = $('error');
-  el.hidden = false;
-  el.textContent = msg;
-  $('progress').hidden = true;
+/**
+ * The page cannot show the model (no WebGL, the download failed): the loader stops being a loader. The spinner and the progress
+ * bar go, and a plain panel takes their place with the product's still image, what went wrong and what to try next.
+ */
+export function showError(msg: string, opts: { title?: string; hint?: string } = {}) {
+  const loader = $('loader');
+  loader.classList.add('failed');
+  loader.setAttribute('role', 'alert');
+  document.body.dataset.state = 'error';
+  const box = loader.querySelector<HTMLElement>('.box');
+  const name = $('loader-name').textContent ?? '';
+  const el = (tag: string, cls: string, text?: string) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const img = document.createElement('img');
+  img.className = 'fail-img'; img.alt = ''; img.src = `${base}og.png`;
+  img.addEventListener('error', () => img.remove());
+  const kids: HTMLElement[] = [img];
+  if (name) kids.push(el('p', 'fail-name', name));
+  if (opts.title) kids.push(el('h1', 'fail-title', opts.title));
+  kids.push(el('p', 'fail-msg', msg));
+  if (opts.hint) kids.push(el('p', 'fail-hint', opts.hint));
+  box?.replaceChildren(...kids);
 }
 
 /** The product data. index.html already started index.json -> product.json -> model.glb; fall back to plain fetches if that failed. */

@@ -54,7 +54,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     const noteText = await page.locator('#hs-panel .card-note').innerText();
     await cta.click();
     const noteShut = !(await page.locator('#hs-panel .card-note').isVisible());
-    check('ui desktop: the CTA takes its label and href from product.json; the demo href opens an honest inline note and closes it again', href === spec.cta.href && (await cta.textContent()) === spec.cta.label.en && noteOpen && /demo/i.test(noteText) && /product\.json/.test(noteText) && noteShut, JSON.stringify({ href, noteOpen, noteShut }));
+    check('ui desktop: the CTA takes its label and href from product.json; the demo href opens a customer-facing inline note (no file names) and closes it again', href === spec.cta.href && (await cta.textContent()) === spec.cta.label.en && noteOpen && noteText.length > 20 && !/demo|json|product\./i.test(noteText) && noteShut, JSON.stringify({ href, noteOpen, noteShut }));
     // copy link: the URL with the hash state lands on the clipboard, a toast confirms
     await page.locator('#hs-panel .card-copy').click();
     await page.waitForTimeout(450);

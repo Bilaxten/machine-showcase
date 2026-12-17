@@ -56,7 +56,7 @@ async function boot() {
   const stage = (() => {
     try { return new Stage($('stage'), product); } catch { return null; }
   })();
-  if (!stage) { showError(tu('webglError', lang)); return; }
+  if (!stage) { showError(tu('webglError', lang), { title: tu('failTitle', lang), hint: tu('webglHint', lang) }); return; }
   loader.set(0.25);
 
   let root;
@@ -64,7 +64,7 @@ async function boot() {
     root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
   } catch (err) {
     console.error(err);
-    showError(tu('loadError', lang));
+    showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang) });
     return;
   }
   stage.scene.add(root);

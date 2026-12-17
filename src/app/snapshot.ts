@@ -1,4 +1,5 @@
 import { tx } from '../i18n';
+import { t } from '../types';
 import type { App } from './context';
 
 export interface SnapshotApi {
@@ -23,23 +24,50 @@ export function installSnapshot(app: App): SnapshotApi {
     return `${slug(product.id)}-${slug(what)}.png`;
   };
 
+  /** The model's credit as one line for the image: the licence (CC BY) wants the title, the author, the licence and a note of changes. */
+  const creditLine = (): string => {
+    const c = product.credit, lang = app.lang;
+    if (!(c.title && c.author)) return `${tx('snapModel', lang)}: ${t(c.text, lang)}`;
+    const who = lang === 'tr' ? `"${c.title}", ${c.author}` : `"${c.title}" by ${c.author}`;
+    return `${tx('snapModel', lang)}: ${who}${c.license ? ` · ${c.license.name}` : ''}${c.modified ? ` (${tx('snapModified', lang)})` : ''}`;
+  };
+
+  /** Draws the credit into the bottom-left corner, sized to the image and with a soft shadow so it reads on any background. */
+  const drawCredit = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const px = Math.max(11, Math.round(w / 100));
+    const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'ui-monospace, Menlo, Consolas, monospace';
+    ctx.save();
+    ctx.font = `500 ${px}px ${mono}`;
+    ctx.textBaseline = 'alphabetic';
+    let text = creditLine();
+    const max = w - px * 3;
+    while (ctx.measureText(text).width > max && text.length > 12) text = `${text.slice(0, -2).trimEnd()}…`; // a very narrow image: cut the end
+    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = px * 0.45;
+    ctx.fillStyle = 'rgba(236,238,240,0.82)';
+    ctx.fillText(text, px * 1.4, h - px * 1.2);
+    ctx.restore();
+  };
+
+  /** A copy of the frame on the studio gradient (none in a transparent embed) with the credit line drawn in. */
   const flatten = (src: HTMLCanvasElement): HTMLCanvasElement => {
-    if (document.documentElement.dataset.embedBg === 'transparent') return src;
     const out = document.createElement('canvas');
     out.width = src.width; out.height = src.height;
     const ctx = out.getContext('2d')!;
-    const css = getComputedStyle(document.documentElement);
-    const c = (v: string) => css.getPropertyValue(v).trim() || '#1b1c1f';
-    // the page's radial studio gradient (ellipse 90% 80% at 50% 38%)
-    ctx.save();
-    ctx.translate(out.width * 0.5, out.height * 0.38);
-    ctx.scale(out.width * 0.9, out.height * 0.8);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, c('--bg-2')); g.addColorStop(0.52, c('--bg-1')); g.addColorStop(1, c('--bg-0'));
-    ctx.fillStyle = g;
-    ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
-    ctx.restore();
+    if (document.documentElement.dataset.embedBg !== 'transparent') {
+      const css = getComputedStyle(document.documentElement);
+      const c = (v: string) => css.getPropertyValue(v).trim() || '#1b1c1f';
+      // the page's radial studio gradient (ellipse 90% 80% at 50% 38%)
+      ctx.save();
+      ctx.translate(out.width * 0.5, out.height * 0.38);
+      ctx.scale(out.width * 0.9, out.height * 0.8);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, c('--bg-2')); g.addColorStop(0.52, c('--bg-1')); g.addColorStop(1, c('--bg-0'));
+      ctx.fillStyle = g;
+      ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+      ctx.restore();
+    }
     ctx.drawImage(src, 0, 0);
+    drawCredit(ctx, out.width, out.height);
     return out;
   };
 

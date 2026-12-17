@@ -74,6 +74,8 @@ export class Rig {
   private casingMeshes: Mesh[] = [];
   /** Meshes whose opacity or tint depends on the view mode or the spool overlay. */
   private fadeMeshes = new Set<Mesh>();
+  /** Meshes that have nothing to hold them once their part comes apart (`hideWhenExploded`): factor 1 = shown, 0 = gone. */
+  private loose = new Map<Mesh, number>();
   private owner = new Map<Mesh, PartDef>();
   private looks = new Map<Mesh, Look>();
   private alpha = new Map<Mesh, number>();
@@ -209,6 +211,7 @@ export class Rig {
       if (def.casing) this.casingMeshes.push(...part.meshes);
       for (const m of part.meshes) {
         this.owner.set(m, def);
+        if (def.hideWhenExploded?.includes(m.name)) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
         if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
         if (def.tint || def.spool === 'lp' || def.spool === 'hp') {
           const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
@@ -252,8 +255,7 @@ export class Rig {
 
   /** Meshes that currently block hotspot sight lines and clicks (ghosted housing does not). */
   pickables(): Mesh[] {
-    if (this.alpha.size === 0) return this.allMeshes;
-    return this.allMeshes.filter((m) => (this.alpha.get(m) ?? 1) > 0.5);
+    return this.allMeshes.filter((m) => (this.alpha.get(m) ?? 1) * (this.loose.get(m) ?? 1) > 0.5);
   }
 
   /** True while the part is see-through or removed by the current view mode. */
@@ -296,7 +298,20 @@ export class Rig {
     this.explodeT = next;
     if (!this.exploding) this.explodeGoal = next;
     this.applyPositions();
+    this.fadeLoose();
     this.onExplodeChange?.(next);
+  }
+
+  /** Loose meshes (a ring of balls that hangs in mid-air once the hub opens) dissolve as the engine comes apart. */
+  private fadeLoose() {
+    if (!this.loose.size) return;
+    const k = 1 - ease.inOutQuad(clamp01((this.explodeT - 0.02) / 0.1));
+    for (const [m] of this.loose) {
+      this.loose.set(m, k);
+      const a = (this.alpha.get(m) ?? 1) * k;
+      m.visible = a > 0.004;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) setAlpha(mat, a);
+    }
   }
 
   animateExplode(target: number, seconds = this.dur): Promise<void> {
@@ -461,8 +476,9 @@ export class Rig {
         const a = from.get(mesh)! + (to.get(mesh)! - from.get(mesh)!) * k;
         this.alpha.set(mesh, a);
         low = Math.min(low, a);
-        mesh.visible = a > 0.004;
-        for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, a);
+        const shown = a * (this.loose.get(mesh) ?? 1);
+        mesh.visible = shown > 0.004;
+        for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, shown);
       }
       for (const [m, look] of this.looks) {
         look.amt = tintFrom.get(m)! + (tintTo.get(m)! - tintFrom.get(m)!) * k;

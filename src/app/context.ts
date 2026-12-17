@@ -50,7 +50,7 @@ export interface TextApi {
   setText(): void;
   updateButtons(): void;
   renderTour(): void;
-  buildAbout(): void;
+  buildAbout(opened?: boolean): void;
   /** Switch the language with the cross-fade. */
   switchLang(next: Lang): void;
 }

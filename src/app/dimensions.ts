@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { fmtValue } from '../format';
 import { tv } from '../i18n';
 import { t } from '../types';
 import type { App, DimensionsApi } from './context';
@@ -63,8 +64,9 @@ export function installDimensions(app: App): DimensionsApi {
   const paintText = () => {
     for (const p of parts) {
       p.label.querySelector('.dim-key')!.textContent = t(p.def.label, app.lang);
-      p.label.querySelector('.dim-val')!.textContent = p.def.value;
-      p.label.title = `${t(p.def.label, app.lang)}: ${p.def.value}. ${t(p.def.sourceLabel, app.lang)}. “${p.def.quote}”`;
+      const val = fmtValue(p.def.value, app.lang, 'dot');
+      p.label.querySelector('.dim-val')!.textContent = val;
+      p.label.title = `${t(p.def.label, app.lang)}: ${val}. ${t(p.def.sourceLabel, app.lang)}. “${p.def.quote}”`;
       p.w = p.h = 0;
     }
     // the source sits in the caption, once per distinct document

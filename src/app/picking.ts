@@ -11,12 +11,18 @@ export function installPicking(app: App): PickingApi {
   const canvas = stage.renderer.domElement;
   const ray = new Raycaster();
   const ndc = new Vector2();
-  let down: { x: number; y: number; t: number; moved: boolean } | null = null;
+  let down: { x: number; y: number; t: number; moved: boolean; /** the part highlighted under the pointer when it was pressed (the one the visitor saw) */ seen: string | null } | null = null;
   let lastTap: { x: number; y: number; t: number; part: string | null } | null = null;
   let clickTimer = 0;
   /** Part the last double-click / double-tap landed on (read by the camera check). */
   let lastDouble: string | null = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; app.modes.hideHint(); setHover(null); });
+  canvas.addEventListener('pointerdown', (e) => {
+    // the highlight comes from an earlier pick; a part that kept turning (the fan) may be another one under this pixel now,
+    // so while the pointer has not moved since that pick, the press means the part the visitor saw lit
+    const seen = hoverPart && hoverAt && Math.hypot(e.clientX - hoverAt.x, e.clientY - hoverAt.y) <= 4 ? hoverPart : null;
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, seen };
+    app.modes.hideHint(); setHover(null);
+  });
   // a press that ends outside the canvas (or is cancelled) must not leave the hover switched off
   const release = () => { down = null; };
   window.addEventListener('pointercancel', release);
@@ -28,6 +34,8 @@ export function installPicking(app: App): PickingApi {
   let hoverPart: string | null = null;
   let hoverRow: HTMLElement[] = [];
   let hoverPending: { x: number; y: number } | null = null;
+  /** Where the pick behind the current highlight was taken. */
+  let hoverAt: { x: number; y: number } | null = null;
   let labelTimer = 0;
   const partAt = (x: number, y: number): string | null => {
     ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
@@ -66,6 +74,7 @@ export function installPicking(app: App): PickingApi {
     if (!hoverOk()) { if (down) setHover(null); hoverPending = null; return; }
     const { x, y } = hoverPending;
     hoverPending = null;
+    hoverAt = { x, y };
     setHover(partAt(x, y));
   };
   canvas.addEventListener('pointermove', (e) => {
@@ -76,6 +85,7 @@ export function installPicking(app: App): PickingApi {
   canvas.addEventListener('pointerup', (e) => {
     if (!down) return;
     const moved = down.moved;
+    const seen = down.seen;
     const quick = performance.now() - down.t < 400;
     down = null;
     if (moved || !quick) return;
@@ -93,13 +103,13 @@ export function installPicking(app: App): PickingApi {
       ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, stage.camera);
       const hit = ray.intersectObjects(rig.pickables(), false)[0];
-      const partId = (hit && rig.partOf(hit.object)?.def.id) || firstPart;
+      const partId = seen ?? ((hit && rig.partOf(hit.object)?.def.id) || firstPart);
       lastDouble = partId ?? null;
       const pose = partId ? app.parts.poseOfPart(partId) : undefined;
       if (pose) void stage.focusView(pose);
       else void stage.resetView();
     } else {
-      const id = partAt(e.clientX, e.clientY);
+      const id = seen ?? partAt(e.clientX, e.clientY);
       lastTap = { x: e.clientX, y: e.clientY, t: now, part: id };
       if (e.pointerType === 'mouse') {
         // a single click on a part: focus its category, once it is clear that no second click follows

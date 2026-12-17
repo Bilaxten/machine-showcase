@@ -793,3 +793,16 @@ html[data-embed-bg='transparent'], html[data-embed-bg='transparent'] body { back
   #dims .dim-val { font-size: 11px; }
   #dims-caption { font-size: 9.5px; max-width: calc(100vw - 16px); bottom: calc(var(--ctl-bottom) + var(--ctl-h) + var(--s2)); }
 }
+
+/* content package: a small note under a spec line (abbreviations, what the count means) */
+.card-specs .kv div:has(> .kv-note) { flex-wrap: wrap; }
+.kv-note { flex: 1 0 100%; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+
+/* content package: failure screen (no WebGL, model download failed): no spinner, a poster, the message and what to try */
+#loader.failed .box { width: min(88vw, 460px); gap: 12px; text-align: center; }
+#loader.failed svg, #loader.failed #progress, #loader.failed #loader-name { display: none; }
+#loader.failed .fail-img { width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; border: 1px solid var(--line); opacity: 0.9; }
+#loader.failed .fail-name { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+#loader.failed .fail-title { margin: 0; font-family: var(--display, inherit); font-size: 22px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); text-transform: none; }
+#loader.failed .fail-msg { margin: 0; font-size: 15px; color: var(--text); }
+#loader.failed .fail-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
