@@ -777,8 +777,9 @@ export class Stage {
       if (!user) this.autoStep(dt);
       this.controls.update();
       if (user) { this.keepOut(dt); this.clampTarget(); }
-      // the damping of a pan can outlast the user tail: a camera nobody frames (no focus, home view or explode framing) stays clamped
-      else if (!this.focused && !this.homeActive && !this.ex) this.clampTarget();
+      // the damping of a pan can outlast the user tail, also into a home or explode framing that starts meanwhile: every
+      // camera but a part focus stays clamped (those framings aim inside the bounds, so for them the clamp is a no-op)
+      else if (!this.focused) this.clampTarget();
     }
     if (this.shadowTick++ % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
