@@ -134,7 +134,7 @@ export function createPlayer(app: App): Player {
   const beatsOf = (i: number): Beat[] => {
     const step = steps[i];
     const e = env();
-    const wide = i === 0 && e.has && saved?.env !== 'wing' ? e.pose('wingWide') : undefined;
+    const wide = i === 0 && e.hasWing && (saved?.env ?? 'studio') === 'studio' ? e.pose('wingWide') : undefined; // a visitor in the hangar or on the wing keeps their environment
     if (wide) {
       return [
         { at: 0, run: () => { switchedEnv = true; void e.set('wing', { camera: false }); void stage.focusView(wide, false, 1.4); } },
@@ -213,7 +213,7 @@ export function createPlayer(app: App): Player {
     if (s.regime) regimes.set(s.regime);
     if (app.airflow.on !== s.airflow) void app.airflow.set(s.airflow);
     const e = env();
-    if (switchedEnv && s.env && e.has && e.current !== s.env) void e.set(s.env as 'studio' | 'wing', { camera: false });
+    if (switchedEnv && s.env && e.has && e.current !== s.env) void e.set(s.env as 'studio' | 'hangar' | 'wing', { camera: false });
     if (modeOf() === 'tour' && tour.state === 'idle') app.modes.setMode('free');
     if (opts.camera ?? true) { stage.homeActive = true; void stage.resetView(); }
     bus.emit('story', false);

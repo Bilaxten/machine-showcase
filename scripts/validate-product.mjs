@@ -181,8 +181,22 @@ export function validateProduct(p) {
   }
 
   const envs = ids('environments', p.environments);
+  (p.environments ?? []).forEach((e, i) => {
+    const at = `environments[${i}]`;
+    text(`${at}.label`, e.label);
+    if (!['studio', 'hangar', 'wing'].includes(e.id)) err(`${at}.id`, `unknown environment "${e.id}" (studio, hangar, wing)`);
+    const vec3 = (path, v) => { if (!Array.isArray(v) || v.length !== 3 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) err(path, 'needs [x, y, z] numbers'); };
+    for (const [name, pose] of Object.entries(e.poses ?? {})) { vec3(`${at}.poses.${name}.position`, pose?.position); vec3(`${at}.poses.${name}.target`, pose?.target); }
+    if (e.id === 'hangar') {
+      if (e.stand !== undefined) {
+        const m = e.stand?.mounts;
+        if (!Array.isArray(m) || m.length < 1 || m.length > 4) err(`${at}.stand.mounts`, 'needs 1-4 mounts { x, radius }');
+        else m.forEach((q, j) => { if (!(typeof q?.x === 'number' && typeof q?.radius === 'number' && q.radius > 0)) err(`${at}.stand.mounts[${j}]`, 'needs numbers x and radius > 0'); });
+      }
+      if (e.metresPerUnit !== undefined && !(typeof e.metresPerUnit === 'number' && e.metresPerUnit > 0)) err(`${at}.metresPerUnit`, 'must be a number > 0');
+    }
+  });
   void envs;
-  (p.environments ?? []).forEach((e, i) => text(`environments[${i}].label`, e.label));
 
   return errors;
 }

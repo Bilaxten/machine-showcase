@@ -1,33 +1,47 @@
 import {
   BufferGeometry, DoubleSide, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3,
 } from 'three';
-import { te } from '../i18n';
+import type { Hangar } from './hangar';
+import { te, type EnvKey } from '../i18n';
 import { isMobile } from '../ui';
 import { reducedMotion } from '../motion';
 import { t, type View } from '../types';
 import type { App } from './context';
 import { $, readHash } from './dom';
 
-export type EnvId = 'studio' | 'wing';
+export type EnvId = 'studio' | 'hangar' | 'wing';
 
 export interface EnvOptions {
   /** Skip the fade and the camera flight. */
   instant?: boolean;
+  /** The caller (the address) named the airflow state: the hangar does not park the engine (airflow off, rotor still). */
+  keepMotion?: boolean;
   /** Fly the camera to the environment's home pose (default true; the story mode passes false and flies itself). */
   camera?: boolean;
 }
 
 export interface EnvironmentApi {
-  /** The product offers a wing environment (its product.json lists one; the engine axis must be +X, inlet at -X). */
+  /** The product offers at least one environment besides the studio (its product.json lists a wing or a hangar; the engine axis must be +X, inlet at -X). */
   readonly has: boolean;
+  /** product.json lists the on-the-wing environment. */
+  readonly hasWing: boolean;
+  /** product.json lists the hangar (its code and textures are fetched when it is first chosen). */
+  readonly hasHangar: boolean;
+  /** 0-1: how much of the hangar room is drawn right now (the transport stand fades on its own rules: explode, view modes). */
+  readonly hangarVisibility: number;
+  /** 0-1: how much of the hangar's transport stand is drawn (it gives way to explode, casing off and, partly, x-ray). */
+  readonly standVisibility: number;
   /** The environment the viewer shows now (the target while a fade runs). */
   readonly current: EnvId;
   /** 0-1: how much of the wing is drawn right now (after the fade, the explode and view-mode rules). */
   readonly wingVisibility: number;
-  /** Switches the environment. Resolves when the fade (and the camera flight, if any) has finished. No-op without a wing. */
+  /** Switches the environment. Resolves when the fade (and the camera flight, if any) has finished. No-op for an environment the product does not list. */
   set(id: EnvId, opts?: EnvOptions): Promise<void>;
+  /** Studio <-> wing (the W key). */
   toggle(): void;
-  /** A named camera pose of the wing environment (`wingWide`), from product.json or the built-in default. */
+  /** Studio <-> hangar (the H key). */
+  toggleHangar(): void;
+  /** A named camera pose of an environment (`wingWide`, `hangarWide`), from product.json or the built-in default. */
   pose(name: string): View | undefined;
 }
 
@@ -37,6 +51,8 @@ export interface EnvironmentApi {
  * product.json `environments[wing].poses.wingWide` overrides it.
  */
 export const wingWide: View = { position: [-17.5, 0.2, 20], target: [0.6, 2.6, 0] };
+/** Wide 3/4 shot in the hangar: low and ahead of the inlet, so the floor, the stand, the scale figure and the door read behind the engine. */
+export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0.1, 0] };
 
 /** Fade length of a switch: the wing eases in over ~0.45 s (95% at 0.43 s, done by 0.65 s), never more than 0.8 s. */
 const FADE_RATE = 7;
@@ -124,136 +140,257 @@ function pylonGeometry(): BufferGeometry {
   return g;
 }
 
-/** Studio / on-the-wing environment: a lightweight procedural wing section and pylon over the engine, a toggle button, the hash, the bus event. */
+/** Studio / hangar / on-the-wing environments: a toggle control, the hash, the bus event. The wing is a lightweight procedural section and pylon; the hangar is a lazy chunk built on first use. */
 export function installEnvironment(app: App): EnvironmentApi {
   const { product, stage, rig, bus } = app;
   const defs = product.environments ?? [];
   const wingDef = defs.find((e) => e.id === 'wing');
-  // listing a wing in product.json is the author's statement that the engine axis is +X with the inlet at -X (the turbofan)
-  const has = !!wingDef;
+  const hangarDef = defs.find((e) => e.id === 'hangar');
+  // listing a wing or a hangar in product.json is the author's statement that the engine axis is +X with the inlet at -X (the turbofan)
+  const hasWing = !!wingDef, hasHangar = !!hangarDef;
+  const has = hasWing || hasHangar;
+  /** Header order (the phone button steps through it). */
+  const order: EnvId[] = ['studio', ...(hasHangar ? ['hangar' as const] : []), ...(hasWing ? ['wing' as const] : [])];
 
   let current: EnvId = 'studio';
-  let vis = 0;
+  let vis = 0; // wing
   let target = 0;
+  let hVis = 0; // hangar room
+  let hTarget = 0;
+  let sVis = 0; // hangar transport stand
   const waiting: (() => void)[] = [];
 
-  const poseOf = (name: string): View | undefined => (wingDef?.poses?.[name] ?? (name === 'wingWide' ? wingWide : undefined));
+  const poseOf = (name: string): View | undefined => {
+    const own = wingDef?.poses?.[name] ?? hangarDef?.poses?.[name];
+    if (own) return own;
+    if (name === 'wingWide') return wingWide;
+    if (name === 'hangarWide') return hangarWide;
+    // a tablet held upright is narrow: the hangar shot moves in so the engine fills the width (the figure stays beside it)
+    if (name === 'hangarWidePortrait') {
+      const w = hangarDef?.poses?.hangarWide ?? hangarWide;
+      return { target: w.target, position: w.position.map((p, i) => w.target[i] + (p - w.target[i]) * 0.46) as View['position'] };
+    }
+    return undefined;
+  };
   const api: EnvironmentApi = {
     get has() { return has; },
+    get hasWing() { return hasWing; },
+    get hasHangar() { return hasHangar; },
     get current() { return current; },
     get wingVisibility() { return vis; },
+    get hangarVisibility() { return hVis; },
+    get standVisibility() { return sVis; },
     set: (id, opts) => setEnv(id, opts),
     toggle: () => { void setEnv(current === 'wing' ? 'studio' : 'wing'); },
+    toggleHangar: () => { void setEnv(current === 'hangar' ? 'studio' : 'hangar'); },
     pose: poseOf,
   };
   if (!has) return api;
 
-  // the wing is scaled to the model: R = outer radius of the assembled engine, centred on its box
+  // everything is scaled to the model: R = outer radius of the assembled engine, centred on its box
   const box0 = rig.bounds();
   const R = Math.max(box0.max.y, box0.max.z, 0.5);
   const center = box0.getCenter(new Vector3());
 
-  const wingMat = new MeshStandardMaterial({ color: 0x9aa1ab, metalness: 0.25, roughness: 0.56, vertexColors: true, transparent: true, side: DoubleSide });
-  const pylonMat = new MeshStandardMaterial({ color: 0x80878f, metalness: 0.55, roughness: 0.46, transparent: true, side: DoubleSide });
-  const wing = new Mesh(wingGeometry(), wingMat);
-  const pylon = new Mesh(pylonGeometry(), pylonMat);
-  const group = new Group();
-  group.add(wing, pylon);
-  group.scale.setScalar(R);
-  group.position.set(center.x, 0, center.z);
-  group.visible = false;
-  group.name = 'environment-wing';
-  wingMat.opacity = pylonMat.opacity = 0;
-  stage.scene.add(group);
-
-  // compile the wing's shaders once, hidden behind opacity 0, so the first fade never stalls a frame
-  group.visible = true;
-  void stage.renderer.compileAsync(group, stage.camera).catch(() => undefined).finally(() => { group.visible = vis > 0.004; });
-
+  let group: Group | undefined;
+  let wingMat: MeshStandardMaterial | undefined, pylonMat: MeshStandardMaterial | undefined;
   // the world height of the wing's lower surface at the pylon: a camera above it looks down onto the wing
   const wingLow = 1.72 * R, wingSpan = 1.4 * R;
+  if (hasWing) {
+    wingMat = new MeshStandardMaterial({ color: 0x9aa1ab, metalness: 0.25, roughness: 0.56, vertexColors: true, transparent: true, side: DoubleSide });
+    pylonMat = new MeshStandardMaterial({ color: 0x80878f, metalness: 0.55, roughness: 0.46, transparent: true, side: DoubleSide });
+    const wing = new Mesh(wingGeometry(), wingMat);
+    const pylon = new Mesh(pylonGeometry(), pylonMat);
+    group = new Group();
+    group.add(wing, pylon);
+    group.scale.setScalar(R);
+    group.position.set(center.x, 0, center.z);
+    group.visible = false;
+    group.name = 'environment-wing';
+    wingMat.opacity = pylonMat.opacity = 0;
+    stage.scene.add(group);
+
+    // compile the wing's shaders once, hidden behind opacity 0, so the first fade never stalls a frame
+    group.visible = true;
+    void stage.renderer.compileAsync(group, stage.camera).catch(() => undefined).finally(() => { group!.visible = vis > 0.004; });
+  }
+
+  // ---- the hangar: built on first use (dynamic import), then kept ----------------------------------------------------------
+  let hangar: Hangar | undefined;
+  let hangarLoad: Promise<void> | undefined;
+  const ensureHangar = (): Promise<void> => (hangarLoad ??= import('./hangar').then(async (m) => {
+    performance.mark('hangar:fetched');
+    const sz = box0.getSize(new Vector3());
+    const mounts = hangarDef?.stand?.mounts ?? [
+      { x: center.x - 0.12 * sz.x, radius: 0.97 * R }, { x: center.x + 0.2 * sz.x, radius: 0.85 * R },
+    ];
+    const figure = await m.loadFigure(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/hangar-figure.glb`);
+    const h = m.buildHangar({
+      box: box0, standH: 0.4 * R, mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
+      coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
+      anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
+      envMap: stage.scene.environment, figure,
+    });
+    performance.mark('hangar:built');
+    stage.scene.add(h.group);
+    h.setOpacity(0.01, 0.01); // everything visible once, for the shader compile
+    await stage.renderer.compileAsync(h.group, stage.camera).catch(() => undefined);
+    h.setOpacity(0, 0);
+    performance.mark('hangar:compiled');
+    hangar = h;
+  }).catch((err) => { hangarLoad = undefined; throw err; }));
 
   const resolveWaiting = () => { while (waiting.length) waiting.pop()!(); };
   const step = (dt: number) => {
+    const k = reducedMotion() ? 1 : 1 - Math.exp(-dt * FADE_RATE);
     let goal = target;
     if (rig.viewMode === 'casingoff') goal = 0; // the nacelle the pylon stands on is gone
     goal *= 1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18); // taken apart: the wing makes room
-    const k = reducedMotion() ? 1 : 1 - Math.exp(-dt * FADE_RATE);
     vis += (goal - vis) * k;
     if (Math.abs(goal - vis) < 0.004) vis = goal;
-    const above = MathUtils.smoothstep(stage.camera.position.y, wingLow - 0.25 * R, wingLow + wingSpan);
-    const seen = vis * (1 - (1 - ABOVE_OPACITY) * above);
-    wingMat.opacity = pylonMat.opacity = seen;
-    group.visible = seen > 0.004;
-    group.position.y = (1 - vis) * 0.22 * R; // settles down into place while it fades in
-    stage.setGroundStrength(1 - 0.3 * vis);
-    if (vis === goal) resolveWaiting(); // settled (the explode / cowls-off rules may hold the wing at 0: the switch is still done)
+    if (group && wingMat && pylonMat) {
+      const above = MathUtils.smoothstep(stage.camera.position.y, wingLow - 0.25 * R, wingLow + wingSpan);
+      const seen = vis * (1 - (1 - ABOVE_OPACITY) * above);
+      wingMat.opacity = pylonMat.opacity = seen;
+      group.visible = seen > 0.004;
+      group.position.y = (1 - vis) * 0.22 * R; // settles down into place while it fades in
+    }
+
+    // hangar: the room stays in every view mode and when exploded; the transport stand (which cradles the assembled casing) gives way like the wing
+    const hGoal = hangar ? hTarget : 0;
+    const sGoal = hGoal * (rig.viewMode === 'casingoff' ? 0 : rig.viewMode === 'xray' ? 0.3 : 1) * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18));
+    const before = hVis;
+    hVis += (hGoal - hVis) * k;
+    if (Math.abs(hGoal - hVis) < 0.004) hVis = hGoal;
+    sVis += (sGoal - sVis) * k;
+    if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
+    // one lighting for the engine and the room: a little less light on the metal while the hangar is up (the inlet wall blows out otherwise)
+    stage.renderer.toneMappingExposure = 1 - 0.12 * hVis;
+    stage.scene.environmentIntensity = 1 - 0.15 * hVis;
+    if (hangar) {
+      hangar.setOpacity(hVis, sVis);
+      if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
+      // the floor is a floor: an orbiting camera slides along it instead of passing through
+      if (hVis > 0.5 && stage.camera.position.y < hangar.floorY + 0.9) stage.camera.position.y = hangar.floorY + 0.9;
+    }
+    // the hangar's contact shadow is a wide, very soft one (the tight occlusion is painted under the stand and fades with it); it also fades as the engine comes apart
+    stage.setGroundStrength((1 - 0.3 * vis) * (1 - 0.65 * hVis) * (1 - 0.5 * hVis * MathUtils.smoothstep(rig.explodeT, 0, 0.5)));
+    if (vis === goal && hVis === hGoal && sVis === sGoal) resolveWaiting(); // settled (the explode / cowls-off rules may hold a part at 0: the switch is still done)
   };
   bus.on('frame', ({ dt }) => step(dt));
 
-  // ---- the button: next to Airflow in the control bar, same look ---------------------------------------------------------
+  // ---- the control: a labelled segmented control in the header (desktop, tablet); the dock button is the phone entry ----------
   const btn = app.dock.add({
     id: 'env', key: 'W', order: 35,
     icon: '<path d="M2.5 6.2c5.6-2.2 13.4-2.2 19 0-5.2 1.9-13.8 1.9-19 0z"/><path d="M11 8.6V12M14.5 8.4V12"/><rect x="5.5" y="12" width="13" height="6.4" rx="3.2"/>',
     label: { en: te('envStudio', 'en'), tr: te('envStudio', 'tr') },
-    onClick: () => api.toggle(),
+    onClick: () => { void setEnv(order[(order.indexOf(current) + 1) % order.length]); },
   });
   btn.setAttribute('aria-pressed', 'false');
-  const labelOf = (id: EnvId) => { if (isMobile()) return te(id === 'wing' ? 'envWingShort' : 'envStudio', app.lang); const d = defs.find((e) => e.id === id); return d ? t(d.label, app.lang) : te(id === 'wing' ? 'envWing' : 'envStudio', app.lang); };
-  // desktop: a small labelled segmented control in the header (the dock button above is the phone entry)
+  const SHORT: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar', wing: 'envWingShort' };
+  const TO: Record<EnvId, EnvKey> = { studio: 'envToStudio', hangar: 'envToHangar', wing: 'envToWing' };
+  const FULL: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar', wing: 'envWing' };
+  const labelOf = (id: EnvId) => { if (isMobile()) return te(SHORT[id], app.lang); const d = defs.find((e) => e.id === id); return d ? t(d.label, app.lang) : te(FULL[id], app.lang); };
   const seg = document.createElement('div');
   seg.id = 'env-seg'; seg.className = 'seg'; seg.setAttribute('role', 'group');
-  const segBtns = (['studio', 'wing'] as EnvId[]).map((id) => {
+  const segBtns = order.map((id) => {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.env = id;
     b.addEventListener('click', () => { if (id !== current) void setEnv(id); });
     seg.append(b);
     return b;
   });
+  seg.dataset.count = String(order.length);
   document.querySelector('.top-actions')?.prepend(seg);
   const refreshButton = () => {
     seg.setAttribute('aria-label', te('envLabel', app.lang));
     for (const b of segBtns) {
       const id = b.dataset.env as EnvId;
-      b.textContent = te(id === 'wing' ? 'envWingShort' : 'envStudio', app.lang);
+      b.textContent = te(SHORT[id], app.lang);
       b.setAttribute('aria-pressed', String(current === id));
+      b.title = te(TO[id], app.lang) + (id === 'hangar' ? ' (H)' : id === 'wing' ? ' (W)' : '');
     }
+    const next = order[(order.indexOf(current) + 1) % order.length];
     btn.querySelector('.lbl')!.textContent = labelOf(current);
-    btn.setAttribute('aria-pressed', String(current === 'wing'));
-    btn.title = `${te(current === 'wing' ? 'envToStudio' : 'envToWing', app.lang)} (W)`;
+    btn.setAttribute('aria-pressed', String(current !== 'studio'));
+    btn.title = `${te(TO[next], app.lang)} (W)`;
     btn.setAttribute('aria-label', `${te('envLabel', app.lang)}: ${labelOf(current)}`);
   };
 
+  // An engine on a transport stand is not running: entering the hangar switches the airflow off and stills the rotor; leaving restores
+  // what the visitor had. The address (airflow=0|1 in the hash or the embed) wins over this.
+  let parked: { airflow: boolean; playing: boolean } | undefined;
+  const park = () => {
+    if (parked) return;
+    parked = { airflow: document.body.dataset.mode === 'intro' ? app.airflow.defaultOn : app.airflow.on, playing: rig.playing || document.body.dataset.mode === 'intro' };
+    if (app.airflow.on) void app.airflow.set(false);
+    rig.playing = false;
+    app.text.updateButtons();
+  };
+  const unpark = () => {
+    if (!parked) return;
+    const p = parked; parked = undefined;
+    if (app.airflow.on !== p.airflow) void app.airflow.set(p.airflow);
+    rig.playing = p.playing;
+    app.text.updateButtons();
+  };
+  const holdsParked = () => current === 'hangar' && !!parked && !readHash().has('airflow');
+  {
+    const od = app.airflow.openDefault, as = app.url.applyStart;
+    app.airflow.openDefault = () => { if (holdsParked()) return; od(); };
+    app.url.applyStart = (instant) => { as(instant); if (holdsParked()) { rig.playing = false; app.text.updateButtons(); } };
+  }
+
   const hasHome = () => stage.homeActive && !stage.focused;
   async function setEnv(id: EnvId, opts: EnvOptions = {}): Promise<void> {
-    if (id !== 'studio' && id !== 'wing') return;
+    if (!order.includes(id)) return;
     const instant = !!opts.instant || reducedMotion();
     const changed = id !== current;
+    const was = current;
     current = id;
-    target = id === 'wing' ? 1 : 0;
     refreshButton();
+    if (id === 'hangar' && !hangar) {
+      // first time: fetch and build the hangar before anything moves (a hitch while the camera flies would show)
+      seg.setAttribute('aria-busy', 'true');
+      try { await ensureHangar(); } catch (err) {
+        console.warn('hangar environment not available', err);
+        if (current === id) { current = was; refreshButton(); }
+        return;
+      } finally { seg.removeAttribute('aria-busy'); }
+      if (current !== id) return; // chosen otherwise while it was loading
+    }
+    if (id === 'hangar' && was !== 'hangar' && !opts.keepMotion) park();
+    else if (was === 'hangar' && id !== 'hangar') unpark();
+    target = id === 'wing' ? 1 : 0;
+    hTarget = id === 'hangar' ? 1 : 0;
     // Reset and the home framing follow the environment; the camera flies there unless the caller (story mode) flies itself
-    const pose = id === 'wing' ? poseOf('wingWide') ?? null : null;
+    const pose = id === 'wing' ? poseOf('wingWide') ?? null : id === 'hangar' ? poseOf(window.innerWidth / window.innerHeight < 1.15 && !isMobile() ? 'hangarWidePortrait' : 'hangarWide') ?? null : null;
     const flies = opts.camera !== false && hasHome() && changed;
     stage.setHomePose(pose);
     const flight = flies ? stage.resetView(instant) : Promise.resolve();
     if (changed) bus.emit('env', id);
-    if (instant) { vis = rig.viewMode === 'casingoff' ? 0 : target; step(0); }
+    if (instant) {
+      vis = rig.viewMode === 'casingoff' ? 0 : target;
+      hVis = hTarget; sVis = hTarget;
+      step(0);
+    }
     app.url.writeHash();
     await Promise.all([flight, new Promise<void>((res) => { if (instant) res(); else waiting.push(res); })]);
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'w') return;
+    const key = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey || e.altKey || (key !== 'w' && key !== 'h')) return;
     if ((e.target as HTMLElement).closest('input, textarea') || document.body.dataset.mode === 'intro') return;
     if ($('about').hidden === false) return;
     e.preventDefault();
-    api.toggle();
+    if (key === 'w' && hasWing) api.toggle();
+    else if (key === 'h' && hasHangar) api.toggleHangar();
   });
   bus.on('lang', refreshButton);
   refreshButton();
 
-  // ---- URL: #env=wing (the studio is the default and leaves no trace) ---------------------------------------------------
+  // ---- URL: #env=hangar | #env=wing (the studio is the default and leaves no trace) ---------------------------------------
   const writeOrig = app.url.writeHash;
   let hashTimer = 0;
   app.url.writeHash = () => {
@@ -261,15 +398,16 @@ export function installEnvironment(app: App): EnvironmentApi {
     clearTimeout(hashTimer);
     hashTimer = window.setTimeout(() => {
       const p = new URLSearchParams(location.hash.replace(/^#/, ''));
-      if (current === 'wing' && document.body.dataset.mode !== 'intro') p.set('env', 'wing'); else p.delete('env');
+      if (current !== 'studio' && document.body.dataset.mode !== 'intro') p.set('env', current); else p.delete('env');
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
     }, 170);
   };
   const applyOrig = app.url.applyHash;
   app.url.applyHash = (instant) => {
-    const want: EnvId = readHash().get('env') === 'wing' ? 'wing' : 'studio';
-    if (want !== current) void setEnv(want, { instant });
+    const asked = readHash().get('env');
+    const want: EnvId = (order as string[]).includes(asked ?? '') ? (asked as EnvId) : 'studio';
+    if (want !== current) void setEnv(want, { instant, keepMotion: readHash().has('airflow') });
     return applyOrig(instant);
   };
 

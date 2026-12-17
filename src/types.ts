@@ -271,6 +271,10 @@ export interface EnvironmentDef {
   label: L;
   /** Named camera poses of this environment (the wing environment authors `wingWide`: the wide opening shot). */
   poses?: Record<string, View>;
+  /** Hangar: where the transport stand cradles the engine (world x on the engine axis, and the casing's outer radius there). Default: two mounts from the model's box. */
+  stand?: { mounts: { x: number; radius: number }[] };
+  /** Hangar: real metres per model unit, so the 1.8 m scale figure is the right size (default: the casing is 3 m across). */
+  metresPerUnit?: number;
 }
 
 export interface Product {
