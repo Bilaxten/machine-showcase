@@ -23,7 +23,7 @@ const hit = (a: Rect, b: Rect, pad = 4) => a.l < b.r + pad && a.r > b.l - pad &&
  * arrowheads, extension lines, a label at mid-span). Which dimensions exist, where they sit in the model and which real-machine
  * figure each one states (with its official source) all come from product.json `dimensions`. The 3D model is a generic one that
  * is not built to the real machine's scale, so the lines span the matching model feature and the label carries the REAL value;
- * a caption says so. The lines are off by default (`#dims=1`, key M, dock button), and they fade out while the model is
+ * a caption says so. The lines are off by default (`#dims=1`, key M, the toggle in the engine row), and they fade out while the model is
  * exploded (the anchor points belong to the assembled model) and during the story.
  */
 export function installDimensions(app: App): DimensionsApi {
@@ -76,21 +76,33 @@ export function installDimensions(app: App): DimensionsApi {
       a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = label.replace(/, .*$/, '');
       caption.append(a, document.createTextNode(' '));
     }
+    lbl.textContent = tv('dimsBtn', app.lang);
     btn.title = `${tv(on ? 'dimsOn' : 'dimsOff', app.lang)} (M)`;
+    btn.setAttribute('aria-label', btn.title);
   };
 
-  const btn = app.dock.add({
-    id: 'dims', key: 'M', order: 95,
-    icon: ICON,
-    label: { en: tv('dimsBtn', 'en'), tr: tv('dimsBtn', 'tr') },
-    onClick: () => set(!on),
-  });
+  // the toggle lives in the engine row (the `G` panel above the bar, under regimes and section), not in the bar: the bar has no room
+  // for another labelled tool without squeezing the explode slider
+  const row = app.regimes.dock.querySelector<HTMLElement>('#dock-tools') ?? Object.assign(document.createElement('div'), { id: 'dock-tools', className: 'dock-row dock-tools' });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'btn-dims';
+  btn.className = 'dock-toggle';
+  btn.dataset.key = 'M';
   btn.setAttribute('aria-pressed', 'false');
+  const ic = document.createElementNS(SVG_NS, 'svg');
+  ic.setAttribute('class', 'ic'); ic.setAttribute('viewBox', '0 0 24 24'); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = ICON;
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  btn.append(ic, lbl);
+  row.prepend(btn);
+  app.regimes.dock.append(row);
+  btn.addEventListener('click', () => set(!on));
 
   function set(next: boolean) {
     if (!has || next === on) return;
     on = next;
-    app.dock.setPressed('dims', on);
+    btn.setAttribute('aria-pressed', String(on));
     root.hidden = !on;
     caption.hidden = !on;
     if (!on) for (const p of parts) p.label.style.visibility = 'hidden';

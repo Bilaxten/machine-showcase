@@ -105,6 +105,11 @@ export function installEmbed(cfg: EmbedConfig): void {
     if (cfg.tools.has(tool)) continue;
     for (const sel of ELEMENTS[tool]) document.querySelector(sel.startsWith('#') || sel.startsWith('.') ? sel : `#${sel}`)?.setAttribute('data-embed-off', '');
   }
+  // the Dimensions toggle sits in the engine row: without the engine tool its panel stays open with that one row (regimes and section hidden)
+  if (cfg.tools.has('dims') && !cfg.tools.has('engine') && document.getElementById('btn-dims')) {
+    for (const r of document.querySelectorAll('#engine-dock > .dock-row:not(#dock-tools)')) r.setAttribute('data-embed-off', '');
+    document.getElementById('controls')?.setAttribute('data-eng', 'open');
+  }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tool = KEYS[e.key.length === 1 ? e.key.toLowerCase() : ''];

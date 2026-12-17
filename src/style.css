@@ -614,6 +614,20 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 }
 #engine-dock:not(:has(.dock-row)) { display: none !important; }
 #btn-engine[aria-expanded='true'] .ic { color: var(--accent); }
+/* the Dimensions toggle: a labelled switch in the engine row, full width under regimes and section */
+.dock-row.dock-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s2); }
+#btn-png-dock { display: none; }
+.dock-toggle {
+  position: relative; display: inline-flex; align-items: center; gap: var(--s2); height: 32px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius);
+  background: none; color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  transition: color var(--dur) var(--ease), background 0.15s var(--ease);
+}
+.dock-toggle .ic { width: 16px; height: 16px; flex: none; }
+.dock-toggle::after { content: ''; position: absolute; left: var(--s2); right: var(--s2); bottom: 3px; height: 2px; background: var(--accent); opacity: 0; transition: opacity var(--dur) var(--ease); }
+.dock-toggle[aria-pressed='true'] { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.dock-toggle[aria-pressed='true']::after { opacity: 1; }
+.dock-toggle[aria-pressed='true'] .ic { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .dock-toggle:hover { color: var(--text); } }
 .dock-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto; align-items: center; gap: var(--s2); }
 .dock-row .seg { grid-column: 2 / 4; }
 .dock-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
@@ -665,6 +679,8 @@ body[data-story='on'] #controls, body[data-story='on'] #tour, body[data-story='o
 @media (max-width: 720px) {
   #controls[data-eng='open'] #engine-dock { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s1) var(--s2) var(--s2); margin-bottom: var(--s1); }
   .dock-row { grid-template-columns: 4em minmax(0, 1fr) auto; }
+  #btn-png-dock { display: inline-flex; }
+  .dock-toggle { height: 40px; }
   .seg button { height: 34px; }
   #story { left: var(--s2); width: auto; padding: var(--s2) var(--s3) calc(var(--s3) + 2px); transform: translateY(var(--shift)); }
   #story.on { transform: none; }
@@ -706,6 +722,8 @@ html[data-embed='1'] #controls { padding: var(--s1) var(--s2); }
 html[data-embed='1'] #controls .btn.tool { padding: 0 var(--s3); }
 html[data-embed='1'] #controls .lbl, html[data-embed='1'] .slider-label { display: none; }
 html[data-embed='1'] #btn-env, html[data-embed='1'] #btn-story { display: inline-flex; }
+html[data-embed='1'] #controls .dock-toggle .lbl { display: inline; }
+html[data-embed='1'] #btn-png-dock { display: none; }
 html[data-embed='1'] .explode-group { min-width: 0; }
 html[data-embed='1'] .buttons { padding-left: var(--s2); }
 html[data-embed='1'] #controls .lang { padding-left: var(--s2); }
@@ -713,7 +731,9 @@ html[data-embed='1'] #controls .lang { padding-left: var(--s2); }
 html[data-embed-bg='transparent'], html[data-embed-bg='transparent'] body { background: transparent !important; }
 
 /* the "Save PNG" tool: in the header outside an embed (labelled on desktop, icon on phones), in the bar of an embed */
-@media (max-width: 720px) { .top-actions #btn-png, .top-actions #btn-embed { width: 40px; padding: 0; } .top-actions :is(#btn-embed, #btn-png) .lbl { display: none; } .top-actions #btn-embed::after, .top-actions #btn-png::after { display: none; } }
+/* phones: Embed and Save PNG are icons in the header; four of them squeeze the title block into more lines, so Save PNG moves to the engine row (src/app/snapshot.ts) and the title shrinks a step on the narrowest phones */
+@media (max-width: 720px) { .top-actions #btn-embed { width: 40px; padding: 0; } .top-actions #btn-embed .lbl { display: none; } .top-actions #btn-embed::after { display: none; } .top-actions #btn-png { display: none; } }
+@media (max-width: 380px) { h1 { font-size: 20px; } }
 
 .ecfg-card { width: min(940px, 100%); }
 .ecfg-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s5); padding: var(--s4) var(--s5) var(--s5); }

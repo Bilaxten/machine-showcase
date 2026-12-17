@@ -106,6 +106,14 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await p2.waitForTimeout(1200);
       check('png: without png in tools the button is hidden and P does nothing', !(await visible(p2, '#btn-png')) && !got);
     } finally { await c2.close(); }
+    const { ctx: cd, page: pd } = await open(600, 480, '?embed=1&tools=dims');
+    try {
+      const st = await pd.evaluate(() => ({ dims: !!document.getElementById('btn-dims') && document.getElementById('btn-dims').getClientRects().length > 0, engineBtn: document.getElementById('btn-engine').getClientRects().length > 0, regimes: [...document.querySelectorAll('#engine-dock .dock-row')].filter((r) => r.getClientRects().length > 0).map((r) => r.id || 'row') }));
+      await pd.click('#btn-dims');
+      await pd.waitForTimeout(500);
+      const on = await pd.evaluate(() => ({ lines: !document.getElementById('dims').hidden, hash: location.hash }));
+      check('embed: tools=dims shows the Dimensions toggle (engine row alone, no Engine button, no regimes or section) and it works', st.dims && !st.engineBtn && st.regimes.join() === 'dock-tools' && on.lines, JSON.stringify({ st, on }));
+    } finally { await cd.close(); }
     const { ctx: c3, page: p3 } = await open(600, 400, '?embed=1&bg=transparent');
     try {
       const [dl] = await Promise.all([p3.waitForEvent('download', { timeout: 8000 }), p3.click('#btn-png')]);
@@ -179,8 +187,8 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(mp);
       await mp.tap('#btn-inspect');
       await mp.waitForTimeout(1200);
-      const where = await mp.evaluate(() => ({ png: document.getElementById('btn-png').parentElement.className, emb: document.getElementById('btn-embed').parentElement.className, over: document.documentElement.scrollWidth > innerWidth }));
-      check('phone: Save PNG and Embed are header icons (the bar keeps nine tools), no overflow', where.png === 'top-actions' && where.emb === 'top-actions' && !where.over, JSON.stringify(where));
+      const where = await mp.evaluate(() => ({ png: document.getElementById('btn-png').parentElement.className, emb: document.getElementById('btn-embed').parentElement.className, pngDock: !!document.querySelector('#engine-dock #btn-png-dock'), pngHeader: getComputedStyle(document.getElementById('btn-png')).display, over: document.documentElement.scrollWidth > innerWidth }));
+      check('phone: Embed is a header icon, Save PNG sits in the engine row (the bar keeps nine tools), no overflow', where.emb === 'top-actions' && where.pngDock && where.pngHeader === 'none' && !where.over, JSON.stringify(where));
       await mp.tap('#btn-embed');
       await mp.waitForSelector('#embed-config.open');
       const o = await mp.evaluate(() => { const c = document.querySelector('#embed-config .modal-card'); const st = document.querySelector('#embed-config .ecfg-stage').getBoundingClientRect(), sc = document.querySelector('#embed-config .ecfg-scaler').getBoundingClientRect(); return { x: c.scrollWidth > c.clientWidth + 1, inside: sc.left >= st.left && sc.right <= st.right + 0.5 }; });

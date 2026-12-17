@@ -78,7 +78,20 @@ export function installSnapshot(app: App): SnapshotApi {
 
   // outside an embed the tool sits in the header next to Embed and About (the bar has no room for another button: the explode
   // slider keeps its 200 px, and the phone dock its nine tools); an embed keeps it in the bar, where `tools` can switch it off
-  if (document.documentElement.dataset.embed !== '1') document.querySelector('.top-actions')?.insertBefore(btn, document.getElementById('btn-embed'));
+  if (document.documentElement.dataset.embed !== '1') {
+    document.querySelector('.top-actions')?.insertBefore(btn, document.getElementById('btn-embed'));
+    // phones: the header has no room for it (the title block would wrap to more lines), so the same action sits in the engine row
+    const row = Object.assign(document.createElement('div'), { id: 'dock-tools', className: 'dock-row dock-tools' });
+    const alt = document.createElement('button');
+    alt.type = 'button'; alt.id = 'btn-png-dock'; alt.className = 'dock-toggle';
+    alt.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${btn.querySelector('svg')!.innerHTML}</svg><span class="lbl"></span>`;
+    alt.addEventListener('click', () => { void save(); });
+    row.append(alt);
+    app.regimes.dock.append(row);
+    const paint = () => { const l = tx('snapLabel', app.lang); alt.querySelector('.lbl')!.textContent = l; alt.title = `${l} (P)`; alt.setAttribute('aria-label', l); };
+    paint();
+    app.bus.on('lang', paint);
+  }
 
   return { save, fileName };
 }
