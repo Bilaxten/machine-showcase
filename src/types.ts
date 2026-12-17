@@ -218,6 +218,32 @@ export interface SpecDef {
   sourceLabel?: L;
 }
 
+/**
+ * One dimension line (product.json `dimensions.items`). `a` and `b` are scene-space points of the 3D model (assembled, explode 0)
+ * that the line spans; `offset` moves the line away from them (the extension lines run from a and b to the line). The shown
+ * value is the REAL machine's figure (`value`) with the official `source` and the exact `quote` it was taken from.
+ */
+export interface DimensionDef {
+  id: string;
+  label: L;
+  a: V3;
+  b: V3;
+  offset: V3;
+  /** Real figure as shown, with units (for example "4.483 m / 176.5 in"). */
+  value: string;
+  /** http(s) URL of the official document. */
+  source: string;
+  sourceLabel: L;
+  /** The sentence or table row of the source the figure is copied from. */
+  quote: string;
+}
+
+export interface DimensionsDef {
+  /** Note shown while the lines are on: the model is not built to scale, the values are the real machine's. */
+  caption: L;
+  items: DimensionDef[];
+}
+
 export interface CtaDef { label: L; href: string }
 
 /** A lighting / environment preset the viewer can switch to. */
@@ -268,6 +294,8 @@ export interface Product {
   hot?: Record<string, number>;
   /** Specifications, each with its source. */
   specs?: SpecDef[];
+  /** Dimension lines (measure overlay) with the real machine's sourced figures. */
+  dimensions?: DimensionsDef;
   /** Call to action shown with the info cards. */
   cta?: CtaDef;
   /** Lighting / environment presets; the first one is the default. */

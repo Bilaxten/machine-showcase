@@ -1058,6 +1058,7 @@ try {
   }
 
   if (!FIREFOX && on('ui')) await (await import('./smoke-ui.mjs')).smokeUi({ newContext, check, url: server.url, ready, settle, watch });
+  if (on('dims')) await (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready });
   if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems });
   if (!FIREFOX && on('embed')) await (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready });
   check('no console errors or warnings', problems.length === 0, problems.slice(0, 3).join(' | '));

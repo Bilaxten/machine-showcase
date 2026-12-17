@@ -743,3 +743,29 @@ html[data-embed-bg='transparent'], html[data-embed-bg='transparent'] body { back
   .ecfg-body { grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s3) var(--s4) var(--s4); }
   .ecfg-card { max-height: 92vh; }
 }
+
+/* ---- dimension lines (measure overlay): screen-space lines over the model, off by default ---- */
+#dims { position: fixed; inset: 0; z-index: 7; pointer-events: none; transition: opacity 0.25s var(--ease); }
+#dims svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#dims .dim-line, #dims .dim-ext { fill: none; stroke: var(--accent); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+#dims .dim-ext { stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.8; }
+#dims .dim-label {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px var(--s2);
+  background: rgba(27, 28, 31, 0.88); border: 1px solid var(--accent); border-radius: var(--radius); white-space: nowrap; pointer-events: auto;
+  font-family: var(--mono); font-size: 11px; line-height: 1.25; color: var(--text); visibility: hidden;
+}
+#dims .dim-key { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+#dims .dim-val { color: var(--text); font-size: 12px; }
+#dims-caption {
+  position: fixed; z-index: 7; left: 50%; translate: -50% 0; bottom: calc(var(--ctl-bottom) + var(--ctl-h) + var(--s3) + 26px); width: max-content; max-width: min(640px, calc(100vw - 24px));
+  margin: 0; padding: var(--s1) var(--s3); text-align: center; background: rgba(27, 28, 31, 0.78); border: 1px solid var(--line); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.4; color: var(--muted); transition: opacity 0.25s var(--ease);
+}
+#dims-caption a { color: var(--text-2); text-underline-offset: 2px; }
+#dims-caption[hidden], #dims[hidden] { display: none; }
+@media (max-width: 720px) {
+  #dims .dim-label { padding: 2px var(--s2); font-size: 10px; }
+  #dims .dim-key { font-size: 9px; }
+  #dims .dim-val { font-size: 11px; }
+  #dims-caption { font-size: 9.5px; max-width: calc(100vw - 16px); bottom: calc(var(--ctl-bottom) + var(--ctl-h) + var(--s2)); }
+}

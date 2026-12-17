@@ -27,6 +27,8 @@ export interface AppEvents {
   section: number;
   /** Story mode started (true) or ended (false). */
   story: boolean;
+  /** The dimension lines were switched on or off. */
+  dims: boolean;
   /** Once per rendered frame, after the scene was updated. */
   frame: { dt: number; now: number };
 }

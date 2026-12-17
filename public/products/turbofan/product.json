@@ -1493,6 +1493,36 @@
       }
     ]
   },
+  "dimensions": {
+    "caption": {
+      "en": "Real Trent XWB-84 values (Rolls-Royce / EASA), not the scale of this model. The lines span the model's matching feature.",
+      "tr": "Gerçek Trent XWB-84 değerleri (Rolls-Royce / EASA); bu modelin ölçeği değildir. Çizgiler modeldeki ilgili parçayı kapsar."
+    },
+    "items": [
+      {
+        "id": "length",
+        "label": {"en": "Overall length", "tr": "Toplam uzunluk"},
+        "a": [-5.394, -1.2, 0],
+        "b": [5.399, -1.2, 0],
+        "offset": [0, -2.7, 0],
+        "value": "4.483 m · 176.5 in",
+        "source": "https://www.easa.europa.eu/en/downloads/7635/en",
+        "sourceLabel": {"en": "EASA type-certificate data sheet E.111, III.4 Dimensions", "tr": "EASA tip sertifikası veri sayfası E.111, III.4 Boyutlar"},
+        "quote": "Overall Length (Front edge of A1 flange - fan case - to rear edge of A7 flange - tail bearing housing): 4483 mm (176.5 inches)"
+      },
+      {
+        "id": "fan",
+        "label": {"en": "Fan diameter", "tr": "Fan çapı"},
+        "a": [-3.16, -1.955, 0],
+        "b": [-3.16, 1.955, 0],
+        "offset": [-3.4, 0, 0],
+        "value": "3.00 m · 118 in",
+        "source": "https://www.easa.europa.eu/en/downloads/7635/en",
+        "sourceLabel": {"en": "EASA type-certificate data sheet E.111, III.2 Description", "tr": "EASA tip sertifikası veri sayfası E.111, III.2 Tanım"},
+        "quote": "The LP compressor (Fan) diameter is 3.00m (118 inches)."
+      }
+    ]
+  },
   "specs": [
     {
       "key": { "en": "Fan blades", "tr": "Fan kanatları" },

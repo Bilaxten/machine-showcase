@@ -123,6 +123,25 @@ export function validateProduct(p) {
     if (s.hotspot !== undefined) needHotspot(`${at}.hotspot`, s.hotspot);
   });
 
+  // dimension lines: real figures, each with an official source and the quoted passage
+  if (p.dimensions !== undefined) {
+    text('dimensions.caption', p.dimensions.caption);
+    if (!Array.isArray(p.dimensions.items) || !p.dimensions.items.length) err('dimensions.items', 'needs at least one dimension');
+    ids('dimensions.items', p.dimensions.items);
+    const OFFICIAL = /^https:\/\/([a-z0-9-]+\.)*(rolls-royce\.com|easa\.europa\.eu)\//i;
+    (p.dimensions.items ?? []).forEach((d, i) => {
+      const at = `dimensions.items[${i}]`;
+      text(`${at}.label`, d.label);
+      for (const k of ['a', 'b', 'offset']) if (!(Array.isArray(d[k]) && d[k].length === 3 && d[k].every((n) => typeof n === 'number' && Number.isFinite(n)))) err(`${at}.${k}`, 'needs [x, y, z] numbers');
+      if (Array.isArray(d.a) && Array.isArray(d.b) && d.a.join() === d.b.join()) err(at, 'a and b must differ');
+      if (typeof d.value !== 'string' || !/\d/.test(d.value)) err(`${at}.value`, 'needs the real figure with its unit');
+      if (!isUrl(d.source)) err(`${at}.source`, 'needs a source URL (http/https)');
+      else if (!OFFICIAL.test(d.source)) err(`${at}.source`, 'real-machine figures must come from an official document (rolls-royce.com or easa.europa.eu)');
+      text(`${at}.sourceLabel`, d.sourceLabel);
+      if (typeof d.quote !== 'string' || d.quote.length < 8) err(`${at}.quote`, 'needs the quoted passage of the source');
+    });
+  }
+
   if (p.cta !== undefined) {
     text('cta.label', p.cta.label);
     if (typeof p.cta.href !== 'string' || !/^(https?:\/\/|mailto:|\/|#)/.test(p.cta.href)) err('cta.href', 'needs an http(s), mailto, absolute-path or # link');

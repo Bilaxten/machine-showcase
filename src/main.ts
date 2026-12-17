@@ -19,6 +19,7 @@ import { installPicking } from './app/picking';
 import { installRegimes } from './app/regimes';
 import { installSnapshot } from './app/snapshot';
 import { installSection } from './app/section';
+import { installDimensions } from './app/dimensions';
 import { installStory } from './app/story';
 import { installText } from './app/text';
 import { installUrl } from './app/url';
@@ -121,11 +122,12 @@ async function boot() {
   app.section = installSection(app);
   app.story = installStory(app);
   installSnapshot(app);
+  app.dimensions = installDimensions(app);
   if (embed) installEmbed(embed); else installEmbedEntry(app);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
-  const startFree = !!embed || ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section'].some((k) => deep.has(k));
+  const startFree = !!embed || ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section', 'dims'].some((k) => deep.has(k));
   el.body.dataset.mode = startFree ? 'free' : 'intro';
   hotspots.visible = startFree;
   stage.autoRotate = !startFree;

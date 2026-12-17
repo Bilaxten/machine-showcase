@@ -102,6 +102,7 @@ const v2 = {
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
     regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls', engineBtn: 'Engine',
+    dimsBtn: 'Dimensions', dimsOn: 'Dimensions on', dimsOff: 'Dimensions off',
   },
   tr: {
     storyEntry: 'Hikâye', storyTitle: 'İtki nasıl üretilir', storyLabel: 'Hikâye',
@@ -109,6 +110,7 @@ const v2 = {
     storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
     storyStep: 'Adım',
     regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri', engineBtn: 'Motor',
+    dimsBtn: 'Ölçüler', dimsOn: 'Ölçüler açık', dimsOff: 'Ölçüler kapalı',
   },
 } as const;
 
@@ -127,7 +129,7 @@ const ex = {
     eCopy: 'Copy', eCopied: 'Copied', eCopyFailed: 'Could not copy: select the code and copy it', eCredit: 'The model credit line stays in the embed (CC BY 4.0).',
     eFrameTitle: '3D showcase',
     tool_explode: 'Explode', tool_play: 'Play', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
-    tool_engine: 'Engine', tool_story: 'Story', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
+    tool_engine: 'Engine', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
     snapLabel: 'PNG kaydet', snapSaved: 'Görsel kaydedildi', snapFailed: 'Görsel kaydedilemedi',
@@ -140,7 +142,7 @@ const ex = {
     eCopy: 'Kopyala', eCopied: 'Kopyalandı', eCopyFailed: 'Kopyalanamadı: kodu seçip kopyalayın', eCredit: 'Model atıf satırı gömülü görünümde de kalır (CC BY 4.0).',
     eFrameTitle: '3B vitrin',
     tool_explode: 'Patlat', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
-    tool_engine: 'Motor', tool_story: 'Hikâye', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
+    tool_engine: 'Motor', tool_story: 'Hikâye', tool_dims: 'Ölçüler', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
   },
 } as const;
 
