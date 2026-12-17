@@ -27,6 +27,8 @@ export interface HangarOptions {
   anisotropy: number;
   /** The scene's environment map (the floor mirrors it a little). */
   envMap: Texture | null;
+  /** The mannequin (metres, feet on the floor), from loadFigure; without it a flat silhouette stands in. */
+  figure?: BufferGeometry | null;
 }
 
 export interface Hangar {
@@ -42,7 +44,7 @@ export interface Hangar {
 const CEIL = 56;
 const X0 = -64, X1 = 64, Z0 = -26, Z1 = 64;
 /** The back wall's door opening (centre x, width, height). */
-const DOOR = { x: 8, w: 46, h: 24 };
+const DOOR = { x: -6, w: 46, h: 24 };
 
 const Zax = new Vector3(0, 0, 1);
 
@@ -113,7 +115,7 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
   const s = w / (X1 - X0); // px per unit
   const X = (x: number) => (x - X0) * s, Y = (y: number) => h - (y / CEIL) * h;
   const base = g.createLinearGradient(0, Y(0), 0, Y(CEIL));
-  base.addColorStop(0, '#2a2f36'); base.addColorStop(6 / CEIL, '#1e2228'); base.addColorStop(20 / CEIL, '#14171b'); base.addColorStop(1, '#08090b');
+  base.addColorStop(0, '#2c323a'); base.addColorStop(6 / CEIL, '#232830'); base.addColorStop(20 / CEIL, '#171b20'); base.addColorStop(1, '#08090b');
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   // profiled cladding: fine vertical ribs
   for (let x = X0; x < X1; x += 0.9) {
@@ -132,7 +134,7 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
   g.fillStyle = 'rgba(122,104,40,0.75)'; g.fillRect(0, Y(0.9), w, Math.max(1, s * 0.22));
   // a grazing fill on the upper wall so the corrugation reads faintly before the darkness takes it
   const graze = g.createLinearGradient(0, Y(3.2), 0, Y(26));
-  graze.addColorStop(0, 'rgba(120,136,158,0.085)'); graze.addColorStop(1, 'rgba(120,136,158,0)');
+  graze.addColorStop(0, 'rgba(120,136,158,0.13)'); graze.addColorStop(1, 'rgba(120,136,158,0)');
   g.fillStyle = graze; g.fillRect(0, Y(26), w, Y(3.2) - Y(26));
   if (withDoor) {
     const dx0 = DOOR.x - DOOR.w / 2, dx1 = DOOR.x + DOOR.w / 2;
@@ -141,10 +143,10 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
     g.beginPath(); g.rect(L, T, R - L, B - T); g.clip();
     // dim overcast daylight: a soft gradient to the horizon over a dark apron (no detail: the opening only gives the room its scale)
     const sky = g.createLinearGradient(0, T, 0, Y(10.5));
-    sky.addColorStop(0, '#0f131a'); sky.addColorStop(1, '#1e2633');
+    sky.addColorStop(0, '#1b2330'); sky.addColorStop(1, '#3b4a5c');
     g.fillStyle = sky; g.fillRect(L, T, R - L, Y(10.5) - T);
     const apron = g.createLinearGradient(0, Y(10.5), 0, B);
-    apron.addColorStop(0, '#1b222b'); apron.addColorStop(0.4, '#141920'); apron.addColorStop(1, '#0d1014');
+    apron.addColorStop(0, '#2a333e'); apron.addColorStop(0.4, '#1d242c'); apron.addColorStop(1, '#12161b');
     g.fillStyle = apron; g.fillRect(L, Y(10.5), R - L, B - Y(10.5));
     // the light falling in: a soft wash from the opening down the wall edges
     const wash = g.createLinearGradient(0, T, 0, B);
@@ -154,7 +156,8 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
     // door frame and the stacked door leaves at both sides
     g.fillStyle = '#15181c';
     g.fillRect(L - s * 1.6, T - s * 2, s * 1.6, B - T + s * 2); g.fillRect(R, T - s * 2, s * 1.6, B - T + s * 2); g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, s * 2.2);
-    g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, Math.max(1, s * 0.1));
+    g.fillStyle = 'rgba(190,204,222,0.22)'; g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, Math.max(1, s * 0.14));
+    g.fillRect(L - s * 1.6, T - s * 2, Math.max(1, s * 0.12), B - T + s * 2); g.fillRect(R + s * 1.5, T - s * 2, Math.max(1, s * 0.12), B - T + s * 2);
     for (const [x0, dir] of [[L, 1], [R, -1]] as const) {
       g.fillStyle = '#20252b'; g.fillRect(dir > 0 ? x0 : x0 - s * 3.2, T, s * 3.2, B - T);
       g.fillStyle = 'rgba(0,0,0,0.35)';
@@ -220,15 +223,15 @@ function paintFloor(w: number, h: number, pools: [number, number, number][]): HT
   }
   {
     // one broad soft overhead key over the bay: the engine and the room share it
-    const rx = 17 * sx, cx0 = X(0), cz0 = Z(0);
+    const rx = 19 * sx, cx0 = X(0), cz0 = Z(0);
     const gr = g.createRadialGradient(cx0, cz0, 0, cx0, cz0, rx);
-    gr.addColorStop(0, 'rgba(200,214,234,0.2)'); gr.addColorStop(0.5, 'rgba(176,192,214,0.09)'); gr.addColorStop(1, 'rgba(160,176,200,0)');
+    gr.addColorStop(0, 'rgba(206,220,240,0.42)'); gr.addColorStop(0.45, 'rgba(180,196,220,0.17)'); gr.addColorStop(1, 'rgba(160,176,200,0)');
     g.save(); g.translate(cx0, cz0); g.scale(1, (0.72 * sz) / sx); g.translate(-cx0, -cz0);
     g.fillStyle = gr; g.fillRect(cx0 - rx, cz0 - rx, 2 * rx, 2 * rx); g.restore();
   }
-  const spill = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 16));
-  spill.addColorStop(0, 'rgba(128,146,166,0.15)'); spill.addColorStop(1, 'rgba(128,146,166,0)');
-  g.fillStyle = spill; g.fillRect(X(DOOR.x - DOOR.w / 2), Z(Z0), DOOR.w * sx, 16 * sz);
+  const spill = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 22));
+  spill.addColorStop(0, 'rgba(140,160,184,0.26)'); spill.addColorStop(1, 'rgba(140,160,184,0)');
+  g.fillStyle = spill; g.fillRect(X(DOOR.x - DOOR.w / 2), Z(Z0), DOOR.w * sx, 22 * sz);
   g.globalCompositeOperation = 'source-over';
   // falloff: darker with distance from the engine bay (the room falls off into darkness)
   const cx = X(0), cz = Z(0), rr = 52 * sx;
@@ -239,6 +242,20 @@ function paintFloor(w: number, h: number, pools: [number, number, number][]): HT
 }
 
 // ---- the build -----------------------------------------------------------------------------------------------------------
+
+/** Fetches the mannequin GLB (a lazy file of the hangar: ~100 kB) and returns its geometry in metres, or null when it cannot be had. */
+export async function loadFigure(url: string): Promise<BufferGeometry | null> {
+  try {
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync(url);
+    let geo: BufferGeometry | null = null;
+    gltf.scene.traverse((ob) => { const m = ob as Mesh; if (!geo && m.isMesh) geo = m.geometry; });
+    return geo;
+  } catch (err) {
+    console.warn('hangar figure not available, using a flat silhouette', err);
+    return null;
+  }
+}
 
 export function buildHangar(o: HangarOptions): Hangar {
   const { box, standH, mounts, metresPerUnit, coarse } = o;
@@ -298,21 +315,29 @@ export function buildHangar(o: HangarOptions): Hangar {
 
   // ---- the scale figure: one smooth human silhouette, 1.8 m, dark graphite, relaxed stance ----
   const h = 1.8 / metresPerUnit;
-  const figMat = new MeshStandardMaterial({ color: 0x30363e, roughness: 0.85, metalness: 0, transparent: true });
+  const figMat = new MeshStandardMaterial({ color: 0x30353c, roughness: 0.85, metalness: 0, transparent: true });
   stand.push(figMat);
-  const half: [number, number][] = [
-    [0.0, 1.0], [0.046, 0.988], [0.063, 0.948], [0.055, 0.905], [0.032, 0.884], [0.034, 0.862], [0.1, 0.846], [0.17, 0.815],
-    [0.19, 0.74], [0.192, 0.66], [0.2, 0.58], [0.205, 0.5], [0.192, 0.462], [0.172, 0.475], [0.152, 0.56], [0.14, 0.65],
-    [0.118, 0.7], [0.108, 0.62], [0.118, 0.535], [0.124, 0.46], [0.122, 0.36], [0.112, 0.25], [0.098, 0.14], [0.09, 0.07], [0.115, 0.016],
-    [0.062, 0.014], [0.052, 0.07], [0.05, 0.2], [0.046, 0.33], [0.0, 0.43],
-  ];
-  const pts = [...half.map(([x, y]) => new Vector3(x, y, 0)), ...half.slice(1, -1).reverse().map(([x, y]) => new Vector3(-x, y, 0))];
-  const outline = new CatmullRomCurve3(pts, true, 'centripetal').getPoints(260).map((q) => new Vector2(q.x, q.y));
-  const body = new ExtrudeGeometry(new Shape(outline), { depth: 0.07, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.014, bevelSegments: 6, curveSegments: 1 });
-  body.translate(0, 0, -0.035);
-  body.scale(h, h, h);
+  let bodyGeo: BufferGeometry;
+  if (o.figure) {
+    bodyGeo = strip(o.figure.clone());
+    bodyGeo.scale(1 / metresPerUnit, 1 / metresPerUnit, 1 / metresPerUnit);
+  } else {
+    // fallback (the GLB could not be fetched): a flat smooth silhouette
+    const half: [number, number][] = [
+      [0.0, 1.0], [0.046, 0.988], [0.063, 0.948], [0.055, 0.905], [0.032, 0.884], [0.034, 0.862], [0.1, 0.846], [0.17, 0.815],
+      [0.19, 0.74], [0.192, 0.66], [0.2, 0.58], [0.205, 0.5], [0.192, 0.462], [0.172, 0.475], [0.152, 0.56], [0.14, 0.65],
+      [0.118, 0.7], [0.108, 0.62], [0.118, 0.535], [0.124, 0.46], [0.122, 0.36], [0.112, 0.25], [0.098, 0.14], [0.09, 0.07], [0.115, 0.016],
+      [0.062, 0.014], [0.052, 0.07], [0.05, 0.2], [0.046, 0.33], [0.0, 0.43],
+    ];
+    const pts = [...half.map(([x, y]) => new Vector3(x, y, 0)), ...half.slice(1, -1).reverse().map(([x, y]) => new Vector3(-x, y, 0))];
+    const outline = new CatmullRomCurve3(pts, true, 'centripetal').getPoints(260).map((q) => new Vector2(q.x, q.y));
+    const body = new ExtrudeGeometry(new Shape(outline), { depth: 0.07, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.014, bevelSegments: 6, curveSegments: 1 });
+    body.translate(0, 0, -0.035);
+    body.scale(h, h, h);
+    bodyGeo = strip(body);
+  }
   const figX = xb + 2.6, figZ = 3.5;
-  const fig = mk(strip(body), figMat, -2, false);
+  const fig = mk(bodyGeo, figMat, -2, false);
   standObjs.push(fig);
   fig.position.set(figX, 0, figZ);
   fig.rotation.y = Math.atan2(-figX, -figZ) + 0.35;

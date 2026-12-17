@@ -224,11 +224,12 @@ export function installEnvironment(app: App): EnvironmentApi {
     const mounts = hangarDef?.stand?.mounts ?? [
       { x: center.x - 0.12 * sz.x, radius: 0.97 * R }, { x: center.x + 0.2 * sz.x, radius: 0.85 * R },
     ];
+    const figure = await m.loadFigure(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/hangar-figure.glb`);
     const h = m.buildHangar({
       box: box0, standH: 0.4 * R, mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
-      envMap: stage.scene.environment,
+      envMap: stage.scene.environment, figure,
     });
     performance.mark('hangar:built');
     stage.scene.add(h.group);

@@ -52,7 +52,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await idle(page);
       const chunk = urls.filter((u) => /hangar/i.test(u));
       console.log(`     picking Hangar fetched ${chunk.length} file(s), ${(extra / 1024).toFixed(0)} kB`);
-      check('hangar: choosing it fetches exactly one chunk, <= 1.5 MB in all', chunk.length === 1 && extra <= 1.5 * 1024 * 1024 && extra > 1000, `${chunk.length} files, ${extra} bytes`);
+      check('hangar: choosing it fetches the hangar chunk and the mannequin file (2 requests), <= 1.5 MB in all', chunk.length === 2 && chunk.some((u) => /\.js/.test(u)) && chunk.some((u) => /\.glb/.test(u)) && extra <= 1.5 * 1024 * 1024 && extra > 1000, `${chunk.length} files, ${extra} bytes`);
       const parked = await E(page, () => ({ air: window.__showcase.app.airflow.on, play: window.__showcase.rig.playing }));
       check('hangar: the engine on its stand is not running: airflow off and the rotor still on entering (it was on before)', before.air && before.play && !parked.air && !parked.play, JSON.stringify({ before, parked }));
       check('hangar: the Hangar button is pressed, the URL says env=hangar', (await E(page, () => document.querySelector('#env-seg [data-env="hangar"]').getAttribute('aria-pressed'))) === 'true' && await page.waitForFunction(() => location.hash.includes('env=hangar'), null, { timeout: 2000 }).then(() => true, () => false));
