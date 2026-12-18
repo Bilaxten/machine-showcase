@@ -1,3 +1,4 @@
+import { tc } from '../i18n';
 import type { L, Lang, Product } from '../types';
 import { kindOf, type Beat } from './arc';
 
@@ -47,12 +48,12 @@ const UI = {
   en: {
     open: 'Open the interactive showroom', brand: 'Showroom', skip: 'Skip to the actions', lang: 'Language', model: 'Model',
     title: '{p}: the story', stage: '3D view of {p}', quoteSubject: 'Quote request: {p}', quoteBody: 'Hello, I would like a quote for {p}.',
-    credit: 'Model credit', quoteDefault: 'Request a quote', quoteDemo: 'In your own product this button opens your sales form or an e-mail to your team.',
+    credit: 'Model credit',
   },
   tr: {
     open: 'Etkileşimli vitrini aç', brand: 'Showroom', skip: 'Eylemlere geç', lang: 'Dil', model: 'Model',
     title: '{p}: hikâyesi', stage: '{p} 3B görünümü', quoteSubject: 'Teklif isteği: {p}', quoteBody: 'Merhaba, {p} için teklif almak istiyorum.',
-    credit: 'Model atfı', quoteDefault: 'Teklif iste', quoteDemo: 'Kendi ürününüzde bu düğme satış formunuzu ya da ekibinize e-posta penceresini açar.',
+    credit: 'Model atfı',
   },
 } as const;
 export type UiKey = keyof (typeof UI)['en'];
@@ -92,7 +93,7 @@ export function copyOf(product: Product, beat: Beat, lang: Lang): Copy {
 /** The quote button's label and address (product.json `cta`); the demo target `#...` has no address of its own. */
 export function quoteOf(product: Product, lang: Lang): { label: string; href: string; demo: boolean; note: string } {
   const href = product.cta?.href ?? '#request-info';
-  return { label: product.cta ? t(product.cta.label, lang) : ui('quoteDefault', lang), href, demo: href.startsWith('#'), note: ui('quoteDemo', lang) };
+  return { label: (product.cta ? t(product.cta.label, lang) : '') || tc('ctaDefault', lang), href, demo: href.startsWith('#'), note: tc('ctaDemo', lang) };
 }
 
 /** mailto: or web form address of the quote request, filled in the way the viewer fills it (product name; the view link is the story's own address). */

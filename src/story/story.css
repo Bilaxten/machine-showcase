@@ -53,12 +53,12 @@ html[data-layout='bottom'] .stage::after { opacity: 1; }
 .beat { height: var(--beat); display: flex; align-items: center; padding: 0 var(--gut); }
 .beat:first-child, .beat:last-child { height: 100vh; }
 html[data-layout='side'] .beat[data-side='right'] { justify-content: flex-end; }
-.panel { width: min(420px, 100%); pointer-events: auto; will-change: opacity; text-shadow: 0 1px 14px rgba(27, 28, 31, 0.7); }
-.panel h1, .panel h2 { font: 600 clamp(36px, 4vw, 60px)/1 var(--display); letter-spacing: 0.005em; text-wrap: balance; margin-bottom: 16px; }
-.panel p { font-size: clamp(15px, 1.2vw, 18px); line-height: 1.55; color: var(--text-2); max-width: 34em; margin-bottom: 12px; text-wrap: pretty; }
+.panel { width: min(440px, 100%); pointer-events: auto; will-change: opacity; text-shadow: 0 1px 14px rgba(27, 28, 31, 0.7); }
+.panel h1, .panel h2 { font: 600 clamp(44px, 4.4vw, 64px)/0.98 var(--display); letter-spacing: 0.005em; text-wrap: balance; margin-bottom: 16px; }
+.panel p { font-size: 18px; line-height: 1.55; color: var(--text-2); max-width: 38ch; margin-bottom: 12px; text-wrap: pretty; }
 .panel p.kick { font: 500 11.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 14px; }
 .parts { list-style: none; margin-top: 6px; }
-.parts li { margin: 0 0 6px; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); color: var(--text); font-size: 15px; line-height: 1.35; }
+.parts li { margin: 0 0 6px; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); color: var(--text); font-size: 17px; line-height: 1.35; }
 .panel p.hint { margin-top: 24px; font: 500 11.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); transition: opacity 0.4s var(--ease); }
 html[data-scrolled] .hint { opacity: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
@@ -69,16 +69,28 @@ html[data-scrolled] .hint { opacity: 0; }
 .panel p.note { font-size: 13px; color: var(--text-2); margin-top: 14px; }
 .panel p.note:empty { display: none; }
 
+/* the leaders and numbered dots that tie the named parts to the model */
+#marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#marks .ld { stroke: var(--text-2); stroke-width: 1; opacity: 0.85; }
+#marks .dt { fill: var(--accent-text); stroke: rgba(27, 28, 31, 0.8); stroke-width: 1.5; }
+#marks .bd circle { fill: rgba(27, 28, 31, 0.72); stroke: var(--accent-text); stroke-width: 1.5; }
+#marks .bd text { fill: var(--text); font: 500 11px var(--mono); }
+
 /* the model credit (CC BY): one small line at the foot of every view */
 .credit { position: fixed; left: var(--gut); right: var(--gut); bottom: 10px; z-index: 5; margin: 0; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 0.85; text-shadow: 0 1px 8px rgba(27, 28, 31, 0.9); pointer-events: none; }
 .credit a { color: inherit; text-decoration: none; pointer-events: auto; }
 .credit a:hover { text-decoration: underline; }
 
 /* narrow and portrait screens: the text takes the lower third, over the soft scrim */
-html[data-layout='bottom'] .beat { align-items: flex-end; justify-content: center; padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+/* the panel rests 96 px above the foot of the screen (the middle beats are 10vh taller than the screen, so they get 5vh more), clear of the credit line */
+html[data-layout='bottom'] .beat { align-items: flex-end; justify-content: center; padding-bottom: calc(96px + 5vh + env(safe-area-inset-bottom)); }
+html[data-layout='bottom'] .beat:first-child, html[data-layout='bottom'] .beat:last-child { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 html[data-layout='bottom'] .panel { width: min(560px, 100%); }
 html[data-layout='bottom'] .panel h1, html[data-layout='bottom'] .panel h2 { font-size: clamp(30px, 8vw, 44px); margin-bottom: 10px; }
-html[data-layout='bottom'] .panel p { font-size: 15px; margin-bottom: 8px; }
+html[data-layout='bottom'] .panel p { font-size: 15px; margin-bottom: 8px; max-width: none; }
+html[data-layout='bottom'] .parts { counter-reset: part; }
+html[data-layout='bottom'] .parts li { counter-increment: part; display: flex; align-items: center; gap: 10px; font-size: 15px; }
+html[data-layout='bottom'] .parts li::before { content: counter(part); flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 1.5px solid var(--accent-text); border-radius: 50%; font: 500 11px/1 var(--mono); color: var(--text); margin-left: -2px; }
 html[data-layout='bottom'] .acts { margin-top: 14px; }
 html[data-layout='bottom'] .acts .btn { flex: 1 1 100%; }
 
@@ -96,4 +108,6 @@ body[data-gl='off'] .panel { background: rgba(27, 28, 31, 0.84); border: 1px sol
 
 @media (prefers-reduced-motion: reduce) {
   .poster, .poster img, .panel p.hint, .btn { transition: none; }
+  /* panels do not fade with the scroll here, so the header gets a quiet backing: a panel passing under it never shows through the logo */
+  .bar::before { content: ''; position: absolute; inset: 0 0 -24px; background: linear-gradient(to bottom, var(--bg-0) 55%, rgba(27, 28, 31, 0)); pointer-events: none; z-index: -1; }
 }

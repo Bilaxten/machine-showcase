@@ -350,7 +350,7 @@ A page that tells the product as you scroll: whole, then taken apart, then the a
 - Native scrolling only: the scene reads the scroll progress and eases toward it (frame-rate independent damping). Nothing calls `preventDefault` on wheel or touch, the viewer's orbit controls are disposed, the canvas is `touch-action: pan-y`; a horizontal drag turns the machine up to 26 degrees and it springs back.
 - The scene renders only while something changes (easing, flow, drag) and not while the canvas is off screen or the tab is hidden.
 - `prefers-reduced-motion`: each panel is a still state (no easing, no flow animation). Without WebGL the poster and the text panels remain.
-- Size: story page JS up to the first frame is about 202 kB gzip; the main app's initial JS grew by 416 B (shared chunks).
+- Size: story page JS up to the first frame is about 202 kB gzip; the main app's initial JS grew by about 0.8 kB (shared chunks).
 
 **Embedding.** An iframe with `?embed=1&mode=scroll` inside a tall section, plus a ~0.9 kB host script that posts the scroll progress. `storyEmbedSnippet({ url, product, lang, heightVh })` in `src/story/embedSnippet.ts` returns the HTML string (for the embed configurator to offer); `story/embed-demo.html` shows it working. The iframe accepts only `{ type: 'showroom-scroll', progress }` from its parent window with a finite number in [0, 1] and drops everything else (`src/story/messages.ts`).
 

@@ -119,6 +119,26 @@ try {
   const yawAfter = (await info(page)).yaw;
   check('a horizontal drag rotates a little and springs back', Math.abs(yaw) > 1 && Math.abs(yaw) <= 26.01 && Math.abs(yawAfter) < 0.5, `yaw ${yaw} -> ${yawAfter}`);
 
+  // ======================= panels leave before the header; named parts are tied to the model =================================
+  {
+    const hits = [];
+    for (let k = 0; k <= 60; k++) {
+      await page.evaluate((q) => window.scrollTo({ top: q * (document.documentElement.scrollHeight - innerHeight), behavior: 'instant' }), k / 60);
+      await page.waitForTimeout(40);
+      hits.push(...await page.evaluate(() => [...document.querySelectorAll('.panel')].filter((p) => { const r = p.getBoundingClientRect(); return +getComputedStyle(p).opacity > 0.05 && (r.top < 56 || r.bottom > innerHeight - 20); }).map((p) => p.parentElement.dataset.beat)));
+    }
+    check('a panel that is visible never reaches the header or the credit line', hits.length === 0, [...new Set(hits)].join());
+    await go(page, at[iApart]);
+    await page.waitForTimeout(500);
+    const mk = await page.evaluate(() => [...document.querySelectorAll('#marks > g')].map((g) => ({ shown: g.getAttribute('display') !== 'none', line: g.querySelector('line').style.strokeDasharray })));
+    check('apart: a leader from each named part to its part, drawn', mk.length === 3 && mk.every((m) => m.shown && m.line !== ''), JSON.stringify(mk));
+    await go(page, at[0]);
+    await page.waitForTimeout(300);
+    check('whole: no leaders', (await page.evaluate(() => [...document.querySelectorAll('#marks > g')].every((g) => g.getAttribute('display') === 'none'))));
+    const sh = await (async () => { await go(page, at[iApart]); return (await info(page)).shot; })();
+    check('apart: the machine spans 55-66 % of the width and stays in the frame', sh.widthPct >= 55 && sh.widthPct <= 66 && sh.l >= 0 && sh.r <= 1440 && sh.t >= 0 && sh.b <= 900, JSON.stringify(sh));
+  }
+
   // ======================= renders only when something changes ============================================================
   await go(page, at[0]);
   await page.waitForTimeout(1200);
@@ -155,6 +175,17 @@ try {
     await go(p, pi.positions[2]); const ap = await info(p);
     await go(p, pi.positions[3]); const wa = await info(p);
     check('pump states: cutaway view, apart with the impeller outlined, water flow on', cut.view === 'casingoff' && near(ap.explode, 1, 0.01) && ap.lit === 'impeller' && wa.flow && wa.view === 'xray', `${cut.view} ${ap.explode.toFixed(2)} ${ap.lit} ${wa.flow}`);
+    {
+      const bad = [];
+      for (let k = 0; k <= 40; k++) {
+        await p.evaluate((q) => window.scrollTo({ top: q * (document.documentElement.scrollHeight - innerHeight), behavior: 'instant' }), k / 40);
+        await settle(p);
+        const sh = (await info(p)).shot;
+        if (sh.l < -1 || sh.r > 391 || sh.t < 0 || sh.b > 844) bad.push(`${k}:${sh.l},${sh.r}`);
+      }
+      check('phone: the machine stays fully in frame through every transition', bad.length === 0, bad.slice(0, 5).join(' '));
+    }
+    check('phone: numbered dots instead of leaders (pump: the impeller is 1)', await (async () => { await go(p, pi.positions[2]); await p.waitForTimeout(400); return p.evaluate(() => { const g = document.querySelector('#marks > g'); return g.getAttribute('display') !== 'none' && g.querySelector('.bd').getAttribute('display') === 'inline' && g.querySelector('line').getAttribute('display') === 'none' && !['none', 'normal'].includes(getComputedStyle(document.querySelector('.parts li'), '::before').content); }); })());
     check('phone: no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await c.close();
   }

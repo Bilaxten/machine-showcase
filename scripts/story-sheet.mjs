@@ -8,7 +8,7 @@ import { serveDist } from './serve.mjs';
 const out = process.argv[2] ?? 'test-results/story-sheet';
 mkdirSync(`${out}/frames`, { recursive: true }); mkdirSync(`${out}/rows`, { recursive: true });
 const STOPS = [0, 0.14, 0.28, 0.43, 0.57, 0.71, 0.86, 1];
-const SIZES = [['1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['820', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }], ['390', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
+const SIZES = [['1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['820', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }], ['1280', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }], ['1920', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }], ['390', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
 const server = await serveDist();
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const errors = [];
@@ -36,8 +36,8 @@ try {
     return files;
   };
   const rows = [];
-  for (const product of ['turbofan', 'pump-set']) for (const sz of SIZES) rows.push({ name: `${product}-${sz[0]}`, size: sz[0], files: await shoot(product, 'en', sz, null, 'en') });
-  const tr = [...await shoot('turbofan', 'tr', SIZES[0], [0.28, 0.71], 'tr'), ...await shoot('pump-set', 'tr', SIZES[2], [0.43, 1], 'tr')];
+  for (const product of ['turbofan', 'pump-set']) for (const sz of SIZES) rows.push({ name: `${product}-${sz[0]}`, size: sz[0], land: sz[1].viewport.width > sz[1].viewport.height, files: await shoot(product, 'en', sz, null, 'en') });
+  const tr = [...await shoot('turbofan', 'tr', SIZES[0], [0.28, 0.71], 'tr'), ...await shoot('pump-set', 'tr', SIZES[4], [0.43, 1], 'tr')];
   rows.push({ name: 'tr', size: 'mixed', files: tr });
 
   // sheet: one row per product and size, thumbnails 220 px tall; plus one readable image per row (4 x 2)
@@ -51,7 +51,7 @@ try {
     sheetRows.push({ buf: await sharp({ create: { width: w, height: H, channels: 3, background: '#111' } }).composite(comp).png().toBuffer(), w });
     // readable: two rows of up to four, each at most 720 wide
     const per = 4, big = [];
-    for (const f of r.files) big.push(await sharp(f).resize({ width: r.size === '1440' ? 720 : undefined, height: r.size === '1440' ? undefined : 640 }).png().toBuffer({ resolveWithObject: true }));
+    for (const f of r.files) big.push(await sharp(f).resize({ width: r.land ? 720 : undefined, height: r.land ? undefined : 640 }).png().toBuffer({ resolveWithObject: true }));
     const cw = Math.max(...big.map((b) => b.info.width)), ch = Math.max(...big.map((b) => b.info.height));
     const cols = Math.min(per, big.length), rws = Math.ceil(big.length / per);
     await sharp({ create: { width: cols * (cw + GAP), height: rws * (ch + GAP), channels: 3, background: '#111' } })

@@ -1,4 +1,4 @@
-import { MathUtils, Vector3 } from 'three';
+import { DirectionalLight, MathUtils, Vector3 } from 'three';
 import { applyConfiguration } from '../app/configurator';
 import type { App } from '../app/context';
 import { createLod, swapToFull } from '../app/lod';
@@ -26,6 +26,10 @@ export interface SceneApi {
   setActive(on: boolean): void;
   /** A snapshot of the state for the QA scripts. */
   info(): Record<string, unknown>;
+  /** Where a part's middle is on screen now (CSS px), or null when the part is unknown. Valid after the first frame. */
+  project(partId: string): { x: number; y: number } | null;
+  /** Explode amount now, and the beat the scene is nearest to. */
+  state(): { explode: number; near: number };
   /** Forgets the frame-time samples (the QA scripts start a measurement with it). */
   resetStats(): void;
 }
@@ -65,9 +69,8 @@ const dirOf = (az: number, el: number) => {
   const a = MathUtils.degToRad(az), e = MathUtils.degToRad(el);
   return new Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
 };
-interface Pose { target: Vector3; az: number; el: number; dist: number }
 
-export async function createScene(host: HTMLElement, product: Product, base: string, early: Early | undefined, beats: Beat[], onFirstFrame: () => void): Promise<SceneApi> {
+export async function createScene(host: HTMLElement, product: Product, base: string, early: Early | undefined, beats: Beat[], onFirstFrame: () => void, onFrame?: () => void): Promise<SceneApi> {
   Stage.envBase = base;
   const stage = new Stage(host, product); // throws when WebGL is not there: the page then stays with its poster and text
   stage.controls.dispose(); // the page owns the wheel and the touch: the viewer's orbit, zoom and pan are not wanted here
@@ -82,12 +85,18 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   const rig = new Rig(loaded.root, product);
   rig.cameraAt = () => camera.position.clone();
   stage.addGroundShadow();
+  // a cool rim light from behind: it only comes on while the machine is taken apart, so the separated parts read against the dark (its intensity is 0 otherwise)
+  const envBase = scene.environmentIntensity;
+  const rim = new DirectionalLight(0xdce8ff, 0);
+  const fill = new DirectionalLight(0xfff4e8, 0); // and a soft key from the camera's upper left, so the sides facing us are not lost either
+  scene.add(rim, rim.target, fill, fill.target);
   await stage.precompile();
 
   // ---- state ---------------------------------------------------------------------------------------------------------------
   let at: number[] = beats.map((_, i) => i / Math.max(1, beats.length - 1));
   let free: Insets[] = beats.map(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
-  let poses: Pose[] = [];
+  // the camera is fitted live: the silhouette of the machine as it is right now, inside the free area between the two beats
+  let fitX = NaN, fitPts: Vector3[] = [], fitC = new Vector3();
   let portrait = false;
   let target = 0, pe = 0, last = 0, raf = 0, busyUntil = 0, active = true, firstDone = false;
   let yaw = 0, drag: { id: number; x: number } | null = null;
@@ -158,18 +167,42 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   };
 
   const setView = (a: At) => {
-    const A = poses[a.i], B = poses[Math.min(poses.length - 1, a.i + 1)];
-    if (!A || !B) return;
     const e = a.e;
-    const tg = A.target.clone().lerp(B.target, e);
-    const dir = dirOf(MathUtils.lerp(A.az, B.az, e) + yaw, MathUtils.lerp(A.el, B.el, e));
-    camera.position.copy(tg).addScaledVector(dir, MathUtils.lerp(A.dist, B.dist, e));
+    const A = beats[a.i], B = beats[Math.min(beats.length - 1, a.i + 1)];
+    const x = rig.explodeT;
+    if (Math.abs(x - fitX) > 1e-5 || !fitPts.length) {
+      fitPts = rig.surfaceAt(x);
+      if (!fitPts.length) return; // the model is being swapped: keep the last view, try again next frame
+      fitX = x; fitC = rig.boxAt(x).getCenter(new Vector3());
+    }
+    const dir = dirOf(MathUtils.lerp(portrait ? A.azP : A.az, portrait ? B.azP : B.az, e), MathUtils.lerp(A.el, B.el, e));
+    const fr = free[a.i], g = free[Math.min(free.length - 1, a.i + 1)];
+    const m = (key: keyof Insets) => MathUtils.lerp(fr[key], g[key], e);
+    const tg = fitC.clone();
+    tg.add(stage.silhouetteShift(fitPts, dir, tg));
+    const saved = stage.insetsGoal;
+    stage.insetsGoal = { top: m('top'), right: m('right'), bottom: m('bottom'), left: m('left') };
+    const dist = stage.fitPointsDistance(fitPts, dir, MathUtils.lerp(portrait ? A.fillP : A.fill, portrait ? B.fillP : B.fill, e), tg);
+    stage.insetsGoal = saved;
+    if (!Number.isFinite(dist) || dist <= 0) return;
+    dir.copy(dirOf(MathUtils.lerp(portrait ? A.azP : A.az, portrait ? B.azP : B.az, e) + yaw, MathUtils.lerp(A.el, B.el, e)));
+    camera.position.copy(tg).addScaledVector(dir, dist);
     camera.lookAt(tg);
-    const f = free[a.i], g = free[Math.min(free.length - 1, a.i + 1)];
-    const m = (k: keyof Insets) => MathUtils.lerp(f[k], g[k], e);
     const w = innerWidth, h = innerHeight;
     camera.setViewOffset(w, h, -(m('left') - m('right')) / 2, (m('bottom') - m('top')) / 2, w, h);
     camera.updateMatrixWorld();
+    // the rim light sits behind the machine, above and to the right of the line of sight
+    const k = camera.matrixWorld.elements;
+    rim.position.copy(tg).addScaledVector(dir, -9).addScaledVector(new Vector3(k[4], k[5], k[6]), 5).addScaledVector(new Vector3(k[0], k[1], k[2]), 5);
+    rim.target.position.copy(tg);
+    rim.target.updateMatrixWorld();
+    const open = MathUtils.smoothstep(rig.explodeT, 0.05, 0.9);
+    rim.intensity = 6 * open;
+    scene.environmentIntensity = envBase * (1 + 0.9 * open); // the studio light itself comes up a little, the dark metal of the separated parts reads
+    fill.position.copy(tg).addScaledVector(dir, 8).addScaledVector(new Vector3(k[4], k[5], k[6]), 6).addScaledVector(new Vector3(k[0], k[1], k[2]), -5);
+    fill.target.position.copy(tg);
+    fill.target.updateMatrixWorld();
+    fill.intensity = 1.8 * open;
   };
 
   // ---- the frame ---------------------------------------------------------------------------------------------------------------
@@ -186,6 +219,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     const a = locate(pe, at);
     apply(a, now);
     setView(a);
+    onFrame?.();
     rig.update(dt);
     layer?.update(dt);
     if (shadowDirty || (rig.playing && frameNo % 3 === 0)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
@@ -200,17 +234,8 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   // ---- the camera poses: fitted to the machine's silhouette at each beat's explode amount, in each beat's free area ---------
   const layout = (positions: number[], insets: Insets[], port: boolean) => {
     at = positions; free = insets; portrait = port;
-    const saved = stage.insetsGoal;
-    poses = beats.map((bt, i) => {
-      const dir = dirOf(port ? bt.azP : bt.az, bt.el);
-      const pts = rig.surfaceAt(bt.explode);
-      const c = rig.boxAt(bt.explode).getCenter(new Vector3());
-      c.add(stage.silhouetteShift(pts, dir, c));
-      stage.insetsGoal = insets[i];
-      return { target: c, az: port ? bt.azP : bt.az, el: bt.el, dist: stage.fitPointsDistance(pts, dir, port ? bt.fillP : bt.fill, c) };
-    });
-    stage.insetsGoal = saved;
-    stage.insets = insets[near] ?? saved; // keeps Stage.resize on the same offset
+    fitX = NaN;
+    stage.insets = insets[near] ?? stage.insets; // keeps Stage.resize on the same offset
     rig.setOutline(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), 2 * renderer.getPixelRatio());
     layer?.setSize();
     last = 0;
@@ -231,7 +256,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
 
   // ---- full model swap and first frame ---------------------------------------------------------------------------------------
   const stub = { lod, rig, product, stage, config, hotspots: { rebind() { /* no hotspots here */ } } } as unknown as App;
-  if (loaded.full) void swapToFull(stub, loaded.full).then(() => { shadowDirty = true; busyUntil = performance.now() + 300; request(); });
+  if (loaded.full) void swapToFull(stub, loaded.full).then(() => { layout(at, free, portrait); shadowDirty = true; busyUntil = performance.now() + 300; request(); });
   if (hasFlow) window.setTimeout(() => void ensureLayer(), 700);
 
   layout(at, free, portrait);
@@ -246,10 +271,17 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     info: () => ({
       pe, target, near, i: lastAt.i, e: lastAt.e, explode: rig.explodeT, view: rig.viewMode as ViewMode, flow: flowOn, lit: litKey, playing: rig.playing,
       regime: rig.regimeFan, heat: rig.regimeHeat, renders, active, lod: lod.state, yaw,
+      shot: (() => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const p of rig.surfaceAt(rig.explodeT)) { const v = p.project(camera); const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight; l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py); } return { l: Math.round(l), r: Math.round(r), t: Math.round(t), b: Math.round(b), widthPct: +(100 * (r - l) / innerWidth).toFixed(1) }; })(),
       camera: camera.position.toArray().map((v) => +v.toFixed(3)), layer: !!layer, programs: renderer.info.programs?.length ?? 0, triangles: renderer.info.render.triangles,
       fpsFrames: frameMs.length, avgMs: frameMs.length ? +(frameMs.reduce((s, v) => s + v, 0) / frameMs.length).toFixed(2) : 0,
       p95Ms: frameMs.length ? +[...frameMs].sort((x, y) => x - y)[Math.floor(frameMs.length * 0.95)].toFixed(2) : 0,
     }),
+    project(partId) {
+      if (!rig.parts.has(partId)) return null;
+      const v = rig.partBox(partId).getCenter(new Vector3()).project(camera);
+      return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
+    },
+    state: () => ({ explode: rig.explodeT, near }),
     resetStats() { frameMs.length = 0; },
   };
 }

@@ -134,6 +134,7 @@ async function boot() {
 
   // ---- which panel shows how strongly -------------------------------------------------------------------------------------------
   let positions: number[] = beats.map((_, i) => i / Math.max(1, beats.length - 1));
+  const presence: number[] = beats.map(() => 0);
   fade = () => {
     const vh = innerHeight, rm = reducedMotion();
     panels.forEach((sec, i) => {
@@ -142,11 +143,62 @@ async function boot() {
       if (hosted) g = Math.abs(progress - positions[i]) * Math.max(1, beats.length - 1);
       else { const r = sec.getBoundingClientRect(); g = Math.abs(r.top + r.height / 2 - vh / 2) / Math.max(1, r.height); }
       // reduced motion: no fading with the scroll, every panel is plain text (the scene steps per panel)
-      const o = rm && !hosted ? 1 : 1 - smooth(0.2, 0.5, g);
+      let o = rm && !hosted ? 1 : 1 - smooth(0.2, 0.5, g);
+      // a panel is gone before it reaches the header (logo, language) or the credit line: text never overlaps them
+      if (!hosted && !rm) { const r = panel.getBoundingClientRect(); o *= smooth(62, 132, r.top) * smooth(vh - 26, vh - 62, r.bottom); }
+      presence[i] = o;
       panel.style.opacity = o.toFixed(3);
       if (hosted) { sec.style.visibility = o < 0.01 ? 'hidden' : 'visible'; sec.style.pointerEvents = o > 0.5 ? 'auto' : 'none'; }
     });
+    drawMarks();
   };
+
+  // ---- the named parts tied to the model: a thin leader from each name to its part (wide screens), numbered dots on the parts (phone) ----
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.id = 'marks';
+  svg.setAttribute('aria-hidden', 'true');
+  $('stage').append(svg);
+  const mk = (tag: string, attrs: Record<string, string> = {}, parent: Element = svg) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.append(n); return n; };
+  const litAt = beats.findIndex((bt) => bt.lit.length > 0);
+  const litIds = litAt >= 0 ? beats[litAt].lit : [];
+  const marks = litIds.map((_, k) => {
+    const g = mk('g'), line = mk('line', { class: 'ld' }, g), dot = mk('circle', { class: 'dt', r: '3.5' }, g), badge = mk('g', { class: 'bd' }, g);
+    mk('circle', { r: '11' }, badge);
+    const txt = mk('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, badge);
+    txt.textContent = String(k + 1);
+    return { g, line, dot, badge };
+  });
+  const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+  function drawMarks() {
+    if (!marks.length) return;
+    const st = scene?.state();
+    const bottom = root.dataset.layout === 'bottom';
+    // one after the other as the scroll advances; with reduced motion all at once, on the panel's own step
+    const w = !st ? 0 : reducedMotion() ? (st.near === litAt ? 1 : 0) : presence[litAt] * smooth(0.5, 0.95, st.explode);
+    const lis = panels[litAt]?.querySelectorAll<HTMLElement>('.parts li');
+    const side = beats[litAt].side;
+    marks.forEach((m, k) => {
+      const r = clamp01((w - 0.12 - k * 0.22) / 0.3);
+      const pt = r > 0 ? scene?.project(litIds[k]) : null;
+      const li = lis?.[k];
+      if (!pt || !li || pt.x < 8 || pt.x > innerWidth - 8 || pt.y < 8 || pt.y > innerHeight - 8) { m.g.setAttribute('display', 'none'); return; }
+      m.g.removeAttribute('display');
+      const bd = m.badge as SVGGElement, line = m.line as SVGLineElement, dot = m.dot as SVGCircleElement;
+      bd.setAttribute('display', bottom ? 'inline' : 'none');
+      line.setAttribute('display', bottom ? 'none' : 'inline');
+      dot.setAttribute('display', bottom ? 'none' : 'inline');
+      if (bottom) { bd.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) scale(${(0.6 + 0.4 * r).toFixed(3)})`); bd.style.opacity = r.toFixed(3); return; }
+      const rect = li.getBoundingClientRect();
+      let x1 = rect.left - 8;
+      if (side < 0) { const rg = document.createRange(); rg.selectNodeContents(li); x1 = rg.getBoundingClientRect().right + 10; }
+      const y1 = rect.top + rect.height / 2, len = Math.hypot(pt.x - x1, pt.y - y1);
+      line.setAttribute('x1', x1.toFixed(1)); line.setAttribute('y1', y1.toFixed(1)); line.setAttribute('x2', pt.x.toFixed(1)); line.setAttribute('y2', pt.y.toFixed(1));
+      line.style.strokeDasharray = `${(len * r).toFixed(1)} ${len.toFixed(1)}`;
+      dot.setAttribute('cx', pt.x.toFixed(1)); dot.setAttribute('cy', pt.y.toFixed(1));
+      dot.style.opacity = smooth(0.8, 1, r).toFixed(3);
+    });
+  }
 
   // ---- layout: where each beat's text sits and what is left for the machine -------------------------------------------------
   const bottomQuery = matchMedia('(max-width: 760px), (max-width: 1000px) and (orientation: portrait)');
@@ -156,8 +208,9 @@ async function boot() {
     const top = embed ? 12 : 60;
     const free: Insets[] = beats.map((beat, i) => {
       const r = (panels[i].firstElementChild as HTMLElement).getBoundingClientRect();
-      if (bottom) return { top, left: 0, right: 0, bottom: Math.min(vh * 0.6, r.height + 88) };
-      const span = Math.min(w * 0.46, r.width + (parseFloat(getComputedStyle(panels[i]).paddingLeft) || 0) * 2 + 8);
+      if (bottom) return { top, left: 0, right: 0, bottom: Math.min(vh * 0.6, r.height + 112) };
+      const gut = parseFloat(getComputedStyle(panels[i]).paddingLeft) || 0;
+      const span = Math.max(w * 0.34, Math.min(w * 0.46, r.width + gut + 8)); // the machine may use up to about two thirds of the width, no more
       return { top, bottom: 0, left: beat.side < 0 ? span : 0, right: beat.side > 0 ? span : 0 };
     });
     if (hosted) positions = beats.map((_, i) => i / Math.max(1, beats.length - 1));
@@ -203,7 +256,7 @@ async function boot() {
   try {
     const early = (window as unknown as { __early?: Early }).__early;
     const { createScene } = await import('./scene');
-    scene = await createScene($('gl'), product, site, early && early.base === site ? early : undefined, beats, () => { document.body.dataset.state = 'ready'; });
+    scene = await createScene($('gl'), product, site, early && early.base === site ? early : undefined, beats, () => { document.body.dataset.state = 'ready'; }, drawMarks);
     scene.setProgress(progress, true);
     measure();
     const stageEl = $('stage');
