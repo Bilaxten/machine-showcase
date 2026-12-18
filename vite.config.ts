@@ -29,14 +29,17 @@ const speedManifest = (): Plugin => ({
     const pub = resolve(__dirname, 'public');
     const hash = (f: string) => createHash('sha1').update(readFileSync(f)).digest('hex').slice(0, 8);
     const idx = JSON.parse(readFileSync(resolve(pub, 'products/index.json'), 'utf8')) as { default: string; products?: { id: string }[] };
-    const products: Record<string, { m?: string; v?: string; j: string; po?: string; pv?: string }> = {};
+    const products: Record<string, { m?: string; v?: string; l?: string; lv?: string; j: string; po?: string; pv?: string }> = {};
     for (const id of new Set([idx.default, ...(idx.products ?? []).map((p) => p.id)])) {
       const pj = resolve(pub, 'products', id, 'product.json');
       if (!existsSync(pj)) continue;
       const data = JSON.parse(readFileSync(pj, 'utf8')) as { model?: { src?: string } };
-      const e: { m?: string; v?: string; j: string; po?: string; pv?: string } = { j: hash(pj) };
+      const e: { m?: string; v?: string; l?: string; lv?: string; j: string; po?: string; pv?: string } = { j: hash(pj) };
       const src = data.model?.src;
       if (src && existsSync(resolve(pub, 'products', id, src))) { e.m = src; e.v = hash(resolve(pub, 'products', id, src)); }
+      // the lite proxy (scripts/make-lite.mjs): `model-lite.glb` next to the model, same nodes at about a tenth of the triangles
+      const lite = src?.replace(/\.glb$/i, '-lite.glb');
+      if (lite && lite !== src && existsSync(resolve(pub, 'products', id, lite))) { e.l = lite; e.lv = hash(resolve(pub, 'products', id, lite)); }
       const po = id === idx.default ? '' : `${id}-`; // the default product keeps the original poster names
       const posters = ['desktop', 'portrait', 'phone', 'embed'].map((k) => resolve(pub, 'poster', `${po}${k}.webp`)).filter(existsSync);
       if (existsSync(resolve(pub, 'poster', `${po}desktop.webp`))) {

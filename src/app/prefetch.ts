@@ -2,12 +2,13 @@ import type { ProductListItem } from '../types';
 import { base } from './dom';
 
 /** What the build baked into index.html (vite.config.ts speedManifest): per product the model file, content hashes and the poster prefix. */
-export interface SpeedManifest { def: string; ix?: string; products: Record<string, { m?: string; v?: string; j: string; po?: string; pv?: string }> }
+export interface SpeedManifest { def: string; ix?: string; products: Record<string, { m?: string; v?: string; l?: string; lv?: string; j: string; po?: string; pv?: string }> }
 export const manifest = (): SpeedManifest | undefined => (window as unknown as { __early?: { man?: SpeedManifest } }).__early?.man ?? undefined;
 
 const dirOf = (id: string) => `${new URL(base, document.baseURI).href}products/${id}/`;
 export const dataUrl = (id: string) => { const e = manifest()?.products[id]; return e ? `${dirOf(id)}product.json?v=${e.j}` : ''; };
 export const modelUrl = (id: string) => { const e = manifest()?.products[id]; return e?.m ? `${dirOf(id)}${e.m}?v=${e.v}` : ''; };
+export const liteUrl = (id: string) => { const e = manifest()?.products[id]; return e?.l ? `${dirOf(id)}${e.l}?v=${e.lv}` : ''; };
 
 /** The poster file for the current screen shape, the same pick the inline poster script in index.html makes (never an embed here). */
 export function posterUrl(id: string): string {
@@ -72,6 +73,7 @@ export function prefetchOthers(currentId: string, list: ProductListItem[]) {
       try {
         await get(posterUrl(id));
         await get(dataUrl(id));
+        await get(liteUrl(id)); // a few hundred bytes of work: the peer copy starts the same way as any first open
         await get(modelUrl(id));
         done.add(id);
         void loadPoster(id);

@@ -59,6 +59,8 @@ const meshesOf = (obj: Object3D): Mesh[] => {
 export class Rig {
   readonly parts = new Map<string, Part>();
   readonly allMeshes: Mesh[] = [];
+  /** Meshes that already have their own materials and shader hooks (prepare() ran), so swapPart does not do it twice. */
+  private readonly prepared = new WeakSet<Mesh>();
   explodeT = 0;
   playing = false;
   /** True while an animated explode or assemble is running. */
@@ -186,7 +188,7 @@ export class Rig {
         }`,
     });
     // Each mesh gets its own materials so highlight and ghost never leak between parts (see prepareMesh).
-    root.traverse((o) => { if ((o as Mesh).isMesh) this.prepareMesh(o as Mesh); });
+    this.prepare(root);
 
     for (const def of product.parts) {
       const obj = root.getObjectByName(def.node);
@@ -262,6 +264,20 @@ export class Rig {
    * carry over to the new meshes.
    */
   swapPart(partId: string, next: Object3D): Object3D | null {
+    const old = this.swapNode(partId, next);
+    if (old) this.settleSwap();
+    return old;
+  }
+
+  /** Several parts at once (the lite -> full model swap): same as swapPart for each, with the shared re-measure and state restore done once. */
+  swapParts(pairs: [string, Object3D][]): Object3D[] {
+    const olds: Object3D[] = [];
+    for (const [id, next] of pairs) { const old = this.swapNode(id, next); if (old) olds.push(old); }
+    if (olds.length) this.settleSwap();
+    return olds;
+  }
+
+  private swapNode(partId: string, next: Object3D): Object3D | null {
     const part = this.parts.get(partId);
     if (!part || part.obj === next) return null;
     const old = part.obj, parent = old.parent ?? this.root;
@@ -269,23 +285,35 @@ export class Rig {
     this.unbindPart(part);
     old.removeFromParent();
     parent.add(next);
-    next.traverse((o) => { const m = o as Mesh; if (m.isMesh) { this.prepareMesh(m); m.castShadow = cast; } });
+    this.prepare(next);
+    next.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.castShadow = cast; });
     part.obj = next;
     part.meshes = meshesOf(next);
     part.def.node = next.name;
     this.bindPart(part);
     // a spinning node inside the old one (none of the shipped products has that) follows by name
     for (const a of this.anims) { let o: Object3D | null = a.obj; while (o && o !== old) o = o.parent; if (o) { const n = next.getObjectByName(a.def.node); if (n) { a.obj = n; a.mover = this.mover(n); } } }
-    // everything derived from the old geometry is measured again
-    this.samples = undefined; this.restRadius = 0; this.sectionBox.makeEmpty();
     if (this.caps.length) for (const m of part.meshes) this.addCap(m);
+    return old;
+  }
+
+  /** After parts were swapped: everything derived from the old geometry is measured again, explode, fades, section, isolation and highlight are put back. */
+  private settleSwap() {
+    this.samples = undefined; this.restRadius = 0; this.sectionBox.makeEmpty();
     this.applyPositions();
     this.fadeLoose();
     this.refresh(true);
     if (this.sectionT > 0) this.setSection(this.sectionT);
     if (this.isoParts.size) this.isolate(this.isoParts);
     if (this.litParts.size) this.highlight(this.litParts);
-    return old;
+  }
+
+  /**
+   * Gives every mesh under a node that is not in the scene yet its own materials and the shared shader hooks, so the node can be compiled
+   * (renderer.compileAsync) before swapPart puts it in: the lite -> full model swap does that to stay invisible. Safe to call twice.
+   */
+  prepare(node: Object3D) {
+    node.traverse((o) => { const m = o as Mesh; if (m.isMesh && !this.prepared.has(m)) { this.prepared.add(m); this.prepareMesh(m); } });
   }
 
   /**

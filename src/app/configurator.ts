@@ -65,6 +65,12 @@ export function applyConfiguration(root: Object3D, product: Product, code: strin
   return { choices, code: configCode(def, choices), stash };
 }
 
+/** Applies every paint option of the picked configuration to a scene (the lite -> full swap does this when a choice was made meanwhile). */
+export function paintAll(root: Object3D, product: Product, state: ConfigState) {
+  const def = product.configurator;
+  if (def) for (const o of def.options) paint(root, o, choiceOf(o, state.choices[o.id]));
+}
+
 /** A paint choice re-colours the glTF material the option targets and the ones named `<target>_...` (the material every KHR_materials_variants mapping starts from). */
 function paint(root: Object3D, opt: ConfigOptionDef, pick: ConfigChoiceDef) {
   if (!opt.target || !pick.color) return;

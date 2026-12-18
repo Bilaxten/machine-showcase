@@ -35,6 +35,7 @@ import { installText } from './app/text';
 import { installUrl } from './app/url';
 import { Hotspots } from './hotspots';
 import { loadModel, warmLoader } from './loader';
+import { createLod, swapToFull } from './app/lod';
 import { Rig } from './rig';
 import { Sheet } from './sheet';
 import { Stage } from './stage';
@@ -80,15 +81,17 @@ async function boot() {
     cv.addEventListener('webglcontextrestored', () => clearTimeout(lostTimer));
   }
 
-  let root;
+  let loaded;
   try {
-    root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
+    loaded = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
   } catch (err) {
     console.error(err);
     showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang), reload: tu('reload', lang) });
     return;
   }
-  performance.mark('sc:model');
+  const root = loaded.root;
+  performance.mark(loaded.lite ? 'sc:model-lite' : 'sc:model');
+  const lod = createLod(loaded.lite);
   const config = applyConfiguration(root, product, readHash().get('cfg')); // before the rig: it reads the nodes
   stage.scene.add(root);
   const rig = new Rig(root, product);
@@ -129,7 +132,7 @@ async function boot() {
 
   // the shared hub; the module slots below are filled by the installers (modules only call each other at run time)
   const app = {
-    product, params, film, lang, pinned: null, firstFrameMs: 0,
+    product, params, film, lang, pinned: null, firstFrameMs: 0, lod,
     stage, rig, hotspots, tour, sheet,
     help: new Popover($('help'), el.btnHelp),
     about: new Modal($('about')),
@@ -193,6 +196,8 @@ async function boot() {
   // after the first frame, in the background: the see-through shader variants the selection isolation needs
   window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);
   installDebug(app);
+  // the full model decodes in the background; its swap for the lite proxy needs the finished viewer (nothing is shown about it)
+  if (loaded.full) void swapToFull(app, loaded.full);
   // an embed that asked for the story starts it once the first frame is on screen
   if (embed?.story && app.story.has) app.story.start();
 }

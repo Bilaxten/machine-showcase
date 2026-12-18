@@ -13,6 +13,8 @@ export function installDebug(app: App) {
     get productId() { return product.id; },
     /** Product ids whose files the background fetch has completed (src/app/prefetch.ts). */
     get prefetched() { return prefetched(); },
+    /** 'lite' while the lite proxy is what is drawn, 'full' after the swap (src/app/lod.ts). */
+    get lod() { return app.lod.state; },
     get lang() { return app.lang; },
     get mode() { return modeOf(); },
     get tour() { return { state: tour.state, index: tour.index, length: tour.length }; },

@@ -6,7 +6,7 @@ import type { Product } from './types';
 export type Progress = (fraction: number) => void;
 
 /** Handles the inline script in index.html starts before any module code runs (see there). */
-export interface Early { base: string; id?: string; product?: Promise<Product>; glb?: Promise<ArrayBuffer | null>; loaded: number; total: number }
+export interface Early { base: string; id?: string; product?: Promise<Product>; glb?: Promise<ArrayBuffer | null>; lite?: Promise<ArrayBuffer> | null; loaded: number; total: number }
 
 type GLTF = import('three/examples/jsm/loaders/GLTFLoader.js').GLTF;
 
@@ -47,48 +47,86 @@ function glbExtensions(buf: ArrayBuffer): string {
   return new TextDecoder().decode(new Uint8Array(buf, 20, Math.min(view.getUint32(12, true), buf.byteLength - 20)));
 }
 
+/** What loadModel hands back: the scene to build the viewer on, and (when that is the lite proxy) the promise of the full one. */
+export interface Loaded { root: Group; lite: boolean; full?: Promise<Group | null> }
+
 /**
- * Returns the model scene. A GLB is parsed by a lazily imported GLTFLoader with the Meshopt decoder; Draco
- * and KTX2 (and their wasm) are imported only when the file's JSON asks for them. `early` carries a download
- * the page already started while the scripts were still arriving.
+ * Returns the model scene. A GLB is parsed by a lazily imported GLTFLoader with the Meshopt decoder; Draco and KTX2 (and their wasm)
+ * are imported only when the file's JSON asks for them. `early` carries the downloads the page already started while the scripts were
+ * still arriving: the full model, and the lite proxy (same node names, a tenth of the triangles) when the build made one. Whichever is
+ * there first is what the viewer is built on: the proxy only when the full model is not in yet (so a warm visit never shows it); the full
+ * model then arrives as `full`, to be swapped in by src/app/lod.ts. A missing or broken proxy is simply skipped.
  */
-export async function loadModel(product: Product, base: string, renderer: import('three').WebGLRenderer, onProgress: Progress, early?: Early): Promise<Group> {
+export async function loadModel(product: Product, base: string, renderer: import('three').WebGLRenderer, onProgress: Progress, early?: Early): Promise<Loaded> {
   const { src, procedural } = product.model;
   if (!src) {
     if (procedural !== 'placeholder-gearbox' && procedural) console.warn(`unknown procedural model "${procedural}", using the placeholder`);
     onProgress(1);
-    return buildPlaceholder();
+    return { root: buildPlaceholder(), lite: false };
   }
   const dir = `${base}products/${product.id}/`;
   const libsReady = warmLoader();
-  let buffer: ArrayBuffer | null = null;
-  if (early?.glb && early.id === product.id) {
-    const poll = window.setInterval(() => { if (early.total) onProgress(Math.min(1, early.loaded / early.total)); }, 80);
-    buffer = await early.glb.catch(() => null).finally(() => window.clearInterval(poll));
+  const own = !!early && early.id === product.id;
+  let poll = 0;
+  const fullBuf = (async () => {
+    let buffer: ArrayBuffer | null = null;
+    if (own && early!.glb) {
+      poll = window.setInterval(() => { if (early!.total) onProgress(Math.min(1, early!.loaded / early!.total)); }, 80);
+      buffer = await early!.glb.catch(() => null);
+    }
+    buffer ??= await fetchBuffer(`${dir}${src}`, onProgress);
+    performance.mark('sc:glb-buffer');
+    return buffer;
+  })();
+  let fullIn = false; // the full model's bytes are here (a failed download does not count: the proxy then stays)
+  fullBuf.then(() => { fullIn = true; }, () => undefined);
+  const liteBuf = own && early!.lite ? early!.lite.catch(() => null) : null;
+
+  /** Parses one GLB into a scene (shared by the proxy and the full model). */
+  const parse = async (buffer: ArrayBuffer): Promise<Group> => {
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const json = glbExtensions(buffer);
+    const disposables: { dispose(): void }[] = [];
+    if (json.includes('KHR_draco_mesh_compression')) {
+      const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
+      const draco = new DRACOLoader().setDecoderPath(`${base}vendor/draco/`);
+      loader.setDRACOLoader(draco);
+      disposables.push(draco);
+    }
+    if (json.includes('KHR_texture_basisu')) {
+      const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js');
+      const ktx2 = new KTX2Loader().setTranscoderPath(`${base}vendor/basis/`).detectSupport(renderer);
+      loader.setKTX2Loader(ktx2);
+      disposables.push(ktx2);
+    }
+    const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
+    disposables.forEach((d) => d.dispose());
+    tuneMaterials(gltf.scene);
+    return gltf.scene as Group;
+  };
+
+  // the proxy is used only when it is in first: a full model that is already there (a warm visit) is shown as it is
+  let lite: ArrayBuffer | null = null;
+  if (liteBuf) {
+    await Promise.race([liteBuf, fullBuf.catch(() => new Promise<never>(() => undefined))]); // a failed full download never wins
+    await Promise.resolve();
+    if (!fullIn) lite = await liteBuf;
   }
-  buffer ??= await fetchBuffer(`${dir}${src}`, onProgress);
-  performance.mark('sc:glb-buffer');
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const json = glbExtensions(buffer);
-  const disposables: { dispose(): void }[] = [];
-  if (json.includes('KHR_draco_mesh_compression')) {
-    const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
-    const draco = new DRACOLoader().setDecoderPath(`${base}vendor/draco/`);
-    loader.setDRACOLoader(draco);
-    disposables.push(draco);
+  if (lite) {
+    window.clearInterval(poll);
+    performance.mark('sc:lite-buffer');
+    performance.mark('sc:parse-start');
+    const root = await parse(lite);
+    performance.mark('sc:parse-end');
+    onProgress(1);
+    const full = fullBuf.then((b) => parse(b)).catch((err) => { console.error(err); return null; });
+    return { root, lite: true, full };
   }
-  if (json.includes('KHR_texture_basisu')) {
-    const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js');
-    const ktx2 = new KTX2Loader().setTranscoderPath(`${base}vendor/basis/`).detectSupport(renderer);
-    loader.setKTX2Loader(ktx2);
-    disposables.push(ktx2);
-  }
+  const buffer = await fullBuf.finally(() => window.clearInterval(poll));
   performance.mark('sc:parse-start');
-  const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
+  const root = await parse(buffer);
   performance.mark('sc:parse-end');
-  disposables.forEach((d) => d.dispose());
   onProgress(1);
-  tuneMaterials(gltf.scene);
-  return gltf.scene as Group;
+  return { root, lite: false };
 }

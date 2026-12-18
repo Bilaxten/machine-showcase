@@ -38,7 +38,7 @@ export function installPeer(app: App, list: ProductListItem[]) {
   const w = window as W;
   const host: Host = {
     id: app.product.id,
-    ready: () => document.body.dataset.state === 'ready',
+    ready: () => document.body.dataset.state === 'ready' && document.documentElement.dataset.lod !== 'lite', // a copy still on the lite proxy is not shown
     setIdle(on) { document.documentElement.dataset.peerIdle = on ? '1' : '0'; if (!on) window.dispatchEvent(new Event('resize')); },
     enter(s) {
       // the visitor's language and where they are (intro or viewer, and the view mode) carry over

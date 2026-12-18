@@ -74,7 +74,13 @@
           e.id = pid || M.def;
           var dir = e.base + 'products/' + e.id + '/';
           e.product = json(dir + 'product.json?v=' + pm.j, true).then(paintName);
-          e.glb = pm.m ? fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }).then(function (r) { return pull(ok(r, pm.m)); }) : Promise.resolve(null);
+          /* the lite proxy (scripts/make-lite.mjs, ~120 kB): fetched first with high priority, the full model right beside it. On Data Saver and 2g the
+             full model starts only once the lite one is in, so the first live model gets the whole link. */
+          var cn = navigator.connection, slow = !!cn && (cn.saveData === true || /(^|-)2g$/.test(cn.effectiveType || ''));
+          function full() { return fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }).then(function (r) { return pull(ok(r, pm.m)); }); }
+          e.lite = pm.m && pm.l ? fetch(dir + pm.l + '?v=' + pm.lv, { cache: 'force-cache', priority: 'high' }).then(function (r) { return ok(r, pm.l).arrayBuffer(); }) : null;
+          if (e.lite) e.lite.catch(function () {});
+          e.glb = !pm.m ? Promise.resolve(null) : slow && e.lite ? e.lite.then(full, full) : full();
         } else {
           e.product = (pid ? Promise.resolve({ default: pid }) : json(e.base + 'products/index.json')).then(function (m) {
             e.id = m.default;

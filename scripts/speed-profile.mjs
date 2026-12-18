@@ -19,6 +19,9 @@ const GPU = [process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=m
 const PROFILES = {
   desktop: { ctx: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'en-US' }, net: null, cpu: 1, idle: 4000 },
   '3g': { ctx: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'en-US' }, net: { offline: false, latency: 562, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 }, cpu: 1, idle: 14000 },
+  // "medium connection": 10 Mbit/s down, 5 up, 40 ms RTT (the README's measured profile); desktop CPU, and the same link with the phone's 4x CPU and screen
+  medium: { ctx: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'en-US' }, net: { offline: false, latency: 40, downloadThroughput: (10 * 1024 * 1024) / 8, uploadThroughput: (5 * 1024 * 1024) / 8 }, cpu: 1, idle: 4000 },
+  'medium-phone': { ctx: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'en-US' }, net: { offline: false, latency: 40, downloadThroughput: (10 * 1024 * 1024) / 8, uploadThroughput: (5 * 1024 * 1024) / 8 }, cpu: 4, idle: 6000 },
   phone: { ctx: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'en-US' }, net: { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 }, cpu: 4, idle: 10000 },
 };
 const median = (a) => { const b = a.filter((x) => Number.isFinite(x)).sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : NaN; };
@@ -27,6 +30,9 @@ const r0 = (x) => (Number.isFinite(x) ? Math.round(x) : null);
 const INIT = () => {
   window.__lcp = []; window.__long = [];
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp.push([Math.round(e.startTime), e.element?.id || e.element?.tagName || '', (e.url || '').split('/').slice(-2).join('/')]); }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { /* none */ }
+  window.__gaps = []; let last = 0;
+  const tick = (t) => { if (last) window.__gaps.push([Math.round(t), Math.round(t - last)]); last = t; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* none */ }
 };
 
@@ -45,6 +51,8 @@ async function setup(browser, prof) {
 }
 
 const ready = (page, timeout = 120000) => page.waitForFunction(() => document.body?.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout, polling: 'raf' });
+// the lite proxy -> full model swap is done (or there never was a proxy); the timeline is read after it so the full-model marks exist
+const settled = (page, timeout = 120000) => page.waitForFunction(() => document.documentElement.dataset.lod === 'full', null, { timeout, polling: 100 }).catch(() => undefined);
 
 /** Timeline of the page that was just loaded (all in ms from navigation start). */
 async function timeline(page, urlBase) {
@@ -60,7 +68,7 @@ async function timeline(page, urlBase) {
       fcp: fcp && Math.round(fcp), firstPaintOf: lcp[0] ?? null, posterEnd: poster?.e ?? null, jsEnd: js?.e ?? null, boot: m.boot ?? null, productJson: json?.e ?? null,
       glbStart: glb?.s ?? null, glbEnd: glb?.e ?? null, glbCached: glb?.cached ?? null, glbTransfer: glb?.tx ?? null,
       parseStart: m['parse-start'] ?? null, parseEnd: m['parse-end'] ?? null, envStart: m['env-start'] ?? null, envEnd: m['env-end'] ?? null,
-      envChunk: m['env-chunk'] ?? null, envHdr: m['env-hdr'] ?? null, stage: m.stage ?? null, model: m.model ?? null, rig: m.rig ?? null, installed: m.installed ?? null, compileStart: m['compile-start'] ?? null, compileEnd: m['compile-end'] ?? null, programs: prog, firstFrame: m['first-frame'] ?? null, ready: m.ready ?? null,
+      envChunk: m['env-chunk'] ?? null, envHdr: m['env-hdr'] ?? null, stage: m.stage ?? null, model: m.model ?? null, modelLite: m['model-lite'] ?? null, fullDecoded: m['full-decoded'] ?? null, fullCompiled: m['full-compiled'] ?? null, fullSwap: m['full-swap'] ?? null, swapGap: (() => { const a = m['full-compiled'], b = m['full-swap']; return a == null ? null : Math.max(0, ...(window.__gaps ?? []).filter((g) => g[0] >= a - 20 && g[0] <= b + 400).map((g) => g[1])); })(), liteEnd: find(/model-lite\.glb(\?|$)/)[0]?.e ?? null, rig: m.rig ?? null, installed: m.installed ?? null, compileStart: m['compile-start'] ?? null, compileEnd: m['compile-end'] ?? null, programs: prog, firstFrame: m['first-frame'] ?? null, ready: m.ready ?? null,
       longTasks: (window.__long ?? []).filter((x) => x[0] < 20000).reduce((a, x) => a + Math.max(0, x[1] - 50), 0), nReq: res.length,
       kb: Math.round(res.reduce((a, r) => a + (r.tx || 0), 0) / 1024),
     };
@@ -71,7 +79,8 @@ async function loadOnce(page, url) {
   await page.goto('about:blank');
   await page.goto(url, { waitUntil: 'commit' });
   await ready(page);
-  await page.waitForTimeout(300);
+  await settled(page);
+  await page.waitForTimeout(500);
 }
 
 /** Click on the other product's chip. Returns { visible, live } in ms: when the new product first shows (its poster, in the veil or in the new page's loader; the live model when the product has no poster) and when its live model is drawn. */

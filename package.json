@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Data-driven 3D product showcase (Vite, TypeScript, three.js)",
   "scripts": {
-    "predev": "node scripts/copy-decoders.mjs",
+    "predev": "node scripts/make-lite.mjs && node scripts/copy-decoders.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/validate-product.mjs && node scripts/copy-decoders.mjs",
+    "prebuild": "node scripts/make-lite.mjs && node scripts/validate-product.mjs && node scripts/copy-decoders.mjs",
     "build": "tsc --noEmit && vite build",
     "postbuild": "node scripts/size-report.mjs",
     "preview": "vite preview",

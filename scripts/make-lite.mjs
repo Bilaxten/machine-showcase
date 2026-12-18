@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// Builds public/products/<id>/model-lite.glb ("lite proxy") from each product's model.glb: the first-open model the viewer shows while the
+// full one is still downloading (src/loader.ts, src/main.ts, README "Lite proxy"). Same node names, hierarchy and transforms as the full
+// model (explode groups, variant nodes, animation nodes, part nodes), meshes simplified to about 12 % of the triangles with meshopt, tiny
+// meshes left alone, textures (if any) cut to 384 px WebP, unused attributes dropped, meshopt-compressed.
+//
+//   node scripts/make-lite.mjs              all products; a product is rebuilt only when its model.glb (or this script's settings) changed
+//   node scripts/make-lite.mjs --force      rebuild all
+//   node scripts/make-lite.mjs turbofan     one product
+//
+// The source hash lives in the lite GLB itself (top-level `extras.liteOf`), so there is no sidecar file to forget. Runs in `prebuild`.
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { compactPrimitive, createTransform, dedup, meshopt, prune, reorder, textureCompress, weld } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Bump when the settings below change: it is part of the hash, so every lite model is rebuilt once. */
+const SETTINGS = { v: 4, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const productsDir = join(root, 'public/products');
+const args = process.argv.slice(2);
+const force = args.includes('--force');
+const only = args.filter((a) => !a.startsWith('--'));
+const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
+
+const sourceHash = (file) => createHash('sha1').update(readFileSync(file)).update(JSON.stringify(SETTINGS)).digest('hex').slice(0, 16);
+function liteOf(file) {
+  try {
+    const buf = readFileSync(file);
+    return JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12))).extras?.liteOf ?? '';
+  } catch { return ''; }
+}
+
+/** meshopt simplification of one primitive; 'Permissive' lets edges collapse across normal/UV seams, 'Prune' drops tiny loose parts (sheet-metal models are full of both). */
+function simplifyPrim(d, prim, ratio) {
+  const pos = prim.getAttribute('POSITION'), idx = prim.getIndices();
+  const pa = new Float32Array(pos.getCount() * 3), v = [0, 0, 0];
+  for (let i = 0; i < pos.getCount(); i++) { pos.getElement(i, v); pa.set(v, i * 3); }
+  const target = Math.floor((ratio * idx.getCount()) / 3) * 3;
+  const [dst] = MeshoptSimplifier.simplify(new Uint32Array(idx.getArray()), pa, 3, target, SETTINGS.error, ['Permissive', 'Prune']);
+  prim.setIndices(d.createAccessor().setType('SCALAR').setArray(dst).setBuffer(idx.getBuffer()));
+  compactPrimitive(prim);
+}
+
+const ids = readdirSync(productsDir).filter((d) => existsSync(join(productsDir, d, 'model.glb')) && (!only.length || only.includes(d)));
+let io;
+for (const id of ids) {
+  const src = join(productsDir, id, 'model.glb'), out = join(productsDir, id, 'model-lite.glb');
+  const hash = sourceHash(src);
+  if (!force && existsSync(out) && liteOf(out) === hash) { console.log(`lite ${id}: up to date (${kb(statSync(out).size)})`); continue; }
+  if (!io) {
+    await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+    io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+  }
+  const doc = await io.read(src);
+  const tris = () => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
+  const before = tris();
+  const lite = createTransform('lite', (d) => {
+    for (const mesh of d.getRoot().listMeshes()) {
+      for (const prim of mesh.listPrimitives()) {
+        const n = (prim.getIndices()?.getCount() ?? 0) / 3;
+        if (n > SETTINGS.keepBelow) {
+          const ratio = Math.min(1, Math.max(SETTINGS.ratio, SETTINGS.floorTris / n));
+          simplifyPrim(d, prim, ratio);
+        }
+        // lit and coloured like the full model (same attributes, so the same shader programs): positions, normals, UVs, colours; nothing else
+        for (const sem of prim.listSemantics()) if (!['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'].includes(sem)) prim.setAttribute(sem, null);
+      }
+    }
+    d.getRoot().setExtras({ liteOf: hash });
+  });
+  await doc.transform(
+    dedup(), weld(), lite, prune(),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [SETTINGS.texture, SETTINGS.texture], quality: 70 }),
+    reorder({ encoder: MeshoptEncoder, target: 'size' }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 }),
+  );
+  await io.write(out, doc);
+  console.log(`lite ${id}: ${kb(statSync(src).size)} ${Math.round(before)} tris -> ${kb(statSync(out).size)} ${Math.round(tris())} tris (${out})`);
+}
