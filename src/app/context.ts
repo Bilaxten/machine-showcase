@@ -186,7 +186,7 @@ export interface App {
   snapshot: import('./snapshot').SnapshotApi;
   /** The Share popover (header, phone Info tab, card); absent in an embed. */
   share?: { readonly isOpen: boolean; close(returnFocus?: boolean): void; toggleFrom(from: HTMLElement): void };
-  /** Studio / on-the-wing environment (scene package); absent until installed, `has` is false for products without a wing. */
+  /** Studio / hangar environment (scene package); absent until installed, `has` is false for products without a hangar. */
   environment: EnvironmentApi;
   regimes: RegimesApi;
   section: SectionApi;
