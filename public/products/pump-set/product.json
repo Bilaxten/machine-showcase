@@ -15,6 +15,14 @@
     "text": {
       "en": "Procedurally generated model · MIT",
       "tr": "Kodla üretilmiş model · MIT"
+    },
+    "environment": {
+      "env": "factory",
+      "title": "Construction Worker",
+      "url": "https://sketchfab.com/3d-models/construction-worker-9075b0deb11b40bca7f5ce8a8e7b63cb",
+      "author": "katelaruine",
+      "license": { "name": "CC BY 4.0", "url": "http://creativecommons.org/licenses/by/4.0/" },
+      "modified": { "en": "Factory scale figure: posed, recoloured, optimized", "tr": "Fabrika ölçek figürü: pozlandırıldı, yeniden renklendirildi, optimize edildi" }
     }
   },
   "camera": {
@@ -1333,6 +1341,29 @@
     "stubs": { "suction": 0.14, "rise": 0.05, "bend": 0.09, "run": 0.04, "turn": [1, 0, 0] },
     "speedBy": { "option": "motor", "factors": { "m1": 0.7, "m2": 1, "m3": 1.45 } }
   },
+
+  "environments": [
+    {
+      "id": "studio",
+      "label": { "en": "Studio", "tr": "Stüdyo" }
+    },
+    {
+      "id": "factory",
+      "label": { "en": "Factory", "tr": "Fabrika" },
+      "metresPerUnit": 1,
+      "poses": {
+        "factoryWide": { "position": [1.36, 0.78, 2.3], "target": [0.0, 0.5, -0.1] }
+      },
+      "factory": {
+        "ports": {
+          "suction": { "at": [0.806, 0.3, 0], "dir": [1, 0, 0], "flangeR": 0.1, "flangeT": 0.024, "pipeR": 0.05, "boltCircle": 0.08, "bolts": 8, "boltPhase": 0 },
+          "discharge": { "at": [0.6, 0.626, 0], "dir": [0, 1, 0], "flangeR": 0.082, "flangeT": 0.022, "pipeR": 0.04, "boltCircle": 0.063, "bolts": 4, "boltPhase": 0.7854 }
+        },
+        "terminals": { "m1": [-0.236, 0.483, -0.07], "m2": [-0.266, 0.483, -0.07], "m3": [-0.308, 0.514, -0.07] },
+        "anchors": { "x": [-0.8, -0.16, 0.3, 0.68], "z": 0.235 }
+      }
+    }
+  ],
   "ui": {
     "engineBtn": {
       "en": "Section",

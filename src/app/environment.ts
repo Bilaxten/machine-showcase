@@ -1,5 +1,6 @@
 import { Group, HemisphereLight, MathUtils, Mesh, Texture, Vector3 } from 'three';
 import type { Hangar } from './hangar';
+import type { Factory } from './factory';
 import { te, type EnvKey } from '../i18n';
 import { isMobile } from '../ui';
 import { reducedMotion } from '../motion';
@@ -7,7 +8,10 @@ import { t, type View } from '../types';
 import type { App } from './context';
 import { $, readHash } from './dom';
 
-export type EnvId = 'studio' | 'hangar';
+export type EnvId = 'studio' | 'hangar' | 'factory';
+/** The one non-studio room a product lists: the turbofan's hangar, the pump set's factory. */
+export type RoomId = 'hangar' | 'factory';
+type Room = Hangar | Factory;
 
 export interface EnvOptions {
   /** Skip the fade and the camera flight. */
@@ -25,6 +29,15 @@ export interface EnvironmentApi {
   readonly hasHangar: boolean;
   /** The hangar is fetched, built and its shaders compiled: choosing it switches without waiting. */
   readonly hangarReady: boolean;
+  /** product.json lists a factory (the pump set's plant room; same lazy chunk and idle preload rules as the hangar). */
+  readonly hasFactory: boolean;
+  readonly factoryReady: boolean;
+  /** The room this product offers besides the studio (hangar or factory), if any. */
+  readonly room: RoomId | undefined;
+  /** The room is fetched, built and compiled. */
+  readonly roomReady: boolean;
+  /** 0-1: how much of the room is drawn right now (hangarVisibility is the same number). */
+  readonly roomVisibility: number;
   /** Starts the background load of the hangar (idempotent; skipped on a metered connection, in an embed without the environment tool, and for a product without a hangar). Resolves when it is ready. Main calls it once the first frame has faded in. */
   preload(): Promise<void>;
   /** 0-1: how much of the hangar room is drawn right now (the transport stand fades on its own rules: explode, view modes). */
@@ -37,6 +50,8 @@ export interface EnvironmentApi {
   set(id: EnvId, opts?: EnvOptions): Promise<void>;
   /** Studio <-> hangar (the H key). */
   toggleHangar(): void;
+  /** Studio <-> the product's room (H for the hangar, F for the factory). */
+  toggleRoom(): void;
   /** A named camera pose of an environment (`hangarWide`), from product.json or the built-in default. */
   pose(name: string): View | undefined;
 }
@@ -44,21 +59,37 @@ export interface EnvironmentApi {
 /** Wide 3/4 shot in the hangar: low and ahead of the inlet, so the floor, the stand, the scale figure and the door read behind the engine. */
 export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0.1, 0] };
 
+/** Per room: how far the exposure and the image-based light give way, and how strongly the contact shadow stays (the factory's pump stands on a plinth: its shadow is the main grounding). */
+const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; explodedGround: number }> = {
+  hangar: { exposure: 0.08, env: 0.15, ground: 0.65, explodedGround: 0.5 },
+  factory: { exposure: 0.05, env: 0.12, ground: 0.12, explodedGround: 0.25 },
+};
+/** Upright screens (the fitted home view): how much further out the factory's camera stands, so the discharge riser is not cut by the top edge. */
+const FACTORY_WIDEN = 1.0;
+/** The wide shot of the factory when product.json authors none (metres: the pump set's own framing, a little further back and lower). */
+export const factoryWide: View = { position: [1.36, 0.78, 2.3], target: [0.0, 0.5, -0.1] };
+
 /** The hangar room eases in faster (95% at 0.25 s, 97% at 0.29 s at 60 fps; a long frame moves it by no more than 30%): once it is ready the switch must feel immediate. */
 const HANGAR_FADE_RATE = 12;
 /** Wing opacity seen from above its plane: it never hides the engine from a camera that looks down on it. */
 const ABOVE_OPACITY = 0.16;
 
-/** Studio / hangar environments: a toggle control, the hash, the bus event. The hangar (the engine hanging under an aircraft wing) is a lazy chunk, preloaded in the background. */
+/** Studio / room environments: a toggle control, the hash, the bus event. The room (the turbofan's hangar, the pump set's factory) is a lazy chunk, preloaded in the background. */
 export function installEnvironment(app: App): EnvironmentApi {
   const { product, stage, rig, bus } = app;
   const defs = product.environments ?? [];
   const hangarDef = defs.find((e) => e.id === 'hangar');
-  // listing a hangar in product.json is the author's statement that the engine axis is +X with the inlet at -X (the turbofan)
+  const factoryDef = defs.find((e) => e.id === 'factory' && !!e.factory);
+  // listing a hangar in product.json is the author's statement that the engine axis is +X with the inlet at -X (the turbofan);
+  // listing a factory (with its `factory` ports) that the model stands in metres with the pump's shaft along x (the pump set)
   const hasHangar = !!hangarDef;
-  const has = hasHangar;
+  const hasFactory = !hasHangar && !!factoryDef;
+  const roomId: RoomId | undefined = hasHangar ? 'hangar' : hasFactory ? 'factory' : undefined;
+  const roomDef = hasHangar ? hangarDef : factoryDef;
+  const has = !!roomId;
+  const look = LOOK[roomId ?? 'hangar'];
   /** Header order (the phone button steps through it). */
-  const order: EnvId[] = ['studio', ...(hasHangar ? ['hangar' as const] : [])];
+  const order: EnvId[] = ['studio', ...(roomId ? [roomId] : [])];
 
   let current: EnvId = 'studio';
   let hVis = 0; // hangar room
@@ -73,9 +104,11 @@ export function installEnvironment(app: App): EnvironmentApi {
     return v;
   };
   const poseBase = (name: string): View | undefined => {
-    const own = hangarDef?.poses?.[name];
+    const own = roomDef?.poses?.[name];
     if (own) return own;
     if (name === 'hangarWide') return hangarWide;
+    if (name === 'factoryWide') return factoryWide;
+    if (name === 'factoryWidePortrait') return roomDef?.poses?.factoryWide ?? factoryWide;
     // a tablet held upright is narrow: the hangar shot moves in so the engine fills the width (the figure stays beside it)
     if (name === 'hangarWidePortrait') {
       const w = hangarDef?.poses?.hangarWide ?? hangarWide;
@@ -86,16 +119,22 @@ export function installEnvironment(app: App): EnvironmentApi {
   const api: EnvironmentApi = {
     get has() { return has; },
     get hasHangar() { return hasHangar; },
-    get hangarReady() { return !!hangar; },
+    get hangarReady() { return hasHangar && !!hangar; },
+    get hasFactory() { return hasFactory; },
+    get factoryReady() { return hasFactory && !!hangar; },
+    get room() { return roomId; },
+    get roomReady() { return !!hangar; },
+    get roomVisibility() { return hVis; },
     preload: () => preload(),
     get current() { return current; },
     get hangarVisibility() { return hVis; },
     get standVisibility() { return sVis; },
     set: (id, opts) => setEnv(id, opts),
-    toggleHangar: () => { void setEnv(current === 'hangar' ? 'studio' : 'hangar'); },
+    toggleHangar: () => { if (hasHangar) void setEnv(current === 'hangar' ? 'studio' : 'hangar'); },
+    toggleRoom: () => { if (roomId) void setEnv(current === roomId ? 'studio' : roomId); },
     pose: poseOf,
   };
-  if (!has) { api.preload = () => Promise.resolve(); return api; } // a product without environments (the pump set): nothing to preload
+  if (!has) { api.preload = () => Promise.resolve(); return api; } // a product without environments: nothing to preload
 
   // everything is scaled to the model: R = outer radius of the assembled engine, centred on its box
   const box0 = rig.bounds();
@@ -107,8 +146,8 @@ export function installEnvironment(app: App): EnvironmentApi {
   // every lit material of the engine would recompile at that frame.
   const fill = new HemisphereLight(0x9fb2cc, 0x20252c, 0);
   fill.name = 'environment-hangar-fill';
-  if (hasHangar) stage.scene.add(fill);
-  let hangar: Hangar | undefined;
+  if (roomId) stage.scene.add(fill);
+  let hangar: Room | undefined;
   let hangarLoad: Promise<void> | undefined;
   /** A visitor is waiting for the hangar: the remaining steps run back to back instead of waiting for idle time. */
   let urgent = false;
@@ -136,7 +175,37 @@ export function installEnvironment(app: App): EnvironmentApi {
     });
     return [...out];
   };
+  const buildFactoryNow = async (): Promise<void> => {
+    const m = await import('./factory');
+    performance.mark('hangar:fetched');
+    const base = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/`;
+    const [figure, props] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`)]);
+    performance.mark('hangar:data');
+    await breathe();
+    const h = m.buildFactory({
+      box: box0, def: factoryDef!.factory!, coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
+      anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: stage.scene.environment, figure, props, fill,
+      choices: { ...(app.config?.choices ?? {}) },
+    });
+    performance.mark('hangar:built');
+    h.group.visible = false;
+    stage.scene.add(h.group);
+    await warm(h);
+    hangar = h;
+  };
+  /** Textures first (one per idle slot), then the programs part by part: a driver that compiles everything in one burst holds frames for hundreds of milliseconds. */
+  const warm = async (h: Room): Promise<void> => {
+    await breathe();
+    performance.mark('hangar:compile');
+    for (const tex of texturesOf(h.group)) { await breathe(); try { stage.renderer.initTexture(tex); } catch { /* uploaded at first use instead */ } }
+    for (const part of [...h.group.children]) {
+      await breathe();
+      await stage.renderer.compileAsync(part, stage.camera, stage.scene).catch(() => undefined);
+    }
+    performance.mark('hangar:compiled');
+  };
   const buildHangarNow = (): Promise<void> => (async () => {
+    if (hasFactory) return buildFactoryNow();
     const m = await import('./hangar');
     performance.mark('hangar:fetched');
     const sz = box0.getSize(new Vector3());
@@ -157,16 +226,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     // in the scene but hidden: its programs are compiled against the real lights without a single frame drawing it
     h.group.visible = false;
     stage.scene.add(h.group);
-    await breathe();
-    performance.mark('hangar:compile');
-    // textures first (one per idle slot), then the programs part by part: a driver that compiles everything in one burst holds frames for
-    // hundreds of milliseconds; one part per slot keeps each hold to a program or two
-    for (const tex of texturesOf(h.group)) { await breathe(); try { stage.renderer.initTexture(tex); } catch { /* uploaded at first use instead */ } }
-    for (const part of [...h.group.children]) {
-      await breathe();
-      await stage.renderer.compileAsync(part, stage.camera, stage.scene).catch(() => undefined);
-    }
-    performance.mark('hangar:compiled');
+    await warm(h);
     hangar = h;
   })();
   const ensureHangar = (): Promise<void> => (hangarLoad ??= buildHangarNow().catch((err) => { hangarLoad = undefined; throw err; }));
@@ -176,18 +236,18 @@ export function installEnvironment(app: App): EnvironmentApi {
     return !!c && (c.saveData === true || c.effectiveType === 'slow-2g' || c.effectiveType === '2g');
   };
   /** An embed without the environment tool (and not opened in a hangar) never offers the switch: nothing to warm up. */
-  const embedWithoutSwitch = (): boolean => document.documentElement.dataset.embed === '1' && !!document.getElementById('btn-env')?.hasAttribute('data-embed-off') && current !== 'hangar';
+  const embedWithoutSwitch = (): boolean => document.documentElement.dataset.embed === '1' && !!document.getElementById('btn-env')?.hasAttribute('data-embed-off') && current === 'studio';
   const preload = (): Promise<void> => {
-    if (!hasHangar || hangar) return Promise.resolve();
+    if (!roomId || hangar) return Promise.resolve();
     if (!hangarLoad && (meteredLink() || embedWithoutSwitch())) return Promise.resolve();
     return ensureHangar().catch(() => undefined);
   };
 
   const resolveWaiting = () => { while (waiting.length) waiting.pop()!(); };
   const step = (dt: number) => {
-    // hangar: the room stays in every view mode and when exploded; the wing and pylon (they hang from the assembled casing), the figure and the contact shadows give way
+    // the room stays in every view mode and when exploded; what hangs on the product (the hangar's wing and pylon, the factory's pipework), the figure and the contact shadows give way
     const hGoal = hangar ? hTarget : 0;
-    const sGoal = hGoal * (rig.viewMode === 'casingoff' ? 0 : rig.viewMode === 'xray' ? 0.3 : 1) * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18));
+    const sGoal = hGoal * (rig.viewMode === 'casingoff' ? 0 : rig.viewMode === 'xray' ? 0.3 : 1) * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18)) * (1 - MathUtils.smoothstep(app.section?.value ?? 0, 0.02, 0.12));
     const before = hVis;
     const kh = reducedMotion() ? 1 : Math.min(0.3, 1 - Math.exp(-dt * HANGAR_FADE_RATE));
     hVis += (hGoal - hVis) * kh;
@@ -196,34 +256,42 @@ export function installEnvironment(app: App): EnvironmentApi {
     // a camera above the wing's plane sees it as a ghost: it never hides the engine from an orbit that goes over the top
     const above = MathUtils.smoothstep(stage.camera.position.y - center.y, 1.45 * R, 3.2 * R);
     if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
-    // one lighting for the engine and the room: a little less light on the metal while the hangar is up (the inlet wall blows out otherwise)
-    stage.renderer.toneMappingExposure = 1 - 0.08 * hVis;
-    stage.scene.environmentIntensity = 1 - 0.15 * hVis;
+    // one lighting for the product and the room: a little less light on the metal while the room is up (the hangar's inlet wall blows out otherwise; the factory stays calm and dark)
+    stage.renderer.toneMappingExposure = 1 - look.exposure * hVis;
+    stage.scene.environmentIntensity = 1 - look.env * hVis;
     if (hangar) {
       hangar.group.visible = hVis > 0.004 || hGoal > 0;
       hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
       hangar.setOpacity(hVis, sVis, 1 - (1 - ABOVE_OPACITY) * above);
       if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
       // the floor is a floor: an orbiting camera slides along it instead of passing through
-      if (hVis > 0.5 && stage.camera.position.y < hangar.floorY + 0.9) stage.camera.position.y = hangar.floorY + 0.9;
+      if (hVis > 0.5) {
+        const f = hangar as Partial<Factory> & Room;
+        const cam = stage.camera.position;
+        if (f.roomFloorY !== undefined && f.bounds) { // the factory is a closed room: the camera stays inside its walls
+          const b = f.bounds;
+          cam.set(MathUtils.clamp(cam.x, b.x0 + 0.5, b.x1 - 0.5), MathUtils.clamp(cam.y, f.roomFloorY + 0.25, b.ceil - 0.4), MathUtils.clamp(cam.z, b.z0 + 0.45, b.z1 - 0.5));
+        } else if (cam.y < hangar.floorY + 0.9) cam.y = hangar.floorY + 0.9;
+      }
     }
     // the hangar's contact shadow is a wide, very soft one (the tight occlusion is painted under the engine and fades with the wing); it also fades as the engine comes apart
-    stage.setGroundStrength((1 - 0.65 * hVis) * (1 - 0.5 * hVis * MathUtils.smoothstep(rig.explodeT, 0, 0.5)));
+    stage.setGroundStrength((1 - look.ground * hVis) * (1 - look.explodedGround * hVis * MathUtils.smoothstep(rig.explodeT, 0, 0.5)));
     if (hVis === hGoal && sVis === sGoal) resolveWaiting(); // settled (the explode / cowls-off rules may hold a part at 0: the switch is still done)
   };
   bus.on('frame', ({ dt }) => step(dt));
 
   // ---- the control: a labelled segmented control in the header (desktop, tablet); the dock button is the phone entry ----------
   const btn = app.dock.add({
-    id: 'env', key: 'H', order: 35,
+    id: 'env', key: roomId === 'factory' ? 'F' : 'H', order: 35,
     icon: '<path d="M2.5 6.2c5.6-2.2 13.4-2.2 19 0-5.2 1.9-13.8 1.9-19 0z"/><path d="M11 8.6V12M14.5 8.4V12"/><rect x="5.5" y="12" width="13" height="6.4" rx="3.2"/>',
     label: { en: te('envStudio', 'en'), tr: te('envStudio', 'tr') },
     onClick: () => { void setEnv(order[(order.indexOf(current) + 1) % order.length]); },
   });
   btn.setAttribute('aria-pressed', 'false');
-  const SHORT: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar' };
-  const TO: Record<EnvId, EnvKey> = { studio: 'envToStudio', hangar: 'envToHangar' };
-  const FULL: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar' };
+  const SHORT: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar', factory: 'envFactory' };
+  const TO: Record<EnvId, EnvKey> = { studio: 'envToStudio', hangar: 'envToHangar', factory: 'envToFactory' };
+  const FULL: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar', factory: 'envFactory' };
+  const KEYCAP = roomId === 'factory' ? 'F' : 'H';
   const labelOf = (id: EnvId) => { if (isMobile()) return te(SHORT[id], app.lang); const d = defs.find((e) => e.id === id); return d ? t(d.label, app.lang) : te(FULL[id], app.lang); };
   const seg = document.createElement('div');
   seg.id = 'env-seg'; seg.className = 'seg'; seg.setAttribute('role', 'group');
@@ -242,12 +310,12 @@ export function installEnvironment(app: App): EnvironmentApi {
       const id = b.dataset.env as EnvId;
       b.textContent = te(SHORT[id], app.lang);
       b.setAttribute('aria-pressed', String(current === id));
-      b.title = te(TO[id], app.lang) + (id === 'hangar' ? ' (H)' : '');
+      b.title = te(TO[id], app.lang) + (id === roomId ? ` (${KEYCAP})` : '');
     }
     const next = order[(order.indexOf(current) + 1) % order.length];
     btn.querySelector('.lbl')!.textContent = labelOf(current);
     btn.setAttribute('aria-pressed', String(current !== 'studio'));
-    btn.title = `${te(TO[next], app.lang)} (H)`;
+    btn.title = `${te(TO[next], app.lang)} (${KEYCAP})`;
     btn.setAttribute('aria-label', `${te('envLabel', app.lang)}: ${labelOf(current)}`);
   };
 
@@ -283,13 +351,13 @@ export function installEnvironment(app: App): EnvironmentApi {
     const was = current;
     current = id;
     refreshButton();
-    if (id === 'hangar' && !hangar) {
+    if (id !== 'studio' && !hangar) {
       // not preloaded (metered link, or chosen before the background load finished): join the load in flight, never start a second one, and
       // have it finish without idle pauses; nothing moves before it is done (a hitch while the camera flies would show)
       urgent = true;
       seg.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-busy', 'true');
       try { await ensureHangar(); } catch (err) {
-        console.warn('hangar environment not available', err);
+        console.warn(`${id} environment not available`, err);
         if (current === id) { current = was; refreshButton(); }
         return;
       } finally { seg.removeAttribute('aria-busy'); btn.removeAttribute('aria-busy'); }
@@ -297,11 +365,12 @@ export function installEnvironment(app: App): EnvironmentApi {
     }
     if (id === 'hangar' && was !== 'hangar' && !opts.keepMotion) park();
     else if (was === 'hangar' && id !== 'hangar') unpark();
-    hTarget = id === 'hangar' ? 1 : 0;
+    hTarget = id === 'studio' ? 0 : 1;
     // Reset and the home framing follow the environment; the camera flies there unless the caller (story mode) flies itself
-    const pose = id === 'hangar' ? poseOf(window.innerWidth / window.innerHeight < 1.15 && !isMobile() ? 'hangarWidePortrait' : 'hangarWide') ?? null : null;
+    const upright = window.innerWidth / window.innerHeight < 1.15 && !isMobile();
+    const pose = id === 'hangar' ? poseOf(upright ? 'hangarWidePortrait' : 'hangarWide') ?? null : id === 'factory' ? poseOf(upright ? 'factoryWidePortrait' : 'factoryWide') ?? null : null;
     const flies = opts.camera !== false && hasHome() && changed;
-    stage.homeWiden = 1;
+    stage.homeWiden = id === 'factory' ? FACTORY_WIDEN : 1; // upright screens: the riser and the wall entry stay in frame
     stage.setHomePose(pose);
     const flight = flies ? stage.resetView(instant) : Promise.resolve();
     if (changed) bus.emit('env', id);
@@ -315,16 +384,18 @@ export function installEnvironment(app: App): EnvironmentApi {
 
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
-    if (e.ctrlKey || e.metaKey || e.altKey || key !== 'h') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !roomId || key !== KEYCAP.toLowerCase()) return;
     if ((e.target as HTMLElement).closest('input, textarea') || document.body.dataset.mode === 'intro') return;
     if ($('about').hidden === false) return;
     e.preventDefault();
-    if (hasHangar) api.toggleHangar();
+    api.toggleRoom();
   });
   bus.on('lang', refreshButton);
+  // a configuration choice (motor frame, baseplate type) moves the pipework's variant parts
+  bus.on('config', () => { const h = hangar as Partial<Factory> | undefined; if (h?.setConfig && app.config) h.setConfig({ ...app.config.choices }); });
   refreshButton();
 
-  // ---- URL: #env=hangar (an old #env=wing link opens the hangar, where the engine hangs under its wing; the studio is the default and leaves no trace) ---------------------------------------
+  // ---- URL: #env=hangar|factory (an old #env=wing link opens the hangar, where the engine hangs under its wing; the studio is the default and leaves no trace) ---------------------------------------
   const writeOrig = app.url.writeHash;
   let hashTimer = 0;
   app.url.writeHash = () => {

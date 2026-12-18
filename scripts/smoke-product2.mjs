@@ -98,7 +98,7 @@ try {
 
   // ---- the switcher, the live configurator, the quote summary, product labels --------------------------------------------------
   await open('?product=pump-set');
-  check('pump set: the run toggle says Run, the engine row says Section (product.json ui), no environment tabs', (await S(() => document.querySelector('#btn-motion .lbl')?.textContent)) === 'Run' && (await S(() => document.querySelector('#btn-engine .lbl')?.textContent)) === 'Section' && (await S(() => !document.getElementById('env-seg') || document.getElementById('env-seg').hidden || getComputedStyle(document.getElementById('env-seg')).display === 'none')));
+  check('pump set: the run toggle says Run, the engine row says Section (product.json ui), Studio / Factory tabs (the header control the turbofan uses for Studio / Hangar)', (await S(() => document.querySelector('#btn-motion .lbl')?.textContent)) === 'Run' && (await S(() => document.querySelector('#btn-engine .lbl')?.textContent)) === 'Section' && JSON.stringify(await S(() => [...document.querySelectorAll('#env-seg button')].map((b) => b.textContent))) === '["Studio","Factory"]' && (await S(() => getComputedStyle(document.getElementById('env-seg')).display)) !== 'none');
   await page.locator('#btn-inspect').click();
   await idle();
   check('switcher: "2 of 2" next to the title, a menu with both products', (await S(() => document.querySelector('#btn-product .ps-count')?.textContent)) === '2 of 2' && (await S(() => document.querySelectorAll('#product-menu .pmenu-item').length)) === 2);
@@ -139,6 +139,106 @@ try {
   await open('?product=pump-set', 'cfg=m3b2f2&dims=1');
   await page.waitForTimeout(600);
   check('old #cfg= link restores: 11 kW, skid; dimension "Overall length" shows 1.704 m for the skid', (await S(() => window.__showcase.rig.parts.get('motor').obj.name)) === 'motor__m3' && /1\.704/.test(await S(() => document.getElementById('dims')?.textContent ?? '')));
+  // ---- the Factory environment: idle preload, instant switch, fade on explode / x-ray, hash, embed, configuration, flange alignment ----
+  {
+    const reqs = [];
+    let counting = false;
+    page.on('request', (r) => { if (counting && !/favicon/.test(r.url())) reqs.push(r.url()); });
+    const env = () => S(() => window.__showcase.environment);
+    const state = () => S(() => { const e = window.__showcase.environment; return { cur: e.current, room: e.roomVisibility, stand: e.standVisibility, ready: e.factoryReady, has: e.hasFactory, hangar: e.hasHangar }; });
+    const pipes = () => S(() => { const g = window.__showcase.stage.scene.getObjectByName('factory-pipework'); return { shown: !!g && g.visible, names: g ? g.children.filter((c) => c.visible).map((c) => c.name).filter(Boolean) : [] }; });
+    const t0 = Date.now();
+    await open('?product=pump-set');
+    const early = await S(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /factory/i.test(n)));
+    check('factory: nothing factory-specific is fetched before the first frame has faded in', early.length === 0, early.join(' '));
+    await page.waitForFunction(() => window.__showcase.environment.factoryReady === true, null, { timeout: 40000 });
+    const pre = await S(() => ({ cur: window.__showcase.environment.current, group: !!window.__showcase.stage.scene.getObjectByName('environment-factory'), shown: window.__showcase.stage.scene.getObjectByName('environment-factory')?.visible, files: performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /factory|hangar-(figure|props)/i.test(n)).length }));
+    check('factory: the idle preload builds it hidden after the first frame (still Studio, group in the scene but not drawn)', pre.cur === 'studio' && pre.group && pre.shown === false && (await state()).has, JSON.stringify(pre) + ` ${Date.now() - t0} ms`);
+    await page.locator('#btn-inspect').click();
+    await idle();
+    await S(() => window.__showcase.environment.set('studio', { instant: true }));
+    await page.waitForTimeout(300);
+    reqs.length = 0; counting = true;
+    await page.locator('#env-seg button[data-env="factory"]').click();
+    await page.waitForFunction(() => window.__showcase.environment.roomVisibility > 0.99, null, { timeout: 8000 });
+    await page.waitForTimeout(500);
+    counting = false;
+    const sw = await state();
+    check('factory: Studio -> Factory with zero requests after the click (preloaded), the room fully in', sw.cur === 'factory' && sw.room > 0.99 && reqs.length === 0, `${JSON.stringify(sw)} reqs=${reqs.join(' ')}`);
+    check('factory: the header control shows Factory pressed, the hash says env=factory', (await S(() => document.querySelector('#env-seg button[data-env="factory"]').getAttribute('aria-pressed'))) === 'true' && (await S(() => location.hash)).includes('env=factory'), await S(() => location.hash));
+    const tri = await S(() => { let n = 0; window.__showcase.stage.scene.getObjectByName('environment-factory').traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return Math.round(n); });
+    console.log(`     factory room triangles drawn: ${tri}`);
+    check('factory: triangle budget (room + pipework + mannequin) stays in the hangar class (<= 40k)', tri > 3000 && tri <= 40000, String(tri));
+    const figH = await S(() => { const f = window.__showcase.stage.scene.getObjectByName('factory-figure'); if (!f) return null; const g = f.geometry; g.computeBoundingBox(); return { h: (g.boundingBox.max.y - g.boundingBox.min.y) * f.scale.y, feet: g.boundingBox.min.y, tris: (g.index ? g.index.count : g.attributes.position.count) / 3, vis: f.visible }; });
+    check('factory: the scale figure is 1.8 m tall (bounding box), feet on the floor, <= 30k triangles, shown on desktop', !!figH && Math.abs(figH.h - 1.8) < 0.005 && Math.abs(figH.feet) < 0.005 && figH.tris <= 30000 && figH.vis, JSON.stringify(figH));
+    // flange alignment: the mating flanges sit on the pump's own flanges, from the ports in product.json
+    const align = await S(() => {
+      const s = window.__showcase, def = s.app.product.environments.find((e) => e.id === 'factory').factory.ports, r = {};
+      for (const [k, id] of [['suction', 'suction_flange'], ['discharge', 'discharge_flange']]) {
+        const b = s.rig.bounds(s.rig.parts.get(id).obj), p = def[k], c = [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2];
+        const ax = k === 'suction' ? 0 : 1; // the flange's axis: the port sits between the flange's two faces along it, centred on the others
+        r[k] = { along: p.at[ax] > b.min.getComponent(ax) && p.at[ax] < b.max.getComponent(ax) + 0.002, centred: [0, 1, 2].filter((i) => i !== ax).every((i) => Math.abs(c[i] - p.at[i]) < 0.002), box: [b.min.toArray().map((n) => +n.toFixed(3)), b.max.toArray().map((n) => +n.toFixed(3))] };
+      }
+      return r;
+    });
+    check('factory: the suction and discharge ports of product.json sit on the pump\'s real flange faces (GLB bounds)', align.suction.along && align.suction.centred && align.discharge.along && align.discharge.centred, JSON.stringify(align));
+    check('factory: pipework shown, default configuration (7.5 kW, open base): the m2 conduit and the anchor shanks', (await pipes()).shown && JSON.stringify((await pipes()).names.sort()) === JSON.stringify(['anchors-b1', 'conduit-m2', 'conduit-m2', 'conduit-m2']), JSON.stringify(await pipes()));
+    // fade: explode, x-ray, section
+    await page.locator('#explode').fill('100');
+    await idle();
+    await page.waitForTimeout(900);
+    const ex = await state();
+    check('factory: exploding fades the pipes (stand ~0, pipework hidden) while the room stays', ex.stand < 0.03 && ex.room > 0.99 && !(await pipes()).shown, JSON.stringify(ex));
+    await page.locator('#explode').fill('0');
+    await idle();
+    await page.waitForTimeout(900);
+    const back = await state();
+    check('factory: assembling brings the pipes back', back.stand > 0.97 && (await pipes()).shown, JSON.stringify(back));
+    await S(() => window.__showcase.rig.setViewMode('xray', true));
+    await page.waitForTimeout(900);
+    const xr = await state();
+    await S(() => window.__showcase.rig.setViewMode('casingoff', true));
+    await page.waitForTimeout(900);
+    const co = await state();
+    await S(() => window.__showcase.rig.setViewMode('normal', true));
+    await page.waitForTimeout(700);
+    check('factory: x-ray ghosts the pipes (~0.3) and cutaway removes them; the room stays', xr.stand > 0.2 && xr.stand < 0.4 && co.stand < 0.03 && co.room > 0.99, `xray ${xr.stand.toFixed(2)} cutaway ${co.stand.toFixed(2)}`);
+    // live configuration: the conduit follows the motor, the shanks the base
+    await page.locator('#btn-configure').click();
+    await page.waitForTimeout(300);
+    await page.locator('#cfg-panel [data-option="motor"] [data-choice="m3"]').click();
+    await page.locator('#cfg-panel [data-option="base"] [data-choice="b2"]').click();
+    await page.waitForTimeout(500);
+    const cfg3 = await pipes();
+    check('factory: a live configuration change moves the conduit to the 11 kW terminal box and drops the anchor shanks (skid)', JSON.stringify(cfg3.names.sort()) === JSON.stringify(['conduit-m3', 'conduit-m3', 'conduit-m3']), JSON.stringify(cfg3));
+    await page.keyboard.press('Escape');
+    // back to the studio: the room fades out, the hash clears
+    await page.locator('#env-seg button[data-env="studio"]').click();
+    await page.waitForFunction(() => window.__showcase.environment.roomVisibility < 0.01, null, { timeout: 8000 });
+    await page.waitForTimeout(400);
+    check('factory: Factory -> Studio fades the room out and clears env from the hash', (await S(() => location.hash)).includes('env=') === false && (await state()).cur === 'studio');
+    // labels: EN Factory, TR Fabrika
+    await page.locator('#controls .lang button[data-lang="tr"]').click();
+    await page.waitForTimeout(500);
+    check('factory: labels EN "Factory" / TR "Fabrika"', JSON.stringify(await S(() => [...document.querySelectorAll('#env-seg button')].map((b) => b.textContent))) === '["Stüdyo","Fabrika"]', JSON.stringify(await S(() => [...document.querySelectorAll('#env-seg button')].map((b) => b.textContent))));
+    // the address
+    await open('?product=pump-set', 'env=factory');
+    await page.waitForFunction(() => window.__showcase.environment.current === 'factory' && window.__showcase.environment.roomVisibility > 0.99, null, { timeout: 40000 });
+    check('factory: #env=factory restores the factory from the address', (await state()).cur === 'factory' && (await pipes()).shown);
+    await open('?product=pump-set', 'env=factory&cfg=m3b2f2');
+    await page.waitForFunction(() => window.__showcase.environment.roomVisibility > 0.99, null, { timeout: 40000 });
+    check('factory: #env=factory&cfg=m3b2f2 opens the factory with the 11 kW conduit and the skid', JSON.stringify((await pipes()).names.sort()) === JSON.stringify(['conduit-m3', 'conduit-m3', 'conduit-m3']), JSON.stringify(await pipes()));
+    check('factory: a turbofan link with env=factory is ignored (the turbofan has no factory)', await (async () => { await page.goto('about:blank'); await page.goto(`${server.url}#lang=en&env=factory`); await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 }); return (await state()).cur === 'studio' && !(await state()).has; })());
+    // embed: the environment opens in the factory
+    await open('?product=pump-set&embed=1', 'env=factory&tools=env,explode');
+    await page.waitForFunction(() => window.__showcase.environment.current === 'factory' && window.__showcase.environment.roomVisibility > 0.99, null, { timeout: 40000 });
+    check('factory: embed with env=factory opens in the factory (the Studio / Factory control is on the bar)', (await state()).cur === 'factory' && (await S(() => !document.getElementById('btn-env')?.hasAttribute('data-embed-off'))));
+    await open('?product=pump-set&embed=1', 'tools=explode,view');
+    await page.waitForTimeout(3500);
+    check('factory: an embed without the environment tool never fetches or builds it (no preload)', (await state()).ready === false && (await S(() => performance.getEntriesByType('resource').filter((e) => /factory/i.test(e.name)).length)) === 0);
+    check('factory: no console errors', errors.length === 0, errors.join(' | ').slice(0, 300));
+  }
+
   // switch: turbofan -> pump -> turbofan through the switcher (a fast reload that keeps the language), no console errors
   await open('');
   check('turbofan: switcher says 1 of 2, the intro lists two sample products, Studio/Hangar tabs exist', (await S(() => document.querySelector('#btn-product .ps-count')?.textContent)) === '1 of 2' && (await S(() => document.querySelectorAll('.intro-chip').length)) === 2 && (await S(() => !!document.getElementById('env-seg') && !document.getElementById('env-seg').hidden)));
