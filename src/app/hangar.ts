@@ -145,8 +145,8 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
     // yellow-black hazard band along the foot of the wall, dim like everything on the walls
     const y0 = Y(1.15), y1 = Y(0), st = (y1 - y0) * 1.1;
     g.save(); g.beginPath(); g.rect(0, y0, w, y1 - y0); g.clip();
-    g.fillStyle = 'rgba(150,112,24,0.62)'; g.fillRect(0, y0, w, y1 - y0);
-    g.fillStyle = 'rgba(10,11,13,0.78)';
+    g.fillStyle = 'rgba(120,92,24,0.22)'; g.fillRect(0, y0, w, y1 - y0);
+    g.fillStyle = 'rgba(10,11,13,0.3)';
     for (let x = -st; x < w + st; x += st * 1.6) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + st * 0.8, y1); g.lineTo(x + st * 0.8 + (y1 - y0), y0); g.lineTo(x + (y1 - y0), y0); g.closePath(); g.fill(); }
     g.restore();
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y0 - Math.max(1, s * 0.1), w, Math.max(1, s * 0.1));
@@ -174,28 +174,15 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
       g.fillStyle = '#14181d';
       for (let x = bl + s * 2; x < br; x += s * 4.5) g.fillRect(x, bt + bh, s * 0.35, s * 1.9);
     }
-    for (const [x0, dir] of [[L, 1], [R, -1]] as const) {
-      g.fillStyle = '#07080a'; g.fillRect(dir > 0 ? x0 : x0 - s * 3.2, T, s * 3.2, B - T);
-      g.fillStyle = 'rgba(0,0,0,0.35)';
-      for (let k = 1; k < 4; k++) g.fillRect((dir > 0 ? x0 : x0 - s * 3.2) + k * s * 0.8, T, Math.max(1, s * 0.12), B - T);
-    }
-  }
-  if (withDoor) {
-    // the bay sign, right of the door between two lamps
-    const sx0 = X(36.5), sy0 = Y(18.6), sw = s * 9, sh = s * 5;
-    g.fillStyle = 'rgba(16,24,30,0.96)'; g.fillRect(sx0, sy0, sw, sh);
-    g.strokeStyle = 'rgba(176,128,26,0.75)'; g.lineWidth = Math.max(1.5, s * 0.22); g.strokeRect(sx0 + s * 0.3, sy0 + s * 0.3, sw - s * 0.6, sh - s * 0.6);
-    g.fillStyle = 'rgba(232,196,104,0.88)'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `700 ${Math.round(s * 2.7)}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; g.fillText('BAY 3', sx0 + sw / 2, sy0 + sh * 0.43);
-    g.font = `600 ${Math.round(s * 0.62)}px "JetBrains Mono", "Courier New", monospace`; g.fillStyle = 'rgba(190,200,212,0.7)'; g.fillText('ENGINE MAINTENANCE', sx0 + sw / 2, sy0 + sh * 0.82);
-    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(sx0 + sw * 0.15, sy0 - s * 1.6, Math.max(1, s * 0.16), s * 1.6); g.fillRect(sx0 + sw * 0.85, sy0 - s * 1.6, Math.max(1, s * 0.16), s * 1.6);
   }
   // darkness above and a touch of grain, so the cladding never reads as a flat ramp
   const r = rng(7);
   for (let i = 0; i < w * h * 0.004; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
   const top = g.createLinearGradient(0, Y(CEIL), 0, Y(34));
-  top.addColorStop(0, 'rgba(4,5,6,0.9)'); top.addColorStop(1, 'rgba(4,5,6,0)');
+  top.addColorStop(0, 'rgba(4,5,6,0.95)'); top.addColorStop(1, 'rgba(4,5,6,0)');
   g.fillStyle = top; g.fillRect(0, 0, w, Y(34));
+  const hi = g.createLinearGradient(0, Y(30), 0, Y(14)); hi.addColorStop(0, 'rgba(3,4,5,0.8)'); hi.addColorStop(1, 'rgba(3,4,5,0)');
+  g.fillStyle = hi; g.fillRect(0, Y(30), w, Y(14) - Y(30));
   return c;
 }
 
@@ -266,6 +253,7 @@ function paintFloor(w: number, h: number, pools: [number, number, number][]): HT
   spill.addColorStop(0, 'rgba(140,160,184,0.26)'); spill.addColorStop(1, 'rgba(140,160,184,0)');
   g.fillStyle = spill; g.fillRect(X(DOOR.x - DOOR.w / 2), Z(Z0), DOOR.w * sx, 22 * sz);
   g.globalCompositeOperation = 'source-over';
+  const seam = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 14)); seam.addColorStop(0, 'rgba(3,4,6,0.85)'); seam.addColorStop(1, 'rgba(3,4,6,0)'); g.fillStyle = seam; g.fillRect(0, Z(Z0), w, 14 * sz);
   // falloff: darker with distance from the engine bay (the room falls off into darkness)
   const cx = X(0), cz = Z(0), rr = 52 * sx;
   const fall = g.createRadialGradient(cx, cz, 14 * sx, cx, cz, rr);
@@ -309,7 +297,7 @@ export function buildHangar(o: HangarOptions): Hangar {
     const m = new MeshStandardMaterial({ color, roughness: rough, metalness: metal, transparent: true, side: DoubleSide });
     list.push(m); return m;
   };
-  const yellow = std(0xa88a3a, 0.5, 0.3, stand), rubber = std(0x15161a, 0.92, 0, stand), steel = std(0x6f767e, 0.45, 0.7, stand); // industrial ochre, not signal yellow
+  const yellow = std(0x8a7338, 0.55, 0.25, stand), rubber = std(0x15161a, 0.92, 0, stand), steel = std(0x6f767e, 0.45, 0.7, stand); // industrial ochre, not signal yellow
   const mk = (geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial, order: number, cast = false) => {
     const m = new Mesh(geo, mat); m.renderOrder = order; m.castShadow = cast; m.frustumCulled = false; group.add(m); return m;
   };
@@ -346,12 +334,12 @@ export function buildHangar(o: HangarOptions): Hangar {
   // tow bar: an A-frame lying ahead of the stand, with a ring
   const tipX = railX0 - 3.4;
   for (const sz of [-1, 1]) Y.push(beam(new Vector3(railX0 + 0.1, 0.4, sz * railZ), new Vector3(tipX, 0.3, sz * 0.14), 0.18, 0.16));
-  S.push(place(new TorusGeometry(0.34, 0.06, 8, 20), [tipX - 0.28, 0.12, 0], Math.PI / 2));
+  D.push(place(new TorusGeometry(0.34, 0.06, 8, 20), [tipX - 0.28, 0.12, 0], Math.PI / 2));
   standObjs.push(mk(merge(Y), yellow, -2, true), mk(merge(D), rubber, -2, true), mk(merge(S), steel, -2, true));
 
   // ---- the scale figure: one smooth human silhouette, 1.8 m, dark graphite, relaxed stance ----
   const h = 1.8 / metresPerUnit;
-  const figMat = new MeshStandardMaterial({ color: 0x30353c, roughness: 0.85, metalness: 0, transparent: true });
+  const figMat = new MeshStandardMaterial({ color: 0x1d2126, roughness: 0.9, metalness: 0, transparent: true });
   stand.push(figMat);
   let bodyGeo: BufferGeometry;
   if (o.figure) {
@@ -401,11 +389,11 @@ export function buildHangar(o: HangarOptions): Hangar {
   standObjs.push(ao);
   const blobC = canvas(64, 64), bg = blobC.getContext('2d')!;
   const bgr = bg.createRadialGradient(32, 32, 0, 32, 32, 32);
-  bgr.addColorStop(0, 'rgba(0,0,0,0.75)'); bgr.addColorStop(0.5, 'rgba(0,0,0,0.3)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
+  bgr.addColorStop(0, 'rgba(0,0,0,0.95)'); bgr.addColorStop(0.55, 'rgba(0,0,0,0.5)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
   bg.fillStyle = bgr; bg.fillRect(0, 0, 64, 64);
   const blobMat = new MeshBasicMaterial({ map: new CanvasTexture(blobC), transparent: true, depthWrite: false });
   stand.push(blobMat);
-  const blob = mk(new PlaneGeometry(0.5 * h, 0.5 * h), blobMat, -3);
+  const blob = mk(new PlaneGeometry(0.75 * h, 0.75 * h), blobMat, -3);
   blob.rotation.x = -Math.PI / 2; blob.position.set(figX, 0.03, figZ);
   standObjs.push(blob);
 
@@ -448,13 +436,24 @@ export function buildHangar(o: HangarOptions): Hangar {
   }
   const wallMat = (map: Texture) => {
     const m = fogify(ribs
-      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.9, 0.9), roughness: 0.75, metalness: 0.15, color: 0x2a2d33, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.62, envMapIntensity: 0.04, transparent: true, depthWrite: false, side: DoubleSide })
+      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.45, 0.45), roughness: 0.75, metalness: 0.15, color: 0x16181c, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, envMapIntensity: 0.04, transparent: true, depthWrite: false, side: DoubleSide })
       : new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide }));
     room.push(m); return m;
   };
   const mB = wallMat(wallBack), mP = wallMat(wallPlain);
   const back = mk(new PlaneGeometry(X1 - X0, CEIL), mB, -6);
   back.position.set((X0 + X1) / 2, CEIL / 2, Z0);
+  // the bay sign: a small muted plate on the back wall right of the door; fogged, so it reads as a surface. Wide screens only (cropped text never shows).
+  const sc = canvas(512, 256), sg = sc.getContext('2d')!;
+  sg.fillStyle = 'rgba(20,26,30,0.9)'; sg.fillRect(0, 0, 512, 256);
+  sg.strokeStyle = 'rgba(120,100,50,0.5)'; sg.lineWidth = 6; sg.strokeRect(12, 12, 488, 232);
+  sg.fillStyle = 'rgba(176,160,120,0.62)'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.font = '700 124px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; sg.fillText('BAY 3', 256, 108);
+  sg.font = '600 24px "JetBrains Mono", "Courier New", monospace'; sg.fillStyle = 'rgba(150,160,170,0.5)'; sg.fillText('ENGINE MAINTENANCE', 256, 204);
+  const signMat = fogify(new MeshBasicMaterial({ map: tex(sc, o.anisotropy), transparent: true, depthWrite: false, opacity: 0 }));
+  room.push(signMat);
+  const sign = mk(new PlaneGeometry(6.3, 3.15), signMat, -5.5);
+  sign.position.set(40, 15.5, Z0 + 0.05);
   const mkWall = (w: number, x: number, z: number, ry: number) => { const m = mk(new PlaneGeometry(w, CEIL), mP, -6); m.position.set(x, CEIL / 2, z); m.rotation.y = ry; };
   mkWall(Z1 - Z0, X0, (Z0 + Z1) / 2, Math.PI / 2);
   mkWall(Z1 - Z0, X1, (Z0 + Z1) / 2, -Math.PI / 2);
@@ -493,7 +492,7 @@ export function buildHangar(o: HangarOptions): Hangar {
   const outside = buildOutside({ coarse, doorX: DOOR.x, z0: Z0 });
   const props = buildProps({
     geos: o.props ?? null, mpu: metresPerUnit, coarse, hall: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: CEIL }, yc,
-    cones: [[-30, -14], [30, -14], [-54, -4], [54, -4]],
+    cones: [[-30, -14], [30, -14], [0, -18]],
   });
   for (const ob of [...outside.objects, ...props.objects]) group.add(ob);
   room.push(...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[]));
@@ -516,7 +515,7 @@ export function buildHangar(o: HangarOptions): Hangar {
     lampMat.opacity = r * 0.45;
     outside.apply(r, performance.now() / 1000); props.apply(r);
     for (const m of stand) fade(m, s);
-    for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 && (ch !== fig || figOn) : r > 0.004;
+    for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 && (ch !== fig || figOn) : ch === sign ? figOn && r > 0.004 : r > 0.004;
     fill.intensity = 0.5 * r;
   };
   let figOn = true;
