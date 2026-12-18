@@ -37,6 +37,8 @@ export interface HangarOptions {
   figure?: BufferGeometry | null;
   /** The background props (loadProps); without them the room keeps its crane, tarped engine and light cones but no carts, barrels or lamps. */
   props?: PropGeos | null;
+  /** The room's sky-over-floor fill light, when the caller keeps it in the scene from the start (so building the hangar never changes the scene's light count and no other material recompiles). Without it the group carries its own. */
+  fill?: HemisphereLight;
 }
 
 export interface Hangar {
@@ -285,8 +287,8 @@ export function buildHangar(o: HangarOptions): Hangar {
   const yc = centre.y - floorY; // the engine axis, above the floor
   const group = new Group();
   // a soft sky-over-floor fill: the room and the engine read a little lighter without a hotter key (always in the scene once built, so a fade never changes the light count)
-  const fill = new HemisphereLight(0x9fb2cc, 0x20252c, 0);
-  group.add(fill);
+  const fill = o.fill ?? new HemisphereLight(0x9fb2cc, 0x20252c, 0);
+  if (!o.fill) group.add(fill);
   group.name = 'environment-hangar';
   group.position.set(centre.x, floorY, centre.z);
 

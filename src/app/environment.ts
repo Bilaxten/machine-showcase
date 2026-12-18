@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3,
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh, MeshStandardMaterial, Texture, Vector3,
 } from 'three';
 import type { Hangar } from './hangar';
 import { te, type EnvKey } from '../i18n';
@@ -25,8 +25,12 @@ export interface EnvironmentApi {
   readonly has: boolean;
   /** product.json lists the on-the-wing environment. */
   readonly hasWing: boolean;
-  /** product.json lists the hangar (its code and textures are fetched when it is first chosen). */
+  /** product.json lists the hangar (its code and textures are fetched in the background once the first frame is up, or at the first choice when the connection is metered). */
   readonly hasHangar: boolean;
+  /** The hangar is fetched, built and its shaders compiled: choosing it switches without waiting. */
+  readonly hangarReady: boolean;
+  /** Starts the background load of the hangar (idempotent; skipped on a metered connection, in an embed without the environment tool, and for a product without a hangar). Resolves when it is ready. Main calls it once the first frame has faded in. */
+  preload(): Promise<void>;
   /** 0-1: how much of the hangar room is drawn right now (the transport stand fades on its own rules: explode, view modes). */
   readonly hangarVisibility: number;
   /** 0-1: how much of the hangar's transport stand is drawn (it gives way to explode, casing off and, partly, x-ray). */
@@ -56,6 +60,8 @@ export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0
 
 /** Fade length of a switch: the wing eases in over ~0.45 s (95% at 0.43 s, done by 0.65 s), never more than 0.8 s. */
 const FADE_RATE = 7;
+/** The hangar room eases in faster (95% at 0.25 s, 97% at 0.29 s at 60 fps; a long frame moves it by no more than 30%): once it is ready the switch must feel immediate. */
+const HANGAR_FADE_RATE = 12;
 /** Wing opacity seen from above its plane: it never hides the engine from a camera that looks down on it. */
 const ABOVE_OPACITY = 0.16;
 
@@ -182,6 +188,8 @@ export function installEnvironment(app: App): EnvironmentApi {
     get has() { return has; },
     get hasWing() { return hasWing; },
     get hasHangar() { return hasHangar; },
+    get hangarReady() { return !!hangar; },
+    preload: () => preload(),
     get current() { return current; },
     get wingVisibility() { return vis; },
     get hangarVisibility() { return hVis; },
@@ -216,15 +224,47 @@ export function installEnvironment(app: App): EnvironmentApi {
     wingMat.opacity = pylonMat.opacity = 0;
     stage.scene.add(group);
 
-    // compile the wing's shaders once, hidden behind opacity 0, so the first fade never stalls a frame
-    group.visible = true;
-    void stage.renderer.compileAsync(group, stage.camera).catch(() => undefined).finally(() => { group!.visible = vis > 0.004; });
+    // compile the wing's shaders once, against the real scene's lights, while the group stays hidden (compile walks every material, shown or not),
+    // so neither the first fade nor the frames before it wait for a program
+    void stage.renderer.compileAsync(group, stage.camera, stage.scene).catch(() => undefined);
   }
 
-  // ---- the hangar: built on first use (dynamic import), then kept ----------------------------------------------------------
+  // ---- the hangar: fetched, built and compiled in the background after the first frame (or at the first choice), then kept ------
+  // The fill light is part of the scene from the start (intensity 0 until the hangar is up): adding a light later changes the light count and
+  // every lit material of the engine would recompile at that frame.
+  const fill = new HemisphereLight(0x9fb2cc, 0x20252c, 0);
+  fill.name = 'environment-hangar-fill';
+  if (hasHangar) stage.scene.add(fill);
   let hangar: Hangar | undefined;
   let hangarLoad: Promise<void> | undefined;
-  const ensureHangar = (): Promise<void> => (hangarLoad ??= import('./hangar').then(async (m) => {
+  /** A visitor is waiting for the hangar: the remaining steps run back to back instead of waiting for idle time. */
+  let urgent = false;
+  /** A finger or button is down on the page (orbit, pan, pinch): the background work waits for the gesture to end. */
+  let pressed = 0;
+  window.addEventListener('pointerdown', () => { pressed++; }, { capture: true, passive: true });
+  const released = () => { pressed = Math.max(0, pressed - 1); };
+  window.addEventListener('pointerup', released, { capture: true, passive: true });
+  window.addEventListener('pointercancel', released, { capture: true, passive: true });
+  /** One small step per idle slot, so the main thread never holds a frame for long; with a visitor waiting there is no pause. */
+  const breathe = (): Promise<void> => new Promise((res) => {
+    const go = () => {
+      if (urgent) { res(); return; }
+      if (pressed > 0 || document.hidden) { window.setTimeout(go, 250); return; }
+      const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      if (ric) ric(() => res(), { timeout: 500 }); else window.setTimeout(res, 80);
+    };
+    go();
+  });
+  const texturesOf = (g: Group): Texture[] => {
+    const out = new Set<Texture>();
+    g.traverse((ob) => {
+      const mats = (ob as Mesh).material;
+      for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) for (const v of Object.values(m as unknown as Record<string, unknown>)) if (v && (v as Texture).isTexture && v !== stage.scene.environment) out.add(v as Texture);
+    });
+    return [...out];
+  };
+  const buildHangarNow = (): Promise<void> => (async () => {
+    const m = await import('./hangar');
     performance.mark('hangar:fetched');
     const sz = box0.getSize(new Vector3());
     const mounts = hangarDef?.stand?.mounts ?? [
@@ -232,20 +272,43 @@ export function installEnvironment(app: App): EnvironmentApi {
     ];
     const base = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/`;
     const [figure, props] = await Promise.all([m.loadFigure(`${base}hangar-figure.glb`), m.loadProps(`${base}hangar-props.glb`)]);
+    performance.mark('hangar:data');
+    await breathe();
     const h = m.buildHangar({
       box: box0, standH: 0.4 * R, mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
-      envMap: stage.scene.environment, figure, props,
+      envMap: stage.scene.environment, figure, props, fill,
     });
     performance.mark('hangar:built');
+    // in the scene but hidden: its programs are compiled against the real lights without a single frame drawing it
+    h.group.visible = false;
     stage.scene.add(h.group);
-    h.setOpacity(0.01, 0.01); // everything visible once, for the shader compile
-    await stage.renderer.compileAsync(h.group, stage.camera).catch(() => undefined);
-    h.setOpacity(0, 0);
+    await breathe();
+    performance.mark('hangar:compile');
+    // textures first (one per idle slot), then the programs part by part: a driver that compiles everything in one burst holds frames for
+    // hundreds of milliseconds; one part per slot keeps each hold to a program or two
+    for (const tex of texturesOf(h.group)) { await breathe(); try { stage.renderer.initTexture(tex); } catch { /* uploaded at first use instead */ } }
+    for (const part of [...h.group.children]) {
+      await breathe();
+      await stage.renderer.compileAsync(part, stage.camera, stage.scene).catch(() => undefined);
+    }
     performance.mark('hangar:compiled');
     hangar = h;
-  }).catch((err) => { hangarLoad = undefined; throw err; }));
+  })();
+  const ensureHangar = (): Promise<void> => (hangarLoad ??= buildHangarNow().catch((err) => { hangarLoad = undefined; throw err; }));
+  /** Metered connections and visitors who asked to save data get the hangar on demand only. */
+  const meteredLink = (): boolean => {
+    const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    return !!c && (c.saveData === true || c.effectiveType === 'slow-2g' || c.effectiveType === '2g');
+  };
+  /** An embed without the environment tool (and not opened in a hangar) never offers the switch: nothing to warm up. */
+  const embedWithoutSwitch = (): boolean => document.documentElement.dataset.embed === '1' && !!document.getElementById('btn-env')?.hasAttribute('data-embed-off') && current !== 'hangar';
+  const preload = (): Promise<void> => {
+    if (!hasHangar || hangar) return Promise.resolve();
+    if (!hangarLoad && (meteredLink() || embedWithoutSwitch())) return Promise.resolve();
+    return ensureHangar().catch(() => undefined);
+  };
 
   const resolveWaiting = () => { while (waiting.length) waiting.pop()!(); };
   const step = (dt: number) => {
@@ -267,14 +330,16 @@ export function installEnvironment(app: App): EnvironmentApi {
     const hGoal = hangar ? hTarget : 0;
     const sGoal = hGoal * (rig.viewMode === 'casingoff' ? 0 : rig.viewMode === 'xray' ? 0.3 : 1) * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18));
     const before = hVis;
-    hVis += (hGoal - hVis) * k;
+    const kh = reducedMotion() ? 1 : Math.min(0.3, 1 - Math.exp(-dt * HANGAR_FADE_RATE));
+    hVis += (hGoal - hVis) * kh;
     if (Math.abs(hGoal - hVis) < 0.004) hVis = hGoal;
-    sVis += (sGoal - sVis) * k;
+    sVis += (sGoal - sVis) * kh;
     if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
     // one lighting for the engine and the room: a little less light on the metal while the hangar is up (the inlet wall blows out otherwise)
     stage.renderer.toneMappingExposure = 1 - 0.08 * hVis;
     stage.scene.environmentIntensity = 1 - 0.15 * hVis;
     if (hangar) {
+      hangar.group.visible = hVis > 0.004 || hGoal > 0;
       hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
       hangar.setOpacity(hVis, sVis);
       if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
@@ -358,13 +423,15 @@ export function installEnvironment(app: App): EnvironmentApi {
     current = id;
     refreshButton();
     if (id === 'hangar' && !hangar) {
-      // first time: fetch and build the hangar before anything moves (a hitch while the camera flies would show)
-      seg.setAttribute('aria-busy', 'true');
+      // not preloaded (metered link, or chosen before the background load finished): join the load in flight, never start a second one, and
+      // have it finish without idle pauses; nothing moves before it is done (a hitch while the camera flies would show)
+      urgent = true;
+      seg.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-busy', 'true');
       try { await ensureHangar(); } catch (err) {
         console.warn('hangar environment not available', err);
         if (current === id) { current = was; refreshButton(); }
         return;
-      } finally { seg.removeAttribute('aria-busy'); }
+      } finally { seg.removeAttribute('aria-busy'); btn.removeAttribute('aria-busy'); }
       if (current !== id) return; // chosen otherwise while it was loading
     }
     if (id === 'hangar' && was !== 'hangar' && !opts.keepMotion) park();

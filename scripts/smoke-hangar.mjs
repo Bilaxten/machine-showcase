@@ -1,8 +1,10 @@
 // Smoke checks for the Hangar environment (hooked from smoke.mjs: SMOKE_ONLY=hangar runs only this).
 //   Called as smokeHangar({ newContext, url, check, watch, ready }).
-// Covers: nothing hangar-specific on the first load, the lazy fetch and its size, switch and back, the three-way control (EN / TR,
-// header widths, phone dock cycle), keys, deep link, embed + configurator, view modes / explode / x-ray readability, frame rate,
-// story, Save PNG, reduced motion, and a product without a hangar showing no Hangar option.
+// Covers: nothing hangar-specific before the first live frame, the idle preload (3 files, built hidden, shaders warmed) and its size, the instant
+// switch after it (zero requests, visible within ~300 ms), saveData / 2g fall back to load-on-click, a click while the preload is in flight reuses it,
+// switch and back, the three-way control (EN / TR, header widths, phone dock cycle), keys, deep link, embed (preload only when the environment tool is
+// on) + configurator, view modes / explode / x-ray readability, frame rate (also while the preload runs on the phone profile), story, Save PNG,
+// reduced motion, and a product without a hangar showing no Hangar option.
 import sharp from 'sharp';
 
 /** Standard deviation of luminance of a PNG buffer (0 = blank). */
@@ -33,26 +35,37 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     const { ctx, page, go } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const urls = [];
     let bytes = 0, after = false, extra = 0;
-    page.on('response', async (r) => { try { const n = (await r.body()).length; if (after) extra += n; else bytes += n; urls.push(r.url()); } catch { /* aborted */ } });
+    page.on('response', async (r) => { if (/favicon/.test(r.url())) return; /* the tab icon is re-requested on a history change: not the page's traffic */ try { const n = (await r.body()).length; if (after) extra += n; else if (/hangar/i.test(r.url())) bytes += n; urls.push(r.url()); } catch { /* aborted */ } });
     try {
-      await go();
+      await go(); // ready = the first live frame is up; go() adds 500 ms (the preload starts 1 s after it)
+      const early = urls.filter((u) => /hangar/i.test(u));
+      check('hangar: nothing hangar-specific is requested before the first live frame has faded in (no chunk, no mannequin, no props)', early.length === 0, early.join(' '));
+      const t0 = Date.now();
+      await page.waitForFunction(() => window.__showcase.environment.hangarReady === true, null, { timeout: 40000 });
+      const chunk = urls.filter((u) => /hangar/i.test(u));
+      const pre = await E(page, () => { const e = window.__showcase.environment; const g = window.__showcase.stage.scene.children.find((c) => c.name === 'environment-hangar'); return { cur: e.current, h: e.hangarVisibility, hidden: !!g && g.visible === false, marks: performance.getEntriesByType('mark').map((m) => m.name).filter((n) => /^hangar:/.test(n)) }; });
+      console.log(`     idle preload: ${chunk.length} file(s), ${(bytes / 1024).toFixed(0)} kB, ready ${Date.now() - t0} ms after the first frame + 0.5 s, no click`);
+      check('hangar: at idle the preload fetches the hangar chunk, the mannequin and the props file (3 requests), <= 1.5 MB in all', chunk.length === 3 && chunk.some((u) => /\.js/.test(u)) && chunk.some((u) => /hangar-figure\.glb/.test(u)) && chunk.some((u) => /hangar-props\.glb/.test(u)) && bytes <= 1.5 * 1024 * 1024 && bytes > 1000, `${chunk.length} files, ${bytes} bytes`);
+      check('hangar: the preload builds it hidden and warms the shaders (stays in Studio, group not drawn, built + compiled marks)', pre.cur === 'studio' && pre.h === 0 && pre.hidden && ['hangar:built', 'hangar:compiled'].every((m) => pre.marks.includes(m)), JSON.stringify(pre));
       await page.click('#btn-inspect');
       await idle(page);
       await E(page, () => window.__showcase.environment.set('wing', { instant: true }));
       await E(page, () => window.__showcase.environment.set('studio', { instant: true }));
       await page.waitForTimeout(400);
-      const early = urls.filter((u) => /hangar/i.test(u));
-      console.log(`     first load + Inspect + wing round trip: ${(bytes / 1024).toFixed(0)} kB over ${urls.length} requests`);
-      check('hangar: nothing hangar-specific is requested on the first load (no chunk, no texture)', early.length === 0, early.join(' '));
+      console.log(`     first load + preload + Inspect + wing round trip: ${urls.length} requests`);
       check('hangar: the page offers three environments, Studio first and pressed', await E(page, () => [...document.querySelectorAll('#env-seg button')].map((b) => `${b.dataset.env}:${b.getAttribute('aria-pressed')}`).join()) === 'studio:true,hangar:false,wing:false');
       const before = await E(page, () => ({ air: window.__showcase.app.airflow.on, play: window.__showcase.rig.playing }));
       after = true;
+      // the switch after the preload: no request, no wait
+      const nReq = urls.length;
+      await E(page, () => { window.__sw = null; addEventListener('click', () => { const t0 = performance.now(); const e = window.__showcase.environment; const f = (n) => { if (e.hangarVisibility > 0.97) window.__sw = Math.round(n - t0); else requestAnimationFrame(f); }; requestAnimationFrame(f); }, { capture: true, once: true }); });
       await page.click('#env-seg [data-env="hangar"]');
-      await page.waitForFunction(() => window.__showcase.environment.hangarVisibility > 0.97, null, { timeout: 40000 });
+      await page.waitForFunction(() => window.__sw !== null, null, { timeout: 5000 });
+      const swMs = await E(page, () => window.__sw);
       await idle(page);
-      const chunk = urls.filter((u) => /hangar/i.test(u));
-      console.log(`     picking Hangar fetched ${chunk.length} file(s), ${(extra / 1024).toFixed(0)} kB`);
-      check('hangar: choosing it fetches the hangar chunk, the mannequin and the props file (3 requests), <= 1.5 MB in all', chunk.length === 3 && chunk.some((u) => /\.js/.test(u)) && chunk.some((u) => /hangar-figure\.glb/.test(u)) && chunk.some((u) => /hangar-props\.glb/.test(u)) && extra <= 1.5 * 1024 * 1024 && extra > 1000, `${chunk.length} files, ${extra} bytes`);
+      console.log(`     click on Hangar after the preload: fully visible in ${swMs} ms, ${urls.length - nReq} requests, ${extra} bytes`);
+      check('hangar: a click after the preload makes zero network requests', urls.length === nReq && extra === 0, `${urls.length - nReq} requests: ${urls.slice(nReq).join(' ')}, ${extra} bytes`);
+      check('hangar: a click after the preload is fully visible within ~300 ms (<= 420 ms allowed on a loaded machine)', swMs <= 420, `${swMs} ms`);
       const parked = await E(page, () => ({ air: window.__showcase.app.airflow.on, play: window.__showcase.rig.playing }));
       check('hangar: the engine on its stand is not running: airflow off and the rotor still on entering (it was on before)', before.air && before.play && !parked.air && !parked.play, JSON.stringify({ before, parked }));
       check('hangar: the Hangar button is pressed, the URL says env=hangar', (await E(page, () => document.querySelector('#env-seg [data-env="hangar"]').getAttribute('aria-pressed'))) === 'true' && await page.waitForFunction(() => location.hash.includes('env=hangar'), null, { timeout: 2000 }).then(() => true, () => false));
@@ -159,6 +172,44 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     } finally { await ctx.close(); }
   }
 
+  // ---- 1b. metered link: no preload (saveData, 2g), loads on click with a quiet busy state ---------------------------------------------
+  for (const [label, conn] of [['saveData', { saveData: true, effectiveType: '4g' }], ['2g', { saveData: false, effectiveType: '2g' }]]) {
+    const { ctx, page, go } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript((c) => { Object.defineProperty(navigator, 'connection', { value: c, configurable: true }); }, conn);
+    const urls = [];
+    page.on('request', (r) => urls.push(r.url()));
+    try {
+      await go();
+      await page.click('#btn-inspect');
+      await page.waitForTimeout(3500); // the preload would have started 2.5 s ago
+      check(`hangar: ${label}: no hangar request and nothing built without a click`, urls.filter((u) => /hangar/i.test(u)).length === 0 && !(await E(page, () => window.__showcase.environment.hangarReady)), urls.filter((u) => /hangar/i.test(u)).join(' '));
+      await E(page, () => { window.__busy = false; new MutationObserver(() => { if (document.getElementById('env-seg').hasAttribute('aria-busy')) window.__busy = true; }).observe(document.getElementById('env-seg'), { attributes: true, attributeFilter: ['aria-busy'] }); });
+      await page.click('#env-seg [data-env="hangar"]');
+      await page.waitForFunction(() => window.__showcase.environment.hangarVisibility > 0.97, null, { timeout: 40000 });
+      check(`hangar: ${label}: choosing it loads on demand (3 files), shows the quiet busy state while it loads, then ends it`, urls.filter((u) => /hangar/i.test(u)).length === 3 && (await E(page, () => window.__busy)) && !(await E(page, () => document.getElementById('env-seg').hasAttribute('aria-busy'))), urls.filter((u) => /hangar/i.test(u)).join(' '));
+    } finally { await ctx.close(); }
+  }
+
+  // ---- 1c. a click while the preload is in flight joins it: every file once ---------------------------------------------------------------
+  {
+    const { ctx, page, go } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await ctx.route('**/env/hangar-props.glb', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
+    const urls = [];
+    page.on('request', (r) => { if (/hangar/i.test(r.url())) urls.push(r.url()); });
+    try {
+      await go();
+      await page.click('#btn-inspect');
+      await page.waitForRequest(/hangar-figure\.glb/, { timeout: 10000 });
+      const t0 = Date.now();
+      await page.click('#env-seg [data-env="hangar"]'); // the props file is still being held back: the click joins the load in flight
+      await page.waitForFunction(() => window.__showcase.environment.hangarVisibility > 0.97, null, { timeout: 40000 });
+      await page.waitForTimeout(800);
+      const once = (re) => urls.filter((u) => re.test(u)).length;
+      check('hangar: a click while the preload is in flight reuses it (chunk, mannequin and props each requested once)', once(/\.js/) === 1 && once(/hangar-figure/) === 1 && once(/hangar-props/) === 1 && urls.length === 3, urls.join(' '));
+      check('hangar: ...and the switch happens when that load ends (no second load, no abandoned click)', (await cur(page)) === 'hangar' && Date.now() - t0 < 12000);
+    } finally { await ctx.close(); }
+  }
+
   // ---- 2. deep link ------------------------------------------------------------------------------------------------------------
   {
     const { ctx, page, go } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -180,6 +231,18 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await page.waitForFunction(() => window.__showcase.environment.hangarVisibility > 0.9, null, { timeout: 10000 }).catch(() => {});
       check('hangar: embed param env=hangar opens the embed in the hangar', (await cur(page)) === 'hangar' && (await hv(page)) > 0.9, `${await cur(page)} ${await hv(page)}`);
     } finally { await ctx.close(); }
+    // the preload follows the embed's tools: without the environment tool there is no switch to warm up; with it (or opened in the hangar) there is
+    for (const [q, want] of [['?embed=1', false], ['?embed=1&tools=explode,env', true]]) {
+      const e = await open({ viewport: { width: 600, height: 400 }, deviceScaleFactor: 1 });
+      const eu = [];
+      e.page.on('request', (r) => { if (/hangar/i.test(r.url())) eu.push(r.url()); });
+      try {
+        await e.go(q);
+        if (want) await e.page.waitForFunction(() => window.__showcase.environment.hangarReady === true, null, { timeout: 40000 }).catch(() => {});
+        else await e.page.waitForTimeout(3500);
+        check(`hangar: embed ${q}: ${want ? 'the environment tool is on, so the hangar is preloaded' : 'no environment tool, so nothing is preloaded'}`, want ? eu.length === 3 && (await E(e.page, () => window.__showcase.environment.hangarReady)) : eu.length === 0 && !(await E(e.page, () => window.__showcase.environment.hangarReady)), eu.join(' '));
+      } finally { await e.ctx.close(); }
+    }
     const ea = await open({ viewport: { width: 600, height: 400 }, deviceScaleFactor: 1 });
     try {
       await ea.go('?embed=1&env=hangar&airflow=1');
@@ -229,6 +292,22 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     } finally { await ctx.close(); }
   }
   {
+    // frame rate while the preload runs (the phone profile, nobody touching the page) against the same page afterwards
+    const { ctx, page, go } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    try {
+      await page.goto(url);
+      await ready(page);
+      await page.tap('#btn-inspect');
+      await page.waitForFunction(() => performance.getEntriesByName('hangar:fetched').length > 0, null, { timeout: 15000 }); // the preload has started
+      const during = await fps(page);
+      const doneBy = await page.waitForFunction(() => window.__showcase.environment.hangarReady === true, null, { timeout: 40000 }).then(() => true, () => false);
+      await page.waitForTimeout(800);
+      const afterFps = await fps(page);
+      console.log(`     phone fps while the preload runs: ${during}, afterwards: ${afterFps}`);
+      check('hangar: phone: the idle preload does not drop the frame rate (>= 24 fps, or 85 % of the rate afterwards on a slower engine, and >= 60 % of it in any case)', doneBy && during >= Math.min(24, afterFps * 0.85) && during >= afterFps * 0.6, `during ${during}, after ${afterFps}`);
+    } finally { await ctx.close(); }
+  }
+  {
     const { ctx, page, go } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     try {
       await go();
@@ -259,7 +338,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     try {
       await go();
       await page.click('#btn-inspect');
-      await page.waitForTimeout(300);
+      await page.waitForFunction(() => window.__showcase.environment.hangarReady === true, null, { timeout: 40000 }); // the switch is instant once the preload is done
       await page.click('#env-seg [data-env="hangar"]');
       await page.waitForTimeout(500);
       check('hangar: reduced motion: the switch is immediate (no fade)', (await hv(page)) === 1 && (await cur(page)) === 'hangar', String(await hv(page)));
