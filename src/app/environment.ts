@@ -95,7 +95,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     toggleHangar: () => { void setEnv(current === 'hangar' ? 'studio' : 'hangar'); },
     pose: poseOf,
   };
-  if (!has) return api;
+  if (!has) { api.preload = () => Promise.resolve(); return api; } // a product without environments (the pump set): nothing to preload
 
   // everything is scaled to the model: R = outer radius of the assembled engine, centred on its box
   const box0 = rig.bounds();
