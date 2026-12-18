@@ -13,6 +13,13 @@ const root = fileURLToPath(new URL('../public/products/', import.meta.url));
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isUrl = (v) => typeof v === 'string' && /^https?:\/\/[^\s/]+\.[^\s/]+/.test(v);
 
+/** The JSON chunk of a GLB (node, material and extension names), without decoding any geometry. */
+function glbJson(file) {
+  const buf = readFileSync(file);
+  if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67) return null;
+  return JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)));
+}
+
 /** Validates one parsed product; returns a list of error strings (path: message). */
 export function validateProduct(p, { dir } = {}) {
   const errors = [];
@@ -169,10 +176,52 @@ export function validateProduct(p, { dir } = {}) {
       if (typeof d.value === 'string' ? !/\d/.test(d.value) : !isObj(d.value) || !('n' in d.value || 'ratio' in d.value)) err(`${at}.value`, 'needs the real figure with its unit (a quantity { n, dp, unit } is formatted per language)');
       else if (typeof d.value !== 'string') quantity(`${at}.value`, d.value);
       if (!isUrl(d.source)) err(`${at}.source`, 'needs a source URL (http/https)');
-      else if (!OFFICIAL.test(d.source)) err(`${at}.source`, 'real-machine figures must come from an official document (rolls-royce.com or easa.europa.eu)');
+      else if (d.basis !== undefined && d.basis !== 'real' && d.basis !== 'model') err(`${at}.basis`, 'must be real or model');
+      else if (d.basis !== 'model' && !OFFICIAL.test(d.source)) err(`${at}.source`, 'real-machine figures must come from an official document (rolls-royce.com or easa.europa.eu)');
       text(`${at}.sourceLabel`, d.sourceLabel);
       if (typeof d.quote !== 'string' || d.quote.length < 8) err(`${at}.quote`, 'needs the quoted passage of the source');
     });
+  }
+
+  // configurator: options with choices that swap nodes or paint a material; every node must exist in the GLB
+  if (p.configurator !== undefined) {
+    const glb = dir && p.model?.src && existsSync(join(dir, p.model.src)) ? glbJson(join(dir, p.model.src)) : null;
+    const nodeNames = new Set((glb?.nodes ?? []).map((n) => n.name));
+    const materialNames = new Set((glb?.materials ?? []).map((m) => m.name));
+    const variantNames = new Set((glb?.extensions?.KHR_materials_variants?.variants ?? []).map((x) => x.name));
+    if (p.configurator.note !== undefined) text('configurator.note', p.configurator.note);
+    if (!Array.isArray(p.configurator.options) || !p.configurator.options.length) err('configurator.options', 'needs at least one option');
+    ids('configurator.options', p.configurator.options);
+    const optionCodes = new Set();
+    (p.configurator.options ?? []).forEach((o, i) => {
+      const at = `configurator.options[${i}]`;
+      text(`${at}.label`, o.label);
+      if (!/^[a-z]$/.test(o.code ?? '')) err(`${at}.code`, 'needs one lowercase letter');
+      else if (optionCodes.has(o.code)) err(`${at}.code`, `duplicate code "${o.code}"`); else optionCodes.add(o.code);
+      const choiceIds = ids(`${at}.choices`, o.choices);
+      if (!choiceIds.has(o.default)) err(`${at}.default`, `unknown choice "${o.default}"`);
+      if (o.target !== undefined && glb && !materialNames.has(o.target)) err(`${at}.target`, `material "${o.target}" not in the GLB`);
+      const choiceCodes = new Set();
+      (o.choices ?? []).forEach((c, j) => {
+        const cat = `${at}.choices[${j}]`;
+        text(`${cat}.label`, c.label);
+        if (c.detail !== undefined) text(`${cat}.detail`, c.detail);
+        if (!/^[a-z0-9]$/.test(c.code ?? '')) err(`${cat}.code`, 'needs one character a-z or 0-9');
+        else if (choiceCodes.has(c.code)) err(`${cat}.code`, `duplicate code "${c.code}"`); else choiceCodes.add(c.code);
+        for (const [partId, node] of Object.entries(c.nodes ?? {})) {
+          needPart(`${cat}.nodes.${partId}`, partId);
+          if (glb && !nodeNames.has(node)) err(`${cat}.nodes.${partId}`, `node "${node}" not in the GLB`);
+        }
+        if (c.color !== undefined && !/^#[0-9a-f]{6}$/i.test(c.color)) err(`${cat}.color`, 'needs a #rrggbb colour');
+        if (c.color !== undefined && !o.target) err(`${cat}`, 'a colour needs the option to name its target material');
+        if (c.variant !== undefined && glb && !variantNames.has(c.variant)) err(`${cat}.variant`, `variant "${c.variant}" not in the GLB (KHR_materials_variants)`);
+      });
+    });
+    // each part's own node (the default choice) must be one of the nodes its choices offer
+    for (const part of p.parts ?? []) {
+      const offered = (p.configurator.options ?? []).flatMap((o) => (o.choices ?? []).map((c) => c.nodes?.[part.id])).filter(Boolean);
+      if (offered.length && !offered.includes(part.node)) err(`parts.${part.id}.node`, `"${part.node}" is not one of the configurator's nodes for this part`);
+    }
   }
 
   // AR (optional; without it the viewer shows no AR button): one USDZ (iOS) and one GLB (Android) per size, built by scripts/build-ar.mjs

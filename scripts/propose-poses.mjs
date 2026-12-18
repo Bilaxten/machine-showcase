@@ -17,7 +17,7 @@ const server = await serveDist();
 const b = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  await p.goto(server.url); // the default product
+  await p.goto(server.url + (productId === 'turbofan' ? '' : `?product=${productId}`)); // the default product, or ?product=<id>
   await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 20000 });
   const out = await p.evaluate((prod) => {
     const { stage, rig } = window.__showcase;

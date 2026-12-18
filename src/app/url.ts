@@ -16,6 +16,7 @@ export function installUrl(app: App): UrlApi {
       const p = new URLSearchParams();
       // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
       // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
+      if (app.config?.code) p.set('cfg', app.config.code); // the configuration is part of every link
       if (modeOf() === 'intro') {
         if (app.lang !== defaultLang()) p.set('lang', app.lang);
         const h = p.toString();

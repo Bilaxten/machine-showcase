@@ -250,6 +250,8 @@ export interface DimensionDef {
   offset: V3;
   /** Real figure as shown, with units: a quantity (`{ n: 4.483, dp: 3, unit: "m", alt: { n: 176.5, dp: 1, unit: "in" } }`) formatted per language. */
   value: ValueDef;
+  /** `real` (default): a figure of the real machine, from an official document. `model`: the nominal size of this 3D model (1 unit = 1 m) and `source` points at the product's own page. */
+  basis?: 'real' | 'model';
   /** http(s) URL of the official document. */
   source: string;
   sourceLabel: L;
@@ -264,6 +266,26 @@ export interface DimensionsDef {
 }
 
 export interface CtaDef { label: L; href: string }
+
+/**
+ * One choice of a configurator option. `nodes` (part id -> glTF node name) swaps meshes: the nodes of the choices that were not
+ * picked are removed and the part follows the picked node. `color` (hex) paints the option's `target` material; `variant` names the
+ * matching KHR_materials_variants variant of the GLB, so any glTF viewer can switch it too.
+ */
+export interface ConfigChoiceDef { id: string; /** one character, used in the configuration code */ code: string; label: L; detail?: L; nodes?: Record<string, string>; color?: string; variant?: string }
+export interface ConfigOptionDef {
+  id: string;
+  /** one letter, used in the configuration code */
+  code: string;
+  label: L;
+  /** Choice id used when the code does not mention this option. */
+  default: string;
+  /** Paint options: name of the glTF material the choice colours recolour. */
+  target?: string;
+  choices: ConfigChoiceDef[];
+}
+/** Configurator data (applied by src/app/configurator.ts, UI in a later phase). */
+export interface ConfiguratorDef { note?: L; options: ConfigOptionDef[] }
 
 /** A lighting / environment preset the viewer can switch to. */
 export interface EnvironmentDef {
@@ -323,6 +345,8 @@ export interface Product {
   dimensions?: DimensionsDef;
   /** Call to action shown with the info cards. */
   cta?: CtaDef;
+  /** Options a visitor can configure (motor, mounting, finish); see src/app/configurator.ts. */
+  configurator?: ConfiguratorDef;
   /** Lighting / environment presets; the first one is the default. */
   environments?: EnvironmentDef[];
 }

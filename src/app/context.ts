@@ -206,4 +206,6 @@ export interface App {
   dimensions: DimensionsApi;
   /** "Request a quote": the header, sheet and card buttons (src/app/quote.ts). */
   quote: QuoteApi;
+  /** The picked configuration of a product that has a `configurator` (applied before the rig was built). */
+  config?: import('./configurator').ConfigState;
 }
