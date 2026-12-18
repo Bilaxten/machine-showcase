@@ -964,7 +964,8 @@ try {
   check('intro (first frame) has not loaded the airflow layer', !(await S(ad, () => window.__showcase.airflow.loaded)));
   await ad.locator('#btn-inspect').click();
   await ad.waitForTimeout(1500);
-  check('Inspect opens the viewer in Normal with the airflow off and not loaded (airflow.default)', await S(ad, () => !window.__showcase.airflow.on && !window.__showcase.airflow.loaded && window.__showcase.viewMode === 'normal'));
+  // the layer is built hidden in the background 1.5 s after the page opens (airflowLayer `warm`), so it may be loaded by now, but it must not be shown
+  check('Inspect opens the viewer in Normal with the airflow off and not shown (airflow.default; the layer may be warmed up hidden)', await S(ad, () => !window.__showcase.airflow.on && !window.__showcase.airflowLayer?.visible && !document.querySelector('#airflow-legend:not([hidden])') && window.__showcase.viewMode === 'normal'));
   await ad.goto(`${server.url}#airflow=0`);
   await ad.reload();
   await ready(ad);

@@ -4,7 +4,7 @@ import type { Sheet } from '../sheet';
 import type { Stage } from '../stage';
 import type { Tour } from '../tour';
 import type { Modal, Popover } from '../ui';
-import type { Airflow } from '../airflow';
+import type { FlowLayer } from '../flowLayer';
 import type { Lang, Product, View, ViewMode } from '../types';
 import type { Bus } from './bus';
 import type { CardsApi } from './cards';
@@ -71,7 +71,7 @@ export interface AirflowApi {
   readonly has: boolean;
   readonly defaultOn: boolean;
   readonly on: boolean;
-  readonly layer: Airflow | undefined;
+  readonly layer: FlowLayer | undefined;
   /** Remembered when a tour starts so it can give the layer back the way the visitor had it. */
   beforeTour: boolean;
   set(on: boolean): Promise<void>;

@@ -39,6 +39,21 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
       reg[id] = await app((mid) => ({ fan: window.__showcase.rig.regimeFan, heat: window.__showcase.rig.regimeHeat, mid }), mid);
     }
     check('regimes: the fan factor follows Takeoff > Cruise > Idle and settles (no jump: a value in between after 250 ms)', reg.takeoff.fan > 1.3 && Math.abs(reg.cruise.fan - 1) < 0.02 && reg.idle.fan < 0.35 && reg.takeoff.mid > 1 && reg.takeoff.mid < reg.takeoff.fan, JSON.stringify(reg));
+    // airflow speed per regime: idle slow, cruise medium, takeoff very fast, eased (a value in between shortly after the switch)
+    await app(() => window.__showcase.app.airflow.set(true));
+    await page.waitForFunction(() => window.__showcase.airflow.loaded, null, { timeout: 15000 }).catch(() => {});
+    const air = {};
+    for (const id of ['idle', 'cruise', 'takeoff']) {
+      await page.click(`#engine-dock [data-regime="${id}"]`);
+      await page.waitForTimeout(350);
+      const mid = await app(() => window.__showcase.airflowLayer.flow);
+      await page.waitForTimeout(4500);
+      air[id] = { mid, flow: await app(() => window.__showcase.airflowLayer.flow) };
+    }
+    check('airflow speed scales with the regime: idle < cruise < takeoff, takeoff at least 2.5x the old 1.6 factor', air.idle.flow < air.cruise.flow && air.cruise.flow < air.takeoff.flow && air.takeoff.flow >= 4 && air.takeoff.flow / air.cruise.flow > 2, JSON.stringify(air));
+    check('airflow speed ramps into takeoff (no jump: below the target 350 ms after the switch)', air.takeoff.mid < air.takeoff.flow * 0.8 && air.takeoff.mid >= air.cruise.flow * 0.9, JSON.stringify(air.takeoff));
+    await app(() => window.__showcase.app.airflow.set(false));
+    await page.click('#engine-dock [data-regime="cruise"]');
     check('regimes: the hot-section tint rises with the regime', reg.takeoff.heat > reg.cruise.heat && reg.cruise.heat > reg.idle.heat, JSON.stringify(reg));
     check('regimes: no figures shown (labels only)', !/\d/.test(await app(() => document.getElementById('engine-dock').querySelector('.seg').textContent)));
 

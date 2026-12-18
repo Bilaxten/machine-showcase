@@ -1056,15 +1056,19 @@
     "view": "normal",
     "play": true
   },
+  "flow": {
+    "kind": "air",
+    "label": { "en": "Airflow", "tr": "Hava akışı" }
+  },
   "airflow": {
     "default": false,
     "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has no combustor liner, dome or injectors, so the orange in the chamber is a colour ramp only.",
     "colors": {
-      "inlet": "#6ea5e6",
-      "bypass": "#7aa6d4",
-      "compressorExit": "#e9e2d6",
-      "chamber": "#ff6a1a",
-      "turbineExit": "#d98a3a",
+      "inlet": "#52b2ff",
+      "bypass": "#4aa8ee",
+      "compressorExit": "#fff0d4",
+      "chamber": "#ff7226",
+      "turbineExit": "#ffa33c",
       "plumeHot": "#ffa63d",
       "plumeCool": "#eeb07a"
     },
@@ -1074,7 +1078,8 @@
         "rings": 3,
         "perRing": 16,
         "overlay": true,
-        "speed": 1,
+        "speed": 1.3,
+        "pace": [[-6.8, 0.85], [-2.4, 0.9], [0.43, 0.75], [1, 0.85], [2.9, 1.4], [4.5, 2], [5.5, 2.4]],
         "stations": [
           [
             -6.8,
@@ -1259,6 +1264,7 @@
         "rings": 3,
         "perRing": 30,
         "speed": 1,
+        "pace": [[-6.8, 0.9], [-3.2, 1], [3.4, 1.1], [6.2, 1.35]],
         "stations": [
           [
             -6.8,
@@ -1586,7 +1592,7 @@
         "tr": "Rölanti"
       },
       "fanRpm": 0.3,
-      "airflowSpeed": 0.35,
+      "airflowSpeed": 0.3,
       "hotGlow": 0.12
     },
     {
@@ -1596,7 +1602,7 @@
         "tr": "Seyir"
       },
       "fanRpm": 1,
-      "airflowSpeed": 1,
+      "airflowSpeed": 1.5,
       "hotGlow": 0.4
     },
     {
@@ -1606,7 +1612,7 @@
         "tr": "Kalkış"
       },
       "fanRpm": 1.4,
-      "airflowSpeed": 1.6,
+      "airflowSpeed": 4.2,
       "hotGlow": 0.85
     }
   ],

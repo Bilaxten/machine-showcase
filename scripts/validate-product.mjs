@@ -105,6 +105,25 @@ export function validateProduct(p, { dir } = {}) {
     if (p.airflow.plume?.follow) needPart('airflow.plume.follow', p.airflow.plume.follow);
   }
 
+  // flow toggle: what the Airflow / Water flow button shows
+  if (p.flow) {
+    if (!['air', 'water'].includes(p.flow.kind)) err('flow.kind', `unknown kind "${p.flow.kind}" (air or water)`);
+    if (p.flow.kind === 'air' && !p.airflow) err('flow', 'an air flow needs the `airflow` data');
+    if (p.flow.label) text('flow.label', p.flow.label);
+    const fc = new Set(Object.keys(p.flow.kind === 'water' ? p.flow.colors ?? {} : p.airflow?.colors ?? {}));
+    (p.flow.legend ?? []).forEach((l, i) => { if (!fc.has(l.color)) err(`flow.legend[${i}].color`, `unknown colour "${l.color}"`); text(`flow.legend[${i}].label`, l.label); });
+    if (p.flow.kind === 'water') {
+      for (const id of ['suction_flange', 'discharge_flange']) needPart(`flow (water flow measures the model from part "${id}")`, id);
+      const sb = p.flow.speedBy;
+      const opt = sb && p.configurator?.options?.find((o) => o.id === sb.option);
+      if (sb && !opt) err('flow.speedBy.option', `unknown configurator option "${sb.option}"`);
+      for (const [k, v] of Object.entries(sb?.factors ?? {})) {
+        if (opt && !opt.choices.some((c) => c.id === k)) err(`flow.speedBy.factors.${k}`, 'not a choice of that option');
+        if (typeof v !== 'number' || !(v >= 0)) err(`flow.speedBy.factors.${k}`, 'needs a number >= 0');
+      }
+    }
+  }
+
   // regimes
   const regimes = ids('regimes', p.regimes);
   (p.regimes ?? []).forEach((r, i) => {

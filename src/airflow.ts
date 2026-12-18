@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, FramebufferTexture, Group, LinearFilter, MathUtils, Mesh, ShaderMaterial, Vector2, Vector3, Vector4,
   type Camera, type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
+import { FLOW_DASH_GLSL, weakGpu } from './flowShading';
 import { reducedMotion } from './motion';
 import type { Rig } from './rig';
 import type { AirflowDef, AirflowStream, ViewMode } from './types';
@@ -19,9 +20,12 @@ import type { AirflowDef, AirflowStream, ViewMode } from './types';
 const MAX_FOLLOW = 10;
 const LINE_POINTS = 96;
 /** Light period along a line (model units) and travel speed (units per second at full speed). */
-const PERIOD = 1.7;
+const PERIOD = 3.2;
 const TRAVEL = 2.6;
-const LINE_PX = 1.5;
+/** Line width in CSS pixels: the head of a dash is drawn at full width, its tail tapers to about a third. */
+const LINE_PX = 2.5;
+/** Plume noise scrolls with the flow, but compressed: at takeoff the jet must not flicker faster than the eye follows. */
+const plumeRate = (flow: number) => Math.pow(Math.max(flow, 0), 0.6);
 const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 /** Monotone cubic interpolation through (xs, ys): no overshoot between the stations. */
@@ -102,19 +106,21 @@ const LINE_FRAG = /* glsl */ `
 uniform float uPhase;
 uniform float uAlpha;
 uniform float uPeriod;
+uniform float uStreak;
 uniform vec4 uCut;
 uniform float uHeat; uniform float uConeX;
 uniform float uXray; uniform float uXrayFade;
 varying vec3 vCutPos;
 varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp; varying float vX;
+${FLOW_DASH_GLSL}
 void main() {
   if (dot(vCutPos, uCut.xyz) > uCut.w) discard;
-  float s = fract((vU - uPhase * (0.86 + 0.28 * vLine)) / uPeriod + vLine * 17.0);
-  // a soft tail behind a sharper leading edge: light travelling along the line
-  float p = smoothstep(0.35, 0.98, s) * (1.0 - smoothstep(0.985, 1.0, s));
-  float edge = 1.0 - smoothstep(0.55, 1.0, abs(vSide));
+  // moving dashes: a bright head with a fading tail behind it (the tail grows with the flow speed, like a streak), a faint line in between
+  vec3 dh = flowDash(vU, uPhase, uPeriod, vLine, uStreak);
+  float p = dh.x;
+  float edge = 1.0 - smoothstep(dh.z * 0.5, dh.z, abs(vSide));
   float ends = smoothstep(0.0, 0.09, vT) * (1.0 - smoothstep(0.93, 1.0, vT));
-  float a = uAlpha * vAmp * (0.26 + 0.74 * p) * edge * ends;
+  float a = uAlpha * vAmp * (0.15 + 0.85 * p) * edge * ends;
   if (a < 0.004) discard;
   vec3 base = vCol;
   // past the nozzle the lines lie over the dark exhaust cone: a warm line there reads as rust (as the jet's film did), so below the
@@ -125,13 +131,13 @@ void main() {
   a *= 1.0 - overCone * 0.35;
   // x-ray: the cool air in front of the combustor (fan, compressor) is drawn lighter so the parts it overlaps stay readable; the hot core is not touched
   a *= mix(1.0, uXrayFade, uXray * (1.0 - smoothstep(0.55, 1.1, vX)));
-  vec3 col = mix(base, mix(base, vec3(1.0), 0.3), p);
-  gl_FragColor = vec4(col, a);
+  vec3 col = mix(base, vec3(1.0), 0.12 + 0.5 * dh.y + 0.18 * p);
+  gl_FragColor = vec4(col, min(1.0, a * (1.0 + 0.5 * dh.y)));
   #include <colorspace_fragment>
 }`;
 
 /** X-ray: how much of the cool lines stays (`fade` alpha, `density` line share) per stream, so fan and compressor show through. */
-const XRAY_COOL: Record<string, { fade: number; density: number }> = { core: { fade: 0.35, density: 0.6 }, bypass: { fade: 0.5, density: 0.5 } };
+const XRAY_COOL: Record<string, { fade: number; density: number }> = { core: { fade: 0.5, density: 0.65 }, bypass: { fade: 0.6, density: 0.5 } };
 
 interface StreamLayer {
   def: AirflowStream;
@@ -239,16 +245,7 @@ function tubeGeometry(profile: [number, number][], radiusScale = 1, rings = 64, 
   return g;
 }
 
-/** True on phones, tablets and software or low-end mobile renderers: no haze, fewer lines. */
-export function weakGpu(renderer: WebGLRenderer): boolean {
-  if (window.matchMedia('(pointer: coarse)').matches) return true;
-  try {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-    return /swiftshader|llvmpipe|software|basic render|mali|adreno|powervr|videocore/i.test(name);
-  } catch { return false; }
-}
+export { weakGpu };
 
 export class Airflow {
   readonly group = new Group();
@@ -274,6 +271,9 @@ export class Airflow {
   cpuMs = 0;
   /** Operating regime: flow speed factor and line density factor, eased toward their goals. */
   private regime = { speed: 1, density: 1, goalSpeed: 1, goalDensity: 1 };
+  private regimeSet = false;
+  private streak = 0.4;
+  private plumePhase = 0;
   private focus = new Vector2(0, 1);
   private focusAmt = 0;
   private focusGoal = 0;
@@ -316,6 +316,7 @@ export class Airflow {
     const rIn = pchip(xs, def.stations.map((s) => s[1]));
     const rOut = pchip(xs, def.stations.map((s) => s[2]));
     const swirl = pchip(xs, def.stations.map((s) => s[3] ?? 0));
+    const pace = def.pace?.length ? pchip(def.pace.map((p) => p[0]), def.pace.map((p) => p[1])) : () => 1;
     const x0 = xs[0], x1 = xs[xs.length - 1];
     const rand = rng(def.id.length * 977 + def.rings * 31 + def.perRing);
 
@@ -334,14 +335,19 @@ export class Airflow {
     const c = new Color();
     const pts = new Float32Array(K * 3), arc = new Float32Array(K), cols = new Float32Array(K * 3);
     specs.forEach((sp, li) => {
-      let len = 0;
+      let len = 0, warp = 0;
       for (let k = 0; k < K; k++) {
         const x = x0 + (x1 - x0) * (k / (K - 1));
         const r = rIn(x) + (rOut(x) - rIn(x)) * sp.s;
         const a = sp.a + swirl(x);
         pts[k * 3] = x; pts[k * 3 + 1] = r * Math.cos(a); pts[k * 3 + 2] = r * Math.sin(a);
-        if (k) len += Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2], pts[k * 3 + 2] - pts[k * 3 - 1]);
-        arc[k] = len;
+        if (k) {
+          const du = Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2], pts[k * 3 + 2] - pts[k * 3 - 1]);
+          len += du;
+          // dashes are laid out in a warped length (u / pace): where the flow is quicker (the nozzle) they travel faster and stretch
+          warp += du / Math.max(0.2, pace(x));
+        }
+        arc[k] = warp;
         this.rampAt(def.ramp, x, c);
         cols[k * 3] = c.r; cols[k * 3 + 1] = c.g; cols[k * 3 + 2] = c.b;
       }
@@ -371,7 +377,7 @@ export class Airflow {
     const mat = new ShaderMaterial({
       vertexShader: LINE_VERT, fragmentShader: LINE_FRAG, transparent: true, depthWrite: false, depthTest: true, side: DoubleSide,
       uniforms: {
-        uRes: { value: this.res }, uPx: { value: LINE_PX }, uPhase: { value: 0 }, uAlpha: { value: 0 }, uPeriod: { value: PERIOD },
+        uRes: { value: this.res }, uPx: { value: LINE_PX }, uPhase: { value: 0 }, uAlpha: { value: 0 }, uPeriod: { value: PERIOD }, uStreak: { value: 0.4 },
         uOffX: { value: new Array(MAX_FOLLOW).fill(0) }, uOffV: { value: new Array(MAX_FOLLOW).fill(0) }, uN: { value: follow.length },
         uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 }, uShade: { value: this.shade }, uCut: this.rig.cut,
         uHeat: { value: 0 }, uConeX: { value: this.def.plume?.profile[0][0] ?? 1e6 }, uXray: { value: 0 }, uXrayFade: { value: XRAY_COOL[def.id]?.fade ?? 0.5 },
@@ -457,7 +463,9 @@ export class Airflow {
    */
   setRegime(speed: number, density: number, instant = false) {
     this.regime.goalSpeed = speed; this.regime.goalDensity = density;
-    if (instant || reducedMotion()) { this.regime.speed = speed; this.regime.density = density; }
+    // the first regime a freshly built layer hears is its starting state; every later one eases
+    if (instant || reducedMotion() || !this.regimeSet) { this.regime.speed = speed; this.regime.density = density; }
+    this.regimeSet = true;
   }
 
   /** Flow rate that follows the fan spin (0 while the motion is paused) and the regime's speed factor. */
@@ -473,8 +481,12 @@ export class Airflow {
     this.regime.density += (this.regime.goalDensity - this.regime.density) * k * 0.5;
     this.flow += (this.target() - this.flow) * (reducedMotion() ? 0 : 1 - Math.exp(-dt * 2.5));
     if (this.flow < 0.01 && this.target() === 0) this.flow = 0;
-    if (!reducedMotion()) this.phase += dt * TRAVEL * this.flow;
+    if (!reducedMotion()) { this.phase += dt * TRAVEL * this.flow; this.plumePhase += dt * TRAVEL * plumeRate(this.flow) * 1.2; }
     this.focusAmt += (this.focusGoal - this.focusAmt) * k;
+    // the faster the flow, the longer the streaks (idle: short dashes, takeoff: long streaks)
+    // tail = share of the dash period: idle 0.15 (about 0.5 units), cruise about 0.33, takeoff 0.9 (about 2.9 units, ~3x the old takeoff tail), so at takeoff a tail
+    // spans many frames of the head's travel and reads as motion blur. The period itself stays fixed (changing it would slide the pattern during a regime change).
+    this.streak = 0.15 + 0.75 * MathUtils.smoothstep(this.regime.speed, 0.3, 4.0);
 
     // the model's own explode stretches the lines with the parts they pass
     const exploded = this.rig.explodeT > 0.0005 || this.rig.exploding;
@@ -484,7 +496,8 @@ export class Airflow {
       l.emph += (l.goal - l.emph) * k;
       const u = l.mat.uniforms;
       u.uPhase.value = this.phase * (l.def.speed ?? 1);
-      u.uAlpha.value = 0.82 * this.vis * modeBoost;
+      u.uAlpha.value = 0.95 * this.vis * modeBoost;
+      u.uStreak.value = this.streak;
       u.uEmph.value = l.emph;
       const xg = this.mode === 'xray' ? 1 : 0;
       l.xr += (xg - l.xr) * k;
@@ -501,14 +514,14 @@ export class Airflow {
       const pl = this.plume;
       pl.goal = this.emphasisGoal.plume ?? 1;
       pl.emph += (pl.goal - pl.emph) * k;
-      pl.mat.uniforms.uPhase.value = this.phase;
+      pl.mat.uniforms.uPhase.value = this.plumePhase;
       pl.mat.uniforms.uHeat.value = MathUtils.smoothstep(this.rig.regimeHeat, 0.45, 1);
       pl.mat.uniforms.uAlpha.value = (this.def.plume?.alpha ?? 0.5) * this.vis * pl.emph;
       const dx = exploded && pl.follow ? this.rig.displacementAt(pl.follow, this.rig.explodeT).x : 0;
       pl.mesh.position.x = dx;
       if (this.haze) {
         this.haze.mesh.position.x = dx;
-        this.haze.mat.uniforms.uPhase.value = this.phase;
+        this.haze.mat.uniforms.uPhase.value = this.plumePhase;
         this.haze.mat.uniforms.uPx.value = this.pixelRatio;
         this.hazeOn = !this.weak && !reducedMotion() && this.vis > 0.5 && this.stage < 1;
         this.haze.mesh.visible = this.hazeOn;

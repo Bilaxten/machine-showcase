@@ -59,6 +59,43 @@ try {
   check('explode works on a configured product', (await S(() => window.__showcase.explode)) > 0.99);
   check('no console errors with a configuration', errors.length === 0, errors.join(' | ').slice(0, 300));
 
+  // ---- water flow: the pump's Flow toggle -------------------------------------------------------------------------------------
+  const errBefore = errors.length;
+  await open('?product=pump-set', 'airflow=1&view=xray');
+  await page.waitForFunction(() => window.__showcase.airflow.loaded, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(2500);
+  const wf = await S(() => ({ label: document.querySelector('#btn-airflow .lbl')?.textContent, hidden: document.getElementById('btn-airflow').hidden, legend: document.getElementById('airflow-legend').innerText, a: window.__showcase.airflow }));
+  check('water flow: the toggle exists and is called "Water flow", the legend says Suction / Discharge', !wf.hidden && wf.label === 'Water flow' && /Suction/.test(wf.legend) && /Discharge/.test(wf.legend), JSON.stringify({ l: wf.label, g: wf.legend }));
+  check('water flow renders: on, loaded (kind water), streamlines drawn, running', wf.a.on && wf.a.loaded && wf.a.kind === 'water' && wf.a.lines >= 30 && wf.a.flow > 0.9 && wf.a.inside === 1, JSON.stringify(wf.a).slice(0, 200));
+  const pix = await page.screenshot({ clip: { x: 700, y: 150, width: 740, height: 520 } });
+  const sharp = (await import('sharp')).default;
+  const raw = await sharp(pix).raw().toBuffer({ resolveWithObject: true });
+  let cyan = 0;
+  for (let i = 0; i < raw.data.length; i += raw.info.channels) if (raw.data[i + 2] > 200 && raw.data[i + 1] > 150 && raw.data[i] < 150) cyan++;
+  check('water flow is visible in the frame (cyan/blue streamline pixels)', cyan > 400, `${cyan} px`);
+  await page.keyboard.press('Escape');
+  const speeds = {};
+  for (const [id, code] of [['m1', 'm1'], ['m2', 'm2'], ['m3', 'm3']]) {
+    await S((c) => window.__showcase.app.configure.choose('motor', c), code);
+    await page.waitForTimeout(2600);
+    speeds[id] = await S(() => window.__showcase.airflow.flow);
+  }
+  check('water flow speed follows the motor size: 5.5 kW < 7.5 kW < 11 kW', speeds.m1 < speeds.m2 && speeds.m2 < speeds.m3 && speeds.m1 > 0.4, JSON.stringify(speeds));
+  await S(() => window.__showcase.app.configure.choose('motor', 'm2'));
+  await S(() => { window.__showcase.app.rig.playing = false; });
+  await page.waitForTimeout(2600);
+  check('water flow stops when the pump is not running', (await S(() => window.__showcase.airflow.flow)) === 0);
+  await S(() => { window.__showcase.app.rig.playing = true; });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__showcase.app.rig.setViewMode?.('normal'));
+  await page.waitForTimeout(2500);
+  const nv = await S(() => ({ mode: window.__showcase.app.rig.viewMode, inside: window.__showcase.airflow.inside }));
+  check('Normal view: only the streamlines outside the casing (inside share eases to 0)', nv.mode === 'normal' && nv.inside < 0.01, JSON.stringify(nv));
+  await page.locator('#btn-airflow').click();
+  await page.waitForTimeout(300);
+  check('the Flow toggle switches the water flow off', !(await S(() => window.__showcase.airflow.on)) && (await S(() => document.getElementById('airflow-legend').hidden)));
+  check('no console errors with the water flow', errors.length === errBefore, errors.slice(errBefore).join(' | ').slice(0, 300));
+
   // ---- the switcher, the live configurator, the quote summary, product labels --------------------------------------------------
   await open('?product=pump-set');
   check('pump set: the run toggle says Run, the engine row says Section (product.json ui), no environment tabs', (await S(() => document.querySelector('#btn-motion .lbl')?.textContent)) === 'Run' && (await S(() => document.querySelector('#btn-engine .lbl')?.textContent)) === 'Section' && (await S(() => !document.getElementById('env-seg') || document.getElementById('env-seg').hidden || getComputedStyle(document.getElementById('env-seg')).display === 'none')));

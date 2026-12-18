@@ -165,6 +165,13 @@ export function installText(app: App): TextApi {
     setLabel(btnMotion, rig.playing ? 'pause' : 'play');
     btnMotion.setAttribute('aria-pressed', String(rig.playing));
     btnAirflow.setAttribute('aria-pressed', String(app.airflow.on));
+    // the flow toggle is worded by the product ("Airflow" for an engine, "Water flow" for a pump)
+    const flowName = product.flow?.label ? t(product.flow.label, lang) : '';
+    if (flowName) {
+      const lbl = btnAirflow.querySelector('.lbl');
+      if (lbl && lbl.textContent !== flowName) lbl.textContent = flowName;
+      btnAirflow.title = `${flowName} (${btnAirflow.dataset.key ?? 'A'})`;
+    }
     // one guided tour (story chapter, then the parts): the button only shows that it is on
     const touring = tour.state !== 'idle' || app.story.active;
     const tl = btnTour.querySelector('.l-long'), ts = btnTour.querySelector('.l-short');
@@ -187,10 +194,11 @@ export function installText(app: App): TextApi {
   const buildLegend = () => {
     const host = $('airflow-legend');
     host.replaceChildren();
-    for (const item of product.airflow?.legend ?? []) {
+    const colors = product.flow?.colors ?? product.airflow?.colors ?? {};
+    for (const item of product.flow?.legend ?? product.airflow?.legend ?? []) {
       const span = document.createElement('span');
       const dot = document.createElement('i');
-      dot.style.background = product.airflow!.colors[item.color] ?? '#888';
+      dot.style.background = colors[item.color] ?? '#888';
       span.append(dot, t(item.label, app.lang));
       host.appendChild(span);
     }
