@@ -15,6 +15,14 @@
     "text": {
       "en": "Procedurally generated model · MIT",
       "tr": "Kodla üretilmiş model · MIT"
+    },
+    "environment": {
+      "env": "factory",
+      "title": "Construction Worker",
+      "url": "https://sketchfab.com/3d-models/construction-worker-9075b0deb11b40bca7f5ce8a8e7b63cb",
+      "author": "katelaruine",
+      "license": { "name": "CC BY 4.0", "url": "http://creativecommons.org/licenses/by/4.0/" },
+      "modified": { "en": "Factory scale figure: posed, recoloured, optimized", "tr": "Fabrika ölçek figürü: pozlandırıldı, yeniden renklendirildi, optimize edildi" }
     }
   },
   "camera": {

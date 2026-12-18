@@ -348,7 +348,9 @@ export interface Product {
    * Model attribution. `text` is the free-form line (fallback); with `author` and `license` the viewer
    * header shows "Model by <author> · <licence>" as links and the About modal the full credit.
    */
-  credit: { text: L; url?: string; title?: string; author?: string; license?: { name: string; url: string }; modified?: L; titleNote?: L };
+  credit: { text: L; url?: string; title?: string; author?: string; license?: { name: string; url: string }; modified?: L; titleNote?: L;
+    /** A third-party asset used only in one environment (CC BY needs it visible while that room is up): the corner line adds it then, About always lists it. */
+    environment?: { env: string; title: string; url: string; author: string; license: { name: string; url: string }; modified?: L } };
   camera: {
     position: V3; target: V3; fov?: number; minDistance?: number; maxDistance?: number;
     /** Half-angle tangents (vertical, horizontal) of the free area the authored poses were fitted for. */

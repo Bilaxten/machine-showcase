@@ -34,6 +34,10 @@ export function installText(app: App): TextApi {
       frag.append(`${tu('creditBy', lang)} `, c.url ? link(c.url, c.author) : c.author);
       if (c.license) frag.append(' · ', link(c.license.url, c.license.name));
     } else frag.append(t(c.text, lang));
+    const e = c.environment;
+    if (e && app.environment?.current === e.env) {
+      frag.append(' · ', link(e.url, `"${e.title}"`), lang === 'tr' ? ` — ${e.author} · ` : ` by ${e.author} · `, link(e.license.url, e.license.name));
+    }
     return frag;
   };
 
@@ -135,10 +139,16 @@ export function installText(app: App): TextApi {
       if (c.modified) credit.push([tu('creditChanges', lang), t(c.modified, lang)]);
       if (product.ar) credit.push([tx('arAbout', lang), t(product.ar.note, lang)]);
       section(num(), tu('aboutCredits', lang), rows(credit));
-    } else {
+    } else if (!c.environment) {
       const text = p('');
       text.append(c.url ? link(c.url, t(c.text, lang)) : t(c.text, lang));
       section(num(), tu('aboutCredits', lang), text);
+    }
+    if (c.environment) {
+      const e = c.environment, line = p('');
+      line.append(t(c.text, lang), ' · ', link(e.url, `"${e.title}"`), lang === 'tr' ? ` — ${e.author}, ` : ` by ${e.author}, `, link(e.license.url, e.license.name));
+      if (e.modified) line.append(', ', t(e.modified, lang));
+      section(num(), tu('aboutCredits', lang), line);
     }
     // a quiet way to the sales page (overview/, next to this page)
     const more = p('');
@@ -293,5 +303,6 @@ export function installText(app: App): TextApi {
 
   window.addEventListener('resize', updateButtons);
 
+  if (product.credit.environment) bus.on('env', () => $('credit').replaceChildren(headerCredit()));
   return { setText, updateButtons, renderTour, buildAbout, switchLang };
 }

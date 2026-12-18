@@ -179,7 +179,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     const m = await import('./factory');
     performance.mark('hangar:fetched');
     const base = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/`;
-    const [figure, props] = await Promise.all([m.loadFigure(`${base}hangar-figure.glb`), m.loadProps(`${base}hangar-props.glb`)]);
+    const [figure, props] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`)]);
     performance.mark('hangar:data');
     await breathe();
     const h = m.buildFactory({

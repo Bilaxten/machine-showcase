@@ -148,6 +148,12 @@ export function validateProduct(p, { dir } = {}) {
     if (r.live !== undefined && !['triangles', 'firstRender', 'heap', 'geometry'].includes(r.live)) err(`${at}.live`, `unknown live figure "${r.live}"`);
   });
   if (p.credit?.titleNote !== undefined) text('credit.titleNote', p.credit.titleNote);
+  if (p.credit?.environment !== undefined) {
+    const e = p.credit.environment;
+    for (const k of ['env', 'title', 'url', 'author']) if (typeof e[k] !== 'string' || !e[k]) err(`credit.environment.${k}`, 'needs a non-empty string');
+    if (!e.license?.name || !e.license?.url) err('credit.environment.license', 'needs name and url');
+    if (e.modified !== undefined) text('credit.environment.modified', e.modified);
+  }
 
   // specs: every one with a source
   (p.specs ?? []).forEach((s, i) => {
