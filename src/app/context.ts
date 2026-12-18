@@ -178,6 +178,8 @@ export interface App {
   /** Part pinned by a sub-item click or a tap. */
   pinned: string | null;
   firstFrameMs: number;
+  /** Lite proxy -> full model (src/app/lod.ts): `state`, and `whenFull` for what must wait for the real geometry. */
+  lod: import('./lod').LodApi;
   stage: Stage;
   rig: Rig;
   hotspots: Hotspots;

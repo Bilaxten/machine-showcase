@@ -35,6 +35,7 @@ import { installText } from './app/text';
 import { installUrl } from './app/url';
 import { Hotspots } from './hotspots';
 import { loadModel, warmLoader } from './loader';
+import { createLod, swapToFull } from './app/lod';
 import { Rig } from './rig';
 import { Sheet } from './sheet';
 import { Stage } from './stage';
@@ -44,6 +45,7 @@ import { t, type Lang, type ViewMode } from './types';
 
 /** Composition root: loads the product and the model, builds the engine objects, installs the app modules in order, starts the loop. */
 async function boot() {
+  performance.mark('sc:boot');
   const loader = new LoaderBar();
   const params = new URLSearchParams(location.search);
   // ?film=1: recording mode (no model-credit line in the header, no hover highlight or label on parts); everything else is unchanged
@@ -60,6 +62,7 @@ async function boot() {
   const environmentModule = import('./app/environment'); // a few kB: fetched while the model downloads, not after it (a round trip on slow 4G)
   const { product, early } = await fetchProduct(params);
   loader.set(0.12);
+  performance.mark('sc:product');
   const nameEl = $('loader-name');
   nameEl.textContent = product.brand?.name ?? t(product.title, lang);
   nameEl.classList.add('on');
@@ -69,6 +72,7 @@ async function boot() {
   })();
   if (!stage) { showError(tu('webglError', lang), { title: tu('failTitle', lang), hint: tu('webglHint', lang), reload: tu('reload', lang) }); return; }
   loader.set(0.25);
+  performance.mark('sc:stage');
   // a lost context (memory pressure, a long time in the background) cannot be drawn into: after a short grace period for an automatic restore, say so and offer a reload
   {
     let lostTimer = 0;
@@ -77,20 +81,25 @@ async function boot() {
     cv.addEventListener('webglcontextrestored', () => clearTimeout(lostTimer));
   }
 
-  let root;
+  let loaded;
   try {
-    root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
+    loaded = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
   } catch (err) {
     console.error(err);
     showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang), reload: tu('reload', lang) });
     return;
   }
+  const root = loaded.root;
+  performance.mark(loaded.lite ? 'sc:model-lite' : 'sc:model');
+  const lod = createLod(loaded.lite);
   const config = applyConfiguration(root, product, readHash().get('cfg')); // before the rig: it reads the nodes
   stage.scene.add(root);
   const rig = new Rig(root, product);
   rig.cameraAt = () => stage.goalPosition();
   stage.addGroundShadow();
+  performance.mark('sc:compile-start');
   await stage.precompile();
+  performance.mark('sc:compile-end', { detail: stage.renderer.info.programs?.length ?? 0 });
   const restBall = rig.bounds().getBoundingSphere(new Sphere());
 
   {
@@ -98,6 +107,7 @@ async function boot() {
     const smallest = Math.min(...product.parts.filter((p) => rig.parts.has(p.id)).map((p) => rig.partSphere(p.id).radius));
     if (Number.isFinite(smallest)) stage.setMinDistance(Math.min(stage.controls.minDistance, Math.max(0.4, smallest * 1.8)));
   }
+  performance.mark('sc:rig');
   const hotspots = new Hotspots(stage, rig, product);
   hotspots.radius = restBall.radius;
   const tour = new Tour(hotspots, rig, product);
@@ -122,7 +132,7 @@ async function boot() {
 
   // the shared hub; the module slots below are filled by the installers (modules only call each other at run time)
   const app = {
-    product, params, film, lang, pinned: null, firstFrameMs: 0,
+    product, params, film, lang, pinned: null, firstFrameMs: 0, lod,
     stage, rig, hotspots, tour, sheet,
     help: new Popover($('help'), el.btnHelp),
     about: new Modal($('about')),
@@ -153,6 +163,7 @@ async function boot() {
   app.quote = installQuote(app); // last: the filled button is the right-most item of the header
   installCredit(app);
   installSwitcher(app, await productList);
+  performance.mark('sc:installed');
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
@@ -176,6 +187,7 @@ async function boot() {
   await new Promise((r) => requestAnimationFrame(r));
   loader.finish();
   el.body.dataset.state = 'ready';
+  performance.mark('sc:ready');
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
   // the poster has cross-faded to the live model: warm the hangar up in the background (idle slots, small steps), so choosing it later is instant
   window.setTimeout(() => { void app.environment.preload(); }, 1000);
@@ -184,6 +196,8 @@ async function boot() {
   // after the first frame, in the background: the see-through shader variants the selection isolation needs
   window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);
   installDebug(app);
+  // the full model decodes in the background; its swap for the lite proxy needs the finished viewer (nothing is shown about it)
+  if (loaded.full) void swapToFull(app, loaded.full);
   // an embed that asked for the story starts it once the first frame is on screen
   if (embed?.story && app.story.has) app.story.start();
 }

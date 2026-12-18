@@ -3,6 +3,7 @@ import { isViewMode, type Lang, type ViewMode } from '../types';
 import { isMobile } from '../ui';
 import type { App, UrlApi } from './context';
 import { modeOf, readHash } from './dom';
+import { baseSearch, idle, mirrorUrl } from './peer';
 
 /** URL state (#hotspot=<id>&explode=60&tour=3&lang=tr): written as the viewer changes, read for deep links. */
 export function installUrl(app: App): UrlApi {
@@ -13,6 +14,7 @@ export function installUrl(app: App): UrlApi {
   const writeHash = () => {
     clearTimeout(hashTimer);
     hashTimer = window.setTimeout(() => {
+      if (idle()) return; // a paused copy behind the other product never touches the address
       const p = new URLSearchParams();
       // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
       // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
@@ -20,7 +22,8 @@ export function installUrl(app: App): UrlApi {
       if (modeOf() === 'intro') {
         if (app.lang !== defaultLang()) p.set('lang', app.lang);
         const h = p.toString();
-        history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
+        history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
+        mirrorUrl(h ? `#${h}` : '');
         return;
       }
       if (hotspots.openId) p.set('hotspot', hotspots.openId);
@@ -35,7 +38,8 @@ export function installUrl(app: App): UrlApi {
       else if (app.story?.active) p.set('tour', '0'); // the story chapter comes before the first part
       if (app.lang !== defaultLang()) p.set('lang', app.lang);
       const h = p.toString();
-      history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
+      history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
+      mirrorUrl(h ? `#${h}` : '');
     }, 150);
   };
 

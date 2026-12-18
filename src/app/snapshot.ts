@@ -71,7 +71,7 @@ export function installSnapshot(app: App): SnapshotApi {
     return out;
   };
 
-  const save = async (): Promise<string | null> => {
+  const saveNow = async (): Promise<string | null> => {
     const canvas = stage.renderer.domElement;
     // draw and copy in the same task: the buffer is cleared once the frame has been shown
     stage.renderer.render(stage.scene, stage.camera);
@@ -88,6 +88,9 @@ export function installSnapshot(app: App): SnapshotApi {
     app.cards.toast(tx('snapSaved', app.lang));
     return name;
   };
+
+  /** A picture of the real model: while the lite proxy is still what is drawn this waits for the swap (src/app/lod.ts), silently. */
+  const save = (): Promise<string | null> => new Promise((res) => app.lod.whenFull(() => res(saveNow())));
 
   const btn = app.dock.add({
     id: 'png', key: 'P', order: 70,

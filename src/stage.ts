@@ -694,9 +694,11 @@ export class Stage {
   /** Fetches the studio HDRI (lazy chunk, ~100 KB), prefilters it once and drops the source. Falls back to a built-in room if it cannot load. */
   private async loadEnvironment(renderer: WebGLRenderer): Promise<void> {
     const pmrem = new PMREMGenerator(renderer);
+    performance.mark('sc:env-start');
     try {
       try {
         const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
+        performance.mark('sc:env-chunk');
         const tex = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/studio.hdr`);
         // the loader asks for flipY, and uploading a typed array with UNPACK_FLIP_Y is deprecated (Firefox warns on it): turn the rows over once here instead
         const img = tex.image as { data: ArrayLike<number> & { length: number }; width: number; height: number };
@@ -706,6 +708,7 @@ export class Stage {
           tex.flipY = false;
         }
         tex.mapping = EquirectangularReflectionMapping;
+        performance.mark('sc:env-hdr');
         this.scene.environment = pmrem.fromEquirectangular(tex).texture;
         tex.dispose();
       } catch (err) {
@@ -714,6 +717,7 @@ export class Stage {
         this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       }
     } finally {
+      performance.mark('sc:env-end');
       pmrem.dispose();
     }
   }

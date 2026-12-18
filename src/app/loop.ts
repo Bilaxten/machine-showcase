@@ -35,6 +35,8 @@ export function startLoop(app: App) {
   };
   const frame = (now: number) => {
     if (arLive.active) { last = now; winStart = 0; requestAnimationFrame(frame); return; } // an AR session owns the renderer: nothing is drawn here until it ends
+    // the copy behind the other product (src/app/peer.ts) draws nothing once its first frame is on screen
+    if (app.firstFrameMs && document.documentElement.dataset.peerIdle === '1') { last = now; winStart = 0; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.1, (now - last) / 1000);
     const gap = now - last;
     last = now;
@@ -48,7 +50,7 @@ export function startLoop(app: App) {
     app.picking.hoverStep();
     stage.render(dt);
     hotspots.update(now);
-    if (!app.firstFrameMs) app.firstFrameMs = performance.now();
+    if (!app.firstFrameMs) { app.firstFrameMs = performance.now(); performance.mark('sc:first-frame'); }
     bus.emit('frame', { dt, now });
     requestAnimationFrame(frame);
   };
