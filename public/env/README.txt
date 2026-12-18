@@ -20,3 +20,4 @@ Fully procedural (canvas-painted epoxy floor, block-and-cladding wall with a win
   - hangar-figure.glb: the 1.8 m scale mannequin (original work, see above).
   - hangar-props.glb: four of its nine Poly Haven models are placed in the far background, all CC0 (https://polyhaven.com/license), credited above under "Hangar background": Industrial Storage Cart (Jule Bielitz), Korean Fire Extinguisher 01 (UM Joorin), Barrel_01 (Jorge Camacho), Barrel 03 (Serhii Khromov).
 No new third-party asset was added for the factory; nothing needs a login and nothing is non-commercial.
+  The Factory's scale figure (a worker in a hard hat holding a clipboard, 1.8 m) is procedural (src/app/factory-parts/worker.ts): no third-party asset, no credit needed.

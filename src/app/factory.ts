@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { fogify } from './factory-parts/fog';
 import { buildPipework } from './factory-parts/pipework';
+import { buildWorker } from './factory-parts/worker';
 import { loadProps, type PropGeos } from './hangar-parts/props';
 import { beam, canvas, merge, rng, shade, strip } from './hangar-parts/shared';
 import type { FactoryDef } from '../types';
@@ -343,10 +344,10 @@ export function buildFactory(o: FactoryOptions): Factory {
   const bgMerged = merge(bg.map((g) => strip(g)));
   mk(count(bgMerged), bgMat, -5);
 
-  // ---- the scale figure: the hangar's mannequin, 1.8 m, dark graphite ----
-  const figMat = fogify(new MeshStandardMaterial({ color: 0x5a6068, roughness: 0.88, metalness: 0, transparent: true, envMapIntensity: 0.5 }));
+  // ---- the scale figure: a plant worker in a hard hat with a clipboard (factory-parts/worker.ts), 1.8 m ----
+  const figMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.45 }));
   stand.push(figMat); solid.add(figMat);
-  const bodyGeo = o.figure ? strip(o.figure.clone()) : strip(new BoxGeometry(0.4, 1.8, 0.22).translate(0, 0.9, 0));
+  const bodyGeo = buildWorker();
   // exactly 1.8 m, feet on y = 0 (from the geometry's own bounding box)
   bodyGeo.computeBoundingBox();
   { const bb = bodyGeo.boundingBox!, k = 1.8 / (bb.max.y - bb.min.y); bodyGeo.scale(k, k, k); bodyGeo.translate(0, -bb.min.y * k, 0); bodyGeo.computeBoundingBox(); }
@@ -355,7 +356,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   fig.name = 'factory-figure';
   standObjs.push(fig);
   fig.position.set(figX, fl, figZ);
-  fig.rotation.y = Math.atan2(-figX, -figZ) + 0.35;
+  fig.rotation.y = 0.95; // turned toward the pump and the camera
   const blobC = canvas(64, 64), bg2 = blobC.getContext('2d')!;
   const bgr = bg2.createRadialGradient(32, 32, 0, 32, 32, 32);
   bgr.addColorStop(0, 'rgba(0,0,0,0.9)'); bgr.addColorStop(0.55, 'rgba(0,0,0,0.45)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
