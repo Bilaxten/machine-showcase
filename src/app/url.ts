@@ -31,6 +31,7 @@ export function installUrl(app: App): UrlApi {
       if (app.dimensions.on) p.set('dims', '1');
       if (app.section.value > 0) p.set('section', String(Math.round(app.section.value * 100)));
       if (tour.state === 'active') p.set('tour', String(tour.index + 1));
+      else if (app.story?.active) p.set('tour', '0'); // the story chapter comes before the first part
       if (app.lang !== defaultLang()) p.set('lang', app.lang);
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
@@ -75,6 +76,7 @@ export function installUrl(app: App): UrlApi {
     if (h.has('section') && Number.isFinite(sec)) void app.section.set(sec / 100, instant);
     const tourStep = Number(h.get('tour'));
     if (h.has('tour') && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
+    if (h.get('tour') === '0' && app.story.has) { app.modes.startTour(); return; }
     const hs = h.get('hotspot');
     if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();

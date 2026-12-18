@@ -1,24 +1,32 @@
 import { reducedMotion } from './motion';
 
+export type Snap = 'closed' | 'peek' | 'full';
+
 /**
- * The mobile bottom sheet. A drag handle plus tabs on top, a body underneath. It can be dragged
- * with the finger (rubber-banding past the ends) and flicked open or closed; velocity wins over
- * distance. Elements in `followers` ride on top of the sheet by the same amount.
+ * The mobile bottom sheet. A drag handle plus tabs on top, a body underneath. It has three rests: closed, a peek (about a third of
+ * the window: the part name, two lines and the request button) and full. It can be dragged with the finger (rubber-banding past
+ * the ends) and flicked between them; velocity wins over distance. The handle also toggles peek and full with a tap.
+ * Elements in `followers` ride on top of the sheet by the same amount.
  */
 export class Sheet {
   open = false;
+  snap: Snap = 'closed';
   moving = false;
   tab = 'parts';
   onChange?: () => void;
   /** A tab is being shown; `fresh` = the sheet was closed or showed another tab until now. */
   onShow?: (tab: string, fresh: boolean) => void;
-  private offset = 0; // 0 = fully open, bodyH = only the head shows
+  private offset = 0; // 0 = full, bodyH = only the head shows, in between = the peek
   private drag: { y: number; start: number; samples: { y: number; t: number }[]; captured: boolean; id: number } | null = null;
   private timer = 0;
   private followers: HTMLElement[] = [];
 
+  private handle: HTMLElement | null;
+
   constructor(private el: HTMLElement, private head: HTMLElement, private body: HTMLElement) {
     head.addEventListener('pointerdown', (e) => this.down(e));
+    this.handle = head.querySelector<HTMLElement>('.sheet-handle');
+    this.handle?.addEventListener('click', () => { if (!this.open) this.show(this.tab); else this.setOpen(true, this.snap === 'peek' ? 'full' : 'peek'); });
     const tabs = [...head.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     tabs.forEach((b) => {
       b.addEventListener('click', () => {
@@ -39,10 +47,15 @@ export class Sheet {
 
   private get bodyH() { return this.body.offsetHeight; }
 
+  /** Pixels of the body that show in the peek: about a third of the window in all (head included), never more than the body has. */
+  private get peekBody() { return Math.min(this.bodyH, Math.max(150, Math.round(window.innerHeight * 0.33) - this.head.offsetHeight)); }
+
+  private offsetOf(snap: Snap) { return snap === 'full' ? 0 : snap === 'peek' ? this.bodyH - this.peekBody : this.bodyH; }
+
   /** Pixels of the sheet body currently showing. */
   get lift() { return Math.max(0, this.bodyH - this.offset); }
 
-  show(tab: string) {
+  show(tab: string, snap?: Snap) {
     const fresh = !this.open || this.tab !== tab;
     this.tab = tab;
     this.el.dataset.tab = tab;
@@ -52,20 +65,24 @@ export class Sheet {
       b.tabIndex = on ? 0 : -1;
     });
     this.onShow?.(tab, fresh);
-    this.setOpen(true);
+    // without a snap: an open sheet keeps its height, a closed one opens to the peek
+    this.setOpen(true, snap ?? (this.open ? this.snap : 'peek'));
     this.onChange?.();
   }
 
-  setOpen(open: boolean) {
+  setOpen(open: boolean, snap: Snap = 'peek') {
     this.open = open;
-    this.offset = open ? 0 : this.bodyH;
+    this.snap = open ? snap : 'closed';
+    this.offset = this.offsetOf(this.snap);
     this.apply(true);
     this.el.classList.toggle('is-open', open);
     this.onChange?.();
   }
 
   private apply(animate: boolean) {
-    if (!this.open && !this.drag) this.offset = this.bodyH;
+    if (!this.drag) this.offset = this.offsetOf(this.snap);
+    this.el.dataset.snap = this.snap;
+    this.handle?.setAttribute('aria-expanded', String(this.snap === 'full'));
     this.el.classList.toggle('dragging', !!this.drag);
     document.body.dataset.sheet = this.open ? 'open' : 'closed'; // picks the 320 ms open / 220 ms close duration for the sheet and its followers
     this.el.style.transform = `translate3d(0,${this.offset}px,0)`;
@@ -129,16 +146,21 @@ export class Sheet {
     const b = d.samples[d.samples.length - 1];
     const a = d.samples.find((x) => b.t - x.t <= 100 && x !== b) ?? b;
     const v = a === b ? 0 : (b.y - a.y) / Math.max(1, b.t - a.t); // px per ms, positive = downward
-    const H = this.bodyH;
-    const open = Math.abs(v) > 0.35 ? v < 0 : this.offset < H / 2;
+    // the three rests, top to bottom; a flick goes on to the next one in its direction, a slow drag to the nearest
+    const rests: [Snap, number][] = [['full', this.offsetOf('full')], ['peek', this.offsetOf('peek')], ['closed', this.offsetOf('closed')]];
+    let to = rests.reduce((a, b) => (Math.abs(b[1] - this.offset) < Math.abs(a[1] - this.offset) ? b : a));
+    if (Math.abs(v) > 0.35) {
+      const from = this.offset;
+      to = v < 0 ? [...rests].reverse().find((r) => r[1] < from - 8) ?? rests[0] : rests.find((r) => r[1] > from + 8) ?? rests[rests.length - 1];
+    }
     // swallow the click that follows a drag so a tab under the finger is not activated
     const swallow = (ev: Event) => ev.stopPropagation();
     this.head.addEventListener('click', swallow, true);
     window.setTimeout(() => this.head.removeEventListener('click', swallow, true), 60);
-    this.open = open;
-    this.offset = open ? 0 : H;
+    this.open = to[0] !== 'closed';
+    this.snap = to[0];
     this.apply(true);
-    this.el.classList.toggle('is-open', open);
+    this.el.classList.toggle('is-open', this.open);
     this.onChange?.();
   }
 }

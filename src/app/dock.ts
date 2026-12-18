@@ -1,6 +1,6 @@
-import { tc } from '../i18n';
+import { tc, tx } from '../i18n';
+import { tn } from '../i18n2';
 import { t, type L } from '../types';
-import { isMobile } from '../ui';
 import type { App } from './context';
 import { installTechWords } from './techWords';
 
@@ -82,26 +82,108 @@ export function installDock(app: App): DockApi {
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', tc('dockLabel', app.lang));
 
-  // phone: the explode button opens or closes the slider row instead of running the full explode (the slider does the work)
+  // ---- phone: five labelled buttons (Explode, View, Tour, Dimensions, More); Explode and View swap the dock in place for a scrub / segments + Done ----
+  const mq = window.matchMedia('(max-width: 720px)');
+  type Panel = '' | 'explode' | 'view' | 'more';
+  const svg = (inner: string) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+  const mkBtn = (id: string, icon: string, cls = 'btn tool') => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = id; b.className = cls;
+    b.innerHTML = `${svg(icon)}<span class="lbl"></span>`;
+    return b;
+  };
+  const rowEl = controls.querySelector<HTMLElement>('.row')!;
+  const langEl = controls.querySelector<HTMLElement>('.lang')!;
+  const btnViewMenu = mkBtn('btn-viewmenu', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9" stroke-dasharray="2 2.4"/>');
+  btnViewMenu.style.order = '20';
+  btnViewMenu.setAttribute('aria-controls', 'view-seg');
+  btnViewMenu.hidden = app.viewModes.length < 2;
+  const btnMore = mkBtn('btn-more', '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>');
+  btnMore.style.order = '999';
+  btnMore.setAttribute('aria-controls', 'more-panel');
+  btnMore.setAttribute('aria-haspopup', 'true');
+  const btnDone = document.createElement('button');
+  btnDone.type = 'button'; btnDone.id = 'btn-panel-done'; btnDone.className = 'btn tool done';
+  const morePanel = document.createElement('div');
+  morePanel.id = 'more-panel'; morePanel.setAttribute('role', 'group'); morePanel.hidden = true;
+  row.append(btnViewMenu, btnMore);
+  rowEl.append(btnDone);
+  controls.append(morePanel);
+
+  /** The secondary tools (they sit in the bar on desktop) and the language switch live in the More group on a phone. */
+  const PRIMARY = new Set(['btn-viewmenu', 'btn-tour', 'btn-dims', 'btn-more']);
+  let embedMore: HTMLButtonElement | null = null;
+  const labelEmbed = () => {
+    const l = embedMore?.querySelector('.lbl'), src = document.querySelector('#btn-embed .lbl');
+    if (l && src) l.textContent = src.textContent;
+  };
+  const syncMore = () => {
+    const phone = mq.matches;
+    for (const el of [...row.children, ...morePanel.children] as HTMLElement[]) {
+      if (!(el instanceof HTMLButtonElement) || el === embedMore || el.id === 'btn-more' || PRIMARY.has(el.id)) continue;
+      const to = phone ? morePanel : row;
+      if (el.parentElement !== to) to.append(el);
+    }
+    const langTo = phone ? morePanel : rowEl;
+    if (langEl.parentElement !== langTo) langTo.append(langEl);
+    if (phone && !embedMore && document.getElementById('btn-embed')) {
+      embedMore = mkBtn('btn-embed-more', '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/>');
+      embedMore.addEventListener('click', () => { document.getElementById('btn-embed')?.click(); setPanel(''); });
+      morePanel.append(embedMore);
+    }
+    if (embedMore) { embedMore.hidden = !phone; labelEmbed(); }
+    btnMore.hidden = !phone;
+  };
+  new MutationObserver(syncMore).observe(row, { childList: true });
+
+  const setPanel = (p: Panel) => {
+    if (!mq.matches) p = '';
+    if (p) controls.dataset.panel = p; else delete controls.dataset.panel;
+    btnExplode.setAttribute('aria-expanded', String(p === 'explode'));
+    btnViewMenu.setAttribute('aria-expanded', String(p === 'view'));
+    btnMore.setAttribute('aria-expanded', String(p === 'more'));
+    btnMore.setAttribute('aria-pressed', String(p === 'more'));
+    morePanel.hidden = p !== 'more';
+  };
+  const panelOf = () => (controls.dataset.panel ?? '') as Panel;
   btnExplode.setAttribute('aria-controls', 'explode');
   btnExplode.addEventListener('click', (e) => {
-    if (!isMobile()) return;
+    if (!mq.matches) return;
     e.stopImmediatePropagation();
-    const open = controls.dataset.ex !== 'open';
-    controls.dataset.ex = open ? 'open' : 'closed';
-    btnExplode.setAttribute('aria-expanded', String(open));
+    setPanel(panelOf() === 'explode' ? '' : 'explode');
   }, true);
-  const syncExplode = () => {
-    if (!isMobile()) { delete controls.dataset.ex; btnExplode.removeAttribute('aria-expanded'); }
-    else if (!controls.dataset.ex) { controls.dataset.ex = 'closed'; btnExplode.setAttribute('aria-expanded', 'false'); }
+  btnViewMenu.addEventListener('click', () => setPanel(panelOf() === 'view' ? '' : 'view'));
+  btnMore.addEventListener('click', () => setPanel(panelOf() === 'more' ? '' : 'more'));
+  btnDone.addEventListener('click', () => setPanel(''));
+  // a pick in the More group closes it (the language switch stays open: the labels change under the finger)
+  morePanel.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.closest('.lang') && b.id !== 'btn-engine') window.setTimeout(() => setPanel(''), 120); });
+  document.addEventListener('pointerdown', (e) => {
+    if (panelOf() !== 'more') return;
+    const t = e.target as HTMLElement | null;
+    if (!morePanel.contains(t) && !btnMore.contains(t)) setPanel('');
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOf() && !e.defaultPrevented) setPanel(''); });
+  const paintPhone = () => {
+    const lang = app.lang;
+    btnViewMenu.querySelector('.lbl')!.textContent = tn('viewShort', lang);
+    btnMore.querySelector('.lbl')!.textContent = tn('more', lang);
+    btnMore.title = tn('moreLabel', lang);
+    btnMore.setAttribute('aria-label', tn('moreLabel', lang));
+    btnDone.textContent = tn('done', lang);
+    morePanel.setAttribute('aria-label', tn('moreLabel', lang));
+    if (embedMore) { const s = tx('embedBtn', lang); embedMore.querySelector('.lbl')!.textContent = s; embedMore.setAttribute('aria-label', s); }
   };
+  paintPhone();
+  app.bus.on('lang', () => { paintPhone(); labelEmbed(); });
+  // a tour or a selection takes the dock's attention: panels fold
+  app.bus.on('mode', (m) => { if (m === 'tour') setPanel(''); });
 
   // phone: the airflow legend lives in the bar (framing counts it); desktop: back to a floating label under the header
-  const mq = window.matchMedia('(max-width: 720px)');
   const place = () => {
     if (mq.matches) controls.prepend(legend);
     else document.body.insertBefore(legend, controls);
-    syncExplode();
+    syncMore();
+    setPanel(panelOf());
   };
   mq.addEventListener('change', place);
   place();

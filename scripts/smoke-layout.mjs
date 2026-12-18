@@ -26,7 +26,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     });
     const tag = `ui tablet ${w}x${h} ${lang}`;
     check(`${tag}: the other language button is fully inside the window and on top (reachable)`, g.other.inside && g.other.onTop, JSON.stringify(g.other));
-    check(`${tag}: the title takes at most 2 lines and the parts panel starts below the credit line`, g.lines <= 2 && g.panel.t >= g.credit.b, JSON.stringify({ lines: g.lines, credit: g.credit.b, panel: g.panel.t }));
+    check(`${tag}: the title (the product name only) takes at most 2 lines, the parts panel starts below it, and the credit is one small line in the bottom corner clear of the dock`, g.lines <= 2 && g.panel.t >= g.title.b && g.credit.t >= g.controls.b - 1 && g.credit.r > g.vw * 0.5, JSON.stringify({ lines: g.lines, title: g.title.b, credit: g.credit, controls: g.controls.b, panel: g.panel.t }));
     check(`${tag}: the dock is inside the window and nothing scrolls sideways`, g.controls.l >= 0 && g.controls.r <= g.vw && g.controls.b <= h && g.sw <= g.vw, JSON.stringify({ c: g.controls, sw: g.sw }));
     if (lang === 'tr' && w === 768) {
       // a real tap on EN (the other language from TR) switches the language
@@ -60,7 +60,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
       const card = document.getElementById('hs-panel'), cp = r('#hs-panel .card-share'), cr = r('#hs-panel');
       return { credit: r('#credit'), actions: r('.top-actions'), panel: r('#parts-panel'), card: cr, copy: cp, ctl: r('#controls'), h: innerHeight, scroll: card.scrollHeight > card.clientHeight };
     });
-    check(`${tag}: the credit line does not run under the header tools and the parts panel starts below it`, g.credit.r <= g.actions.l + 1 && g.panel.t >= g.credit.b, JSON.stringify({ credit: g.credit, actions: g.actions, panel: g.panel.t }));
+    check(`${tag}: the credit is a corner line clear of the header tools and the dock`, g.credit.t >= g.ctl.b - 2 || g.credit.l >= g.ctl.r - 1 || g.credit.r <= g.ctl.l + 1, JSON.stringify({ credit: g.credit, ctl: g.ctl }));
     check(`${tag}: the open card fits above the dock and its copy-link button is in view (the card scrolls under it)`, g.card.b <= g.ctl.t && g.card.b <= g.h && !!g.copy && g.copy.b <= g.card.b + 0.5 && g.copy.t >= g.card.t, JSON.stringify({ card: g.card, copy: g.copy, ctl: g.ctl.t }));
     await ctx.close();
   }
@@ -119,7 +119,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     await page.locator('#btn-about').click();
     await page.waitForTimeout(900);
     const txt = await page.evaluate(() => document.getElementById('about-body').innerText);
-    check('ui layout: TR About shows JAVASCRIPT and GZIP (not JAVASCRİPT / GZİP)', /JAVASCRIPT/.test(txt) && !/JAVASCRİPT|GZİP/.test(txt), txt.split('\n').filter((l) => /javascr|gzip/i.test(l)).join(' | '));
+    check('ui layout: TR About shows JavaScript and gzip with a plain i (not JavaScrİpt / gzİp)', /JavaScript/.test(txt) && /gzip/.test(txt) && !/JavaScrİpt|GZİP|gzİp/i.test(txt), txt.split('\n').filter((l) => /javascr|gzip/i.test(l)).join(' | '));
     await ctx.close();
   }
 

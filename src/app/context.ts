@@ -10,6 +10,7 @@ import type { Bus } from './bus';
 import type { CardsApi } from './cards';
 import type { DockApi } from './dock';
 import type { EnvironmentApi } from './environment';
+import type { QuoteApi } from './quote';
 import type { Els, Mode } from './dom';
 
 /** Screen rectangle (px). */
@@ -83,8 +84,13 @@ export interface ModesApi {
   hideHint(): void;
   showHint(): void;
   startExplore(): void;
+  /** Guided tour: no index = a paused tour resumes, else the story chapter (when there is one) and then the parts; an index = that part. */
   startTour(from?: number, instant?: boolean): void;
+  /** End the guided tour (story chapter or parts) and put the model back together. */
   endTour(): void;
+  /** The tour bar's arrows: inside the story chapter they step its beats, then lead on to the parts, and back. */
+  guidedPrev(): void;
+  guidedNext(): void;
 }
 
 export interface ControlsApi {
@@ -141,10 +147,16 @@ export interface DimensionsApi {
 export interface StoryApi {
   readonly has: boolean;
   readonly active: boolean;
-  /** Pixels the story card covers at the bottom of the screen (0 while it is not shown): the camera frames above it. */
+  /** Kept for the framing: the caption lives in the tour bar now, which the framing already measures (always 0). */
   insetBottom(): number;
-  start(): void;
-  stop(): void;
+  /** Beat shown now (0-based) and how many there are. */
+  readonly index: number;
+  readonly length: number;
+  /** The story chapter of the guided tour. `atEnd`: open on its last beat (coming back from the first part). */
+  start(opts?: { atEnd?: boolean }): void;
+  stop(opts?: { camera?: boolean; handoff?: boolean }): void;
+  next(): void;
+  prev(): void;
 }
 
 /**
@@ -192,4 +204,6 @@ export interface App {
   section: SectionApi;
   story: StoryApi;
   dimensions: DimensionsApi;
+  /** "Request a quote": the header, sheet and card buttons (src/app/quote.ts). */
+  quote: QuoteApi;
 }

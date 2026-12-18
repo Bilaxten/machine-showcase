@@ -18,7 +18,7 @@ export function installBridge(app: App) {
     if (tourWas === 'active' && tour.state === 'idle' && app.airflow.on !== app.airflow.beforeTour) void app.airflow.set(app.airflow.beforeTour);
     tourWas = tour.state;
     if (tour.state === 'active') app.modes.setMode('tour');
-    else if (modeOf() === 'tour') app.modes.setMode('free');
+    else if (modeOf() === 'tour' && !app.story?.active) app.modes.setMode('free');
     app.text.renderTour();
     app.text.updateButtons();
     app.url.writeHash();
@@ -56,7 +56,7 @@ export function installBridge(app: App) {
     if (id) app.parts.expandCategory(id);
     app.parts.syncPartButtons();
     if (isMobile()) {
-      if (id) sheet.show('info');
+      if (id) sheet.show('info', sheet.open && sheet.tab === 'info' ? sheet.snap : 'peek'); // every selection peeks the card up (stepping inside an open card keeps its height)
       else if (sheet.open && sheet.tab === 'info') sheet.setOpen(false);
     }
     bus.emit('hotspot', id);

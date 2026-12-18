@@ -1053,11 +1053,11 @@
     }
   ],
   "start": {
-    "view": "xray",
+    "view": "normal",
     "play": true
   },
   "airflow": {
-    "default": true,
+    "default": false,
     "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has no combustor liner, dome or injectors, so the orange in the chamber is a colour ramp only.",
     "colors": {
       "inlet": "#6ea5e6",
@@ -1561,7 +1561,7 @@
     {"key": {"en": "Take-off thrust", "tr": "Kalkış itkisi"}, "value": {"n": 374.5, "dp": 1, "unit": "kN", "alt": {"n": 84200, "unit": "lbf"}}, "hotspot": "exhaust", "group": "real", "source": "https://www.easa.europa.eu/en/downloads/7635/en", "sourceLabel": {"en": "Source: EASA type-certificate data sheet E.111", "tr": "Kaynak: EASA tip sertifikası veri sayfası E.111"}}
   ],
   "cta": {
-    "label": { "en": "Request technical info", "tr": "Teknik bilgi iste" },
+    "label": { "en": "Request a quote", "tr": "Teklif iste" },
     "href": "#request-info"
   },
   "environments": [

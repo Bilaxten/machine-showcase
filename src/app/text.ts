@@ -1,7 +1,9 @@
 import { fmtBytes, fmtNumber, fmtValue } from '../format';
-import { applyI18n, tu, tx, type UiKey } from '../i18n';
+import { applyI18n, tu, tv, tx, type UiKey } from '../i18n';
+import { tn } from '../i18n2';
 import { reducedMotion, softIn } from '../motion';
 import { site } from '../site';
+import { isMobile } from '../ui';
 import { t, type Lang } from '../types';
 import type { App, TextApi } from './context';
 import { $, base, pad2 } from './dom';
@@ -9,7 +11,7 @@ import { $, base, pad2 } from './dom';
 /** Everything that depends on the language: texts, button labels, the About modal, the tour bar, the language switch. */
 export function installText(app: App): TextApi {
   const { product, rig, stage, hotspots, tour, bus } = app;
-  const { body, slider, sliderOut, btnMotion, btnView, btnAirflow, btnReset, btnTour, btnExplode, tourEl } = app.el;
+  const { body, slider, sliderOut, btnMotion, btnAirflow, btnReset, btnTour, btnExplode, tourEl } = app.el;
 
   const link = (href: string, text: string) => {
     const a = document.createElement('a');
@@ -152,18 +154,19 @@ export function installText(app: App): TextApi {
     const lang = app.lang;
     setLabel(btnMotion, rig.playing ? 'pause' : 'play');
     btnMotion.setAttribute('aria-pressed', String(rig.playing));
-    const vk: UiKey = rig.viewMode === 'xray' ? 'viewXray' : rig.viewMode === 'casingoff' ? 'viewCasingoff' : 'viewFull';
-    setLabel(btnView, vk);
-    btnView.dataset.view = rig.viewMode;
-    btnView.setAttribute('aria-label', `${tu('viewLabel', lang)}: ${tu(vk, lang)}`);
     btnAirflow.setAttribute('aria-pressed', String(app.airflow.on));
-    const touring = tour.state !== 'idle';
-    setLabel(btnTour, touring ? 'tourReset' : 'tour');
+    // one guided tour (story chapter, then the parts): the button only shows that it is on
+    const touring = tour.state !== 'idle' || app.story.active;
+    const tl = btnTour.querySelector('.l-long'), ts = btnTour.querySelector('.l-short');
+    if (tl && ts) { tl.textContent = tn('tourGuided', lang); ts.textContent = tn('tourShort', lang); }
+    btnTour.title = `${tn('tourGuided', lang)} (T)`;
+    btnTour.setAttribute('aria-label', tn('tourGuided', lang));
+    btnTour.setAttribute('aria-pressed', String(touring));
     btnTour.dataset.touring = String(touring);
     const pct = Math.round(rig.explodeT * 100);
     const exOpen = rig.explodeGoal > 0.5;
     btnExplode.setAttribute('aria-pressed', String(exOpen));
-    setLabel(btnExplode, exOpen ? 'assemble' : 'explodeAll');
+    setLabel(btnExplode, isMobile() ? 'explode' : exOpen ? 'assemble' : 'explodeAll');
     sliderOut.textContent = lang === 'tr' ? `%${pct}` : `${pct}%`;
     slider.value = String(pct);
     slider.style.setProperty('--p', `${pct}%`);
@@ -183,26 +186,34 @@ export function installText(app: App): TextApi {
     }
   };
 
+  /** The one tour bar: Prev / "3 of 7 · Compressor" / Next / End. The story chapter ("How thrust is made") is the first of the chapters, the parts follow. */
   const renderTour = () => {
     const lang = app.lang;
-    tourEl.dataset.state = tour.state;
-    const n = tour.length;
-    const last = tour.index >= n - 1;
+    const story = app.story.active;
+    // the guided tour is the story chapter (its six beats), then the six parts: "3 of 6" counts within the stop that is on
+    const n = story ? app.story.length : tour.length;
+    const at = story ? app.story.index : tour.index;
+    tourEl.dataset.state = story ? 'active' : tour.state;
     const stepDef = tour.step && hotspots.defOf(tour.step.hotspot);
-    const stepName = stepDef ? t(stepDef.title, lang) : '';
+    const stepName = story ? tv('storyTitle', lang) : stepDef ? t(stepDef.title, lang) : '';
+    const count = tn('tourStepOf', lang, { n: at + 1, total: n });
     const stepChanged = $('tour-name').textContent !== stepName;
-    $('tour-count').textContent = `${tour.index + 1} / ${n}`;
-    $('tour-paused-count').textContent = `${tour.index + 1} / ${n}`;
+    $('tour-count').textContent = count;
+    $('tour-paused-count').textContent = count;
     $('tour-name').textContent = stepName;
     if (stepChanged && stepName) { softIn($('tour-name')); softIn($('tour-count')); }
-    ($('tour-prev') as HTMLButtonElement).disabled = tour.index === 0;
+    // inside the story chapter the arrows step its beats; the first beat has nothing before it
+    ($('tour-prev') as HTMLButtonElement).disabled = story ? app.story.index === 0 : at === 0 && !app.story.has;
+    const last = !story && tour.index >= tour.length - 1;
     const next = $('tour-next');
     next.dataset.last = String(last);
     const nextKey: UiKey = last ? 'tourFinish' : 'tourNext';
     next.setAttribute('aria-label', tu(nextKey, lang));
     next.title = `${tu(nextKey, lang)} (→)`;
     ($('tour-prev')).title = `${tu('tourPrev', lang)} (←)`;
-    tourEl.style.setProperty('--tour-p', String((tour.index + 1) / Math.max(1, n)));
+    $('tour-exit').title = `${tu('tourExit', lang)} (Esc)`;
+    tourEl.setAttribute('aria-label', `${tu('tourLabel', lang)}: ${count} · ${stepName}`);
+    tourEl.style.setProperty('--tour-p', String((at + 1) / Math.max(1, n)));
   };
 
   const setText = () => {
@@ -267,6 +278,8 @@ export function installText(app: App): TextApi {
     }, fadeMs + 30);
   };
   document.querySelectorAll<HTMLButtonElement>('.lang button').forEach((b) => b.addEventListener('click', () => switchLang(b.dataset.lang as Lang)));
+
+  window.addEventListener('resize', updateButtons);
 
   return { setText, updateButtons, renderTour, buildAbout, switchLang };
 }

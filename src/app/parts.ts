@@ -199,11 +199,21 @@ export function installParts(app: App): PartsApi {
     return [own, cat ?? (own && !own.closest('.sub') ? undefined : ownerRow)].filter(Boolean) as HTMLElement[];
   };
 
-  /** Touch has no hover: a single tap on a part selects (highlights) it, a tap on empty space clears. */
+  /**
+   * Touch has no hover: a single tap on a part selects it (a tap on empty space clears). A selection shows its information at once:
+   * the part's card opens (on a phone the sheet peeks up with its name, two lines and the request button), as a click does on desktop.
+   */
   const tapPart = (id: string | null) => {
     app.pinned = id;
     const owner = id ? keyOfPart.get(id) : undefined;
     if (owner) setExpanded(owner, true, true);
+    const cat = id && tour.state !== 'active' ? categoryOf(id) : undefined;
+    if (cat && product.hotspots.some((h) => h.id === cat)) {
+      app.pinned = null;
+      syncPartButtons();
+      if (hotspots.openId !== cat) void hotspots.open(cat);
+      return;
+    }
     syncPartButtons();
     restoreHighlight();
   };

@@ -67,7 +67,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     const toast = await page.locator('#toast.on').textContent().catch(() => '');
     check('share: "Copy link to this view" copies the address with the view state, shows "Copied" and closes the popover', (clip === '' && process.env.BROWSER && process.env.BROWSER !== 'chromium' || /#.*hotspot=turbine/.test(clip)) && toast === 'Copied' && (await S(page, () => document.getElementById('share').hidden)), JSON.stringify({ clip, toast }));
     await page.locator('#controls .lang button[data-lang="tr"]').click(); await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
-    const tr = await S(page, () => ({ btn: document.querySelector('#btn-share .lbl').textContent, copy: document.querySelector('#share-copy .lbl').textContent, png: document.querySelector('#share-png .lbl').textContent, card: document.querySelector('#hs-panel .card-share')?.textContent }));
+    const tr = await S(page, () => ({ btn: document.querySelector('#btn-share .lbl').textContent, copy: document.querySelector('#share-copy .lbl').textContent, png: document.querySelector('#share-png .lbl').textContent, card: document.querySelector('#hs-panel .card-share')?.getAttribute('aria-label') }));
     check('share: Turkish strings (Paylaş, link, PNG kaydet)', tr.btn === 'Paylaş' && /kopyala/.test(tr.copy) && tr.png === 'PNG kaydet' && /Paylaş/.test(tr.card ?? ''), JSON.stringify(tr));
     await ctx.close();
 
@@ -76,11 +76,10 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     const mp = await mc.newPage(); watch(mp);
     await mp.goto(`${url}#lang=en`); await ready(mp);
     await mp.locator('#btn-inspect').tap(); await settle(mp, 600);
-    await mp.locator('#tab-info').tap(); await mp.waitForTimeout(500);
-    await mp.locator('#btn-share-sheet').tap(); await mp.waitForSelector('#share.open', { timeout: 2000 });
+    await mp.locator('#btn-share').tap(); await mp.waitForSelector('#share.open', { timeout: 2000 });
     await mp.waitForTimeout(500); // the popover scales in
     const ph = await S(mp, () => { const r = document.getElementById('share').getBoundingClientRect(); const items = [...document.querySelectorAll('#share .share-item:not([hidden])')].map((e) => ({ id: e.id, h: Math.round(e.getBoundingClientRect().height) })); return { inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, items }; });
-    check('share: on a phone the system share sheet is the first entry, every target is 44 px, the popover stays in view', ph.inView && ph.items[0]?.id === 'share-native' && ph.items.length === 3 && ph.items.every((i) => i.h >= 44), JSON.stringify(ph));
+    check('share: on a phone the system share sheet is the first entry, every target is 44 px, the sheet stays in view', ph.inView && ph.items[0]?.id === 'share-native' && ph.items.length === 3 && ph.items.every((i) => i.h >= 44), JSON.stringify(ph));
     await mp.locator('#share-native').tap(); await mp.waitForTimeout(600);
     const shared = await S(mp, () => window.__shared);
     check('share: the system share sheet gets the view link', !!shared && /^https?:/.test(shared.url ?? ''), JSON.stringify(shared));

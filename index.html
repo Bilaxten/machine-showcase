@@ -147,7 +147,6 @@
     <div class="brand">
       <p id="brand-name" class="eyebrow"></p>
       <h1 id="title"></h1>
-      <p id="credit" class="credit"></p>
     </div>
     <div class="top-actions">
       <button type="button" id="btn-about" class="btn tool" aria-haspopup="dialog">
@@ -161,6 +160,9 @@
       </button>
     </div>
   </header>
+
+  <!-- CC BY credit of the 3D model: one small line in the corner of every view (src/app/credit.ts places it; on phones it sits at the foot of the sheet) -->
+  <p id="credit" class="credit"></p>
 
   <section id="intro" aria-labelledby="intro-title">
     <div class="intro-body">
@@ -183,7 +185,7 @@
 
   <div id="sheet" data-tab="parts">
     <div class="sheet-head">
-      <span class="sheet-grip" aria-hidden="true"></span>
+      <button type="button" class="sheet-handle" id="sheet-handle" aria-expanded="false"><span class="sheet-grip" aria-hidden="true"></span></button>
       <div class="tabs" role="tablist" data-i18n-aria="sheet">
         <button type="button" role="tab" id="tab-parts" aria-controls="parts-panel" data-tab="parts" data-i18n="parts"></button>
         <button type="button" role="tab" id="tab-info" aria-controls="info-pane" data-tab="info" data-i18n="info"></button>
@@ -253,7 +255,9 @@
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
+    <p id="tour-caption" class="tour-caption" aria-live="polite" hidden></p>
     <span class="tour-line" aria-hidden="true"><i></i></span>
+    <span class="tour-segs" aria-hidden="true" hidden></span>
   </div>
 
   <div id="airflow-legend" role="group" data-i18n-aria="airflowLegend" hidden></div>
@@ -277,12 +281,14 @@
           <svg class="ic ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
           <span class="lbl" data-i18n="play"></span>
         </button>
-        <button type="button" id="btn-view" class="btn tool" data-key="V" data-view="normal">
-          <svg class="ic ic-v-normal" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9"/></svg>
-          <svg class="ic ic-v-xray" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9" stroke-dasharray="2 2.4"/></svg>
-          <svg class="ic ic-v-casingoff" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="2 2.4"/><circle cx="12" cy="12" r="4.5"/></svg>
-          <span class="lbl"></span>
-        </button>
+        <div id="view-seg" class="view-group" role="group" data-key="V">
+          <div class="seg view-seg" role="group" data-i18n-aria="viewLabel">
+            <button type="button" data-view="normal" aria-pressed="true"><span class="lbl" data-i18n="viewFull"></span></button>
+            <button type="button" data-view="xray" aria-pressed="false"><span class="lbl" data-i18n="viewXray"></span></button>
+            <button type="button" data-view="casingoff" aria-pressed="false"><span class="lbl" data-i18n="viewCasingoff"></span></button>
+          </div>
+          <button type="button" id="btn-inside" class="btn tool inside"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="lbl"></span></button>
+        </div>
         <button type="button" id="btn-airflow" class="btn tool" aria-pressed="false" data-key="A">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9.5a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h7a2.5 2.5 0 1 1-2.5 2.5"/></svg>
           <span class="lbl" data-i18n="airflow"></span>
@@ -291,10 +297,9 @@
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg>
           <span class="lbl" data-i18n="resetShort"></span>
         </button>
-        <button type="button" id="btn-tour" class="btn tool" data-key="T">
+        <button type="button" id="btn-tour" class="btn tool" data-key="T" aria-pressed="false">
           <svg class="ic ic-tour" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>
-          <svg class="ic ic-tour-reset" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><circle cx="12" cy="12" r="1.5"/></svg>
-          <span class="lbl" data-i18n="tour"></span>
+          <span class="lbl"><span class="l-long"></span><span class="l-short"></span></span>
         </button>
       </div>
       <div class="lang" role="group" data-i18n-aria="language">

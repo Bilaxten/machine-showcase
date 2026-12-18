@@ -22,6 +22,20 @@ const check = (name, ok, detail = '') => {
 };
 
 /** Standard deviation of luminance over the canvas region: ~0 means a blank canvas. */
+const VIEWS = ['normal', 'xray', 'casingoff'];
+/** Picks a view mode in the 3-way control (on a phone: View button, segment, Done). */
+async function pickView(pg, mode, phone = false) {
+  if (phone) {
+    if (!(await pg.locator('#controls[data-panel="view"]').count())) await pg.locator('#btn-viewmenu').tap();
+    await pg.locator(`#view-seg [data-view="${mode}"]`).tap();
+    await pg.locator('#btn-panel-done').tap();
+  } else await pg.locator(`#view-seg [data-view="${mode}"]`).click();
+}
+/** What the old cycling button did: the next mode of Normal -> X-ray -> Cutaway. */
+async function cycleView(pg, phone = false) {
+  const cur = await pg.evaluate(() => window.__showcase.viewMode);
+  await pickView(pg, VIEWS[(VIEWS.indexOf(cur) + 1) % 3], phone);
+}
 async function spread(buf) {
   const { data, info } = await sharp(buf).greyscale().raw().toBuffer({ resolveWithObject: true });
   let sum = 0, sum2 = 0;
@@ -39,7 +53,15 @@ async function imgDiff(a, b) {
 }
 
 /** Real pointer (mouse or touch) press on the EN / TR buttons: each must be fully visible, on top at its centre, and switch the language. */
+/** Phone: a tool that lives in the More group (open it, tap the tool; More closes on a pick). */
+async function moreTap(pg, sel) {
+  if (await pg.evaluate(() => document.getElementById('more-panel').hidden)) await pg.locator('#btn-more').tap();
+  await pg.waitForTimeout(150);
+  await pg.locator(sel).tap();
+}
 async function langClicks(page, touch, label) {
+  const phoneMore = touch && await page.evaluate(() => matchMedia('(max-width: 720px)').matches);
+  if (phoneMore) await page.locator('#btn-more').tap();
   for (const code of ['tr', 'en']) {
     const g = await page.evaluate((c) => {
       const b = document.querySelector(`#controls .lang button[data-lang="${c}"]`), box = document.querySelector('#controls .lang').getBoundingClientRect(), r = b.getBoundingClientRect();
@@ -52,6 +74,7 @@ async function langClicks(page, touch, label) {
     await langDone(page);
     check(`${label}: a real ${touch ? 'tap' : 'click'} on ${code.toUpperCase()} switches the language`, !g.clipped && g.onTop && now.l === code && now.p === code, JSON.stringify({ ...g, ...now }));
   }
+  if (phoneMore) await page.locator('#btn-more').tap();
 }
 const ready = (page) => page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 15000 });
 const S = (page, fn) => page.evaluate(fn);
@@ -272,7 +295,7 @@ try {
   await settle(page, 300);
   const st0 = await S(page, () => { const s = window.__showcase; const g = s.stage.homeView(); const c = s.stage.camera.position, t = s.stage.controls.target; const gt = new t.constructor().fromArray(g.target), gp = new t.constructor().fromArray(g.position); const want = gp.clone().sub(gt).normalize(), dir = c.clone().sub(t).normalize(); return { lang: s.lang, html: document.documentElement.lang, explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, panel: !document.getElementById('parts-panel').classList.contains('collapsed'), sheet: s.sheetOpen, offTarget: t.distanceTo(gt), offDir: dir.distanceTo(want) }; });
   check('Inspect keeps the language chosen on the intro (TR) and the hash carries it', st0.lang === 'tr' && st0.html === 'tr' && await page.waitForFunction(() => location.hash.includes('lang=tr'), null, { timeout: 2000 }).then(() => true, () => false), JSON.stringify(st0));
-  check('Inspect opens the start state: explode 0, motion playing, X-ray, airflow on, tour off, parts panel open', st0.explode === 0 && st0.playing && st0.view === 'xray' && st0.airflow && st0.tour === 'idle' && st0.panel, JSON.stringify(st0));
+  check('Inspect opens the start state: explode 0, motion playing, Normal view, airflow off, tour off, parts panel open', st0.explode === 0 && st0.playing && st0.view === 'normal' && !st0.airflow && st0.tour === 'idle' && st0.panel, JSON.stringify(st0));
   check('Inspect glides to the authored default pose in one move (monotonic distance, ends on the pose)', monotonicDist(gd) && gd[0] - gd.at(-1) > 1 && st0.offTarget < 0.05 && st0.offDir < 0.01, `${gd[0].toFixed(2)} -> ${gd.at(-1).toFixed(2)}, ${gd.length} fr, off ${st0.offTarget.toFixed(3)} / ${st0.offDir.toFixed(3)}`);
   const accentChk = await S(page, () => { const c = document.createElement('i'); c.style.color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); document.body.append(c); const rgb = getComputedStyle(c).color; c.remove(); const u = getComputedStyle(document.querySelector('.btn.tool[aria-pressed="true"]') || document.body, '::after').backgroundColor; const f = document.createElement('i'); f.style.color = getComputedStyle(document.documentElement).getPropertyValue('--accent-fill').trim(); document.body.append(f); const fill = getComputedStyle(f).color; f.remove(); return { rgb, u, fill }; });
   const pj = await (await fetch(`${server.url}products/turbofan/product.json`)).text().catch(() => '');
@@ -327,15 +350,15 @@ try {
   check('Esc closes hotspot', (await S(page, () => window.__showcase.openHotspot)) === null);
 
   // header credit line, no specs panel, no footer credit
-  const cr = await S(page, () => { const c = document.getElementById('credit'); const as = [...c.querySelectorAll('a')]; return { text: c.textContent, links: as.map((a) => a.href), inFooter: !!document.querySelector('#controls #credit, #controls .credit'), top: !!c.closest('#top') }; });
+  const cr = await S(page, () => { const c = document.getElementById('credit'); const as = [...c.querySelectorAll('a')]; return { text: c.textContent, links: as.map((a) => a.href), inFooter: !!document.querySelector('#controls #credit, #controls .credit'), top: !!c.closest('#top'), corner: c.getBoundingClientRect().right > window.innerWidth * 0.6 && c.getBoundingClientRect().top > window.innerHeight * 0.9 }; });
   const crOne = await S(page, () => { const c = document.getElementById('credit'); return c.getClientRects().length === 1 && c.scrollWidth <= c.clientWidth + 1 && c.getBoundingClientRect().height < 20; });
-  check('credit line under the title: "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0 on one line, title and licence linked', cr.top && crOne && cr.text === '"Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0' && cr.links.length === 2 && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
+  check('credit: "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0 as one small corner line outside the title block, title and licence linked', !cr.top && cr.corner && crOne && cr.text === '"Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0' && cr.links.length === 2 && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
   check('the credit footer under the controls bar is gone', !cr.inFooter);
   check('no specifications panel, tab or strings', (await page.locator('#specs-panel, #spec-list, #tab-specs').count()) === 0 && !/specifications|spec-list|specsTab/i.test(await page.evaluate(() => document.body.innerHTML)));
   check('Help sits in the header next to About, not in the controls bar', await page.locator('#top #btn-help').count() === 1 && await page.locator('#top #btn-about').count() === 1 && (await page.locator('#controls #btn-help').count()) === 0);
   check('controls: a hairline separates the Tour button from EN/TR', await S(page, () => { const l = getComputedStyle(document.querySelector('#controls .lang')), b = getComputedStyle(document.querySelector('#controls .buttons')); return l.borderLeftWidth === '1px' && l.borderLeftStyle === 'solid' && l.borderLeftColor === b.borderLeftColor; }));
-  check('controls: one view-mode button, no separate x-ray or casing buttons', await page.locator('#btn-view').count() === 1 && (await page.locator('#btn-ghost, #btn-casing').count()) === 0);
-  check('one Tour button; play/pause is plain', (await page.locator('#btn-tour').textContent()).trim() === 'Tour' && (await page.locator('#btn-motion').textContent()).trim() === 'Play');
+  check('controls: one three-way view control (Normal, X-ray, Cutaway), no separate x-ray or casing buttons', await page.locator('#view-seg [data-view]').count() === 3 && (await page.locator('#btn-ghost, #btn-casing').count()) === 0);
+  check('one Tour button; play/pause is plain', /^Guided tour$/.test((await page.locator('#btn-tour .l-long').textContent()).trim()) && (await page.locator('#btn-motion').textContent()).trim() === 'Play');
   const fonts = await S(page, () => Promise.all([document.fonts.load('600 20px "Barlow Condensed"', 'ğşıİçö'), document.fonts.load('500 12px "JetBrains Mono"', 'ğşıİçö')]).then(() => ({ d: document.fonts.check('600 20px "Barlow Condensed"', 'ABC'), m: document.fonts.check('500 12px "JetBrains Mono"', 'ABC'), tr: document.fonts.check('600 20px "Barlow Condensed"', 'ğşıİçö') && document.fonts.check('500 12px "JetBrains Mono"', 'ğşıİçö') })));
   check('bundled display and mono faces load (Turkish glyphs included)', fonts.d && fonts.m && fonts.tr, JSON.stringify(fonts));
 
@@ -354,10 +377,10 @@ try {
 
   // x-ray + exploded screenshot
   await page.locator('#explode').fill('60');
-  await page.locator('#btn-view').click();
+  await cycleView(page);
   // a fade counts at most 80 ms per frame, so a slow headless frame rate stretches it: wait for the end state, not a fixed time
   await page.waitForFunction(() => window.__showcase.ghost < 0.5, null, { timeout: 12000 }).catch(() => {});
-  check('view button: Full -> X-ray makes the nacelle and casings see-through', (await S(page, () => window.__showcase.ghost)) < 0.5 && (await page.locator('#btn-view').getAttribute('data-view')) === 'xray' && /x-ray/i.test(await page.locator('#btn-view').textContent()));
+  check('view button: Full -> X-ray makes the nacelle and casings see-through', (await S(page, () => window.__showcase.ghost)) < 0.5 && (await page.locator('#view-seg').getAttribute('data-view')) === 'xray' && (await page.locator('#view-seg [data-view="xray"]').getAttribute('aria-pressed')) === 'true');
   await page.screenshot({ path: `${out}desktop-3-exploded-xray.png` });
 
   // keyboard shortcuts
@@ -373,7 +396,7 @@ try {
   await page.keyboard.press('r');
   await settle(page, 1400);
   const rs = await S(page, () => { const w = window.__showcase; return { mode: w.viewMode, explode: w.explode, playing: w.playing, open: w.openHotspot }; });
-  check('R (Reset) returns to the Inspect start state: X-ray view, explode 0, animation playing, nothing open', rs.mode === 'xray' && rs.explode === 0 && rs.playing === true && !rs.open, JSON.stringify(rs));
+  check('R (Reset) returns to the Inspect start state: Normal view, explode 0, animation playing, nothing open', rs.mode === 'normal' && rs.explode === 0 && rs.playing === true && !rs.open, JSON.stringify(rs));
   await S(page, () => { const w = window.__showcase; w.rig.setViewMode('normal', true); w.rig.playing = false; });
   await page.locator('#explode').fill('0');
   await page.keyboard.press('e');
@@ -449,9 +472,9 @@ try {
   // casing off: outer casing groups are removed (faded), the rest stays; exclusive with x-ray
   await page.locator('#explode').fill('60');
   await page.waitForTimeout(500);
-  await page.locator('#btn-view').click(); // Full -> X-ray
+  await cycleView(page); // Full -> X-ray
   await page.waitForTimeout(800);
-  await page.locator('#btn-view').click(); // X-ray -> Casing off
+  await cycleView(page); // X-ray -> Casing off
   const fade = [];
   for (let i = 0; i < 120; i++) { fade.push(await S(page, () => window.__showcase.ghost)); if (fade.at(-1) < 0.05) break; await page.waitForTimeout(25); }
   check('casing off fades out instead of snapping', fade.some((a) => a > 0.05 && a < 0.95) && fade.at(-1) < 0.05 && fade[0] > 0.1, fade.map((a) => a.toFixed(2)).join(' '));
@@ -462,12 +485,12 @@ try {
   check('casing off hides exactly the inlet cowl and aft nacelle', await S(page, () => [...window.__showcase.rig.parts.values()].filter((p) => p.meshes.every((m) => !m.visible)).map((p) => p.def.id).sort().join() === 'nacelle_aft,nacelle_inlet'));
   const chamber = await S(page, () => { const r = window.__showcase.rig; const m = r.parts.get('combustor_case').meshes[0].material; return { o: m.opacity, r: m.color.r, b: m.color.b, ring: r.parts.get('combustor').meshes[0].material.opacity, core: r.parts.get('turbine_case').meshes[0].material.opacity }; });
   check('combustor reads as a chamber: warm shell at about 0.42, fuel rings solid, core casings 0.2', Math.abs(chamber.o - 0.42) < 0.03 && chamber.r > chamber.b && chamber.ring === 1 && Math.abs(chamber.core - 0.2) < 0.03, JSON.stringify(chamber));
-  check('view button reads Casing off', (await page.locator('#btn-view').getAttribute('data-view')) === 'casingoff' && /cowls off/i.test(await page.locator('#btn-view').textContent()));
+  check('view control reads Cutaway', (await page.locator('#view-seg').getAttribute('data-view')) === 'casingoff' && (await page.locator('#view-seg [data-view="casingoff"]').textContent()).trim() === 'Cutaway');
   await page.screenshot({ path: `${out}desktop-4-casing-off.png` });
-  await page.locator('#btn-view').click();
+  await cycleView(page);
   await page.waitForTimeout(700);
   const xs = await S(page, () => ({ ...window.__showcase.casingState(), mode: window.__showcase.viewMode }));
-  check('the cycle ends at Normal again: all casings back, label Normal', xs.mode === 'normal' && xs.casingHidden === 0 && /normal/i.test(await page.locator('#btn-view').textContent()), JSON.stringify(xs));
+  check('the cycle ends at Normal again: all casings back, label Normal', xs.mode === 'normal' && xs.casingHidden === 0 && (await page.locator('#view-seg [data-view="normal"]').getAttribute('aria-pressed')) === 'true', JSON.stringify(xs));
   await page.locator('#explode').fill('0');
   await page.waitForTimeout(600);
 
@@ -557,9 +580,9 @@ try {
   await page.waitForTimeout(300);
   const hidden = await S(page, () => { const m = window.__showcase.modelRect(); const seen = new Set(); for (let y = m.t; y < m.b; y += 12) for (let x = m.l; x < m.r; x += 12) { const id = window.__showcase.partAt(x, y); if (id) seen.add(id); } return [...seen]; });
   check('with the casing off the removed casings are not picked, the core is', !hidden.some((id) => ['nacelle_inlet', 'nacelle_aft', 'pylon'].includes(id)) && hidden.length >= 3, hidden.join());
-  await page.locator('#btn-view').click();
+  await cycleView(page);
   await page.waitForTimeout(500);
-  await page.locator('#btn-view').click();
+  await cycleView(page);
   await page.waitForTimeout(500); // back to Full
 
   // pan: right drag moves the target, but never out of the model's bounds; reset returns
@@ -729,7 +752,7 @@ try {
   const subTexts = await page.locator('#part-list .sub-btn').evaluateAll((els) => els.map((e) => e.textContent.trim()));
   check('TR parts list: every sub-item has a Turkish name, six categories', subTexts.length === 15 && subTexts.every((x) => x.length > 2) && (await page.locator('#part-list .cat').count()) === 6, subTexts.join(' | '));
   check('TR UI spells turbofan, never türbofan', !/türbofan/i.test(await page.evaluate(() => document.body.innerText + document.title)));
-  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').textContent()).toLowerCase().includes('turbofan') && (await page.locator('#btn-view').textContent()).includes('Normal'));
+  check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').textContent()).toLowerCase().includes('turbofan') && (await page.locator('#view-seg [data-view="normal"]').textContent()).includes('Normal'));
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
   check('About is translated', (await page.locator('#about-body h3').first().textContent()).includes('Bu nedir'));
@@ -748,28 +771,28 @@ try {
   await tp.waitForTimeout(800);
   await tp.locator('#btn-inspect').click();
   await settle(tp);
-  check('inspect does not start a tour', (await S(tp, () => window.__showcase.tour.state)) === 'idle' && (await tp.locator('#btn-tour').textContent()).trim() === 'Tour');
+  check('inspect does not start a tour', (await S(tp, () => window.__showcase.tour.state)) === 'idle' && /^Guided tour$/.test((await tp.locator('#btn-tour .l-long').textContent()).trim()));
   // starting the tour from casing off brings the housing back slowly (about 0.6 s, in step with the first flight), not in a quarter of a second
   await tp.evaluate(() => window.__showcase.rig.setViewMode('casingoff', true));
   await tp.waitForTimeout(300);
   const tfade = tp.evaluate(() => new Promise((res) => { const d = []; const t0 = performance.now(); const f = (n) => { d.push([n - t0, window.__showcase.ghost]); if (n - t0 < 1100) requestAnimationFrame(f); else res(d); }; requestAnimationFrame(f); }));
-  await tp.locator('#btn-tour').click();
+  await tp.evaluate(() => window.__showcase.tourStart(0)); // the Tour button opens the story chapter first (smoke-story); the part tour starts here
   const tf = await tfade, tf0 = tf.find((r) => r[1] > 0.03)?.[0] ?? 0, tf1 = tf.find((r) => r[0] > tf0 && r[1] > 0.97)?.[0] ?? 0;
   check('tour start: the housing fades back in over ~0.6 s (not the 0.25 s of the view button)', tf0 > 0 && tf1 - tf0 > 330 && tf1 - tf0 < 800, `${(tf1 - tf0).toFixed(0)} ms from 3% to 97%`);
   await settle(tp);
-  check('the Tour button opens the tour at 1 / 6 and becomes "Reset tour"', (await tp.locator('#btn-tour').textContent()).trim() === 'Reset tour');
-  check('tour starts at 1 / 6', (await S(tp, () => window.__showcase.mode)) === 'tour' && (await tourText(tp)) === '1 / 6' && (await tp.locator('#hs-panel.open').count()) === 1);
+  check('the Tour button keeps its label while touring and shows as active (no "Reset tour")', /^Guided tour$/.test((await tp.locator('#btn-tour .l-long').textContent()).trim()) && (await tp.locator('#btn-tour').getAttribute('aria-pressed')) === 'true' && !/reset tour/i.test(await tp.locator('#controls').innerText()));
+  check('tour starts at 1 of 6', (await S(tp, () => window.__showcase.mode)) === 'tour' && (await tourText(tp)) === '1 of 6' && (await tp.locator('#hs-panel.open').count()) === 1);
   check('tour hides the side panels', await tp.locator('#parts-panel').isHidden() || (await tp.locator('#parts-panel').evaluate((el) => getComputedStyle(el).visibility)) === 'hidden');
   await tp.keyboard.press('ArrowRight');
   await settle(tp);
-  check('arrow key goes to 2 / 6', (await tourText(tp)) === '2 / 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'bypass');
+  check('arrow key goes to 2 of 6', (await tourText(tp)) === '2 of 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'bypass');
   await tp.locator('#tour-next').click();
   await tp.locator('#tour-next').click();
   await settle(tp);
   await tp.locator('#tour-next').click();
   await settle(tp);
   await tp.waitForTimeout(4500); // the step's second beat: parts slide out, spool colours come on
-  check('step 5 (turbine) is exploded with the casing off, spool colours and normal speed', (await tourText(tp)) === '5 / 6' && (await S(tp, () => window.__showcase.viewMode)) === 'casingoff' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5 && (await S(tp, () => window.__showcase.rig.overlay)) && (await S(tp, () => window.__showcase.rig.timeScale)) === 1);
+  check('step 5 (turbine) is exploded with the casing off, spool colours and normal speed', (await tourText(tp)) === '5 of 6' && (await S(tp, () => window.__showcase.viewMode)) === 'casingoff' && Math.abs((await S(tp, () => window.__showcase.explode)) - 0.7) < 0.01 && (await S(tp, () => window.__showcase.ghost)) < 0.5 && (await S(tp, () => window.__showcase.rig.overlay)) && (await S(tp, () => window.__showcase.rig.timeScale)) === 1);
   const tr5 = await S(tp, () => ({ fill: window.__showcase.maxPartFill(), rect: window.__showcase.modelRect() }));
   // the step's authored pose frames its own group (turbine), not the whole exploded stack: no part may fill the lens
   // (the docked card leaves a taller free area than the old callout band did, so authored poses sit ~20 % closer than before: the limit is 1.15, was 1)
@@ -781,13 +804,13 @@ try {
   const dX = await recX;
   await settle(tp, 400);
   const endX = await S(tp, () => window.__showcase.stage.camera.position.distanceTo(window.__showcase.stage.controls.target));
-  check('tour step 5 -> 6 (exploded turbine to exhaust) is one smooth camera move', (await tourText(tp)) === '6 / 6' && monotonicDist(dX) && Math.abs(endX - dX.at(-1)) < 0.03 * endX, `end ${endX.toFixed(2)}, path ${dX.filter((_, i) => i % 6 === 0).map((x) => x.toFixed(1)).join(' ')}`);
+  check('tour step 5 -> 6 (exploded turbine to exhaust) is one smooth camera move', (await tourText(tp)) === '6 of 6' && monotonicDist(dX) && Math.abs(endX - dX.at(-1)) < 0.03 * endX, `end ${endX.toFixed(2)}, path ${dX.filter((_, i) => i % 6 === 0).map((x) => x.toFixed(1)).join(' ')}`);
   await tp.keyboard.press('ArrowLeft');
   await settle(tp);
   await tp.keyboard.press('ArrowLeft');
   await settle(tp);
   check('Play/Pause is untouched while touring (plain play)', ['Play', 'Pause'].includes((await tp.locator('#btn-motion').textContent()).trim()));
-  check('arrow left goes back to the combustor step, 4 / 6', (await tourText(tp)) === '4 / 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'combustor');
+  check('arrow left goes back to the combustor step, 4 of 6', (await tourText(tp)) === '4 of 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'combustor');
   await tp.screenshot({ path: `${out}desktop-2a-tour-combustor.png` });
   await tp.waitForTimeout(4000);
   await tp.screenshot({ path: `${out}desktop-2-tour.png` });
@@ -806,10 +829,13 @@ try {
   check('resume is offered in the tour popup, the Play button does not turn into Resume', await tp.locator('#tour-resume').isVisible() && !/resume/i.test(await tp.locator('#btn-motion').textContent()));
   await tp.locator('#tour-resume').click();
   await settle(tp);
-  check('resume continues at 4 / 6', (await S(tp, () => window.__showcase.tour.state)) === 'active' && (await tourText(tp)) === '4 / 6');
+  check('resume continues at 4 of 6', (await S(tp, () => window.__showcase.tour.state)) === 'active' && (await tourText(tp)) === '4 of 6');
+  check('one tour bar: previous, "n of 6 · name", next, End; no Reset tour', await S(tp, () => document.querySelectorAll('#tour').length === 1 && !!document.querySelector('#tour-prev') && !!document.querySelector('#tour-next') && !!document.querySelector('#tour-exit') && !/reset tour/i.test(document.body.innerText)));
   await tp.locator('#btn-tour').click();
+  await settle(tp, 200);
+  check('the Tour button ends a running tour', (await S(tp, () => window.__showcase.tour.state)) === 'idle' && (await S(tp, () => window.__showcase.mode)) === 'free');
+  await tp.evaluate(() => window.__showcase.tourStart(0));
   await settle(tp);
-  check('Reset tour restarts at step 1 and the popup keeps End tour', (await tourText(tp)) === '1 / 6' && (await S(tp, () => window.__showcase.tour.state)) === 'active' && await tp.locator('#tour-exit').isVisible());
   await tp.keyboard.press('Escape');
   await settle(tp, 100);
   check('Esc ends the tour and reassembles', (await S(tp, () => window.__showcase.tour.state)) === 'idle' && (await S(tp, () => window.__showcase.explode)) < 0.01);
@@ -872,21 +898,21 @@ try {
   await af.waitForTimeout(900);
   const a1 = await S(af, () => window.__showcase.airflow);
   check('A toggles the airflow off (legend gone, button released)', !a1.on && !a1.legendVisible && (await af.locator('#btn-airflow').getAttribute('aria-pressed')) === 'false');
-  check('hash holds airflow=0 when off (the product turns it on by default)', await af.waitForFunction(() => location.hash.includes('airflow=0'), null, { timeout: 2000 }).then(() => true, () => false));
+  check('the hash drops airflow when it is off (off is the default)', await af.waitForFunction(() => !location.hash.includes('airflow'), null, { timeout: 2000 }).then(() => true, () => false));
   await af.keyboard.press('a');
   await af.waitForTimeout(900);
-  check('A turns it on again and the hash drops airflow (on is the default)', (await S(af, () => window.__showcase.airflow.on)) && await af.waitForFunction(() => !location.hash.includes('airflow'), null, { timeout: 2000 }).then(() => true, () => false));
+  check('A turns it on again and the hash holds airflow=1', (await S(af, () => window.__showcase.airflow.on)) && await af.waitForFunction(() => location.hash.includes('airflow=1'), null, { timeout: 2000 }).then(() => true, () => false));
   await af.evaluate(() => window.__showcase.rig.setViewMode('normal', true)); // the deep link opened in the start view (X-ray): cycle from Normal
   await af.waitForTimeout(300);
-  await af.locator('#btn-view').click();
+  await cycleView(af);
   await af.waitForTimeout(500);
-  await af.locator('#btn-view').click();
+  await cycleView(af);
   await af.waitForTimeout(2200);
   const cdAir = await S(af, () => ({ v: window.__showcase.viewMode, a: window.__showcase.airflow.on }));
   check('airflow works with casing off', cdAir.v === 'casingoff' && cdAir.a);
   await af.screenshot({ path: `${out}airflow-2-casing-off.png` });
-  await af.locator('#btn-view').click();
-  await af.locator('#btn-view').click();
+  await cycleView(af);
+  await cycleView(af);
   await af.waitForTimeout(1500);
   check('airflow works with x-ray', (await S(af, () => window.__showcase.viewMode)) === 'xray' && (await S(af, () => window.__showcase.airflow.on)));
   await af.screenshot({ path: `${out}airflow-3-xray.png` });
@@ -929,7 +955,7 @@ try {
   await at.screenshot({ path: `${out}airflow-5-tour-bypass.png` });
   await at.keyboard.press('Escape');
   await settle(at, 300);
-  check('ending the tour gives the airflow back the way it was (on: the default after Inspect)', await S(at, () => window.__showcase.airflow.on));
+  check('ending the tour gives the airflow back the way it was (off: the default after Inspect)', !(await S(at, () => window.__showcase.airflow.on)));
   // default on: Inspect opens the viewer with the airflow on; #airflow=0 keeps it off
   const ad = await desktop.newPage();
   watch(ad);
@@ -937,7 +963,8 @@ try {
   await ready(ad);
   check('intro (first frame) has not loaded the airflow layer', !(await S(ad, () => window.__showcase.airflow.loaded)));
   await ad.locator('#btn-inspect').click();
-  check('Inspect opens the viewer with the airflow on (airflow.default)', await ad.waitForFunction(() => window.__showcase.airflow.on && window.__showcase.airflow.loaded, null, { timeout: 8000 }).then(() => true, () => false));
+  await ad.waitForTimeout(1500);
+  check('Inspect opens the viewer in Normal with the airflow off and not loaded (airflow.default)', await S(ad, () => !window.__showcase.airflow.on && !window.__showcase.airflow.loaded && window.__showcase.viewMode === 'normal'));
   await ad.goto(`${server.url}#airflow=0`);
   await ad.reload();
   await ready(ad);
@@ -983,11 +1010,16 @@ try {
   await mp.locator('#btn-inspect').tap();
   await settle(mp, 1000);
   const mst = await S(mp, () => { const s = window.__showcase; return { explode: s.explode, playing: s.playing, view: s.viewMode, airflow: s.airflow.on, tour: s.tour.state, r: s.silhouetteRect() }; });
-  check('mobile Inspect opens the start state (X-ray, playing, airflow on) with the model in view', mst.explode === 0 && mst.playing && mst.view === 'xray' && mst.airflow && mst.tour === 'idle' && mst.r.l >= 0 && mst.r.r <= 390, JSON.stringify(mst));
+  check('mobile Inspect opens the start state (Normal, playing, airflow off) with the model in view', mst.explode === 0 && mst.playing && mst.view === 'normal' && !mst.airflow && mst.tour === 'idle' && mst.r.l >= 0 && mst.r.r <= 390, JSON.stringify(mst));
   check('mobile Inspect keeps the parts sheet closed', !(await S(mp, () => window.__showcase.sheetOpen)));
   await mp.screenshot({ path: `${out}mobile-1b-default.png` });
   await mp.evaluate(() => window.__showcase.rig.setViewMode('normal', true)); // the walk below cycles the view from Normal
   await mp.locator('#btn-tour').tap();
+  await settle(mp, 800);
+  check('mobile: the Tour button opens the guided tour in the one tour bar (story chapter first, "1 of 6")', (await S(mp, () => window.__showcase.app.story.active)) && (await mp.locator('#tour-count').innerText()) === '1 of 6' && await mp.locator('#tour-exit').isVisible());
+  await mp.locator('#tour-exit').tap();
+  await settle(mp, 600);
+  await mp.evaluate(() => window.__showcase.tourStart(0)); // the part steps
   await settle(mp);
   check('mobile tour opens the sheet on Info', (await S(mp, () => window.__showcase.sheetOpen)) && (await mp.locator('#tab-info').getAttribute('aria-selected')) === 'true' && (await mp.locator('#info-title').innerText()).length > 0);
   // the tour step is a close-up: its information point must sit in the free area above the sheet
@@ -997,28 +1029,29 @@ try {
   await mp.locator('#tour-exit').tap();
   await settle(mp, 300);
   check('ending the tour returns to free mode', (await S(mp, () => window.__showcase.mode)) === 'free');
-  await mp.locator('#btn-explode').tap(); // the slider sits behind the dock's explode button on phones
+  await mp.locator('#btn-explode').tap(); // the dock swaps to the scrub slider on phones
   await mp.locator('#explode').fill('60');
-  await mp.locator('#btn-view').tap();
+  await mp.locator('#btn-panel-done').tap();
+  await cycleView(mp, true);
   await mp.waitForFunction(() => window.__showcase.ghost < 0.5, null, { timeout: 12000 }).catch(() => {});
   await settle(mp, 300);
   const mfill = await S(mp, () => ({ fill: window.__showcase.maxPartFill(), r: window.__showcase.silhouetteRect() }));
   check('mobile at 60 %: nothing fills the screen, model in view', mfill.fill < 1 && mfill.r.l >= 0 && mfill.r.r <= 390 && mfill.r.t >= 0 && mfill.r.b <= 844, JSON.stringify(mfill));
   await mp.screenshot({ path: `${out}mobile-3-exploded-xray.png` });
-  await mp.locator('#btn-view').tap();
+  await cycleView(mp, true);
   await mp.waitForFunction(() => window.__showcase.viewMode === 'casingoff' && window.__showcase.casingState().casingHidden > 0, null, { timeout: 12000 }).catch(() => {});
   check('mobile: casing off button hides the casing', (await S(mp, () => window.__showcase.viewMode)) === 'casingoff' && (await S(mp, () => window.__showcase.casingState())).casingHidden > 0);
   await mp.screenshot({ path: `${out}mobile-6-casing-off.png` });
   // the layer is on by default after Inspect: the button turns it off, then on again
-  if (await S(mp, () => window.__showcase.airflow.on)) { await mp.locator('#btn-airflow').tap(); await mp.waitForTimeout(400); }
-  await mp.locator('#btn-airflow').tap();
+  if (await S(mp, () => window.__showcase.airflow.on)) { await moreTap(mp, '#btn-airflow'); await mp.waitForTimeout(400); }
+  await moreTap(mp, '#btn-airflow');
   await mp.waitForTimeout(2500);
   const mAir = await S(mp, () => window.__showcase.airflow);
   check('mobile: the Airflow button turns the layer on, haze off and fewer lines on a coarse-pointer device', mAir.on && mAir.loaded && mAir.haze === false && mAir.share <= 0.5 && mAir.legendVisible, JSON.stringify(mAir));
-  const mRow = await S(mp, () => { const l = [...document.querySelectorAll('#controls .lang button')].find((b) => b.getBoundingClientRect().width > 0).getBoundingClientRect(), s = document.querySelector('#btn-explode').getBoundingClientRect(); return { sameRow: Math.abs(l.top - s.top) < 40, over: document.documentElement.scrollWidth > innerWidth }; });
-  check('mobile: the language switch stays on the dock row (with the explode button), no overflow', mRow.sameRow && !mRow.over, JSON.stringify(mRow));
+  const mRow = await S(mp, () => ({ inMore: !!document.querySelector('#more-panel .lang'), over: document.documentElement.scrollWidth > innerWidth }));
+  check('mobile: the language switch lives in the More group (not squeezed into the dock row), no overflow', mRow.inMore && !mRow.over, JSON.stringify(mRow));
   await mp.screenshot({ path: `${out}mobile-7-airflow-casing-off.png` });
-  await mp.locator('#btn-airflow').tap();
+  await moreTap(mp, '#btn-airflow');
   await mp.waitForTimeout(500);
   await langClicks(mp, true, 'mobile');
   // bottom sheet: open with a tab, drag closed, flick open, flick closed
