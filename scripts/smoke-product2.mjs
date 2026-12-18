@@ -49,7 +49,7 @@ try {
   const cfg = await S(() => ({ node: window.__showcase.rig.parts.get('motor').obj.name, base: window.__showcase.rig.parts.get('base_frame').obj.name, cfg: window.__showcase.app.config, parts: window.__showcase.rig.parts.size, ids: [...window.__showcase.rig.parts.values()].map((p) => p.obj.name) }));
   check('#cfg=m3b2f2 picks the 11 kW motor and the skid, green paint', cfg.node === 'motor__m3' && cfg.base === 'base_frame__b2' && cfg.cfg?.choices.finish === 'green' && cfg.cfg?.code === 'm3b2f2' && cfg.parts === 15, JSON.stringify(cfg.cfg));
   check('variant nodes that were not picked are gone from the scene', await S(() => { const names = []; window.__showcase.stage.scene.traverse((o) => names.push(o.name)); return !names.includes('motor__m1') && !names.includes('motor__m2') && !names.includes('base_frame__b1') && names.includes('motor__m3'); }));
-  check('paint colour follows the finish (green)', await S(() => { const m = window.__showcase.rig.parts.get('volute_casing').meshes.map((x) => x.material).flat().find((x) => x.name === 'paint_blue'); return !!m && m.color.g > m.color.b && m.color.g > m.color.r; }));
+  check('paint colour follows the finish (green)', await S(() => { const m = window.__showcase.rig.parts.get('volute_casing').meshes.map((x) => x.material).flat().find((x) => x.name === 'paint_blue_cast'); return !!m && m.color.g > m.color.b && m.color.g > m.color.r; }));
   await page.locator('#btn-inspect').click();
   await idle();
   await page.waitForTimeout(400);
