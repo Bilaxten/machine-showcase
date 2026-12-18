@@ -21,6 +21,8 @@ const MAX_STEP = 0.08;
 const KEEP_SLACK = 12;
 /** After the user lets go, OrbitControls damping keeps turning the camera this long; it stays theirs meanwhile. */
 const USER_TAIL_MS = 1200;
+/** OrbitControls damping per frame at 60 fps (a fraction of the remaining spin that carries on); the inertia after a drag. */
+const DAMPING_60 = 0.07;
 
 /**
  * A focus (hotspot, parts list, tour step, double-click, reset): ONE tween from the current pose to an authored pose.
@@ -35,9 +37,16 @@ interface Move {
   keep?: { fits: boolean; from: number; to: number };
   to?: { position: Vector3; target: Vector3 };
   turn?: Quaternion;
+  /** Asked-for length: a number (a caller's own pacing), 'tour' (the tour's slow dolly) or none (the table, scaled by distance). Resolved on the first frame. */
+  flight?: Flight;
   seconds: number;
+  /** Wall-clock start (ms), for the table check. */
+  t0?: number;
+  reach?: number;
   resolve: () => void;
 }
+/** How long a camera move takes: a number of seconds, or by the table (`'tour'` picks its slower end). */
+export type Flight = number | 'tour' | undefined;
 import type { Product, View } from './types';
 
 export const isCoarse = () => window.matchMedia('(pointer: coarse)').matches;
@@ -47,7 +56,7 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 export interface Ball { c: Vector3; r: number }
 interface Pose { position: Vector3; target: Vector3 }
 /** Easing of the explode framing over the explode amount (the parts ease each on their own stretch of it). */
-const exEase = ease.inOutQuad;
+const exEase = ease.camera;
 /** Pose between two poses: target slides, direction turns on the shortest arc, distance changes linearly. */
 function mixPose(a: Pose, b: Pose, k: number): Pose {
   const oa = a.position.clone().sub(a.target), ob = b.position.clone().sub(b.target);
@@ -68,6 +77,9 @@ const PORTRAIT_FILL = 0.9;
 
 const sameInsets = (a: Insets, b: Insets) =>
   Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(a.left - b.left) < 1;
+
+/** The start of a move as reachOf wants it. */
+const from0 = (m: Move) => m.from as { target: Vector3; off: Vector3 };
 
 export class Stage {
   readonly renderer: WebGLRenderer;
@@ -114,6 +126,8 @@ export class Stage {
 
   /** The one camera owner at a time: a move, else the user (dragging or damping out), else the auto-framing. */
   private move?: Move;
+  /** The last finished move: planned seconds (from the table), wall-clock milliseconds, and how far it went (0-1 of the table range). */
+  lastMove?: { seconds: number; ms: number; reach: number };
   private userUntil = 0;
   /** Authored default pose (product.camera) and the free area its distances were fitted for. */
   private homePose: { position: Vector3; target: Vector3 };
@@ -144,7 +158,9 @@ export class Stage {
   private groundBlend = 0;
   /** Floor that receives the key light's shadow map (transparent, shows nothing but the shadow). */
   private floor?: Mesh;
-  private readonly key: DirectionalLight;
+  readonly key: DirectionalLight;
+  /** The faint cool rim light from behind; the lighting module (src/app/lighting.ts) eases its strength per mode. */
+  readonly rim: DirectionalLight;
   private shadowEvery = 2;
   private shadowTick = 0;
   /** Resolves when the studio environment map is in place (the first frame must not show unlit metal). */
@@ -184,6 +200,7 @@ export class Stage {
     const rim = new DirectionalLight(RIM_COLOR, RIM_INTENSITY);
     rim.position.set(-6, 3.5, -7);
     this.scene.add(rim);
+    this.rim = rim;
 
     const cam = product.camera;
     this.camera = new PerspectiveCamera(cam.fov ?? 35, 1, 0.05, 200);
@@ -198,7 +215,7 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, renderer.domElement);
     this.controls.target.fromArray(cam.target);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
+    this.controls.dampingFactor = DAMPING_60; // render() rescales it to the frame time, so the glide after a drag lasts the same on a 29 fps phone as at 60
     this.controls.rotateSpeed = 0.7;
     this.controls.zoomSpeed = 0.8;
     this.controls.minDistance = this.baseMinDistance = cam.minDistance ?? 2;
@@ -259,11 +276,11 @@ export class Stage {
     this.insetTween?.cancel();
     const from = { ...this.insets };
     this.insetsMoving = true;
-    const tw = tween(T.camera, (e) => {
+    const tw = tween(T.camShort, (e) => {
       const g = this.insetsGoal;
       const m = (k: keyof Insets) => from[k] + (g[k] - from[k]) * e;
       this.setInsetsNow({ top: m('top'), right: m('right'), bottom: m('bottom'), left: m('left') });
-    }, ease.inOutQuad); // gentler peak speed than cubic: the whole model slides sideways with the panel, and 3x the mean speed read as a lurch
+    }, ease.camera); // the one camera curve: soft at both ends, 1.9x the mean at the peak (cubic's 3x read as a lurch when the whole model slides with a panel)
     this.insetTween = tw;
     void tw.done.then(() => { if (this.insetTween === tw) { this.insetsMoving = false; this.setInsetsNow(this.insetsGoal); } });
   }
@@ -425,6 +442,9 @@ export class Stage {
 
   get tweening() { return !!this.move; }
 
+  /** Where the camera is going: the planned end of a running move, else where it is. */
+  goalPosition(): Vector3 { return (this.move?.to?.position ?? this.camera.position).clone(); }
+
   /** True when the auto-framing may move the camera: no move runs and the user is not holding or damping it. */
   private autoOwns() { return !this.move && !this.dragging && performance.now() >= this.userUntil; }
 
@@ -440,7 +460,7 @@ export class Stage {
    * distance changes monotonically, all on one eased clock (T.camera). `view` may be a function: it is then read on the
    * move's first frame, after that frame's layout pass.
    */
-  applyView(view: View | (() => View), instant = false, seconds: number = T.focus): Promise<void> {
+  applyView(view: View | (() => View), instant = false, flight?: Flight): Promise<void> {
     this.cancelCamera();
     this.goalF = 1;
     this.goalShift.set(0, 0, 0);
@@ -454,14 +474,14 @@ export class Stage {
       return Promise.resolve();
     }
     this.controls.enabled = false;
-    return new Promise<void>((resolve) => { this.move = { plan, k: 0, seconds, resolve }; });
+    return new Promise<void>((resolve) => { this.move = { plan, k: 0, flight, seconds: T.focus, resolve }; });
   }
 
   /** Fly to an authored focus pose and hold it there. */
-  focusView(view: View | (() => View), instant = false, seconds: number = T.focus): Promise<void> {
+  focusView(view: View | (() => View), instant = false, flight?: Flight): Promise<void> {
     this.homeActive = false;
     this.focused = true;
-    return this.applyView(view, instant, seconds);
+    return this.applyView(view, instant, flight);
   }
 
   /**
@@ -563,6 +583,18 @@ export class Stage {
     this.applyOffset();
   }
 
+  /**
+   * How far a move goes, 0 (a hop) to 1 (across the whole model, turned and zoomed): the target's travel in model radii, the change
+   * of distance (a ratio, in logs) and the turn of the viewing direction. The move's length is read from the table by it.
+   */
+  private reachOf(from: { target: Vector3; off: Vector3 }, to: { position: Vector3; target: Vector3 }): number {
+    const offTo = to.position.clone().sub(to.target);
+    const travel = from.target.distanceTo(to.target) / Math.max(0.5, this.ball.r);
+    const zoom = Math.abs(Math.log(Math.max(1e-3, offTo.length()) / Math.max(1e-3, from.off.length())));
+    const turn = from.off.angleTo(offTo);
+    return MathUtils.clamp((travel * 0.9 + zoom * 0.8 + turn * 0.6) / 1.3, 0, 1);
+  }
+
   /** Advances the move by one frame. The pose is read on the first call and never changed afterwards. */
   private stepMove(m: Move, dt: number) {
     if (!m.to) {
@@ -576,9 +608,14 @@ export class Stage {
       this.insetTween?.cancel();
       this.insetsMoving = false;
       m.keep = this.keepLine(to);
+      const reach = this.reachOf(from0(m), to);
+      m.seconds = typeof m.flight === 'number' ? m.flight : T.camShort + (T.camLong - T.camShort) * reach;
+      if (m.flight === 'tour') m.seconds = T.tourShort + (T.tourLong - T.tourShort) * reach;
+      m.t0 = performance.now();
+      m.reach = reach;
     }
     m.k = Math.min(1, m.k + Math.min(MAX_STEP, dt) / m.seconds);
-    const e = ease.inOutQuad(m.k); // peak speed 2x the mean (cubic: 3x), so a flight starts and ends softly and never whips
+    const e = ease.camera(m.k); // one curve for every move; peak speed 1.9x the mean, so a flight starts and ends softly and never whips
     const { from, to, turn } = m as Required<Move>;
     const d0 = from.off.length(), d1 = to.position.distanceTo(to.target);
     const tgt = from.target.clone().lerp(to.target, e);
@@ -594,6 +631,7 @@ export class Stage {
       this.setPose(to.position, to.target);
       this.setInsetsNow(this.insetsGoal);
       this.move = undefined;
+      this.lastMove = { seconds: m.seconds, ms: performance.now() - (m.t0 ?? performance.now()), reach: m.reach ?? 0 };
       this.land(to);
       m.resolve();
     }
@@ -815,6 +853,8 @@ export class Stage {
       if (this.lift) { this.lift = this.lift < 0.5 ? 0 : this.lift * Math.pow(0.001, Math.min(dt, 0.1)); this.applyOffset(); } // a flight that was cut short lets go of its hold softly
       const user = !this.autoOwns();
       if (!user) this.autoStep(dt);
+      // damping per frame, rescaled to the frame time: the inertia after a drag lasts the same at 29 fps as at 60
+      this.controls.dampingFactor = 1 - Math.pow(1 - DAMPING_60, Math.min(0.1, Math.max(0.004, dt)) * 60);
       this.controls.update();
       if (user) { this.keepOut(dt); this.clampTarget(); }
       // the damping of a pan can outlast the user tail, also into a home or explode framing that starts meanwhile: every

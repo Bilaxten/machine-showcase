@@ -6,7 +6,7 @@ const ui = {
     play: 'Play', pause: 'Pause', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Cowls off', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
     close: 'Close', model: 'Model', loading: 'Loading', language: 'Language', hotspots: 'Information points',
     eyebrow: 'Interactive 3D showcase', inspect: 'Inspect',
-    introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine manufacturers. One JSON file and one model per product: orbit, take it apart, see through it, follow the airflow, take a guided tour.', sampleLabel: 'Sample product',
+    introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine manufacturers. Orbit the product, take it apart, see through it, follow the airflow, take a guided tour, or place it in your own space with AR.', sampleLabel: 'Sample product',
     tourPrev: 'Previous step', tourNext: 'Next step', tourExit: 'End tour', tourFinish: 'Finish', tourPaused: 'Tour paused', tourResume: 'Resume tour',
     tourLabel: 'Guided tour', collapse: 'Collapse', expand: 'Expand', sheet: 'Details',
     hintTouch: 'Drag to rotate, two fingers to pan, pinch to zoom, double-tap a part to focus',
@@ -30,7 +30,7 @@ const ui = {
     play: 'Oynat', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Kaportasız', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', inspect: 'İncele',
-    introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin. Ürün başına bir JSON dosyası ve bir model: döndürün, parçalarına ayırın, içini görün, hava akışını izleyin, rehberli turla gezin.', sampleLabel: 'Örnek ürün',
+    introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin. Ürünü döndürün, parçalarına ayırın, içini görün, hava akışını izleyin, rehberli turla gezin ya da AR ile kendi mekânınıza yerleştirin.', sampleLabel: 'Örnek ürün',
     tourPrev: 'Önceki adım', tourNext: 'Sonraki adım', tourExit: 'Turu bitir', tourFinish: 'Bitir', tourPaused: 'Tur duraklatıldı', tourResume: 'Turu sürdür',
     tourLabel: 'Rehberli tur', collapse: 'Daralt', expand: 'Genişlet', sheet: 'Ayrıntılar',
     hintTouch: 'Döndürmek için sürükleyin, kaydırmak için iki parmak kullanın, yakınlaştırmak için iki parmağınızı açın, odaklanmak için parçaya çift dokunun',
@@ -128,6 +128,7 @@ export const tv = (key: V2Key, lang: Lang): string => v2[lang][key];
 // ---- v2: embed mode, embed configurator, save as PNG (src/app/embed.ts, embedConfig.ts, snapshot.ts) -------------------------
 const ex = {
   en: {
+    shareLabel: 'Share', shareVia: 'Share via…', shareQr: 'QR code of this view', shareTitle: 'Share this view',
     snapLabel: 'Save PNG', snapSaved: 'Image saved', snapFailed: 'Could not save the image', snapModel: 'Model', snapModified: 'modified',
     embedBtn: 'Embed', embedTitle: 'Embed this showcase',
     embedIntro: 'Pick what the embedded viewer shows, then paste the code into your page.',
@@ -143,6 +144,7 @@ const ex = {
     tool_engine: 'Engine', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
+    shareLabel: 'Paylaş', shareVia: 'Şununla paylaş…', shareQr: 'Bu görünümün QR kodu', shareTitle: 'Bu görünümü paylaş',
     snapLabel: 'PNG kaydet', snapSaved: 'Görsel kaydedildi', snapFailed: 'Görsel kaydedilemedi', snapModel: 'Model', snapModified: 'değiştirildi',
     embedBtn: 'Göm', embedTitle: 'Bu vitrini sitenize gömün',
     embedIntro: 'Gömülü görüntüleyicinin neyi göstereceğini seçin, sonra kodu sayfanıza yapıştırın.',

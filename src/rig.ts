@@ -15,6 +15,8 @@ interface Mover {
   order: number;
   /** Offset from a translate animation. */
   anim: Vector3;
+  /** Offset of the selection lift (parent space): the selected part stands a little towards the camera. */
+  lift: Vector3;
 }
 
 /** Colour, metalness and roughness of a mesh without a tint, and how far the tint has been applied. */
@@ -28,6 +30,13 @@ const HEAT_HIGH = new Vector3(1, 0.62, 0.26);
 /** Strongest additive tint (at regime glow 1 and part share 1). */
 const tintScratch = new Vector3();
 const HEAT_MAX = 0.4;
+/** Warm tint of the hot section while the hot-gas airflow is on (a share of HEAT_MAX: subtle, the takeoff regime stays the strong state). */
+const GLOW_WARM = new Vector3(0.95, 0.42, 0.14);
+const GLOW_MAX = 0.17;
+/** Selection isolation: opacity the other parts fall to (a ghost), how far the selected part lifts (a share of the model's radius). */
+const GHOST = 0.22;
+const LIFT_FRAC = 0.055;
+interface LiftState { k: number; goal: number; dir: Vector3 | null; wait: number }
 
 interface Anim { def: AnimDef; obj: Object3D; mover: Mover; phase: number }
 
@@ -79,6 +88,18 @@ export class Rig {
   private owner = new Map<Mesh, PartDef>();
   private looks = new Map<Mesh, Look>();
   private alpha = new Map<Mesh, number>();
+  /** Selection isolation: per-mesh opacity factor (1 = as the view mode has it, GHOST = faded out because another part is selected). */
+  private iso = new Map<Mesh, number>();
+  private isoOn = new Set<Mesh>();
+  /** Parts the selection lifts: eased 0..1, with the direction they stand towards (the camera as the move that selected them ends). */
+  private lifts = new Map<string, LiftState>();
+  /** Where the camera will be once the running move ends (or is now): the lift direction. Set by the page. */
+  cameraAt?: () => Vector3;
+  private restRadius = 0;
+  /** Strength of the lit part's brightening: the lighting module raises it a little in the focus setup. */
+  focusGain = 1;
+  /** Hot-gas glow of the hot section (0-1, eased by the lighting module). */
+  private glow = 0;
   /** Spool colour overlay: LP rotors blue, HP rotors orange, static parts neutral. */
   overlay = false;
   /** Playback speed of the part animations (1 = as defined). */
@@ -240,7 +261,7 @@ export class Rig {
   private mover(obj: Object3D): Mover {
     let m = this.movers.get(obj);
     if (!m) {
-      m = { obj, base: obj.position.clone(), baseQuat: obj.quaternion.clone(), axis: new Vector3(), distance: 0, order: 0, anim: new Vector3() };
+      m = { obj, base: obj.position.clone(), baseQuat: obj.quaternion.clone(), axis: new Vector3(), distance: 0, order: 0, anim: new Vector3(), lift: new Vector3() };
       this.movers.set(obj, m);
     }
     return m;
@@ -308,7 +329,7 @@ export class Rig {
     const k = 1 - ease.inOutQuad(clamp01((this.explodeT - 0.02) / 0.1));
     for (const [m] of this.loose) {
       this.loose.set(m, k);
-      const a = (this.alpha.get(m) ?? 1) * k;
+      const a = (this.alpha.get(m) ?? 1) * k * (this.iso.get(m) ?? 1);
       m.visible = a > 0.004;
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) setAlpha(mat, a);
     }
@@ -344,7 +365,7 @@ export class Rig {
 
   private applyPositions() {
     for (const m of this.movers.values()) {
-      m.obj.position.copy(m.base).addScaledVector(m.axis, m.distance * this.progress(m, this.explodeT)).add(m.anim);
+      m.obj.position.copy(m.base).addScaledVector(m.axis, m.distance * this.progress(m, this.explodeT)).add(m.anim).add(m.lift);
     }
   }
 
@@ -362,7 +383,8 @@ export class Rig {
   partBox(partId: string, t = this.explodeT): Box3 {
     const part = this.parts.get(partId);
     if (!part) return new Box3();
-    return this.bounds(part.obj).translate(this.displacementAt(partId, t).sub(this.displacementAt(partId, this.explodeT)));
+    // the selection lift is a presentation: framing plans without it, so the poses and the free-area checks do not depend on it
+    return this.bounds(part.obj).translate(this.displacementAt(partId, t).sub(this.displacementAt(partId, this.explodeT)).sub(this.liftWorld(partId)));
   }
 
   /** Bounding box of the whole model as it will be at explode amount `t`. */
@@ -412,6 +434,7 @@ export class Rig {
     const part = this.parts.get(partId);
     if (!part) return new Sphere();
     const sph = this.bounds(part.obj).getBoundingSphere(new Sphere());
+    sph.center.sub(this.liftWorld(partId));
     sph.center.add(this.displacementAt(partId, t)).sub(this.displacementAt(partId, this.explodeT));
     return sph;
   }
@@ -420,6 +443,7 @@ export class Rig {
 
   update(dt: number) {
     this.syncHighlight(dt);
+    this.stepIsolation(dt);
     this.stepRegime(dt);
     this.updateCaps();
     if (!this.playing || this.anims.length === 0) return;
@@ -476,7 +500,7 @@ export class Rig {
         const a = from.get(mesh)! + (to.get(mesh)! - from.get(mesh)!) * k;
         this.alpha.set(mesh, a);
         low = Math.min(low, a);
-        const shown = a * (this.loose.get(mesh) ?? 1);
+        const shown = a * (this.loose.get(mesh) ?? 1) * (this.iso.get(mesh) ?? 1);
         mesh.visible = shown > 0.004;
         for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, shown);
       }
@@ -540,7 +564,16 @@ export class Rig {
     // only the hottest regime tints: a dim orange on dark metal reads as rust, so idle and cruise stay untinted and takeoff is clearly hot
     const k = HEAT_MAX * MathUtils.smoothstep(this.regimeHeat, 0.45, 1);
     const c = tintScratch.copy(HEAT_LOW).lerp(HEAT_HIGH, this.regimeHeat);
-    for (const h of this.heatShare) h.u.value.copy(c).multiplyScalar(k * h.w);
+    // the hot-gas glow adds a faint warm tint of its own, strongest on the combustor and the exhaust (each part's share), under the takeoff tint
+    const g = this.glow * GLOW_MAX * (1 - k / HEAT_MAX);
+    for (const h of this.heatShare) h.u.value.copy(c).multiplyScalar(k * h.w).addScaledVector(GLOW_WARM, g * h.w);
+  }
+
+  /** Hot-gas glow of the hot section (0-1): a warm emissive gradient over the combustor, turbines and exhaust; a uniform write, no shader change. */
+  setGlow(g: number) {
+    if (Math.abs(g - this.glow) < 1e-3) return;
+    this.glow = g;
+    this.applyHeat();
   }
 
   // ---- section cut -------------------------------------------------------------------------
@@ -603,6 +636,110 @@ export class Rig {
     for (const cap of this.caps) cap.visible = on && ((this.alpha.get(cap.parent as Mesh) ?? 1) > 0.98);
   }
 
+  // ---- selection isolation -----------------------------------------------------------------
+
+  /**
+   * The selected parts stay as they are and lift a little towards the camera; every other part fades to a ghost. Both ease over
+   * T.isolate. An empty set restores everything. Reduced motion: the ghost applies at once, the lift never.
+   */
+  isolate(partIds: Set<string>) {
+    const keep = new Set<Mesh>();
+    for (const id of partIds) this.parts.get(id)?.meshes.forEach((m) => keep.add(m));
+    this.isoOn = partIds.size ? new Set(this.allMeshes.filter((m) => !keep.has(m))) : new Set();
+    if (this.isoOn.size) for (const m of this.isoOn) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true; }
+    for (const [id, l] of this.lifts) if (!partIds.has(id)) l.goal = 0;
+    if (!reducedMotion()) for (const id of partIds) {
+      if (!this.parts.has(id)) continue;
+      const l = this.lifts.get(id);
+      if (l) l.goal = 1;
+      else this.lifts.set(id, { k: 0, goal: 1, dir: null, wait: 2 });
+    }
+    if (reducedMotion()) this.stepIsolation(1, true);
+  }
+
+  /** Ghost fade and lift, one step (every frame; `jump` finishes both at once). */
+  private stepIsolation(dt: number, jump = false) {
+    if (!this.isoOn.size && !this.iso.size && !this.lifts.size) return;
+    const k = jump || reducedMotion() ? 1 : 1 - Math.exp(-dt / (T.isolate / 3.2));
+    // opacity: meshes that are ghosted head for GHOST, all others back to 1
+    for (const m of this.allMeshes) {
+      const cur = this.iso.get(m) ?? 1, goal = this.isoOn.has(m) ? GHOST : 1;
+      if (cur === goal) continue;
+      let next = cur + (goal - cur) * k;
+      if (Math.abs(goal - next) < 0.01) next = goal;
+      if (next === 1) this.iso.delete(m); else this.iso.set(m, next);
+      const shown = (this.alpha.get(m) ?? 1) * (this.loose.get(m) ?? 1) * next;
+      m.visible = shown > 0.004;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        setAlpha(mat, shown);
+        // back to a solid part: the opaque variant of its program (compiled with the model) again, so the idle state costs what it always did
+        if (next === 1 && !this.fadeMeshes.has(m) && mat.transparent) { mat.transparent = false; mat.needsUpdate = true; }
+      }
+    }
+    // lift
+    let moved = false;
+    for (const [id, l] of this.lifts) {
+      if (l.wait > 0 && l.goal > 0) {
+        l.wait -= 1;
+        if (l.wait === 0) l.dir = this.liftDirection(id);
+        continue;
+      }
+      const d = l.goal - l.k;
+      l.k = Math.abs(d) < 0.004 ? l.goal : l.k + d * k;
+      const w = l.dir ? l.dir.clone().multiplyScalar(this.liftSize() * l.k) : new Vector3();
+      const mv = this.movers.get(this.parts.get(id)!.obj);
+      if (mv) { mv.lift.copy(this.toParentSpace(mv.obj, w)); moved = true; }
+      if (l.k === 0 && l.goal === 0) this.lifts.delete(id);
+    }
+    if (moved) this.applyPositions();
+  }
+
+  private liftSize() {
+    if (!this.restRadius) this.restRadius = this.bounds().getBoundingSphere(new Sphere()).radius;
+    return this.restRadius * LIFT_FRAC;
+  }
+
+  /** The direction from a part's middle to where the camera will be (its goal pose while a move runs). */
+  private liftDirection(id: string): Vector3 | null {
+    const cam = this.cameraAt?.();
+    const part = this.parts.get(id);
+    if (!cam || !part) return null;
+    const c = this.bounds(part.obj).getCenter(new Vector3());
+    const d = cam.clone().sub(c);
+    return d.lengthSq() > 1e-6 ? d.normalize() : null;
+  }
+
+  /** A world-space offset as a displacement in the parent's local space. */
+  private toParentSpace(obj: Object3D, w: Vector3): Vector3 {
+    const parent = obj.parent;
+    if (!parent) return w;
+    parent.updateWorldMatrix(true, false);
+    return parent.worldToLocal(w.clone()).sub(parent.worldToLocal(new Vector3()));
+  }
+
+  /** World-space lift a part stands at right now (framing plans without it). */
+  private liftWorld(partId: string): Vector3 {
+    const l = this.lifts.get(partId);
+    return l?.dir ? l.dir.clone().multiplyScalar(this.liftSize() * l.k) : new Vector3();
+  }
+
+  /** Isolation state of a part (tests): its opacity factor and its lift in model units. */
+  isolation(partId: string) {
+    const m = this.parts.get(partId)?.meshes[0];
+    return { factor: (m && this.iso.get(m)) ?? 1, lift: this.liftWorld(partId).length(), shown: m ? (Array.isArray(m.material) ? m.material[0] : m.material).opacity : 1, visible: !!m && m.visible };
+  }
+
+  /**
+   * Starts compiling the see-through variant of every solid part's program (once, after the first frame, in one task: the
+   * drivers link them in the background), so the first isolation never stalls on a shader compile. The parts end as they were.
+   */
+  warmIsolation(renderer: import('three').WebGLRenderer, scene: import('three').Scene, camera: import('three').Camera) {
+    const flipped: Material[] = [];
+    for (const m of this.allMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true; flipped.push(mat); }
+    try { renderer.compile(scene, camera); } catch { /* the first isolation compiles then */ }
+    for (const mat of flipped) { mat.transparent = false; mat.needsUpdate = true; }
+  }
+
   // ---- highlight ---------------------------------------------------------------------------
 
   /** `ease`: fade to the new state (hover) instead of cutting to it; `soft`: a subtler look (hover). Reduced motion always cuts. */
@@ -638,7 +775,7 @@ export class Rig {
     for (const [m, list] of this.dimOf) {
       const goal = any && !this.lit.has(m) ? dimGoal : 1;
       for (const u of list) { const d = goal - u.value; u.value = Math.abs(d) < 0.004 ? goal : u.value + d * k; }
-      const lift = this.lit.has(m) ? Rig.LIFT * this.strength : 0;
+      const lift = this.lit.has(m) ? Rig.LIFT * this.strength * this.focusGain : 0;
       for (const u of this.liftOf.get(m)!) { const d = lift - u.value; u.value = Math.abs(d) < 0.004 ? lift : u.value + d * k; }
     }
     for (const [m, h] of this.hulls) {

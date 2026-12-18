@@ -137,7 +137,8 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       check('hangar: the contact shadow lies on the hangar floor, below the stand (not under the engine)', ground.floor !== null && ground.floor < ground.engineMin - 0.5, JSON.stringify(ground));
 
       // Save PNG keeps working
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#btn-png')]);
+      await page.click('#btn-share');
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#share-png')]);
       const path = await dl.path();
       const { readFileSync } = await import('node:fs');
       const buf = readFileSync(path);

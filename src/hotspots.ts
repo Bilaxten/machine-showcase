@@ -1,6 +1,6 @@
 import { Box3, Object3D, Raycaster, Vector3 } from 'three';
 import type { Rig } from './rig';
-import type { Stage } from './stage';
+import type { Flight, Stage } from './stage';
 import { resolveView, t, type HotspotDef, type Lang, type Product, type View, type ViewMode } from './types';
 
 interface Spot {
@@ -37,8 +37,8 @@ export interface OpenOptions {
   camera?: View;
   /** A sub-part focus (parts list): the camera frames this part at a 3/4 angle, other pins hide, explode and view mode stay as they are. */
   frame?: string;
-  /** Seconds of the camera flight (default: T.focus). */
-  flight?: number;
+  /** Camera flight: seconds, 'tour' (the tour's slow dolly), or by the table scaled by distance (default). */
+  flight?: Flight;
   /** Seconds of the view-mode fade (default: T.fade; the tour passes T.tourFade). */
   viewFade?: number;
 }
@@ -242,7 +242,9 @@ export class Hotspots {
     this.hidePanel();
     this.openSpot = spot;
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
-    this.rig.highlight(new Set(opts.frame ? [opts.frame] : opts.highlight ?? [spot.def.part]));
+    const sel = new Set(opts.frame ? [opts.frame] : opts.highlight ?? [spot.def.part]);
+    this.rig.highlight(sel);
+    this.rig.isolate(sel); // the others fade to a ghost, the selected part lifts a little towards the camera
     if (fading) {
       this.fillInfo(spot);
       window.setTimeout(() => { if (token === this.openToken) { this.fill(spot); this.measurePanel(); } }, 160);
@@ -282,6 +284,7 @@ export class Hotspots {
     this.reserveRight = 0;
     this.spots.forEach((s) => s.dot.classList.remove('active'));
     this.rig.highlight(new Set());
+    this.rig.isolate(new Set());
     this.hidePanel();
     this.onChange?.(null);
   }

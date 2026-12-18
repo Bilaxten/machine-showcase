@@ -92,7 +92,7 @@
         "en": "Inlet cowl",
         "tr": "Hava girişi kaportası"
       },
-      "category": 1,
+      "category": 2,
       "spool": "static",
       "ghost": true,
       "casing": true,
@@ -128,7 +128,7 @@
         "en": "Fan cowl",
         "tr": "Fan kaportası"
       },
-      "category": 1,
+      "category": 2,
       "spool": "static",
       "ghost": true,
       "casing": true,
@@ -152,7 +152,7 @@
         "en": "Spinner",
         "tr": "Burun konisi"
       },
-      "category": 2,
+      "category": 1,
       "spool": "lp",
       "explode": {
         "axis": [
@@ -183,7 +183,7 @@
         "en": "Fan",
         "tr": "Fan"
       },
-      "category": 2,
+      "category": 1,
       "spool": "lp",
       "hideWhenExploded": ["fan_hub_balls"],
       "explode": {
@@ -203,7 +203,7 @@
         "en": "Outlet guide vanes",
         "tr": "Çıkış kılavuz kanatları"
       },
-      "category": 2,
+      "category": 1,
       "spool": "static",
       "overlayFade": 0.25,
       "explode": {
@@ -605,12 +605,12 @@
         0.3
       ],
       "title": {
-        "en": "Bypass duct",
-        "tr": "Bypass kanalı"
+        "en": "Nacelle and bypass duct",
+        "tr": "Nasel ve bypass kanalı"
       },
       "body": {
-        "en": "Annular duct between the core casing and the nacelle. The bypass stream exits cold and adds thrust without combustion.",
-        "tr": "Çekirdek gövdesi ile nasel arasındaki halka biçimli kanal. Bypass akımı soğuk çıkar ve yanma olmadan itkiye katkı sağlar."
+        "en": "The inlet cowl smooths the air into the fan; the fan cowl encloses it and forms the annular duct around the core. The bypass stream exits cold and adds thrust without combustion.",
+        "tr": "Hava girişi kaportası havayı fana düzgünce yönlendirir; fan kaportası fanı çevreler ve çekirdeğin etrafında halka biçimli kanalı oluşturur. Bypass akımı soğuk çıkar ve yanma olmadan itkiye katkı sağlar."
       },
       "view": {
         "position": [
@@ -998,20 +998,20 @@
   },
   "categories": [
     {
-      "id": "nacelle",
+      "id": "fan",
       "n": 1,
       "name": {
-        "en": "Nacelle and inlet",
-        "tr": "Nasel ve hava girişi"
+        "en": "Fan",
+        "tr": "Fan"
       },
       "hotspot": "fan"
     },
     {
-      "id": "fan_bypass",
+      "id": "nacelle_bypass",
       "n": 2,
       "name": {
-        "en": "Fan and bypass",
-        "tr": "Fan ve bypass"
+        "en": "Nacelle and bypass",
+        "tr": "Nasel ve bypass"
       },
       "hotspot": "bypass"
     },

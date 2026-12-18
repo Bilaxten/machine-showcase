@@ -183,6 +183,9 @@ export interface App {
   cards: CardsApi;
   /** The control dock: modules add their buttons here (installed together with the cards). */
   dock: DockApi;
+  snapshot: import('./snapshot').SnapshotApi;
+  /** The Share popover (header, phone Info tab, card); absent in an embed. */
+  share?: { readonly isOpen: boolean; close(returnFocus?: boolean): void; toggleFrom(from: HTMLElement): void };
   /** Studio / on-the-wing environment (scene package); absent until installed, `has` is false for products without a wing. */
   environment: EnvironmentApi;
   regimes: RegimesApi;
