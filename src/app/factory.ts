@@ -335,7 +335,7 @@ export function buildFactory(o: FactoryOptions): Factory {
     if (!c.getAttribute('normal')) c.computeVertexNormals();
     bg.push(c.getAttribute('color') ? c : shade(c, [0.4, 0.4, 0.4]));
   };
-  put('storagecart', -3.4, fl, Z0 + 0.7, 0.12);
+  put('storagecart', -4.7, fl, Z0 + 0.7, 0.12);
   put('barrel1', 2.45, fl, Z0 + 0.45, 0);
   put('barrel3', 3.05, fl, Z0 + 0.6, 0.5);
   const bgMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.15, color: 0x66707a, envMapIntensity: 0.18, transparent: true }));
@@ -344,14 +344,18 @@ export function buildFactory(o: FactoryOptions): Factory {
   mk(count(bgMerged), bgMat, -5);
 
   // ---- the scale figure: the hangar's mannequin, 1.8 m, dark graphite ----
-  const figMat = fogify(new MeshStandardMaterial({ color: 0x2b3036, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.3 }));
+  const figMat = fogify(new MeshStandardMaterial({ color: 0x5a6068, roughness: 0.88, metalness: 0, transparent: true, envMapIntensity: 0.5 }));
   stand.push(figMat); solid.add(figMat);
   const bodyGeo = o.figure ? strip(o.figure.clone()) : strip(new BoxGeometry(0.4, 1.8, 0.22).translate(0, 0.9, 0));
-  const figX = -1.5, figZ = 0.75;
+  // exactly 1.8 m, feet on y = 0 (from the geometry's own bounding box)
+  bodyGeo.computeBoundingBox();
+  { const bb = bodyGeo.boundingBox!, k = 1.8 / (bb.max.y - bb.min.y); bodyGeo.scale(k, k, k); bodyGeo.translate(0, -bb.min.y * k, 0); bodyGeo.computeBoundingBox(); }
+  const figX = -2.1, figZ = -1.6;
   const fig = mk(count(bodyGeo), figMat, -2);
+  fig.name = 'factory-figure';
   standObjs.push(fig);
   fig.position.set(figX, fl, figZ);
-  fig.rotation.y = Math.atan2(-figX, -figZ) - 0.5;
+  fig.rotation.y = Math.atan2(-figX, -figZ) + 0.35;
   const blobC = canvas(64, 64), bg2 = blobC.getContext('2d')!;
   const bgr = bg2.createRadialGradient(32, 32, 0, 32, 32, 32);
   bgr.addColorStop(0, 'rgba(0,0,0,0.9)'); bgr.addColorStop(0.55, 'rgba(0,0,0,0.45)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -383,9 +387,7 @@ export function buildFactory(o: FactoryOptions): Factory {
     const t = v < 0.999;
     if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
   };
-  // The mannequin stays out of the Factory: beside the pump it crowds the headline and the parts list, behind it it reads as a shadow person.
-  // (The mesh is kept so a placement that works can switch it on through showFigure.)
-  let lastR = 0, lastS = 0, figOn = false;
+  let lastR = 0, lastS = 0, figOn = true;
   // the plinth and its grout bed go darker while the pump comes apart (a bright slab would draw the eye from the parts)
   const plinthBase = plinthMat.color.clone(), groutBase = groutMat.color.clone();
   const setOpacity = (r: number, s: number) => {
@@ -401,7 +403,7 @@ export function buildFactory(o: FactoryOptions): Factory {
 
   return {
     group, floorY: box.min.y, roomFloorY: floorY, setOpacity, triangles: tris,
-    showFigure(_on) { setOpacity(lastR, lastS); }, // the figure stays off, see above
+    showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     setConfig(choices) { pipes.setConfig(choices); },
     bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: floorY + WALL_H },
     dispose() {
