@@ -214,6 +214,9 @@ export function installText(app: App): TextApi {
     document.querySelector('meta[name="description"]')?.setAttribute('content', tu('introLine', lang));
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
     document.querySelector('meta[property="og:description"]')?.setAttribute('content', tu('introLine', lang));
+    document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', document.title);
+    document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', tu('introLine', lang));
+    document.querySelector('meta[property="og:locale"]')?.setAttribute('content', lang === 'tr' ? 'tr_TR' : 'en_US');
     $('title').textContent = title;
     $('brand-name').textContent = brand;
     $('intro-eyebrow').textContent = eyebrow;

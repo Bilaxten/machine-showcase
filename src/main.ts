@@ -57,15 +57,22 @@ async function boot() {
   const stage = (() => {
     try { return new Stage($('stage'), product); } catch { return null; }
   })();
-  if (!stage) { showError(tu('webglError', lang), { title: tu('failTitle', lang), hint: tu('webglHint', lang) }); return; }
+  if (!stage) { showError(tu('webglError', lang), { title: tu('failTitle', lang), hint: tu('webglHint', lang), reload: tu('reload', lang) }); return; }
   loader.set(0.25);
+  // a lost context (memory pressure, a long time in the background) cannot be drawn into: after a short grace period for an automatic restore, say so and offer a reload
+  {
+    let lostTimer = 0;
+    const cv = stage.renderer.domElement;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lostTimer = window.setTimeout(() => { const l = document.documentElement.lang === 'tr' ? 'tr' : 'en'; showError(tu('ctxLost', l), { title: tu('failTitle', l), hint: tu('ctxHint', l), reload: tu('reload', l) }); }, 2500); });
+    cv.addEventListener('webglcontextrestored', () => clearTimeout(lostTimer));
+  }
 
   let root;
   try {
     root = await loadModel(product, base, stage.renderer, (f) => loader.set(0.25 + f * 0.65), early);
   } catch (err) {
     console.error(err);
-    showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang) });
+    showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang), reload: tu('reload', lang) });
     return;
   }
   stage.scene.add(root);

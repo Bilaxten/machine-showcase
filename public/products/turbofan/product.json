@@ -1573,7 +1573,7 @@
       "id": "hangar",
       "label": { "en": "Hangar", "tr": "Hangar" },
       "poses": {
-        "hangarWide": { "position": [-17.5, 1.4, 19.5], "target": [0.8, -0.1, 0] }
+        "hangarWide": { "position": [-15.4, 1.3, 17.2], "target": [0.8, -0.1, 0] }
       },
       "stand": { "mounts": [{ "x": -1.3, "radius": 2.56 }, { "x": 1.9, "radius": 2.2 }] }
     },

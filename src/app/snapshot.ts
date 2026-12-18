@@ -116,7 +116,13 @@ export function installSnapshot(app: App): SnapshotApi {
     alt.addEventListener('click', () => { void save(); });
     row.append(alt);
     app.regimes.dock.append(row);
-    const paint = () => { const l = tx('snapLabel', app.lang); alt.querySelector('.lbl')!.textContent = l; alt.title = `${l} (P)`; alt.setAttribute('aria-label', l); };
+    // phones: the sheet's Info tab (what is open before any card) carries the action as well, one tap from the bar, no panel to open first
+    const sheetBtn = document.createElement('button');
+    sheetBtn.type = 'button'; sheetBtn.id = 'btn-png-sheet'; sheetBtn.className = 'btn';
+    sheetBtn.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${btn.querySelector('svg')!.innerHTML}</svg><span class="lbl"></span>`;
+    sheetBtn.addEventListener('click', () => { void save(); });
+    document.getElementById('info-default')?.append(sheetBtn);
+    const paint = () => { const l = tx('snapLabel', app.lang); alt.querySelector('.lbl')!.textContent = l; alt.title = `${l} (P)`; alt.setAttribute('aria-label', l); sheetBtn.querySelector('.lbl')!.textContent = l; };
     paint();
     app.bus.on('lang', paint);
   }

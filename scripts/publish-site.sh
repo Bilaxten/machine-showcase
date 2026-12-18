@@ -48,6 +48,8 @@ sed -i "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"
 grep -q "content=\"https://bilaxten.art/$target/og.png\"" "$out/index.html" || die "og:image was not made absolute"
 sed -i "s#content=\"\./og-url\"#content=\"$url\"#" "$out/index.html"
 grep -q "content=\"$url\"" "$out/index.html" || die "og:url was not set"
+sed -i "s#href=\"\./og-url\"#href=\"$url\"#" "$out/index.html"
+grep -q "rel=\"canonical\" href=\"$url\"" "$out/index.html" || die "canonical was not set"
 echo "ok    built, $(find "$out" -type f | wc -l | tr -d ' ') files, $(du -sk "$out" | cut -f1) kB"
 
 say "3. copy into bilaxten.art master"

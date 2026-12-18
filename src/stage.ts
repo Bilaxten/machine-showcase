@@ -156,7 +156,7 @@ export class Stage {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, weak ? 1.25 : 2));
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    renderer.toneMappingExposure = 0.9; // 1.0 clipped the nacelle and fan face to flat white in the studio
     container.appendChild(renderer.domElement);
     this.renderer = renderer;
 

@@ -19,9 +19,18 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Yüksek bypass oranlı bir turbofan motorun içi: hava akışı çizgileri ve ölçü çizgileri, koyu gri stüdyo zemininde." />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Makineniz için etkileşimli 3B vitrin" />
+  <meta name="twitter:description" content="Örnek ürün: yüksek bypass oranlı turbofan. Parçalarına ayırın, içini görün, havanın izini sürün. Türkçe ve İngilizce." />
+  <meta name="twitter:image" content="./og.png" />
+  <meta name="twitter:image:alt" content="Yüksek bypass oranlı bir turbofan motorun içi: hava akışı çizgileri ve ölçü çizgileri, koyu gri stüdyo zemininde." />
+  <meta name="color-scheme" content="dark" />
+  <!-- made absolute for the target by scripts/publish-site.sh, like og:url -->
+  <link rel="canonical" href="./og-url" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/src/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/src/fonts/jetbrains-mono-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <script>
     /* Start the data and model downloads now, in parallel with the scripts (index.json -> product.json -> model),
        instead of after the app has booted. src/main.ts and src/loader.ts pick the results up from window.__early. */
@@ -87,6 +96,7 @@
   </style>
 </head>
 <body data-state="loading" data-mode="intro">
+  <noscript><p style="position:fixed;inset:0;z-index:60;margin:0;display:grid;place-items:center;padding:24px;text-align:center;background:#232529;color:#eceef0;font:15px/1.5 Inter,system-ui,sans-serif">Bu vitrin JavaScript gerektirir. / This showcase needs JavaScript.</p></noscript>
   <div id="loader" role="status" aria-live="polite">
     <div class="box">
       <svg viewBox="0 0 56 56" fill="none" aria-hidden="true">

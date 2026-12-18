@@ -21,7 +21,7 @@ export class LoaderBar {
  * The page cannot show the model (no WebGL, the download failed): the loader stops being a loader. The spinner and the progress
  * bar go, and a plain panel takes their place with the product's still image, what went wrong and what to try next.
  */
-export function showError(msg: string, opts: { title?: string; hint?: string } = {}) {
+export function showError(msg: string, opts: { title?: string; hint?: string; reload?: string } = {}) {
   const loader = $('loader');
   loader.classList.add('failed');
   loader.setAttribute('role', 'alert');
@@ -37,6 +37,7 @@ export function showError(msg: string, opts: { title?: string; hint?: string } =
   if (opts.title) kids.push(el('h1', 'fail-title', opts.title));
   kids.push(el('p', 'fail-msg', msg));
   if (opts.hint) kids.push(el('p', 'fail-hint', opts.hint));
+  if (opts.reload) { const b = el('button', 'btn cta sm fail-reload', opts.reload) as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', () => location.reload()); kids.push(b); }
   box?.replaceChildren(...kids);
 }
 

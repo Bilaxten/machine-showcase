@@ -954,6 +954,7 @@ try {
   }
   await desktop.close();
   if (on('desktop') || on('story')) await (await import('./smoke-story.mjs')).smokeStory({ newContext, url: server.url, check, watch, ready, out });
+  if (!WEBKIT && (on('desktop') || on('polish'))) await (await import('./smoke-polish.mjs')).smokePolish({ newContext, url: server.url, check, watch, ready, settle });
 
   // ================= mobile 390x844 =================
   if (on('mobile')) {

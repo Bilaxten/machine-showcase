@@ -26,7 +26,9 @@ export function installParts(app: App): PartsApi {
     const li = catItems.get(hsId);
     if (!li) return;
     li.classList.toggle('open', on);
-    li.querySelector('.cat-toggle')?.setAttribute('aria-expanded', String(on));
+    const tg = li.querySelector<HTMLElement>('.cat-toggle');
+    tg?.setAttribute('aria-expanded', String(on));
+    if (tg?.dataset.title) tg.setAttribute('aria-label', `${tu(on ? 'collapse' : 'expand', app.lang)}: ${tg.dataset.title}`);
     li.querySelector('.sub-wrap')?.toggleAttribute('inert', !on);
   }
 
@@ -83,6 +85,7 @@ export function installParts(app: App): PartsApi {
         toggle.type = 'button';
         toggle.className = 'cat-toggle';
         toggle.setAttribute('aria-controls', wrapId);
+        toggle.dataset.title = t(title, lang);
         toggle.setAttribute('aria-label', `${tu('expand', lang)}: ${t(title, lang)}`);
         toggle.setAttribute('aria-expanded', 'false');
         toggle.innerHTML = '<span class="box" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M6 12h12"/><path class="v" d="M12 6v12"/></svg></span>';

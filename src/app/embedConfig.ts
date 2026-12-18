@@ -38,7 +38,7 @@ export function embedUrl(app: App, o: Options): string {
 /** The copy-ready snippet. */
 export function embedSnippet(app: App, o: Options): string {
   const title = `${tx('eFrameTitle', o.lang)}: ${t(app.product.title, o.lang)}`;
-  return `<iframe src="${esc(embedUrl(app, o))}" width="${o.w}" height="${o.h}" style="border:0;max-width:100%" loading="lazy" allow="fullscreen" title="${esc(title)}"></iframe>`;
+  return `<iframe src="${esc(embedUrl(app, o))}" width="${o.w}" height="${o.h}" style="border:0;max-width:100%" loading="lazy" allow="xr-spatial-tracking; fullscreen" title="${esc(title)}"></iframe>`;
 }
 
 /** The tools this product can show at all (no Tour button for a product without a tour, and so on). */
@@ -81,7 +81,7 @@ function build(app: App) {
           <div class="ecfg-stage"><div class="ecfg-scaler"><iframe class="ecfg-frame" title="" tabindex="-1" referrerpolicy="same-origin"></iframe></div></div>
           <h3 class="ecfg-h" data-r="eCode"></h3>
           <textarea class="ecfg-code" readonly rows="5" spellcheck="false"></textarea>
-          <div class="ecfg-row"><button type="button" class="btn cta sm ecfg-copy"></button><p class="ecfg-note" data-r="eCredit"></p></div>
+          <div class="ecfg-row"><button type="button" class="btn cta sm ecfg-copy"></button><p class="ecfg-note"><span data-r="eCredit"></span> <span data-r="eAllow"></span></p></div>
         </div>
         <div class="ecfg-opts">
           <h3 class="ecfg-h" data-r="eOptions"></h3>

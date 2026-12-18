@@ -468,10 +468,10 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 .modal-body h3 .sec-n::after { content: ' \2014'; }
 .modal-body p { color: var(--text-2); font-size: 14px; line-height: 1.6; max-width: 62ch; }
 .modal-body p.note { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.kv div { display: flex; justify-content: space-between; gap: var(--s4); padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.kv div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s4); padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .kv div:first-child { border-top: 0; }
 .kv dt { color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; padding-top: 2px; }
-.kv dd { margin: 0; text-align: right; color: var(--text-2); text-wrap: pretty; }
+.kv dd { margin: 0 0 0 auto; text-align: right; color: var(--text-2); text-wrap: pretty; }
 .kv dd.tabular, .kv dd .tabular { font-family: var(--mono); font-size: 12px; }
 .kv a { color: var(--text); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -533,12 +533,19 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   #info-detail p { margin-top: var(--s2); }
   #info-detail p, #info-tagline { color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
   #info-detail .card-extra { gap: var(--s2); margin-top: var(--s2); }
+  /* during the tour the bar above already shows the step counter, its name and the arrows: the card keeps title and text only */
+  body[data-mode='tour'] #info-detail .hs-index, body[data-mode='tour'] #info-detail .card-nav { display: none; }
+  body[data-mode='tour'] #info-detail h3 { grid-column: 1 / -1; grid-row: 1; }
+  body[data-mode='tour'] #tour-name { display: none; }
+  /* the sheet text runs on below the fold: a soft fade says there is more to scroll to */
+  #info-pane, #parts-panel { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
   #info-detail .card-specs { padding-top: var(--s2); }
   #info-detail .card-actions { grid-template-columns: 1fr 1fr; }
   #info-detail .card-actions .btn { height: 44px; padding: 0 var(--s2); white-space: normal; line-height: 1.2; text-wrap: balance; font-size: 10px; }
   #info-detail .card-actions .btn .ic { display: none; }
   #info-detail .card-actions .card-cta:only-child { grid-column: 1 / -1; }
-  #info-default { display: grid; gap: var(--s4); justify-items: start; }
+  #info-default { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s3); align-items: center; }
+  #info-default #info-tagline { flex: 0 0 100%; }
   #info-default .btn { height: 44px; }
 
   #controls { left: var(--s2); right: var(--s2); width: auto; transform: none; padding: var(--s1) var(--s2); }
@@ -739,7 +746,7 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
   padding: 0 0 var(--s3); margin-bottom: var(--s3); border-bottom: 1px solid var(--line);
 }
 #engine-dock:not(:has(.dock-row)) { display: none !important; }
-#btn-engine[aria-expanded='true'] .ic { color: var(--accent); }
+/* one active-state rule for every control: full-strength label and the 2 px accent underline (no green icons) */
 /* the Dimensions toggle: a labelled switch in the engine row, after regimes and section on desktop, its own line on phones */
 .dock-row.dock-tools { display: flex; flex-wrap: wrap; gap: var(--s2); }
 #btn-png-dock { display: none; }
@@ -752,7 +759,6 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 .dock-toggle::after { content: ''; position: absolute; left: var(--s2); right: var(--s2); bottom: 3px; height: 2px; background: var(--accent); opacity: 0; transition: opacity var(--dur) var(--ease); }
 .dock-toggle[aria-pressed='true'] { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 .dock-toggle[aria-pressed='true']::after { opacity: 1; }
-.dock-toggle[aria-pressed='true'] .ic { color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .dock-toggle:hover { color: var(--text); } }
 .dock-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) auto; align-items: center; gap: var(--s2); }
 .dock-row .seg { grid-column: 2 / 4; }
@@ -771,7 +777,6 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 @media (hover: hover) and (pointer: fine) { .seg button:hover { color: var(--text); } }
 
 #btn-story .ic { color: var(--text-2); }
-#btn-story[aria-pressed='true'] .ic { color: var(--accent); }
 
 #story-invite {
   position: fixed; z-index: 9; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: calc(var(--ctl-bottom) + var(--ctl-h) + 44px); translate: 0 4px; max-width: calc(100vw - 24px);
@@ -929,6 +934,16 @@ body[data-mode='tour'] #dims-caption, body[data-story='on'] #dims-caption { opac
 #loader.failed .fail-name { margin: 4px 0 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 #loader.failed .fail-title { margin: 0; font-family: var(--display, inherit); font-size: 22px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); text-transform: none; }
 #loader.failed .fail-msg { margin: 0; font-size: 15px; color: var(--text); }
+/* Turkish capitals carry dots (İ, Ö, Ü): the two lines need a little more room than the English headline */
+html[lang='tr'] .intro-title { line-height: 1.08; }
+/* the title block sits on a soft corner scrim, so a bright part behind it (close-up of the fan) never swallows the letters */
+body[data-state='ready'][data-mode='free'] #top .brand { text-shadow: 0 1px 10px rgba(14, 15, 17, 0.85), 0 0 2px rgba(14, 15, 17, 0.6); }
+@media (min-width: 721px) { body[data-mode='free'] #top::before, body[data-mode='tour'] #top::before { content: ''; position: absolute; left: 0; top: 0; width: min(560px, 60vw); height: 130px; background: radial-gradient(ellipse at 0 0, rgba(16, 18, 22, 0.7), rgba(16, 18, 22, 0) 72%); pointer-events: none; z-index: -1; } }
+/* tour on: one set of step arrows (the bar's); the card keeps its close button */
+body[data-mode='tour'] .hs-panel .card-step { display: none; }
+#loader.failed .fail-reload { margin-top: var(--s2); }
+/* no 300 ms tap delay and no double-tap zoom on anything pressable (the canvas has touch-action none already) */
+button, a, label, summary, [role='tab'], [role='button'], .hs-dot { touch-action: manipulation; }
 #loader.failed .fail-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 
 /* ---------- v2: AR (src/app/ar.ts): the size choice under the AR button ---------- */

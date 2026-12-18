@@ -9,9 +9,10 @@ const ui = {
     introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine manufacturers. One JSON file and one model per product: orbit, take it apart, see through it, follow the airflow, take a guided tour.', sampleLabel: 'Sample product',
     tourPrev: 'Previous step', tourNext: 'Next step', tourExit: 'End tour', tourFinish: 'Finish', tourPaused: 'Tour paused', tourResume: 'Resume tour',
     tourLabel: 'Guided tour', collapse: 'Collapse', expand: 'Expand', sheet: 'Details',
+    hintTouch: 'Drag to rotate, two fingers to pan, pinch to zoom, double-tap a part to focus',
     hint: 'Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom, double-click a part to focus',
     loadError: 'The model could not be loaded.', webglError: 'WebGL is not available in this browser.',
-    failTitle: 'The 3D view could not start', webglHint: 'Try another browser, or switch on hardware acceleration in this browser\'s settings, then reload the page.', loadHint: 'Check your connection and reload the page.',
+    failTitle: 'The 3D view could not start', webglHint: 'Try another browser, or switch on hardware acceleration in this browser\'s settings, then reload the page.', loadHint: 'Check your connection and reload the page.', reload: 'Reload', ctxLost: 'The graphics connection was interrupted.', ctxHint: 'This can happen when the device runs low on memory or the tab was in the background for a long time. Reload the page to continue.',
     helpTitle: 'Help', hMouse: 'Mouse', hTouch: 'Touch screen',
     gDrag: 'Drag', gRight: 'Right-drag', gWheel: 'Wheel', gHover: 'Hover', gClick: 'Click part', gDouble: 'Double-click', gOne: 'One finger', gTwo: 'Two fingers', gTap: 'Tap', gDoubleTap: 'Double-tap', gSheet: 'Bottom sheet',
     mDrag: 'Orbit around the model', mRight: 'Pan (Shift + drag does the same)', mWheel: 'Zoom in and out (trackpad: two-finger scroll)', mHover: 'Highlights the part and its row in the list', mClick: 'Focuses the part\'s category (same as its list row)', mDouble: 'Focuses that part; on empty space, resets the view',
@@ -25,16 +26,17 @@ const ui = {
     modelFallback: 'Model credit not provided.',
   },
   tr: {
-    parts: 'Parçalar', info: 'Bilgi', explode: 'Ayır', explodeAll: 'Patlat', assemble: 'Birleştir',
+    parts: 'Parçalar', info: 'Bilgi', explode: 'Ayır', explodeAll: 'Tümünü ayır', assemble: 'Birleştir',
     play: 'Oynat', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Kaportasız', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', inspect: 'İncele',
     introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin. Ürün başına bir JSON dosyası ve bir model: döndürün, parçalarına ayırın, içini görün, hava akışını izleyin, rehberli turla gezin.', sampleLabel: 'Örnek ürün',
     tourPrev: 'Önceki adım', tourNext: 'Sonraki adım', tourExit: 'Turu bitir', tourFinish: 'Bitir', tourPaused: 'Tur duraklatıldı', tourResume: 'Turu sürdür',
     tourLabel: 'Rehberli tur', collapse: 'Daralt', expand: 'Genişlet', sheet: 'Ayrıntılar',
+    hintTouch: 'Döndürmek için sürükleyin, kaydırmak için iki parmak kullanın, yakınlaştırmak için iki parmağınızı açın, odaklanmak için parçaya çift dokunun',
     hint: 'Döndürmek için sürükleyin, kaydırmak için sağ tuşla sürükleyin ya da iki parmak kullanın, yakınlaştırmak için tekerleği çevirin ya da iki parmağınızı açın, odaklanmak için parçaya çift tıklayın',
     loadError: 'Model yüklenemedi.', webglError: 'Bu tarayıcıda WebGL kullanılamıyor.',
-    failTitle: '3B görünüm başlatılamadı', webglHint: 'Başka bir tarayıcı deneyin ya da bu tarayıcının ayarlarından donanım hızlandırmayı açıp sayfayı yenileyin.', loadHint: 'Bağlantınızı kontrol edip sayfayı yenileyin.',
+    failTitle: '3B görünüm başlatılamadı', webglHint: 'Başka bir tarayıcı deneyin ya da bu tarayıcının ayarlarından donanım hızlandırmayı açıp sayfayı yenileyin.', loadHint: 'Bağlantınızı kontrol edip sayfayı yenileyin.', reload: 'Yenile', ctxLost: 'Grafik bağlantısı kesildi.', ctxHint: 'Cihazın belleği azaldığında ya da sekme uzun süre arka planda kaldığında olabilir. Devam etmek için sayfayı yenileyin.',
     helpTitle: 'Yardım', hMouse: 'Fare', hTouch: 'Dokunmatik ekran',
     gDrag: 'Sürükle', gRight: 'Sağ tuşla sürükle', gWheel: 'Tekerlek', gHover: 'Üzerine gel', gClick: 'Parçaya tıkla', gDouble: 'Çift tıkla', gOne: 'Tek parmak', gTwo: 'İki parmak', gTap: 'Dokun', gDoubleTap: 'Çift dokun', gSheet: 'Alt panel',
     mDrag: 'Modelin etrafında döndürür', mRight: 'Kaydırır (Shift + sürükle de aynısı)', mWheel: 'Yakınlaştırır ve uzaklaştırır (dokunmatik yüzey: iki parmakla kaydırma)', mHover: 'Parçayı ve listedeki satırını vurgular', mClick: 'Parçanın kategorisine odaklanır (listedeki satırıyla aynı)', mDouble: 'O parçaya odaklanır; boş yerde görünümü sıfırlar',
@@ -60,7 +62,7 @@ export function applyI18n(lang: Lang): void {
   document.documentElement.lang = lang;
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     const text = tu(el.dataset.i18n as UiKey, lang);
-    el.textContent = text;
+    el.textContent = el.dataset.i18n === 'hint' && window.matchMedia('(pointer: coarse)').matches ? tu('hintTouch', lang) : text; // touch screens get the touch wording
     const btn = el.closest<HTMLElement>('[data-key]');
     if (btn) btn.title = `${btn.dataset.tip ? tu(btn.dataset.tip as UiKey, lang) : text} (${btn.dataset.key})`;
   });
@@ -133,7 +135,7 @@ const ex = {
     eLang: 'Language', eAccent: 'Accent colour', eAccentReset: 'Default', eEnv: 'Environment', eStudio: 'Studio', eHangar: 'Hangar', eWing: 'On the wing',
     eAirflow: 'Airflow on at the start', eStory: 'Start the story automatically', eBg: 'Background', eBgSolid: 'Studio', eBgClear: 'Transparent',
     eTools: 'Tools in the bar', eSize: 'Size (px)', eWidth: 'Width', eHeight: 'Height',
-    eCopy: 'Copy', eCopied: 'Copied', eCopyFailed: 'Could not copy: select the code and copy it', eCredit: 'The model credit line stays in the embed (CC BY 4.0).',
+    eCopy: 'Copy', eCopied: 'Copied', eCopyFailed: 'Could not copy: select the code and copy it', eCredit: 'The model credit line stays in the embed (CC BY 4.0).', eAllow: 'Keep the allow attribute: fullscreen lets the viewer go full screen, and xr-spatial-tracking lets AR work inside the frame.',
     eFrameTitle: '3D showcase',
     arBtn: 'View in AR', arTitle: 'See it in your space', arAbout: 'AR', tool_ar: 'View in AR',
     arHint: 'Point at the floor and move slowly', arMove: 'Tap to move', arClose: 'Close AR', arDenied: 'AR needs camera permission', arFailed: 'AR could not start',
@@ -148,11 +150,11 @@ const ex = {
     eLang: 'Dil', eAccent: 'Vurgu rengi', eAccentReset: 'Varsayılan', eEnv: 'Ortam', eStudio: 'Stüdyo', eHangar: 'Hangar', eWing: 'Kanat altında',
     eAirflow: 'Hava akışı başlangıçta açık', eStory: 'Hikâyeyi kendiliğinden başlat', eBg: 'Arka plan', eBgSolid: 'Stüdyo', eBgClear: 'Saydam',
     eTools: 'Çubuktaki araçlar', eSize: 'Boyut (px)', eWidth: 'Genişlik', eHeight: 'Yükseklik',
-    eCopy: 'Kopyala', eCopied: 'Kopyalandı', eCopyFailed: 'Kopyalanamadı: kodu seçip kopyalayın', eCredit: 'Model atıf satırı gömülü görünümde de kalır (CC BY 4.0).',
+    eCopy: 'Kopyala', eCopied: 'Kopyalandı', eCopyFailed: 'Kopyalanamadı: kodu seçip kopyalayın', eCredit: 'Model atıf satırı gömülü görünümde de kalır (CC BY 4.0).', eAllow: 'allow özniteliğini bırakın: fullscreen tam ekrana, xr-spatial-tracking çerçeve içinde AR\'ye izin verir.',
     eFrameTitle: '3B vitrin',
     arBtn: "AR'da gör", arTitle: 'Bulunduğunuz yerde görün', arAbout: 'AR', tool_ar: "AR'da gör",
     arHint: 'Telefonu zemine doğrult ve yavaşça gezdir', arMove: 'Taşımak için dokun', arClose: "AR'ı kapat", arDenied: 'AR için kamera izni gerekli', arFailed: 'AR başlatılamadı',
-    tool_explode: 'Patlat', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
+    tool_explode: 'Ayır', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
     tool_engine: 'Motor', tool_story: 'Hikâye', tool_dims: 'Ölçüler', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
   },
 } as const;
