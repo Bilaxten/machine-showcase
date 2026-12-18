@@ -23,6 +23,8 @@ export interface FramingApi {
   reframe(first?: boolean): void;
   /** Free screen area for the camera: what the header, bars and panels leave over. */
   updateInsets(): void;
+  /** The model's geometry changed (a configuration choice): measure it again. */
+  invalidate(): void;
 }
 
 export interface PartsApi {
@@ -141,6 +143,8 @@ export interface DimensionsApi {
   readonly on: boolean;
   set(on: boolean): void;
   toggle(): void;
+  /** The configuration changed: the lines take the end points and values of the picked choices. */
+  refresh(): void;
 }
 
 /** Story mode: a narrated walk through the machine (product.json `story`). */
@@ -208,4 +212,6 @@ export interface App {
   quote: QuoteApi;
   /** The picked configuration of a product that has a `configurator` (applied before the rig was built). */
   config?: import('./configurator').ConfigState;
+  /** The Configure panel of a product with a `configurator` (src/app/configure.ts). */
+  configure?: import('./configure').ConfigureApi;
 }

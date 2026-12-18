@@ -1,5 +1,6 @@
 import { Color, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
-import type { ConfigChoiceDef, ConfigOptionDef, ConfiguratorDef, Product } from '../types';
+import type { Rig } from '../rig';
+import { t, type ConfigChoiceDef, type ConfigOptionDef, type ConfiguratorDef, type Lang, type Product } from '../types';
 
 /**
  * Product configurator, data layer (product.json `configurator`, README "Configurator data"). A configuration is one choice per
@@ -8,13 +9,17 @@ import type { ConfigChoiceDef, ConfigOptionDef, ConfiguratorDef, Product } from 
  *
  * Applying happens once, before the rig is built: nodes of the choices that were not picked are removed from the scene and the
  * part definitions are pointed at the picked variant node, so explode, cards, hotspots, bounds and the camera only ever see the
- * chosen configuration. A UI that changes a choice later sets `#cfg=...` and reloads the page (phase 2 may do it live).
+ * chosen configuration. A choice made later (src/app/configure.ts) goes through `setChoice`: the nodes that were taken out of the scene
+ * wait in `stash`, the part swaps to the picked node (`Rig.swapPart`: explode, view mode and selection carry over) and the paint is
+ * recoloured, all without a reload.
  */
 export interface ConfigState {
   /** Picked choice id per option id (defaults filled in). */
   choices: Record<string, string>;
   /** Canonical code of the picked configuration; '' for the default configuration. */
   code: string;
+  /** Nodes of the choices that are not in the scene right now, by node name (they come back when their choice is picked). */
+  stash: Map<string, Object3D>;
 }
 
 const choiceOf = (opt: ConfigOptionDef, id: string | undefined): ConfigChoiceDef =>
@@ -45,6 +50,7 @@ export function applyConfiguration(root: Object3D, product: Product, code: strin
   const def = product.configurator;
   if (!def) return undefined;
   const choices = parseConfig(def, code);
+  const stash = new Map<string, Object3D>();
   for (const opt of def.options) {
     const pick = choiceOf(opt, choices[opt.id]);
     const keep = new Set(Object.values(pick.nodes ?? {}));
@@ -53,16 +59,47 @@ export function applyConfiguration(root: Object3D, product: Product, code: strin
       const part = product.parts.find((p) => p.id === partId);
       if (part) part.node = node;
     }
-    for (const c of opt.choices) for (const node of Object.values(c.nodes ?? {})) if (!keep.has(node)) root.getObjectByName(node)?.removeFromParent();
-    // a paint choice re-colours the glTF material the option targets and the ones named `<target>_...` (the material every KHR_materials_variants mapping starts from)
-    if (opt.target && pick.color) {
-      const seen = new Set<Material>();
-      root.traverse((o) => {
-        for (const m of [(o as Mesh).material].flat() as (Material | undefined)[]) {
-          if (m && (m.name === opt.target || m.name.startsWith(`${opt.target}_`)) && !seen.has(m)) { seen.add(m); (m as MeshStandardMaterial).color.set(new Color(pick.color)); }
-        }
-      });
-    }
+    for (const c of opt.choices) for (const node of Object.values(c.nodes ?? {})) if (!keep.has(node)) { const n = root.getObjectByName(node); if (n) { n.removeFromParent(); stash.set(node, n); } }
+    paint(root, opt, pick);
   }
-  return { choices, code: configCode(def, choices) };
+  return { choices, code: configCode(def, choices), stash };
+}
+
+/** A paint choice re-colours the glTF material the option targets and the ones named `<target>_...` (the material every KHR_materials_variants mapping starts from). */
+function paint(root: Object3D, opt: ConfigOptionDef, pick: ConfigChoiceDef) {
+  if (!opt.target || !pick.color) return;
+  const seen = new Set<Material>();
+  root.traverse((o) => {
+    for (const m of [(o as Mesh).material].flat() as (Material | undefined)[]) {
+      if (m && (m.name === opt.target || m.name.startsWith(`${opt.target}_`)) && !seen.has(m)) { seen.add(m); (m as MeshStandardMaterial).color.set(new Color(pick.color)); }
+    }
+  });
+}
+
+/**
+ * Picks another choice of one option on the running viewer. Returns false when it already is the picked one.
+ * The caller refreshes what depends on the geometry (hotspot anchors, framing, dimension lines).
+ */
+export function setChoice(state: ConfigState, product: Product, rig: Rig, optionId: string, choiceId: string): boolean {
+  const def = product.configurator;
+  const opt = def?.options.find((o) => o.id === optionId);
+  const pick = opt?.choices.find((c) => c.id === choiceId);
+  if (!def || !opt || !pick || state.choices[opt.id] === pick.id) return false;
+  for (const [partId, node] of Object.entries(pick.nodes ?? {})) {
+    const next = state.stash.get(node);
+    if (!next) continue;
+    state.stash.delete(node);
+    const old = rig.swapPart(partId, next);
+    if (old) state.stash.set(old.name, old);
+  }
+  state.choices[opt.id] = pick.id;
+  state.code = configCode(def, state.choices);
+  // the nodes brought back in come with their original paint: every paint option is applied again to the whole scene
+  for (const o of def.options) paint(rig.root, o, choiceOf(o, state.choices[o.id]));
+  return true;
+}
+
+/** "7.5 kW · skid · green": the short names (else the labels) of the picked choices, in option order. */
+export function configSummary(def: ConfiguratorDef, choices: Record<string, string>, lang: Lang): string {
+  return def.options.map((o) => (() => { const c = choiceOf(o, choices[o.id]); return t(c.short ?? c.label, lang); })()).join(' · ');
 }

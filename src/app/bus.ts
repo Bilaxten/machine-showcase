@@ -29,6 +29,8 @@ export interface AppEvents {
   story: boolean;
   /** The dimension lines were switched on or off. */
   dims: boolean;
+  /** A configurator choice was made: the new configuration code ('' = default). */
+  config: string;
   /** Once per rendered frame, after the scene was updated. */
   frame: { dt: number; now: number };
 }

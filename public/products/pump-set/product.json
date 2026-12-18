@@ -31,7 +31,7 @@
     "fov": 35,
     "minDistance": 0.5,
     "maxDistance": 7,
-    "phoneYaw": 34,
+    "phoneYaw": 27,
     "frame": {
       "v": 0.3153,
       "h": 0.5045
@@ -113,7 +113,7 @@
         "axis": [
           0.9701,
           0.2425,
-          0.0
+          0
         ],
         "distance": 0.66,
         "order": 7
@@ -250,9 +250,9 @@
       },
       "explode": {
         "axis": [
-          0.0,
-          1.0,
-          0.0
+          0,
+          1,
+          0
         ],
         "distance": 0.36,
         "order": 3
@@ -1128,6 +1128,10 @@
               "en": "Open steel baseplate",
               "tr": "Açık çelik şasi"
             },
+            "short": {
+              "en": "open base",
+              "tr": "açık şasi"
+            },
             "nodes": {
               "base_frame": "base_frame__b1"
             }
@@ -1139,8 +1143,31 @@
               "en": "Skid with drip tray",
               "tr": "Damlama tavalı kızak"
             },
+            "short": {
+              "en": "skid",
+              "tr": "kızak"
+            },
             "nodes": {
               "base_frame": "base_frame__b2"
+            },
+            "dimensions": {
+              "length": {
+                "a": [
+                  -0.9,
+                  0,
+                  0.212
+                ],
+                "value": {
+                  "n": 1.704,
+                  "dp": 3,
+                  "unit": "m",
+                  "alt": {
+                    "n": 67.1,
+                    "dp": 1,
+                    "unit": "in"
+                  }
+                }
+              }
             }
           }
         ]
@@ -1162,6 +1189,10 @@
               "en": "Blue",
               "tr": "Mavi"
             },
+            "short": {
+              "en": "blue",
+              "tr": "mavi"
+            },
             "color": "#143a5e",
             "variant": "finish-blue"
           },
@@ -1172,6 +1203,10 @@
               "en": "Green",
               "tr": "Yeşil"
             },
+            "short": {
+              "en": "green",
+              "tr": "yeşil"
+            },
             "color": "#1f4a3a",
             "variant": "finish-green"
           },
@@ -1181,6 +1216,10 @@
             "label": {
               "en": "Grey",
               "tr": "Gri"
+            },
+            "short": {
+              "en": "grey",
+              "tr": "gri"
             },
             "color": "#232930",
             "variant": "finish-grey"
@@ -1277,5 +1316,43 @@
         "duration": 8
       }
     ]
+  },
+  "ui": {
+    "engineBtn": {
+      "en": "Section",
+      "tr": "Kesit"
+    },
+    "engineControls": {
+      "en": "Section controls",
+      "tr": "Kesit kontrolleri"
+    },
+    "play": {
+      "en": "Run",
+      "tr": "Çalıştır"
+    },
+    "pause": {
+      "en": "Stop",
+      "tr": "Durdur"
+    },
+    "storyTitle": {
+      "en": "How the pump moves water",
+      "tr": "Pompa suyu nasıl iletir"
+    },
+    "storyInvite": {
+      "en": "Take the guided tour: how the pump moves water in {s} seconds, then each part",
+      "tr": "Rehberli tura çıkın: pompa suyu {s} saniyede nasıl iletir, sonra her parça"
+    },
+    "introLine": {
+      "en": "An interactive 3D showcase for machine manufacturers. Orbit the product, take it apart, see through the casing, pick its motor, base and paint, or take a guided tour.",
+      "tr": "Makine üreticileri için etkileşimli 3B vitrin. Ürünü döndürün, parçalarına ayırın, gövdenin içini görün, motorunu, tabanını ve rengini seçin ya da rehberli turla gezin."
+    },
+    "seeInsideTip": {
+      "en": "X-ray view: the casing turns see-through",
+      "tr": "Röntgen görünümü: gövde şeffaflaşır"
+    },
+    "aboutWhat": {
+      "en": "A web showcase that lets customers inspect a machine in 3D: orbit it, explode it into parts, see through the casing, configure it and take a guided tour, in English and Turkish.",
+      "tr": "Müşterilerin bir makineyi 3B incelemesini sağlayan web vitrini: döndürün, parçalarına ayırın, gövdenin içini görün, yapılandırın ve rehberli turla gezin; Türkçe ve İngilizce."
+    }
   }
 }

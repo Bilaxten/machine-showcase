@@ -5,6 +5,7 @@ import { reducedMotion, softIn } from '../motion';
 import { site } from '../site';
 import { isMobile } from '../ui';
 import { t, type Lang } from '../types';
+import { productLabel } from './labels';
 import type { App, TextApi } from './context';
 import { $, base, pad2 } from './dom';
 
@@ -101,7 +102,7 @@ export function installText(app: App): TextApi {
     };
     let n = 0;
     const num = () => pad2(++n);
-    section(num(), tu('aboutWhat', lang), p(tu('aboutWhatText', lang)), ...(a.model ? [p(t(a.model, lang))] : []));
+    section(num(), tu('aboutWhat', lang), p(productLabel(product, 'aboutWhat', lang, tu('aboutWhatText', lang))), ...(a.model ? [p(t(a.model, lang))] : []));
     // performance: the measured rows and the live ones (no notes under them)
     if (a.performance?.length) {
       const dl = rows(a.performance.map((row) => {
@@ -150,7 +151,8 @@ export function installText(app: App): TextApi {
   };
 
   const setLabel = (btn: HTMLElement, key: UiKey) => {
-    const text = tu(key, app.lang);
+    // the run toggle is worded by the product (a pump "Runs", an engine "Plays")
+    const text = key === 'play' || key === 'pause' ? productLabel(product, key, app.lang, tu(key, app.lang)) : tu(key, app.lang);
     const lbl = btn.querySelector('.lbl')!;
     const changed = lbl.textContent !== '' && lbl.textContent !== text;
     lbl.textContent = text;
@@ -203,7 +205,7 @@ export function installText(app: App): TextApi {
     const at = story ? app.story.index : tour.index;
     tourEl.dataset.state = story ? 'active' : tour.state;
     const stepDef = tour.step && hotspots.defOf(tour.step.hotspot);
-    const stepName = story ? tv('storyTitle', lang) : stepDef ? t(stepDef.title, lang) : '';
+    const stepName = story ? productLabel(product, 'storyTitle', lang, tv('storyTitle', lang)) : stepDef ? t(stepDef.title, lang) : '';
     const count = tn('tourStepOf', lang, { n: at + 1, total: n });
     const stepChanged = $('tour-name').textContent !== stepName;
     $('tour-count').textContent = count;
@@ -224,23 +226,25 @@ export function installText(app: App): TextApi {
     tourEl.style.setProperty('--tour-p', String((at + 1) / Math.max(1, n)));
   };
 
+  const introLine = (lang: Lang) => productLabel(product, 'introLine', lang, tu('introLine', lang));
+
   const setText = () => {
     const lang = app.lang;
     const title = t(product.title, lang), line = t(product.tagline, lang);
     const brand = product.brand?.name ?? '';
     const eyebrow = [site.name, tu('eyebrow', lang)].filter(Boolean).join('  ·  ');
     document.title = `${[site.name, tu('eyebrow', lang)].filter(Boolean).join(' ')} | ${tu('sampleLabel', lang)}: ${title}`;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', tu('introLine', lang));
+    document.querySelector('meta[name="description"]')?.setAttribute('content', introLine(lang));
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
-    document.querySelector('meta[property="og:description"]')?.setAttribute('content', tu('introLine', lang));
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', introLine(lang));
     document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', document.title);
-    document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', tu('introLine', lang));
+    document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', introLine(lang));
     document.querySelector('meta[property="og:locale"]')?.setAttribute('content', lang === 'tr' ? 'tr_TR' : 'en_US');
     $('title').textContent = title;
     $('brand-name').textContent = brand;
     $('intro-eyebrow').textContent = eyebrow;
     $('intro-title').textContent = tu('introTitle', lang);
-    $('intro-line').textContent = tu('introLine', lang);
+    $('intro-line').textContent = introLine(lang);
     $('intro-sample-label').textContent = tu('sampleLabel', lang);
     $('intro-sample-name').textContent = title;
     $('info-tagline').textContent = line;

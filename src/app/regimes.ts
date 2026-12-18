@@ -1,4 +1,5 @@
 import { tv } from '../i18n';
+import { productLabel } from './labels';
 import { t } from '../types';
 import type { App, RegimesApi } from './context';
 
@@ -30,7 +31,7 @@ export function installRegimes(app: App): RegimesApi {
   app.dock.add({
     id: 'engine', key: 'G', order: 60,
     icon: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
-    label: { en: tv('engineBtn', 'en'), tr: tv('engineBtn', 'tr') },
+    label: { en: productLabel(product, 'engineBtn', 'en', tv('engineBtn', 'en')), tr: productLabel(product, 'engineBtn', 'tr', tv('engineBtn', 'tr')) },
     onClick: () => openPanel(app.el.controls.dataset.eng !== 'open'),
   });
   document.getElementById('btn-engine')?.setAttribute('aria-controls', 'engine-dock');
@@ -82,7 +83,7 @@ export function installRegimes(app: App): RegimesApi {
   };
 
   const setText = () => {
-    dock.setAttribute('aria-label', tv('engineControls', app.lang));
+    dock.setAttribute('aria-label', productLabel(product, 'engineControls', app.lang, tv('engineControls', app.lang)));
     label.textContent = tv('regimeLabel', app.lang);
     for (const def of list) buttons.get(def.id)!.textContent = t(def.label, app.lang);
   };

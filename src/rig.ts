@@ -96,6 +96,12 @@ export class Rig {
   /** Where the camera will be once the running move ends (or is now): the lift direction. Set by the page. */
   cameraAt?: () => Vector3;
   private restRadius = 0;
+  /** Parts the selection isolates and the highlight lights now (kept so a configuration change can re-apply both to the new meshes). */
+  private isoParts = new Set<string>();
+  private litParts = new Set<string>();
+  /** Hot-section shares per part id (product.json `hot`). */
+  private hot: Record<string, number>;
+  private zeroHeat = { value: new Vector3() };
   /** Strength of the lit part's brightening: the lighting module raises it a little in the focus setup. */
   focusGain = 1;
   /** Hot-gas glow of the hot section (0-1, eased by the lighting module). */
@@ -153,14 +159,7 @@ export class Rig {
   constructor(readonly root: Object3D, product: Product) {
     this.dur = product.explode?.duration ?? T.explode;
     this.stagger = product.explode?.stagger ?? T.stagger;
-
-    // Each mesh gets its own materials so highlight and ghost never leak between parts.
-    root.traverse((o) => {
-      const m = o as Mesh;
-      if (!m.isMesh) return;
-      m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
-      this.allMeshes.push(m);
-    });
+    this.hot = product.hot ?? {};
 
     // One shared outline material: an inverted hull pushed out along the normal by a fixed number of pixels.
     this.outlineMat = new ShaderMaterial({
@@ -186,59 +185,15 @@ export class Rig {
           #include <colorspace_fragment>
         }`,
     });
-    // Every material takes a dim factor and a highlight lift on its lit colour (uniforms, one program for all: compiled
-    // during load, never recompiled). The lift is a faint overall brightening plus a rim along the silhouette, so a lit
-    // part reads as lit from any side, also an inner part behind an x-ray shell, without changing its colour.
-    const zeroHeat = { value: new Vector3() };
-    for (const m of this.allMeshes) {
-      const list: { value: number }[] = [], lifts: { value: number }[] = [];
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-        const u = { value: 1 }, l = { value: 0 };
-        list.push(u); lifts.push(l);
-        mat.onBeforeCompile = (sh) => {
-          sh.uniforms.uDim = u;
-          sh.uniforms.uLift = l;
-          sh.uniforms.uCut = this.cut;
-          sh.uniforms.uHeat = this.heatUniform.get(m) ?? zeroHeat;
-          const rim = sh.fragmentShader.includes('vViewPosition') && sh.fragmentShader.includes('<normal_fragment_begin>')
-            ? 'float rimF = 1.0 - abs(dot(normalize(normal), normalize(-vViewPosition)));\n\toutgoingLight += uLift * (0.1 + 0.55 * pow(rimF, 2.0)) * vec3(1.0, 0.98, 0.95);'
-            : 'outgoingLight += uLift * 0.08;';
-          sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCutPos;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n\tvCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-          sh.fragmentShader = sh.fragmentShader
-            .replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nuniform vec4 uCut;\nuniform vec3 uHeat;\nvarying vec3 vCutPos;\nvoid main() {\n\tif (dot(vCutPos, uCut.xyz) > uCut.w) discard;')
-            .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
-        };
-        mat.customProgramCacheKey = () => 'dim3';
-      }
-      this.dimOf.set(m, list);
-      this.liftOf.set(m, lifts);
-    }
+    // Each mesh gets its own materials so highlight and ghost never leak between parts (see prepareMesh).
+    root.traverse((o) => { if ((o as Mesh).isMesh) this.prepareMesh(o as Mesh); });
 
     for (const def of product.parts) {
       const obj = root.getObjectByName(def.node);
       if (!obj) { console.warn(`[rig] part "${def.id}": node "${def.node}" not found`); continue; }
       const part: Part = { def, obj, meshes: meshesOf(obj) };
       this.parts.set(def.id, part);
-      if (def.explode) {
-        this.maxOrder = Math.max(this.maxOrder, def.explode.order);
-        this.mover(obj).axis.fromArray(def.explode.axis).normalize();
-        const mv = this.mover(obj);
-        mv.distance = def.explode.distance;
-        mv.order = def.explode.order;
-      }
-      const hot = product.hot?.[def.id];
-      if (hot) for (const m of part.meshes) { const u = { value: new Vector3() }; this.heatUniform.set(m, u); this.heatShare.push({ u, w: hot }); }
-      if (def.ghost) this.ghostMeshes.push(...part.meshes);
-      if (def.casing) this.casingMeshes.push(...part.meshes);
-      for (const m of part.meshes) {
-        this.owner.set(m, def);
-        if (def.hideWhenExploded?.includes(m.name)) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
-        if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
-        if (def.tint || def.spool === 'lp' || def.spool === 'hp') {
-          const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
-          this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
-        }
-      }
+      this.bindPart(part);
     }
 
     for (const def of product.animations) {
@@ -246,16 +201,123 @@ export class Rig {
       if (!obj) { console.warn(`[rig] animation "${def.id}": node "${def.node}" not found`); continue; }
       this.anims.push({ def, obj, mover: this.mover(obj), phase: 0 });
     }
-    // Fadeable meshes are transparent-capable from the start, so no fade ever changes their shader.
-    for (const m of this.fadeMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.transparent = true;
-    // Draw order of everything that blends (three.js draws all opaque meshes first, then the transparent list by
-    // renderOrder, then depth): outlines 1, inner see-through parts 2, the outer x-ray shells 3, airflow lines 20+.
-    // Without it the shells and the inner casings were sorted by their centres only and swapped with the view angle.
-    for (const m of this.fadeMeshes) {
-      const def = this.owner.get(m);
-      m.renderOrder = def?.ghost || def?.casing ? Rig.ORDER_SHELL : Rig.ORDER_INNER;
-    }
     this.applyPositions();
+  }
+
+  /** Registers a part's node with everything that tracks meshes: the explode mover, heat share, view-mode fades, tints, draw order. */
+  private bindPart(part: Part) {
+    const { def, obj } = part;
+    if (def.explode) {
+      this.maxOrder = Math.max(this.maxOrder, def.explode.order);
+      const mv = this.mover(obj);
+      mv.axis.fromArray(def.explode.axis).normalize();
+      mv.distance = def.explode.distance;
+      mv.order = def.explode.order;
+    }
+    const hot = this.hot[def.id];
+    if (hot) for (const m of part.meshes) { const u = { value: new Vector3() }; this.heatUniform.set(m, u); this.heatShare.push({ u, w: hot }); }
+    if (def.ghost) this.ghostMeshes.push(...part.meshes);
+    if (def.casing) this.casingMeshes.push(...part.meshes);
+    for (const m of part.meshes) {
+      this.owner.set(m, def);
+      if (def.hideWhenExploded?.includes(m.name)) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
+      if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
+      if (def.tint || def.spool === 'lp' || def.spool === 'hp') {
+        const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
+        this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
+      }
+      // Fadeable meshes are transparent-capable from the start, so no fade ever changes their shader.
+      if (this.fadeMeshes.has(m)) {
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.transparent = true;
+        // Draw order of everything that blends (three.js draws all opaque meshes first, then the transparent list by
+        // renderOrder, then depth): outlines 1, inner see-through parts 2, the outer x-ray shells 3, airflow lines 20+.
+        m.renderOrder = def.ghost || def.casing ? Rig.ORDER_SHELL : Rig.ORDER_INNER;
+      }
+    }
+  }
+
+  /** Undoes bindPart for a part that leaves the scene: its meshes are forgotten and the node goes back to its assembled pose. */
+  private unbindPart(part: Part) {
+    const { obj } = part;
+    const mv = this.movers.get(obj);
+    if (mv) { obj.position.copy(mv.base); obj.quaternion.copy(mv.baseQuat); this.movers.delete(obj); }
+    const gone = new Set(part.meshes);
+    this.allMeshes.splice(0, this.allMeshes.length, ...this.allMeshes.filter((m) => !gone.has(m)));
+    this.ghostMeshes = this.ghostMeshes.filter((m) => !gone.has(m));
+    this.casingMeshes = this.casingMeshes.filter((m) => !gone.has(m));
+    this.caps = this.caps.filter((c) => !gone.has(c.parent as Mesh));
+    for (const m of gone) {
+      const u = this.heatUniform.get(m);
+      if (u) this.heatShare = this.heatShare.filter((h) => h.u !== u);
+      for (const c of [...m.children]) if (c.name === 'cap' || c.name === 'outline') c.removeFromParent();
+      for (const map of [this.heatUniform, this.owner, this.looks, this.alpha, this.iso, this.hulls, this.hullA, this.loose, this.dimOf, this.liftOf] as Map<Mesh, unknown>[]) map.delete(m);
+      this.fadeMeshes.delete(m); this.isoOn.delete(m); this.lit.delete(m);
+    }
+    this.lifts.delete(part.def.id);
+  }
+
+  /**
+   * Configurator: the part now shows another node of the scene (the one passed in, which is not in the scene yet); the old one
+   * leaves it and is returned so the caller can keep it for the way back. Explode amount, view mode, selection and highlight
+   * carry over to the new meshes.
+   */
+  swapPart(partId: string, next: Object3D): Object3D | null {
+    const part = this.parts.get(partId);
+    if (!part || part.obj === next) return null;
+    const old = part.obj, parent = old.parent ?? this.root;
+    const cast = part.meshes[0]?.castShadow ?? false;
+    this.unbindPart(part);
+    old.removeFromParent();
+    parent.add(next);
+    next.traverse((o) => { const m = o as Mesh; if (m.isMesh) { this.prepareMesh(m); m.castShadow = cast; } });
+    part.obj = next;
+    part.meshes = meshesOf(next);
+    part.def.node = next.name;
+    this.bindPart(part);
+    // a spinning node inside the old one (none of the shipped products has that) follows by name
+    for (const a of this.anims) { let o: Object3D | null = a.obj; while (o && o !== old) o = o.parent; if (o) { const n = next.getObjectByName(a.def.node); if (n) { a.obj = n; a.mover = this.mover(n); } } }
+    // everything derived from the old geometry is measured again
+    this.samples = undefined; this.restRadius = 0; this.sectionBox.makeEmpty();
+    if (this.caps.length) for (const m of part.meshes) this.addCap(m);
+    this.applyPositions();
+    this.fadeLoose();
+    this.refresh(true);
+    if (this.sectionT > 0) this.setSection(this.sectionT);
+    if (this.isoParts.size) this.isolate(this.isoParts);
+    if (this.litParts.size) this.highlight(this.litParts);
+    return old;
+  }
+
+  /**
+   * Gives a mesh its own materials and hooks the shared shader changes in. Every material takes a dim factor and a highlight lift
+   * on its lit colour (uniforms, one program for all: compiled during load, never recompiled). The lift is a faint overall
+   * brightening plus a rim along the silhouette, so a lit part reads as lit from any side, also an inner part behind an x-ray
+   * shell, without changing its colour.
+   */
+  private prepareMesh(m: Mesh) {
+    m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+    this.allMeshes.push(m);
+    const list: { value: number }[] = [], lifts: { value: number }[] = [];
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      const u = { value: 1 }, l = { value: 0 };
+      list.push(u); lifts.push(l);
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uDim = u;
+        sh.uniforms.uLift = l;
+        sh.uniforms.uCut = this.cut;
+        sh.uniforms.uHeat = this.heatUniform.get(m) ?? this.zeroHeat;
+        const rim = sh.fragmentShader.includes('vViewPosition') && sh.fragmentShader.includes('<normal_fragment_begin>')
+          ? 'float rimF = 1.0 - abs(dot(normalize(normal), normalize(-vViewPosition)));\n\toutgoingLight += uLift * (0.1 + 0.55 * pow(rimF, 2.0)) * vec3(1.0, 0.98, 0.95);'
+          : 'outgoingLight += uLift * 0.08;';
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCutPos;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n\tvCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nuniform vec4 uCut;\nuniform vec3 uHeat;\nvarying vec3 vCutPos;\nvoid main() {\n\tif (dot(vCutPos, uCut.xyz) > uCut.w) discard;')
+          .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => 'dim3';
+    }
+    this.dimOf.set(m, list);
+    this.liftOf.set(m, lifts);
   }
 
   private mover(obj: Object3D): Mover {
@@ -617,16 +679,19 @@ export class Rig {
           #include <colorspace_fragment>
         }`,
     });
-    for (const m of this.allMeshes) {
-      if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
-      const cap = new Mesh(m.geometry, this.capMat);
-      cap.name = 'cap';
-      cap.raycast = () => {};
-      cap.frustumCulled = m.frustumCulled;
-      cap.visible = false;
-      m.add(cap);
-      this.caps.push(cap);
-    }
+    for (const m of this.allMeshes) this.addCap(m);
+  }
+
+  private addCap(m: Mesh) {
+    if (!this.capMat) return;
+    if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
+    const cap = new Mesh(m.geometry, this.capMat);
+    cap.name = 'cap';
+    cap.raycast = () => {};
+    cap.frustumCulled = m.frustumCulled;
+    cap.visible = false;
+    m.add(cap);
+    this.caps.push(cap);
   }
 
   /** Caps follow the cut and the part: shown while cutting, and only on parts that are opaque (not x-ray shells). */
@@ -643,6 +708,7 @@ export class Rig {
    * T.isolate. An empty set restores everything. Reduced motion: the ghost applies at once, the lift never.
    */
   isolate(partIds: Set<string>) {
+    this.isoParts = new Set(partIds);
     const keep = new Set<Mesh>();
     for (const id of partIds) this.parts.get(id)?.meshes.forEach((m) => keep.add(m));
     this.isoOn = partIds.size ? new Set(this.allMeshes.filter((m) => !keep.has(m))) : new Set();
@@ -745,6 +811,7 @@ export class Rig {
   /** `ease`: fade to the new state (hover) instead of cutting to it; `soft`: a subtler look (hover). Reduced motion always cuts. */
   highlight(partIds: Set<string>, opts: { ease?: boolean; soft?: boolean } = {}) {
     this.strength = opts.soft ? Rig.SOFT : 1;
+    this.litParts = new Set(partIds);
     const lit = new Set<Mesh>();
     for (const id of partIds) this.parts.get(id)?.meshes.forEach((m) => lit.add(m));
     this.lit = lit;

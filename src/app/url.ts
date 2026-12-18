@@ -67,7 +67,7 @@ export function installUrl(app: App): UrlApi {
     const wantLang: Lang = langFrom(h);
     if (wantLang !== app.lang) { app.lang = wantLang; applyI18n(app.lang); app.text.setText(); }
     const view = h.get('view');
-    const wantView: ViewMode | undefined = isViewMode(view) ? view : undefined;
+    const wantView: ViewMode | undefined = isViewMode(view) && app.viewModes.includes(view) ? view : undefined; // a mode the product lacks (a link from another product) is ignored
     if (wantView) rig.setViewMode(wantView, instant);
     if (h.has('airflow')) void app.airflow.set(h.get('airflow') === '1');
     const ex = Number(h.get('explode'));

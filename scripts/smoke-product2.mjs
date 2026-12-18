@@ -59,6 +59,64 @@ try {
   check('explode works on a configured product', (await S(() => window.__showcase.explode)) > 0.99);
   check('no console errors with a configuration', errors.length === 0, errors.join(' | ').slice(0, 300));
 
+  // ---- the switcher, the live configurator, the quote summary, product labels --------------------------------------------------
+  await open('?product=pump-set');
+  check('pump set: the run toggle says Run, the engine row says Section (product.json ui), no environment tabs', (await S(() => document.querySelector('#btn-motion .lbl')?.textContent)) === 'Run' && (await S(() => document.querySelector('#btn-engine .lbl')?.textContent)) === 'Section' && (await S(() => !document.getElementById('env-seg') || document.getElementById('env-seg').hidden || getComputedStyle(document.getElementById('env-seg')).display === 'none')));
+  await page.locator('#btn-inspect').click();
+  await idle();
+  check('switcher: "2 of 2" next to the title, a menu with both products', (await S(() => document.querySelector('#btn-product .ps-count')?.textContent)) === '2 of 2' && (await S(() => document.querySelectorAll('#product-menu .pmenu-item').length)) === 2);
+  // live configuration: one page, no navigation, no reload (a marker on window survives)
+  await S(() => { window.__marker = 'same-page'; window.__loads = 0; window.addEventListener('beforeunload', () => { window.__loads++; }); });
+  await page.locator('#explode').fill('60');
+  await idle();
+  await page.locator('#btn-configure').click();
+  await page.waitForTimeout(400);
+  const before = await S(() => ({ nodes: window.__showcase.rig.parts.get('motor').obj.name, meshes: window.__showcase.rig.allMeshes.length, explode: window.__showcase.explode }));
+  await page.locator('#cfg-panel [data-option="motor"] [data-choice="m3"]').click();
+  await page.locator('#cfg-panel [data-option="base"] [data-choice="b2"]').click();
+  await page.locator('#cfg-panel [data-option="finish"] [data-choice="green"]').click();
+  await page.waitForTimeout(500);
+  const live = await S(() => ({ marker: window.__marker, motor: window.__showcase.rig.parts.get('motor').obj.name, base: window.__showcase.rig.parts.get('base_frame').obj.name, hash: location.hash, explode: window.__showcase.explode, meshes: window.__showcase.rig.allMeshes.length, attached: window.__showcase.rig.allMeshes.every((m) => { let o = m; while (o.parent) o = o.parent; return o === window.__showcase.stage.scene; }), summary: document.getElementById('cfg-summary')?.textContent, scene: (() => { const n = []; window.__showcase.stage.scene.traverse((o) => n.push(o.name)); return n; })(), paint: (() => { const m = window.__showcase.rig.parts.get('volute_casing').meshes.map((x) => x.material).flat().find((x) => x.name === 'paint_blue_cast'); return !!m && m.color.g > m.color.b && m.color.g > m.color.r; })(), rest: window.__showcase.rig.parts.get('motor').obj.position.toArray() }));
+  check('live config change: same page (no navigation), motor and base nodes swapped, paint green', live.marker === 'same-page' && live.motor === 'motor__m3' && live.base === 'base_frame__b2' && live.paint, JSON.stringify({ m: live.marker, motor: live.motor, base: live.base, paint: live.paint }));
+  check('live config change: explode amount kept, one motor and one base in the scene, every tracked mesh is in the scene', Math.abs(live.explode - before.explode) < 0.02 && live.scene.includes('motor__m3') && !live.scene.includes('motor__m2') && live.scene.includes('base_frame__b2') && !live.scene.includes('base_frame__b1') && live.attached, `${before.explode} -> ${live.explode}, meshes ${before.meshes} -> ${live.meshes}, all attached ${live.attached}`);
+  await page.waitForTimeout(300);
+  check('the hash cfg follows every change (m3b2f2) and the panel shows the summary', (await S(() => location.hash)).includes('cfg=m3b2f2') && live.summary === '11 kW · skid · green', `${await S(() => location.hash)} / ${live.summary}`);
+  await page.locator('#cfg-panel [data-option="motor"] [data-choice="m2"]').click();
+  await page.locator('#cfg-panel [data-option="base"] [data-choice="b1"]').click();
+  await page.locator('#cfg-panel [data-option="finish"] [data-choice="blue"]').click();
+  await page.waitForTimeout(400);
+  check('back to the defaults: no cfg in the hash', !(await S(() => location.hash)).includes('cfg') && (await S(() => window.__marker)) === 'same-page');
+  await page.locator('#cfg-panel [data-option="base"] [data-choice="b2"]').click();
+  await page.locator('#cfg-panel [data-option="finish"] [data-choice="green"]').click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  // the quote button carries the configuration (summary and code) next to the view link
+  await page.locator('#btn-quote').click();
+  await page.waitForTimeout(600);
+  const quote = await S(() => document.getElementById('quote')?.textContent ?? '');
+  const req = await S(() => window.__showcase.app.quote.request().then((r) => ({ body: r.body, config: r.config, href: r.href })));
+  check('quote preview shows the configuration; the request body has summary, code and the cfg view link', /Configuration/.test(quote) && /7\.5 kW · skid · green/.test(quote) && /Configuration: 7\.5 kW · skid · green \(code b2f2\)/.test(req.body) && /cfg=b2f2/.test(req.body) && req.config?.code === 'b2f2', req.body.split(String.fromCharCode(10)).join(' | ').slice(0, 260));
+  await page.keyboard.press('Escape');
+  check('no page load happened during all of it', (await S(() => window.__loads)) === 0 && (await S(() => window.__marker)) === 'same-page');
+  // an old link still restores, and the dimension line follows the skid
+  await open('?product=pump-set', 'cfg=m3b2f2&dims=1');
+  await page.waitForTimeout(600);
+  check('old #cfg= link restores: 11 kW, skid; dimension "Overall length" shows 1.704 m for the skid', (await S(() => window.__showcase.rig.parts.get('motor').obj.name)) === 'motor__m3' && /1\.704/.test(await S(() => document.getElementById('dims')?.textContent ?? '')));
+  // switch: turbofan -> pump -> turbofan through the switcher (a fast reload that keeps the language), no console errors
+  await open('');
+  check('turbofan: switcher says 1 of 2, the intro lists two sample products, Studio/Hangar tabs exist', (await S(() => document.querySelector('#btn-product .ps-count')?.textContent)) === '1 of 2' && (await S(() => document.querySelectorAll('.intro-chip').length)) === 2 && (await S(() => !!document.getElementById('env-seg') && !document.getElementById('env-seg').hidden)));
+  await Promise.all([page.waitForNavigation(), page.locator('.intro-chip[data-product="pump-set"]').click()]);
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
+  check('intro chip: pump set, URL has ?product=pump-set, language kept', (await S(() => location.search)) === '?product=pump-set' && (await S(() => document.documentElement.lang)) === 'en' && (await S(() => document.getElementById('title').textContent)) === 'Centrifugal pump set');
+  await page.locator('#btn-inspect').click();
+  await idle();
+  await page.locator('#btn-product').click();
+  await Promise.all([page.waitForNavigation(), page.locator('#product-menu [data-product="turbofan"]').click()]);
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
+  const back = await S(() => ({ search: location.search, mode: document.body.dataset.mode, parts: window.__showcase.rig.parts.size, play: document.querySelector('#btn-motion .lbl')?.textContent }));
+  check('menu: back on the turbofan (no product in the URL), straight in the viewer, turbofan parts', !back.search.includes('product') && back.mode === 'free' && back.parts === 18 && ['Play', 'Pause'].includes(back.play), JSON.stringify(back));
+  check('no console errors across the switches and the live configuration', errors.length === 0, errors.join(' | ').slice(0, 300));
+
   await open('');
   check('the turbofan is still the default product', (await S(() => document.getElementById('title').textContent)).length > 0 && (await S(() => window.__showcase.rig.parts.size)) === 18 && !(await S(() => !!window.__showcase.app.config)));
   check('no console errors on the turbofan', errors.length === 0, errors.join(' | ').slice(0, 300));

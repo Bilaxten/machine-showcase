@@ -1,3 +1,4 @@
+import { productLabel } from './labels';
 import { tv } from '../i18n';
 import type { App, StoryApi } from './context';
 import { modeOf, readHash } from './dom';
@@ -25,7 +26,7 @@ export function installStory(app: App): StoryApi {
   document.body.append(invite);
 
   const setText = () => {
-    invite.textContent = tv('storyInvite', app.lang).replace('{s}', String(seconds));
+    invite.textContent = productLabel(app.product, 'storyInvite', app.lang, tv('storyInvite', app.lang)).replace('{s}', String(seconds));
   };
   setText();
   bus.on('lang', setText);

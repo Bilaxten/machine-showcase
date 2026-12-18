@@ -10,6 +10,7 @@ import { installAr } from './app/ar';
 import { installBridge } from './app/bridge';
 import { applyConfiguration } from './app/configurator';
 import { installCards } from './app/cards';
+import { installConfigure } from './app/configure';
 import { installControls } from './app/controls';
 import { installCredit } from './app/credit';
 import { installDebug } from './app/debug';
@@ -26,6 +27,7 @@ import { installPicking } from './app/picking';
 import { installRegimes } from './app/regimes';
 import { installShare } from './app/share';
 import { installSnapshot } from './app/snapshot';
+import { fetchProductList, installSwitcher } from './app/switcher';
 import { installSection } from './app/section';
 import { installDimensions } from './app/dimensions';
 import { installStory } from './app/story';
@@ -54,6 +56,7 @@ async function boot() {
   applyI18n(lang);
 
   warmLoader();
+  const productList = fetchProductList(); // the switcher's list (a few hundred bytes), fetched while the model downloads
   const environmentModule = import('./app/environment'); // a few kB: fetched while the model downloads, not after it (a round trip on slow 4G)
   const { product, early } = await fetchProduct(params);
   loader.set(0.12);
@@ -144,10 +147,12 @@ async function boot() {
   app.snapshot = installSnapshot(app);
   installShare(app);
   app.dimensions = installDimensions(app);
+  app.configure = installConfigure(app);
   installAr(app);
   if (embed) installEmbed(embed); else installEmbedEntry(app);
   app.quote = installQuote(app); // last: the filled button is the right-most item of the header
   installCredit(app);
+  installSwitcher(app, await productList);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();

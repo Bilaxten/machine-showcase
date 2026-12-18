@@ -272,7 +272,20 @@ export interface CtaDef { label: L; href: string }
  * picked are removed and the part follows the picked node. `color` (hex) paints the option's `target` material; `variant` names the
  * matching KHR_materials_variants variant of the GLB, so any glTF viewer can switch it too.
  */
-export interface ConfigChoiceDef { id: string; /** one character, used in the configuration code */ code: string; label: L; detail?: L; nodes?: Record<string, string>; color?: string; variant?: string }
+export interface ConfigChoiceDef {
+  id: string;
+  /** one character, used in the configuration code */
+  code: string;
+  label: L;
+  /** Short lower-case name for the one-line summary ("skid", "green"); defaults to the label. */
+  short?: L;
+  detail?: L;
+  nodes?: Record<string, string>;
+  color?: string;
+  variant?: string;
+  /** Dimension lines this choice changes (dimension id to the fields that differ: end points and the stated value). */
+  dimensions?: Record<string, Partial<Pick<DimensionDef, 'a' | 'b' | 'offset' | 'value'>>>;
+}
 export interface ConfigOptionDef {
   id: string;
   /** one letter, used in the configuration code */
@@ -349,7 +362,30 @@ export interface Product {
   configurator?: ConfiguratorDef;
   /** Lighting / environment presets; the first one is the default. */
   environments?: EnvironmentDef[];
+  /** Product-specific wording for the few labels that are not part of the generic UI texts (the engine controls, the run toggle, the story). */
+  ui?: ProductUi;
 }
+
+/** Labels a product words itself; everything left out falls back to the generic (turbofan) texts in src/i18n.ts. */
+export interface ProductUi {
+  /** The button that opens the extra controls row (regimes, section cut) of the bar, and the row's accessible name. */
+  engineBtn?: L;
+  engineControls?: L;
+  /** The run toggle of the bar (part animation on / off). */
+  play?: L;
+  pause?: L;
+  /** Title of the story chapter in the tour bar, and the invitation line (`{s}` = seconds). */
+  storyTitle?: L;
+  storyInvite?: L;
+  /** The intro paragraph and the tip of the "See inside" button, when the generic ones name things this product does not have. */
+  introLine?: L;
+  seeInsideTip?: L;
+  /** The "What is this" paragraph of About. */
+  aboutWhat?: L;
+}
+
+/** One entry of products/index.json: a product the viewer can switch to. */
+export interface ProductListItem { id: string; title: L; /** short name for the switcher */ short: L; }
 
 export function t(value: L, lang: Lang): string {
   return typeof value === 'string' ? value : value[lang] ?? value.en;

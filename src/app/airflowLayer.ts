@@ -19,6 +19,16 @@ export function installAirflow(app: App): AirflowApi {
     const step = hotspotId ? product.airflow?.steps?.find((x) => x.hotspot === hotspotId) : undefined;
     layer?.setEmphasis(step?.emphasis, step?.focus);
   };
+  /** Loads the layer's code and builds it (hidden): the first switch-on, often inside a tour step, then costs nothing. */
+  const ensure = () => {
+    load ??= import('../airflow').then(({ Airflow }) => {
+      layer = new Airflow(product.airflow!, rig, stage.renderer);
+      stage.scene.add(layer.group);
+      layer.setMode(rig.viewMode);
+      emphasize(hotspots.openId);
+    });
+    return load;
+  };
   const set = async (next: boolean) => {
     if (!has || next === on && (!next || layer)) return;
     on = next;
@@ -29,13 +39,7 @@ export function installAirflow(app: App): AirflowApi {
     app.text.updateButtons();
     app.url.writeHash();
     if (on && !layer) {
-      load ??= import('../airflow').then(({ Airflow }) => {
-        layer = new Airflow(product.airflow!, rig, stage.renderer);
-        stage.scene.add(layer.group);
-        layer.setMode(rig.viewMode);
-        emphasize(hotspots.openId);
-      });
-      await load;
+      await ensure();
     }
     layer?.setVisible(on);
     emphasize(hotspots.openId);

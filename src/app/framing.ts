@@ -75,6 +75,9 @@ export function installFraming(app: App): FramingApi {
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
       if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
       bottom = Math.max(0, h - edge + 8, app.story.insetBottom());
+      // the Configure sheet of a phone rises over the bar: the model is framed above it
+      const cfg = document.getElementById('cfg-panel');
+      if (mobile && cfg?.classList.contains('open')) bottom = Math.max(bottom, cfg.offsetHeight + 8);
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }
@@ -86,5 +89,8 @@ export function installFraming(app: App): FramingApi {
     stage.setInsets({ top, right, bottom, left });
   };
 
-  return { modelRect, reframe, updateInsets };
+  /** The model's geometry changed (configurator): forget the measured boxes and samples, then measure again. */
+  const invalidate = () => { boxAtCache.clear(); surfaceCache.clear(); reframe(); };
+
+  return { modelRect, reframe, updateInsets, invalidate };
 }

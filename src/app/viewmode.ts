@@ -2,6 +2,7 @@ import { tn } from '../i18n2';
 import { tu } from '../i18n';
 import { reducedMotion } from '../motion';
 import type { ViewMode } from '../types';
+import { productLabel } from './labels';
 import type { App } from './context';
 import { modeOf } from './dom';
 
@@ -54,8 +55,9 @@ export function installViewMode(app: App) {
     seg.setAttribute('aria-label', tu('viewLabel', lang));
     group.dataset.view = rig.viewMode;
     inside.querySelector('.lbl')!.textContent = tn('seeInside', lang);
-    inside.title = tn('seeInsideTip', lang);
-    inside.setAttribute('aria-label', `${tn('seeInside', lang)}: ${tn('seeInsideTip', lang)}`);
+    const tip = productLabel(app.product, 'seeInsideTip', lang, tn('seeInsideTip', lang));
+    inside.title = tip;
+    inside.setAttribute('aria-label', `${tn('seeInside', lang)}: ${tip}`);
     inside.hidden = !canInside || rig.viewMode !== 'normal';
     const menu = document.getElementById('btn-viewmenu');
     if (menu) menu.setAttribute('aria-label', `${tu('viewLabel', lang)}: ${tu(LABEL[rig.viewMode], lang)}`);

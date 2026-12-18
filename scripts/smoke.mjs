@@ -259,7 +259,7 @@ try {
   // intro
   await page.waitForTimeout(1000);
   check('intro is shown over the model', (await S(page, () => window.__showcase.mode)) === 'intro' && await page.locator('#intro-title').isVisible());
-  check('intro has ONE button, Inspect, and no tour started', await page.locator('#btn-inspect').isVisible() && (await page.locator('#intro button:not([data-lang])').count()) === 1 && (await page.locator('#btn-inspect').innerText()).trim().toLowerCase() === 'inspect' && (await S(page, () => window.__showcase.tour.state)) === 'idle');
+  check('intro has ONE button, Inspect, and no tour started', await page.locator('#btn-inspect').isVisible() && (await page.locator('#intro button:not([data-lang]):not(.intro-chip)').count()) === 1 && (await page.locator('#btn-inspect').innerText()).trim().toLowerCase() === 'inspect' && (await S(page, () => window.__showcase.tour.state)) === 'idle');
   check('intro presents the site, with the turbofan as the sample product', /machine/i.test(await page.locator('#intro-line').innerText()) && /sample product/i.test(await page.locator('#intro-sample-label').innerText()) && /turbofan/i.test(await page.locator('#intro-sample-name').innerText()));
   check('intro has headline and value line', (await page.locator('#intro-title').innerText()).length > 3 && (await page.locator('#intro-line').innerText()).length > 20);
   check('loader handed over', await page.locator('#loader').isHidden());
@@ -1002,7 +1002,7 @@ try {
   await logGpu(mp, 'mobile');
   await mp.waitForTimeout(1000);
   check('mobile canvas not blank', (await spread(await mp.locator('canvas').screenshot())) > 8);
-  check('mobile intro shows the single Inspect button', await mp.locator('#btn-inspect').isVisible() && (await mp.locator('#intro button:not([data-lang])').count()) === 1);
+  check('mobile intro shows the single Inspect button', await mp.locator('#btn-inspect').isVisible() && (await mp.locator('#intro button:not([data-lang]):not(.intro-chip)').count()) === 1);
   const mrect0 = await S(mp, () => window.__showcase.silhouetteRect());
   const ins0 = await S(mp, () => window.__showcase.insets);
   check('intro model sits above the text', mrect0.b <= 844 - ins0.bottom + 40 && mrect0.l >= 0 && mrect0.r <= 390, JSON.stringify(mrect0));

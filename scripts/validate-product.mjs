@@ -215,6 +215,11 @@ export function validateProduct(p, { dir } = {}) {
         if (c.color !== undefined && !/^#[0-9a-f]{6}$/i.test(c.color)) err(`${cat}.color`, 'needs a #rrggbb colour');
         if (c.color !== undefined && !o.target) err(`${cat}`, 'a colour needs the option to name its target material');
         if (c.variant !== undefined && glb && !variantNames.has(c.variant)) err(`${cat}.variant`, `variant "${c.variant}" not in the GLB (KHR_materials_variants)`);
+        for (const [did, ov] of Object.entries(c.dimensions ?? {})) {
+          if (!(p.dimensions?.items ?? []).some((d) => d.id === did)) { err(`${cat}.dimensions.${did}`, 'no such dimension in `dimensions.items`'); continue; }
+          for (const k of ['a', 'b', 'offset']) if (ov[k] !== undefined && !(Array.isArray(ov[k]) && ov[k].length === 3 && ov[k].every((n) => typeof n === 'number'))) err(`${cat}.dimensions.${did}.${k}`, 'needs [x, y, z] numbers');
+          if (ov.value !== undefined) value(`${cat}.dimensions.${did}.value`, ov.value);
+        }
       });
     });
     // each part's own node (the default choice) must be one of the nodes its choices offer
@@ -240,6 +245,12 @@ export function validateProduct(p, { dir } = {}) {
       }
     });
     if (Array.isArray(p.ar.sizes) && p.ar.sizes[0] && p.credit?.license === undefined) err('credit.license', 'AR files carry the credit: needs credit.license');
+  }
+
+  // product-specific wording (src/types.ts ProductUi): every entry is a { en, tr } text
+  if (p.ui !== undefined) {
+    const KEYS = ['engineBtn', 'engineControls', 'play', 'pause', 'storyTitle', 'storyInvite', 'introLine', 'seeInsideTip', 'aboutWhat'];
+    for (const [k, v] of Object.entries(p.ui)) { if (!KEYS.includes(k)) err(`ui.${k}`, `unknown label (${KEYS.join(', ')})`); else text(`ui.${k}`, v); }
   }
 
   if (p.cta !== undefined) {
@@ -268,6 +279,25 @@ export function validateProduct(p, { dir } = {}) {
   return errors;
 }
 
+/** products/index.json: the default product and the switcher's list (every entry needs a product folder, both-language names). */
+function checkIndex() {
+  let bad = 0;
+  const file = join(root, 'index.json');
+  let idx;
+  try { idx = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`validate-product: index.json is not valid JSON: ${e.message}`); return 1; }
+  const fail = (m) => { console.error(`validate-product: index.json: ${m}`); bad++; };
+  const list = idx.products ?? [];
+  if (typeof idx.default !== 'string' || !existsSync(join(root, idx.default, 'product.json'))) fail(`default "${idx.default}" has no product folder`);
+  if (idx.products !== undefined && !Array.isArray(idx.products)) fail('products must be a list');
+  if (list.length && !list.some((x) => x.id === idx.default)) fail('the default product is not in the list');
+  for (const x of list) {
+    if (!existsSync(join(root, String(x.id), 'product.json'))) fail(`"${x.id}" has no product folder`);
+    for (const k of ['title', 'short']) for (const l of ['en', 'tr']) if (typeof x[k]?.[l] !== 'string' || !x[k][l].trim()) fail(`"${x.id}": ${k}.${l} missing`);
+  }
+  if (!bad) console.log(`validate-product: index.json ok (${list.length} products)`);
+  return bad;
+}
+
 function main() {
   const only = process.argv.slice(2);
   const dirs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(root, d.name, 'product.json'))).map((d) => d.name).filter((n) => !only.length || only.includes(n));
@@ -279,6 +309,7 @@ function main() {
     if (errors.length) { bad += errors.length; console.error(`validate-product: ${name}/product.json`); for (const e of errors) console.error(`  ${e}`); }
     else console.log(`validate-product: ${name} ok`);
   }
+  if (!only.length) bad += checkIndex();
   if (bad) { console.error(`validate-product: ${bad} error(s), build stopped`); process.exit(1); }
 }
 

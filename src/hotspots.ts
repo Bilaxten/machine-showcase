@@ -134,6 +134,19 @@ export class Hotspots {
     this.panel.querySelector('.hs-close')!.addEventListener('click', () => this.close());
   }
 
+  /** A part now shows another node (configurator): spots anchored to it follow, and a centred anchor is measured again on the new node. */
+  rebind() {
+    for (const s of this.spots) {
+      if (s.anchor) continue;
+      const part = this.rig.parts.get(s.def.part);
+      if (!part) continue;
+      s.obj = part.obj;
+      if (s.def.anchor) continue;
+      const c = this.rig.bounds(part.obj).getCenter(new Vector3());
+      s.local.copy(part.obj.worldToLocal(c));
+    }
+  }
+
   /**
    * World position of a spot's anchor. A part that spins (fan, spools) is anchored to its un-spun
    * transform, so the dot and its leader stay put while it turns and still follow the explode.

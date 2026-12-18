@@ -15,7 +15,7 @@ const MIN_LEN = 36;
 /** Where along the line the label may sit, in order of preference. */
 const SPOTS = [0.5, 0.36, 0.64, 0.24, 0.76, 0.14, 0.86];
 /** Things on screen the labels must not cover. */
-const AVOID = '.hs-dot, #hs-panel.open, #parts-panel, #controls, #top, #airflow-legend, #hover-label, #sheet, #tour, #story-card, #hint, #dims-caption, #credit, #quote, #more-panel';
+const AVOID = '.hs-dot, #cfg-panel, #hs-panel.open, #parts-panel, #controls, #top, #airflow-legend, #hover-label, #sheet, #tour, #story-card, #hint, #dims-caption, #credit, #quote, #more-panel';
 
 interface Rect { l: number; t: number; r: number; b: number }
 const hit = (a: Rect, b: Rect, pad = 4) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
@@ -35,7 +35,7 @@ export function installDimensions(app: App): DimensionsApi {
   const has = items.length > 0;
   let on = false;
 
-  const api: DimensionsApi = { get has() { return has; }, get on() { return on; }, set, toggle() { set(!on); } };
+  const api: DimensionsApi = { get has() { return has; }, get on() { return on; }, set, toggle() { set(!on); }, refresh() { refreshConfig(); } };
   if (!has || !def) return api;
 
   // ---- DOM: one SVG for every line, HTML labels (text wraps and scales like the rest of the UI) --------------------------
@@ -50,7 +50,7 @@ export function installDimensions(app: App): DimensionsApi {
   caption.hidden = true;
   document.body.append(root, caption);
 
-  interface Item { def: (typeof items)[number]; ext: SVGPathElement; line: SVGPathElement; label: HTMLElement; a: Vector3; b: Vector3; q: Vector3; w: number; h: number }
+  interface Item { base: (typeof items)[number]; def: (typeof items)[number]; ext: SVGPathElement; line: SVGPathElement; label: HTMLElement; a: Vector3; b: Vector3; q: Vector3; w: number; h: number }
   const parts: Item[] = items.map((d) => {
     const ext = document.createElementNS(SVG_NS, 'path'); ext.setAttribute('class', 'dim-ext');
     const line = document.createElementNS(SVG_NS, 'path'); line.setAttribute('class', 'dim-line');
@@ -59,8 +59,24 @@ export function installDimensions(app: App): DimensionsApi {
     label.className = 'dim-label';
     label.innerHTML = '<span class="dim-key"></span><span class="dim-val tabular"></span>';
     root.append(label);
-    return { def: d, ext, line, label, a: new Vector3(...d.a), b: new Vector3(...d.b), q: new Vector3(...d.offset), w: 0, h: 0 };
+    return { base: d, def: d, ext, line, label, a: new Vector3(...d.a), b: new Vector3(...d.b), q: new Vector3(...d.offset), w: 0, h: 0 };
   });
+
+  /** The picked configuration's changes to a line (product.json `configurator...choices[].dimensions`): another end point, another stated value. */
+  const refreshConfig = () => {
+    const cfg = app.config, defs = product.configurator?.options ?? [];
+    for (const p of parts) {
+      let d = p.base;
+      for (const o of defs) {
+        const pick = o.choices.find((c) => c.id === cfg?.choices[o.id]);
+        const ov = pick?.dimensions?.[p.base.id];
+        if (ov) d = { ...d, ...ov };
+      }
+      p.def = d;
+      p.a.set(...d.a); p.b.set(...d.b); p.q.set(...d.offset);
+    }
+    paintText();
+  };
 
   const paintText = () => {
     for (const p of parts) {
@@ -178,6 +194,7 @@ export function installDimensions(app: App): DimensionsApi {
   bus.on('lang', paintText);
   paintText();
   window.matchMedia("(max-width: 720px)").addEventListener("change", paintText);
+  if (app.config) refreshConfig();
   if (readHash().get('dims') === '1') set(true);
   return api;
 }

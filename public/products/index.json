@@ -1,1 +1,27 @@
-{ "default": "turbofan" }
+{
+  "default": "turbofan",
+  "products": [
+    {
+      "id": "turbofan",
+      "title": {
+        "en": "High-bypass turbofan",
+        "tr": "Yüksek bypass oranlı turbofan"
+      },
+      "short": {
+        "en": "Turbofan",
+        "tr": "Turbofan"
+      }
+    },
+    {
+      "id": "pump-set",
+      "title": {
+        "en": "Centrifugal pump set",
+        "tr": "Santrifüj pompa grubu"
+      },
+      "short": {
+        "en": "Pump set",
+        "tr": "Pompa grubu"
+      }
+    }
+  ]
+}

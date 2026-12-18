@@ -12,6 +12,9 @@ const t2 = {
     tourGuided: 'Guided tour', tourShort: 'Tour', tourStepOf: '{n} of {total}', sheetExpand: 'Show more', sheetCollapse: 'Show less',
     hintDone: 'Got it', shareClose: 'Close', viewShort: 'View',
     creditLine: 'Model credit',
+    quoteConfig: 'Configuration', quoteConfigLine: 'Configuration: {summary} (code {code})', quoteConfigDefault: 'default',
+    configure: 'Configure', configureTitle: 'Configure', configureLabel: 'Configure this product', configureClose: 'Close', configureYours: 'Your configuration', configureReset: 'Default configuration', configureOptions: 'Options',
+    switchProduct: 'Switch product', switchLabel: 'Product', switchNow: 'Showing', sampleProducts: '{n} sample products',
   },
   tr: {
     quoteDefault: 'Teklif iste', quoteTitle: 'Teklif iste', quoteProduct: 'Ürün', quotePart: 'Parça', quoteLink: 'Görünüm linki', quoteWhole: 'Ürünün tamamı',
@@ -23,6 +26,9 @@ const t2 = {
     tourGuided: 'Rehberli tur', tourShort: 'Tur', tourStepOf: '{n} / {total}', sheetExpand: 'Daha fazla göster', sheetCollapse: 'Daha az göster',
     hintDone: 'Anladım', shareClose: 'Kapat', viewShort: 'Görünüm',
     creditLine: 'Model atfı',
+    quoteConfig: 'Yapılandırma', quoteConfigLine: 'Yapılandırma: {summary} (kod {code})', quoteConfigDefault: 'varsayılan',
+    configure: 'Yapılandır', configureTitle: 'Yapılandır', configureLabel: 'Bu ürünü yapılandır', configureClose: 'Kapat', configureYours: 'Yapılandırmanız', configureReset: 'Varsayılan yapılandırma', configureOptions: 'Seçenekler',
+    switchProduct: 'Ürünü değiştir', switchLabel: 'Ürün', switchNow: 'Gösterilen', sampleProducts: '{n} örnek ürün',
   },
 } as const;
 
