@@ -45,6 +45,16 @@ export function installAirflow(app: App): AirflowApi {
     emphasize(hotspots.openId);
     bus.emit('airflow', on);
   };
+  /** A product that opens with the airflow off (the turbofan): build the layer and compile its shaders in the background, so the first switch-on (a tour step, See inside) does not stall. */
+  const warm = () => {
+    if (!has || defaultOn || layer) return;
+    void ensure().then(() => {
+      if (!layer || on) return;
+      layer.setVisible(true);
+      try { stage.renderer.compile(stage.scene, stage.camera); } catch { /* compiled on first use then */ }
+      layer.setVisible(false);
+    });
+  };
 
   // the lines fade over whatever panel is open: the card, the parts list (desktop and tablet), the sheet (phone)
   const sheetEl = document.getElementById('sheet');
@@ -76,5 +86,6 @@ export function installAirflow(app: App): AirflowApi {
     /** Viewer opened: the default airflow, unless the link says otherwise (`#airflow=0`). Lazy chunk, after the first frame. */
     openDefault() { if (defaultOn && !readHash().has('airflow')) void set(true); },
     emphasize,
+    warm,
   };
 }

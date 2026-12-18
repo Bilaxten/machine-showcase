@@ -179,6 +179,7 @@ async function boot() {
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
   // the poster has cross-faded to the live model: warm the hangar up in the background (idle slots, small steps), so choosing it later is instant
   window.setTimeout(() => { void app.environment.preload(); }, 1000);
+  window.setTimeout(() => app.airflow.warm(), 1500);
 
   // after the first frame, in the background: the see-through shader variants the selection isolation needs
   window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);

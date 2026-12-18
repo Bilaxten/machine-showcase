@@ -78,6 +78,8 @@ export interface AirflowApi {
   toggle(): void;
   /** Viewer opened: the default airflow, unless the link says otherwise. */
   openDefault(): void;
+  /** Builds the layer and compiles its shaders in the background without showing it. */
+  warm(): void;
   emphasize(hotspotId: string | null | undefined): void;
 }
 
