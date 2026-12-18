@@ -13,18 +13,8 @@
   },
   "credit": {
     "text": {
-      "en": "Generic pump set modelled for this showcase (original work, generated in code), MIT licence.",
-      "tr": "Bu vitrin için hazırlanmış genel bir pompa grubu modeli (özgün çalışma, kodla üretildi), MIT lisansı."
-    },
-    "title": "Centrifugal pump set",
-    "author": "machine-showcase authors",
-    "license": {
-      "name": "MIT",
-      "url": "https://opensource.org/license/mit"
-    },
-    "modified": {
-      "en": "Original model, not based on a third-party model or on a specific manufacturer’s product.",
-      "tr": "Özgün model; üçüncü taraf bir modele ya da belirli bir üreticinin ürününe dayanmaz."
+      "en": "Procedurally generated model · MIT",
+      "tr": "Kodla üretilmiş model · MIT"
     }
   },
   "camera": {
@@ -66,7 +56,7 @@
           -1,
           0
         ],
-        "distance": 0.3,
+        "distance": 0,
         "order": 0
       }
     },
@@ -84,8 +74,8 @@
           0,
           0
         ],
-        "distance": 0.62,
-        "order": 1
+        "distance": 0.72,
+        "order": 7
       }
     },
     {
@@ -107,8 +97,8 @@
           0,
           0
         ],
-        "distance": 0.4,
-        "order": 2
+        "distance": 0.54,
+        "order": 6
       }
     },
     {
@@ -121,12 +111,12 @@
       "category": 2,
       "explode": {
         "axis": [
-          0.74,
-          0.67,
-          0
+          0.968,
+          0.251,
+          0.0
         ],
-        "distance": 0.54,
-        "order": 2
+        "distance": 0.558,
+        "order": 7
       },
       "view": {
         "position": [
@@ -155,8 +145,8 @@
           0,
           0
         ],
-        "distance": 0.2,
-        "order": 3
+        "distance": 0.42,
+        "order": 5
       }
     },
     {
@@ -177,7 +167,7 @@
           0,
           0
         ],
-        "distance": 0.08,
+        "distance": 0.15,
         "order": 4
       },
       "view": {
@@ -203,12 +193,12 @@
       "category": 4,
       "explode": {
         "axis": [
-          0,
           1,
+          0,
           0
         ],
-        "distance": 0.62,
-        "order": 5
+        "distance": 0.3,
+        "order": 4
       }
     },
     {
@@ -225,12 +215,12 @@
       },
       "explode": {
         "axis": [
+          1,
           0,
-          0,
-          1
+          0
         ],
-        "distance": 0.01,
-        "order": 5
+        "distance": 0.07,
+        "order": 3
       },
       "view": {
         "position": [
@@ -260,11 +250,11 @@
       },
       "explode": {
         "axis": [
-          0,
-          1,
-          0
+          -0.0995,
+          0.995,
+          0.0
         ],
-        "distance": 0.4,
+        "distance": 0.2,
         "order": 3
       },
       "view": {
@@ -290,12 +280,12 @@
       "category": 5,
       "explode": {
         "axis": [
-          -1,
-          0,
-          0
+          -0.7071,
+          0.7071,
+          0.0
         ],
-        "distance": 0.2,
-        "order": 4
+        "distance": 0.17,
+        "order": 2
       }
     },
     {
@@ -312,8 +302,8 @@
           0,
           0
         ],
-        "distance": 0.42,
-        "order": 5
+        "distance": 0.26,
+        "order": 1
       }
     },
     {
@@ -334,8 +324,8 @@
           0,
           0
         ],
-        "distance": 0.8,
-        "order": 6
+        "distance": 0.44,
+        "order": 2
       },
       "view": {
         "position": [
@@ -360,12 +350,12 @@
       "category": 6,
       "explode": {
         "axis": [
-          0,
-          1,
-          0
+          -0.945,
+          0.3271,
+          0.0
         ],
-        "distance": 0.4,
-        "order": 6
+        "distance": 0.275,
+        "order": 2
       },
       "view": {
         "position": [
@@ -1110,7 +1100,7 @@
               "en": "Blue",
               "tr": "Mavi"
             },
-            "color": "#17498a",
+            "color": "#193e57",
             "variant": "finish-blue"
           },
           {
@@ -1120,7 +1110,7 @@
               "en": "Green",
               "tr": "Yeşil"
             },
-            "color": "#15613c",
+            "color": "#223f35",
             "variant": "finish-green"
           },
           {
@@ -1130,7 +1120,7 @@
               "en": "Grey",
               "tr": "Gri"
             },
-            "color": "#80888f",
+            "color": "#59626a",
             "variant": "finish-grey"
           }
         ]

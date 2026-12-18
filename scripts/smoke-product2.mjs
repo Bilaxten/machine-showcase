@@ -30,7 +30,7 @@ try {
   await idle();
   await page.locator('#explode').fill('100');
   await idle();
-  check('explode moves the parts (amount 1, base frame displaced)', (await S(() => window.__showcase.explode)) > 0.99 && (await S(() => { const r = window.__showcase.rig; return Math.abs(r.parts.get('base_frame').obj.position.y); })) > 0.2);
+  check('explode moves the parts along the shaft axis (amount 1: motor back, volute forward, base frame stays)', (await S(() => window.__showcase.explode)) > 0.99 && (await S(() => { const r = window.__showcase.rig; return r.parts.get('volute_casing').obj.position.x - r.parts.get('motor').obj.position.x; })) > 0.7);
   await page.locator('#explode').fill('0');
   await idle();
   check('assemble returns to 0', (await S(() => window.__showcase.explode)) < 0.01);
