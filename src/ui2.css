@@ -1,0 +1,307 @@
+/* ==========================================================================================================================
+   UI refinement (loaded after style.css): sans labels at 13 px and up, the quote request, the 3-way view control, one guided tour
+   bar, the phone dock with its More group, the three-rest bottom sheet, the credit corner line, accessible hotspots.
+   Everything here only simplifies or clarifies; the layout and tokens of style.css are unchanged underneath.
+   ========================================================================================================================== */
+:root {
+  /* navigation, tabs and control labels use the sans face; the mono face is kept for numbers and codes only */
+  --label: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --accent-text: #4fbf8a; /* 6.4:1 on --surface, 5.3:1 on --surface-2 */
+}
+
+/* ---------- typography: sentence case, 13 px or more, no letter-spacing tricks ---------- */
+.btn, .seg button, .lang button, .tabs button, .dock-toggle, .dock-label, .slider-label, .eyebrow, .panel h2, .popover h2, .popover h3,
+.popover .chip, #hover-label, #airflow-legend, #toast, .intro-sample-label, .card-specs h4, .kv dt, .modal-body h3, #story-invite, .credit,
+.ecfg-h, .ecfg-label, .ecfg-inline label, .chips li, .card-src, .modal-body p.note, #part-list .sub-btn {
+  font-family: var(--label); text-transform: none; letter-spacing: 0.005em;
+}
+.btn, .seg button, .lang button, .tabs button, .dock-toggle, .dock-label, .slider-label, .popover h2, .popover h3, .popover .chip, #hover-label, #airflow-legend,
+#toast, .card-specs h4, .kv dt, .modal-body h3, #story-invite, .chips li, .card-src { font-size: 13px; font-weight: 500; }
+.eyebrow, .intro-sample-label, .panel h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+.btn.cta.sm, .btn.sm { font-size: 13px; letter-spacing: 0.005em; }
+.btn.cta { font-size: 14px; letter-spacing: 0.01em; }
+.lang button { min-width: 40px; }
+.kv dt { font-size: 13px; }
+.popover li { font-size: 13px; }
+.popover .chip { font-size: 12px; font-weight: 500; }
+.panel h2, .popover h2 { color: var(--text-2); }
+.popover h3 { color: var(--accent-text); }
+.modal-body h3 .sec-n, .hs-index, #part-list button[aria-pressed='true'] .n, .tour-step > :first-child, .story-count { color: var(--accent-text); }
+.hs-dot.active { color: var(--accent-text); }
+.slider-label { color: var(--text-2); }
+.dock-label { font-size: 13px; }
+#part-list .sub-btn { font-size: 14px; font-weight: 400; }
+/* part rows are real buttons: a clear focus ring (inside the row, so the panel's overflow does not clip it) */
+#part-list button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; background: rgba(255, 255, 255, 0.07); color: var(--text); }
+:focus-visible { outline-color: var(--accent-text); }
+
+/* ---------- filled call to action: Request a quote ---------- */
+.btn.cta.fill { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-weight: 600; }
+.btn.cta.fill.sm { height: 40px; }
+.btn.cta.fill:active:not(:disabled) { background: #0f3f28; }
+@media (hover: hover) and (pointer: fine) {
+  .btn.cta.fill:hover { background: #1b6a43; border-color: #1b6a43; color: #fff; }
+  .btn.cta.fill:hover .ic { translate: 0 0; }
+}
+.quote-btn { height: 38px; padding: 0 var(--s4); margin-left: var(--s2); }
+@media (max-width: 720px) { .quote-btn { display: none; } }
+/* one card, two actions: the request fills the row, Share is a square icon button */
+.card-actions { grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+.card-actions .btn { height: 40px; }
+.card-actions .btn.icon-only { width: 40px; padding: 0; border-color: var(--line-strong); }
+.card-actions .card-copy { grid-column: 1 / -1; }
+.card-actions .btn .ic { width: 18px; height: 18px; }
+.hs-panel .card-actions { grid-template-columns: minmax(0, 1fr) auto; }
+.hs-panel .card-actions .btn { height: 40px; font-size: 13px; padding: 0 var(--s3); line-height: 1.2; white-space: nowrap; }
+.hs-panel .card-actions .btn.icon-only { width: 40px; padding: 0; }
+.hs-panel .card-actions .btn .ic { display: block; }
+.hs-panel .card-extra { margin-top: var(--s2); }
+.quote { padding: var(--s4); }
+.quote .quote-note { margin: 0 0 var(--s3); font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.quote .quote-kv div { align-items: baseline; }
+.quote .quote-link { font-family: var(--mono); font-size: 11.5px; word-break: break-all; text-align: left; margin: 0; color: var(--text-2); flex: 1 1 100%; }
+.quote .kv dt { font-size: 12px; }
+#btn-quote-sheet { display: none; }
+
+/* ---------- view mode: Normal / X-ray / Cutaway (3-way) + See inside ---------- */
+.view-group { order: 20; display: flex; align-items: center; gap: var(--s2); }
+.view-seg { flex: none; border-color: var(--line-strong); background: rgba(255, 255, 255, 0.03); }
+.view-seg button { flex: none; height: 36px; padding: 0 var(--s3); min-width: 0; color: var(--text-2); }
+.view-seg button + button { border-left-color: var(--line); }
+.view-seg button[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); }
+.view-seg button::after { display: none; }
+@media (hover: hover) and (pointer: fine) { .view-seg button:hover:not([aria-pressed='true']) { background: rgba(255, 255, 255, 0.07); color: var(--text); } }
+#btn-inside { height: 36px; border: 1px solid var(--accent-text); color: var(--accent-text); padding: 0 var(--s3); }
+#btn-inside::after { display: none; }
+#btn-inside:hover { background: rgba(79, 191, 138, 0.12); }
+.view-group[data-view]:not([data-view='normal']) #btn-inside { display: none; }
+/* the one-time pulse: two soft rings on See inside (and on the X-ray segment), then it rests; reduced motion gets a still ring */
+@keyframes see-inside { 0% { box-shadow: 0 0 0 0 rgba(79, 191, 138, 0.65); } 70%, 100% { box-shadow: 0 0 0 9px rgba(79, 191, 138, 0); } }
+.view-group.pulse #btn-inside, .view-group.pulse .view-seg button[data-view='xray'], #btn-viewmenu.pulse { animation: see-inside 1.2s ease-out 3; }
+@media (prefers-reduced-motion: reduce) {
+  .view-group.pulse #btn-inside, .view-group.pulse .view-seg button[data-view='xray'], #btn-viewmenu.pulse { animation: none; box-shadow: 0 0 0 2px var(--accent-text); }
+}
+#btn-viewmenu, #btn-more, #btn-panel-done, #more-panel { display: none; }
+#btn-viewmenu.pulse { border-radius: var(--radius); }
+
+/* ---------- control bar (desktop): the dock keeps its row, the view group and Dimensions join it ---------- */
+@media (min-width: 1180px) { .explode-group { min-width: 280px; flex-basis: 300px; } }
+#btn-motion { order: 10; } #btn-airflow { order: 30; } #btn-dims { order: 38; } #btn-reset { order: 40; } #btn-tour { order: 50; }
+#btn-tour .l-short { display: none; }
+#btn-tour[aria-pressed='true'], #btn-tour[data-touring='true'] { color: var(--text); background: rgba(79, 191, 138, 0.14); }
+#btn-tour[aria-pressed='true']::after { opacity: 1; }
+#btn-dims .lbl { text-transform: none; }
+/* touring: the one tour bar is the control; Reset view would duplicate what End does */
+body[data-mode='tour'] #btn-reset, body[data-story='on'] #btn-reset { visibility: hidden; pointer-events: none; }
+@media (min-width: 1180px) {
+  /* the labels no longer swap, so the width holds without the old per-language minimums */
+  html:not([data-embed='1']) :is(#btn-tour, #btn-motion) .lbl { min-width: 0; }
+  html:not([data-embed='1']) #btn-motion .lbl { min-width: 3.4em; }
+  html:not([data-embed='1']) #controls .btn.tool { padding-inline: var(--s2); gap: 6px; }
+  html[lang='tr']:not([data-embed='1']) #controls .btn.tool { padding-inline: var(--s2); }
+  html:not([data-embed='1']) #controls .view-seg button { padding: 0 var(--s2); }
+  .buttons { gap: 2px; padding-left: var(--s3); }
+  #controls .row { gap: var(--s3); }
+}
+/* below 1500 px Reset and Engine keep only their icon (the title names them) so the slider keeps its length */
+@media (min-width: 1180px) and (max-width: 1499px) {
+  html:not([data-embed='1']) #btn-reset .lbl, html:not([data-embed='1']) #btn-engine .lbl, html:not([data-embed='1']) #btn-motion .lbl { display: none; }
+  html:not([data-embed='1']) #btn-reset, html:not([data-embed='1']) #btn-engine, html:not([data-embed='1']) #btn-motion { padding-inline: var(--s2); }
+}
+@media (min-width: 721px) and (max-width: 1179px) {
+  /* narrower: the view group stays whole (it is the explicit control); every other tool is an icon */
+  #controls .view-seg button { padding: 0 var(--s2); font-size: 13px; }
+  #btn-inside .lbl { display: inline; }
+  #btn-inside { padding: 0 var(--s2); }
+}
+
+/* ---------- the one tour bar: Prev / "3 of 7 · Compressor" / Next / End; the story chapter adds its caption ---------- */
+.tour-step { align-items: baseline; }
+#tour-name::before { content: '\00b7'; margin-right: var(--s2); color: var(--muted); font-family: var(--label); font-weight: 400; }
+#tour-name:empty::before { content: none; }
+.tour-step > :first-child { font-size: 13px; }
+#tour-exit { color: var(--text); border-color: var(--line-strong); }
+.tour-caption { margin: 0; padding: var(--s2) var(--s3) var(--s2); font-size: 14px; line-height: 1.45; color: var(--text); text-wrap: pretty; min-height: 3.4em; }
+.tour-segs { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 3px; height: 2px; }
+.tour-segs i { flex: 1; background: var(--line); overflow: hidden; }
+.tour-segs b { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
+#tour[data-chapter='story'] .tour-line { display: none; }
+#tour[data-chapter='story'] { width: min(640px, calc(100vw - 16px)); }
+/* the dock and the tour bar share the screen: the story used to hide them, now the bar is the story's caption */
+body[data-story='on'] #tour { opacity: 1; visibility: visible; pointer-events: auto; }
+body[data-story='on'] #hint { opacity: 0; }
+@media (min-width: 721px) { body[data-story='on'] #controls { opacity: 1; visibility: visible; pointer-events: auto; } }
+#story { display: none !important; }
+
+/* ---------- header: the filled request is the right-most item; the title block is the title only ---------- */
+#top .top-actions { align-items: center; }
+#top .btn.tool { font-size: 13px; }
+
+/* ---------- credit: one small line in the corner, never under the title ---------- */
+.credit { position: fixed; z-index: 4; right: 36px; bottom: 5px; margin: 0; padding: 0 2px; width: auto; max-width: calc(100vw - 80px); white-space: nowrap; text-align: right;
+  font-size: 11.5px; line-height: 1.3; color: #b4bac1; background: none; text-shadow: 0 0 6px rgba(27, 28, 31, 0.95), 0 0 2px rgba(27, 28, 31, 0.9); pointer-events: auto; }
+.credit a { color: #c9cdd2; text-decoration-color: rgba(201, 205, 210, 0.4); }
+@media (min-width: 721px) and (max-width: 900px) and (min-height: 501px) { .credit { right: 24px; font-size: 11px; white-space: normal; max-width: 60ch; } }
+@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { .credit { bottom: 1px; font-size: 10.5px; max-width: 60vw; white-space: nowrap; } }
+html[data-embed='1'] .credit { left: 10px; right: auto; bottom: 66px; text-align: left; max-width: min(46ch, 72vw); white-space: normal; text-wrap: balance; font-size: 11px; }
+html[data-film='1'] .credit { display: none; }
+/* embed: the product name is shown too (small, left) */
+html[data-embed='1'] h1 { display: block !important; font-size: 15px; letter-spacing: 0.02em; }
+html[data-embed='1'] #brand-name { display: none !important; }
+
+/* ---------- hotspots: accessible names on hover and focus, a visible focus ring ---------- */
+.hs-dot::after {
+  content: attr(data-name); position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 4px; padding: 4px 8px; border-radius: var(--radius);
+  background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text); font-family: var(--label); font-size: 13px; font-weight: 500; line-height: 1.3;
+  white-space: nowrap; text-transform: none; letter-spacing: 0; opacity: 0; pointer-events: none; transition: opacity 0.15s var(--ease), translate 0.15s var(--ease); z-index: 3;
+}
+@media (hover: hover) and (pointer: fine) { .hs-dot:hover::after { opacity: 1; translate: -50% 0; } }
+.hs-dot:focus-visible::after { opacity: 1; translate: -50% 0; }
+.hs-dot:focus-visible { outline: 2px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 5px var(--accent); border-color: var(--accent-text); z-index: 2; }
+.hs-dot.active { border-color: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { .hs-dot::after { transition: none; } }
+
+/* ---------- help: the touch branch (touch gestures first, mouse-only rows hidden) ---------- */
+#help:not([hidden]) { display: flex; flex-direction: column; }
+#help h2 { order: -2; }
+@media (pointer: coarse) {
+  #help [data-help='touch'] { order: -1; margin-top: 0; padding-top: 0; border-top: 0; }
+  #help [data-help='mouse'] { display: none; }
+}
+@media (pointer: fine) { #help [data-help='touch'] { order: 2; } }
+
+/* ---------- share: a proper bottom sheet on a phone, no QR code there ---------- */
+.share-x { display: none; }
+@media (max-width: 720px) {
+  .share-qr { display: none !important; }
+  .popover.share {
+    left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 70dvh; border-radius: 14px 14px 0 0; border-width: 1px 0 0;
+    padding: calc(var(--s4) + 6px) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); transform-origin: 50% 100% !important; scale: 1; opacity: 1; translate: 0 100%; visibility: hidden;
+    transition: translate var(--sheet-dur) var(--sheet-ease), visibility 0s linear var(--sheet-dur);
+    z-index: 35;
+  }
+  .popover.share.open { translate: 0 0; visibility: visible; transition: translate 0.32s var(--sheet-ease), visibility 0s; }
+  .popover.share::before { content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-strong); }
+  .popover.share h2 { font-size: 14px; color: var(--text); }
+  .share-x { display: grid; position: absolute; right: 8px; top: 12px; }
+  .share-item { font-size: 15px; min-height: 52px; gap: var(--s3); }
+  .share-item .ic { width: 20px; height: 20px; }
+  body:has(#share.open)::after { content: ''; position: fixed; inset: 0; z-index: 34; background: rgba(14, 15, 17, 0.55); pointer-events: none; animation: scrim-in 0.25s ease-out; }
+  .top-actions #btn-share { display: inline-flex !important; width: 44px; height: 44px; padding: 0; }
+  .top-actions #btn-share .lbl, .top-actions #btn-share::after { display: none; }
+  .top-actions #btn-embed { display: none; }
+}
+@keyframes scrim-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body:has(#share.open)::after { animation: none; } }
+
+/* ---------- phone: the sheet has three rests; the peek shows name, two lines and the request ---------- */
+@media (max-width: 720px) {
+  :root { --ctl-h: 74px; }
+  .sheet-body { height: clamp(260px, calc(68dvh - var(--sheet-head)), 640px); }
+  .sheet-handle { position: absolute; left: 0; right: 0; top: 0; height: 22px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: grab; z-index: 2; touch-action: none; }
+  .sheet-grip { position: static; width: 40px; height: 4px; margin: 0; border-radius: 2px; background: var(--line-strong); }
+  .sheet-handle:focus-visible { outline-offset: -3px; }
+  .tabs button { font-family: var(--label); font-size: 14px; letter-spacing: 0.01em; text-transform: none; font-weight: 600; padding-top: 14px; }
+  #sheet { box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35); border-radius: 14px 14px 0 0; }
+  /* the card: name + arrows, two lines, then the request button; facts come below (full) */
+  #info-detail .card-extra { display: flex; flex-direction: column; gap: var(--s2); }
+  #info-detail .card-actions { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+  #info-detail .card-actions .btn { height: 46px; font-size: 14px; white-space: nowrap; }
+  #info-detail .card-actions .btn.icon-only { width: 46px; padding: 0; }
+  #info-detail .card-actions .btn .ic { display: block; }
+  #info-detail .card-actions .card-copy { grid-column: 1 / -1; }
+  #sheet[data-snap='peek'] #info-detail p#info-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #sheet[data-snap='peek'] #info-detail .card-specs { display: none; }
+  #sheet[data-snap='peek'] #info-pane, #sheet[data-snap='peek'] #parts-panel { mask-image: none; }
+  #info-pane { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
+  #info-default { display: grid; gap: var(--s3); }
+  #info-default #info-tagline { font-size: 14px; }
+  #info-default .btn { height: 46px; }
+  #btn-quote-sheet { display: inline-flex; width: 100%; }
+  /* the credit at the foot of the Info tab */
+  #info-pane .credit { position: static; max-width: none; text-align: left; white-space: normal; margin-top: var(--s3); padding: 0; font-size: 12px; text-shadow: none; color: var(--muted); }
+  #info-pane .credit a { color: var(--text-2); }
+  /* with a card open the other hotspots step aside: only the selected part's dot stays */
+  body[data-hotspot]:not([data-hotspot='']) .hs-dot:not(.active) { opacity: 0; pointer-events: none; }
+  .hs-dot { width: 34px; height: 34px; font-size: 13px; }
+  .hs-dot::after { display: none; }
+
+  /* ---- the dock: Explode, View, Tour, Dimensions, More (labelled); Explode and View swap the row in place ---- */
+  #controls { padding: var(--s1) var(--s2); }
+  #controls .row { display: flex; align-items: center; gap: var(--s1); min-height: 58px; }
+  .explode-group { display: contents; }
+  #controls .btn.tool { flex: 1 1 0; min-width: 0; height: 58px; padding: 0 2px; flex-direction: column; justify-content: center; gap: 3px; font-size: 13px; line-height: 1.1; }
+  #controls .btn.tool .ic { width: 22px; height: 22px; }
+  #controls .btn.tool .lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #controls .btn.tool::after { left: 14px; right: 14px; bottom: 3px; }
+  #btn-explode { order: 5; flex: 1 1 0; width: auto; }
+  #btn-explode .lbl { min-width: 0; text-align: center; }
+  #controls .buttons { order: 10; flex: 4 1 0; display: flex; gap: var(--s1); padding: 0; border: 0; overflow: visible; min-width: 0; }
+  #controls .buttons > .btn { flex: 1 1 0; }
+  #btn-viewmenu, #btn-more { display: inline-flex; }
+  #btn-viewmenu { order: 20; } #btn-tour { order: 50; } #btn-dims { order: 38; } #btn-more { order: 999; }
+  #btn-tour .l-long { display: none; } #btn-tour .l-short { display: inline; }
+  #btn-viewmenu[aria-expanded='true'], #btn-more[aria-expanded='true'], #btn-explode[aria-expanded='true'] { color: var(--text); }
+  #btn-viewmenu[aria-expanded='true']::after, #btn-more[aria-expanded='true']::after, #btn-explode[aria-expanded='true']::after { opacity: 1; }
+  .view-group { display: none; }
+  .slider { display: none; }
+  /* Explode: the row becomes one full-width 0-100 % scrub and a Done button */
+  #controls[data-panel='explode'] #btn-explode, #controls[data-panel='explode'] .buttons, #controls[data-panel='view'] #btn-explode, #controls[data-panel='view'] .buttons > .btn { display: none; }
+  #controls[data-panel='explode'] .slider { display: flex; flex: 1 1 auto; order: 1; align-items: center; gap: var(--s3); padding: 0 var(--s2); min-width: 0; }
+  #controls[data-panel='explode'] .slider-label { display: block; min-width: 0; font-size: 13px; }
+  @media (max-width: 400px) { #controls[data-panel='explode'] .slider-label { display: none; } }
+  #controls[data-panel='explode'] #explode { height: 44px; }
+  #controls[data-panel='explode'] #explode-out { font-size: 13px; min-width: 3em; }
+  #controls[data-panel='explode'] #btn-panel-done, #controls[data-panel='view'] #btn-panel-done { display: inline-flex; order: 30; flex: none; width: 76px; height: 48px; flex-direction: row; background: var(--accent-fill); color: var(--accent-ink); border-radius: var(--radius); font-weight: 600; }
+  #controls[data-panel='explode'] #btn-panel-done::after, #controls[data-panel='view'] #btn-panel-done::after { display: none; }
+  /* View: Normal / X-ray / Cutaway as three segments */
+  #controls[data-panel='view'] .buttons { display: flex; flex: 1 1 auto; order: 1; }
+  #controls[data-panel='view'] .view-group { display: flex; flex: 1 1 auto; }
+  #controls[data-panel='view'] .view-seg { flex: 1 1 auto; width: 100%; }
+  #controls[data-panel='view'] .view-seg button { flex: 1 1 0; height: 48px; font-size: 14px; }
+  #controls[data-panel='view'] #btn-inside { display: none; }
+  /* More: a labelled grid above the dock */
+  #more-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 14; padding: var(--s2); gap: var(--s1); grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+  #more-panel:not([hidden]) { display: grid; }
+  #more-panel .btn.tool { flex-direction: row; justify-content: flex-start; height: 48px; padding: 0 var(--s3); gap: var(--s2); border: 1px solid var(--line); }
+  #more-panel .btn.tool .lbl { display: block; }
+  #more-panel .btn.tool::after { left: var(--s3); right: var(--s3); }
+  #more-panel .lang { grid-column: 1 / -1; display: flex; width: auto; background: none; padding: 0; gap: var(--s1); border: 0; overflow: visible; }
+  #more-panel .lang button { display: grid; place-items: center; text-align: center !important; flex: 1 1 0; min-width: 0; width: auto; height: 48px; margin: 0 !important; border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; text-align: center; z-index: auto !important; color: var(--text-2); }
+  #more-panel .lang button[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent-fill); }
+  #more-panel .lang button::after { display: none; }
+  .dock-row { grid-template-columns: 4.6em minmax(0, 1fr) auto; }
+  .seg button { height: 40px; font-size: 13px; }
+  /* header: the three icons (Share, About, Help) at 44 px */
+  #btn-about, #btn-help { width: 44px; height: 44px; }
+  /* the tour bar on a phone: the story chapter's caption */
+  body[data-mode='tour'] #tour-name { display: block; font-size: 15px; letter-spacing: 0.02em; min-width: 0; }
+  .tour-caption { font-size: 14px; padding-inline: var(--s2); min-height: 0; }
+  #tour[data-chapter='story'] { width: auto; }
+}
+@media (max-width: 360px) { #controls .btn.tool { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { .quote-btn, .btn.cta.fill { transition-duration: 0.01s; } }
+
+/* ---------- tablets: the header keeps the filled request next to icon-only tools ---------- */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .quote-btn { padding: 0 var(--s3); margin-left: var(--s1); }
+  #top .top-actions { gap: 2px; }
+}
+
+/* the tour button keeps its icon while touring (it only shows as active); the old reset icon is gone */
+#btn-tour[data-touring='true'] .ic-tour { display: block; }
+
+/* ---------- desktop bar budget: the three-way view control, See inside and Dimensions joined the bar, so the bar may be wider on big screens and
+   the least needed words step back to their icons on narrower ones (the slider keeps 200 px or more) ---------- */
+@media (min-width: 1180px) { #controls { width: min(1520px, calc(100vw - 64px)); } }
+@media (min-width: 1180px) and (max-width: 1999px) { html:not([data-embed='1']) #btn-airflow .lbl { display: none; } html:not([data-embed='1']) #btn-airflow { padding-inline: var(--s2); } }
+@media (min-width: 1180px) and (max-width: 1360px) {
+  html:not([data-embed='1']) #btn-explode .lbl, html:not([data-embed='1']) #btn-inside .lbl { display: none; }
+  html:not([data-embed='1']) #btn-tour .l-long { display: none; }
+  html:not([data-embed='1']) #btn-tour .l-short { display: inline; }
+}
+
+/* tablets in landscape (901-1179 px): the bar keeps its slider long enough by letting See inside shrink to its icon */
+@media (min-width: 901px) and (max-width: 1179px) { .explode-group { min-width: 230px; flex-basis: 230px; } #btn-inside .lbl { display: none; } }
+/* a short landscape phone: the dock rises a little so the corner credit line has its own row below it */
+@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { :root { --ctl-bottom: max(18px, env(safe-area-inset-bottom)); } }

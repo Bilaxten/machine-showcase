@@ -21,7 +21,7 @@ export function getEls() {
     slider: $<HTMLInputElement>('explode'),
     sliderOut: $('explode-out'),
     btnMotion: $('btn-motion'),
-    btnView: $('btn-view'),
+    btnView: $('view-seg'),
     btnAirflow: $('btn-airflow'),
     btnReset: $('btn-reset'),
     btnTour: $('btn-tour'),

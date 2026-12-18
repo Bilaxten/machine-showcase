@@ -38,7 +38,7 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
 
   const off = await page.evaluate(() => ({ hidden: document.getElementById('dims').hidden, pressed: document.getElementById('btn-dims').getAttribute('aria-pressed'), label: document.querySelector('#btn-dims .lbl').textContent, hash: location.hash }));
   const home = await page.evaluate(() => ({ inEngineRow: !!document.querySelector('#engine-dock #btn-dims'), inBar: !!document.querySelector('#controls .buttons #btn-dims') }));
-  check('dims: off by default, a labelled toggle in the engine row (not in the bar), no hash param', off.hidden && off.pressed === 'false' && off.label === 'Dimensions' && !off.hash.includes('dims') && home.inEngineRow && !home.inBar, JSON.stringify({ off, home }));
+  check('dims: off by default, a labelled toggle in the main bar (not in the engine row), no hash param', off.hidden && off.pressed === 'false' && off.label === 'Dimensions' && !off.hash.includes('dims') && !home.inEngineRow && home.inBar, JSON.stringify({ off, home }));
 
   await page.locator('#btn-engine').click();
   await page.locator('#btn-dims').click();
@@ -98,20 +98,15 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
   await ready(mp);
   await mp.waitForFunction(() => !window.__showcase.busy, null, { timeout: 8000 });
   await mp.waitForTimeout(1500);
-  // the toggle lives in the engine row: open it with the Engine tool first
-  await tapEngine(mp);
-  await mp.waitForTimeout(400);
   const dock = await mp.evaluate(() => { const r = document.getElementById('btn-dims').getBoundingClientRect(); return { w: r.width, h: r.height, inRow: r.left >= 0 && r.right <= innerWidth }; });
   await tapDims(mp);
   await mp.waitForTimeout(400);
   const tapped = await mp.evaluate(() => document.getElementById('dims').hidden);
   await tapDims(mp);
   await mp.waitForTimeout(500);
-  await tapEngine(mp);
-  await mp.waitForTimeout(400);
   const pl = await labelsOf(mp);
   const pc = await clear(mp);
-  check('dims: phone: the toggle is reachable in the engine row (tap switches it off and on), labels readable, clear and inside the screen', dock.w >= 44 && dock.h >= 39.5 && dock.inRow && tapped === true && pl.length === 2 && pl.every((l) => l.shown) && pc.bad === '' && (await mp.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), JSON.stringify({ dock, tapped, pc, shown: pl.map((l) => l.shown) }));
+  check('dims: phone: the labelled toggle is one of the five dock buttons (tap switches it off and on), labels readable, clear and inside the screen', dock.w >= 50 && dock.h >= 43.5 && dock.inRow && tapped === true && pl.length === 2 && pl.every((l) => l.shown) && pc.bad === '' && (await mp.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), JSON.stringify({ dock, tapped, pc, shown: pl.map((l) => l.shown) }));
   await mp.screenshot({ path: 'test-results/dims-phone.png' });
   await mp.close();
 }

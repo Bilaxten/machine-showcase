@@ -75,6 +75,7 @@ export function installDebug(app: App) {
     /** A camera flight or an explode animation is still running. */
     get busy() { return stage.tweening || rig.exploding; },
     get sheetOpen() { return sheet.open; },
+    get sheetSnap() { return sheet.snap; },
     /** Largest share of the half-height of the screen that any one part covers (1 = fills it). */
     maxPartFill() {
       const tan = Math.tan((stage.camera.fov * Math.PI) / 360);

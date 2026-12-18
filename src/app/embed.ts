@@ -92,7 +92,7 @@ export function prepareEmbed(cfg: EmbedConfig): void {
 
 /** Dock and header elements of each tool (the ids the modules gave them). */
 const ELEMENTS: Record<EmbedTool, string[]> = {
-  explode: ['btn-explode', '.explode-group .slider'], play: ['btn-motion'], view: ['btn-view'], airflow: ['btn-airflow'], reset: ['btn-reset'],
+  explode: ['btn-explode', '.explode-group .slider'], play: ['btn-motion'], view: ['view-seg'], airflow: ['btn-airflow'], reset: ['btn-reset'],
   tour: ['btn-tour'], env: ['btn-env'], engine: ['btn-engine'], story: ['btn-story'], dims: ['btn-dims', '#dims', '#dims-caption'], png: ['btn-png'], ar: ['btn-ar'], lang: ['#controls .lang'],
   about: ['btn-about'], help: ['btn-help'],
 };
@@ -104,11 +104,6 @@ export function installEmbed(cfg: EmbedConfig): void {
   for (const tool of EMBED_TOOLS) {
     if (cfg.tools.has(tool)) continue;
     for (const sel of ELEMENTS[tool]) document.querySelector(sel.startsWith('#') || sel.startsWith('.') ? sel : `#${sel}`)?.setAttribute('data-embed-off', '');
-  }
-  // the Dimensions toggle sits in the engine row: without the engine tool its panel stays open with that one row (regimes and section hidden)
-  if (cfg.tools.has('dims') && !cfg.tools.has('engine') && document.getElementById('btn-dims')) {
-    for (const r of document.querySelectorAll('#engine-dock > .dock-row:not(#dock-tools)')) r.setAttribute('data-embed-off', '');
-    document.getElementById('controls')?.setAttribute('data-eng', 'open');
   }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;

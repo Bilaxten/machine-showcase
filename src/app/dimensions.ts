@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { fmtValue } from '../format';
 import { tv } from '../i18n';
+import { tn } from '../i18n2';
 import { t } from '../types';
 import type { App, DimensionsApi } from './context';
 import { modeOf, readHash } from './dom';
@@ -14,7 +15,7 @@ const MIN_LEN = 36;
 /** Where along the line the label may sit, in order of preference. */
 const SPOTS = [0.5, 0.36, 0.64, 0.24, 0.76, 0.14, 0.86];
 /** Things on screen the labels must not cover. */
-const AVOID = '.hs-dot, #hs-panel.open, #parts-panel, #controls, #top, #airflow-legend, #hover-label, #sheet, #tour, #story-card, #hint, #dims-caption';
+const AVOID = '.hs-dot, #hs-panel.open, #parts-panel, #controls, #top, #airflow-legend, #hover-label, #sheet, #tour, #story-card, #hint, #dims-caption, #credit, #quote, #more-panel';
 
 interface Rect { l: number; t: number; r: number; b: number }
 const hit = (a: Rect, b: Rect, pad = 4) => a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
@@ -24,7 +25,7 @@ const hit = (a: Rect, b: Rect, pad = 4) => a.l < b.r + pad && a.r > b.l - pad &&
  * arrowheads, extension lines, a label at mid-span). Which dimensions exist, where they sit in the model and which real-machine
  * figure each one states (with its official source) all come from product.json `dimensions`. The 3D model is a generic one that
  * is not built to the real machine's scale, so the lines span the matching model feature and the label carries the REAL value;
- * a caption says so. The lines are off by default (`#dims=1`, key M, the toggle in the engine row), and they fade out while the model is
+ * a caption says so. The lines are off by default (`#dims=1`, key M, the Dimensions button of the main bar), and they fade out while the model is
  * exploded (the anchor points belong to the assembled model) and during the story.
  */
 export function installDimensions(app: App): DimensionsApi {
@@ -78,28 +79,15 @@ export function installDimensions(app: App): DimensionsApi {
       a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = label.replace(/, .*$/, '');
       caption.append(a, document.createTextNode(' '));
     }
-    lbl.textContent = tv('dimsBtn', app.lang);
+    lbl.textContent = window.matchMedia('(max-width: 720px)').matches ? tn('dimsShort', app.lang) : tv('dimsBtn', app.lang);
     btn.title = `${tv(on ? 'dimsOn' : 'dimsOff', app.lang)} (M)`;
-    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-label', tv('dimsBtn', app.lang));
   };
 
-  // the toggle lives in the engine row (the `G` panel above the bar, under regimes and section), not in the bar: the bar has no room
-  // for another labelled tool without squeezing the explode slider
-  const row = app.regimes.dock.querySelector<HTMLElement>('#dock-tools') ?? Object.assign(document.createElement('div'), { id: 'dock-tools', className: 'dock-row dock-tools' });
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.id = 'btn-dims';
-  btn.className = 'dock-toggle';
-  btn.dataset.key = 'M';
+  // the toggle is a button of the main bar (on a phone it moves into the More group with the other secondary tools)
+  const btn = app.dock.add({ id: 'dims', key: 'M', order: 38, icon: ICON, label: { en: tv('dimsBtn', 'en'), tr: tv('dimsBtn', 'tr') }, onClick: () => set(!on) });
   btn.setAttribute('aria-pressed', 'false');
-  const ic = document.createElementNS(SVG_NS, 'svg');
-  ic.setAttribute('class', 'ic'); ic.setAttribute('viewBox', '0 0 24 24'); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = ICON;
-  const lbl = document.createElement('span');
-  lbl.className = 'lbl';
-  btn.append(ic, lbl);
-  row.prepend(btn);
-  app.regimes.dock.append(row);
-  btn.addEventListener('click', () => set(!on));
+  const lbl = btn.querySelector<HTMLElement>('.lbl')!;
 
   function set(next: boolean) {
     if (!has || next === on) return;
@@ -189,6 +177,7 @@ export function installDimensions(app: App): DimensionsApi {
 
   bus.on('lang', paintText);
   paintText();
+  window.matchMedia("(max-width: 720px)").addEventListener("change", paintText);
   if (readHash().get('dims') === '1') set(true);
   return api;
 }

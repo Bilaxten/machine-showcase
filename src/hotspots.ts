@@ -164,7 +164,12 @@ export class Hotspots {
   set visible(on: boolean) { this.host.classList.toggle('off', !on); }
 
   relabel() {
-    for (const s of this.spots) s.dot.setAttribute('aria-label', `${s.n}. ${t(s.def.title, this.lang)}`);
+    for (const s of this.spots) {
+      const name = t(s.def.title, this.lang);
+      // the accessible name is also shown on hover and keyboard focus (a tooltip drawn by CSS from data-name)
+      s.dot.setAttribute('aria-label', `${s.n}. ${name}`);
+      s.dot.dataset.name = name;
+    }
     if (this.openSpot) this.fill(this.openSpot);
   }
 
@@ -353,6 +358,17 @@ export class Hotspots {
         moved = true;
       }
       if (!moved) break;
+    }
+    // no dot is cut off by the screen edge: one whose anchor is at (or just past) an edge slides in to a margin (its tick still points at the anchor)
+    {
+      const w = window.innerWidth, h = window.innerHeight, edge = Math.ceil((this.spots[0]?.dot.offsetWidth || 26) / 2) + 6;
+      const { top, bottom } = this.stage.insets;
+      const lo = Math.max(edge, Math.min(top, h * 0.4) + 4), hi = h - Math.max(edge, Math.min(bottom, h * 0.5) - 4);
+      for (const s of this.spots) {
+        if (s.behind || s.ax < -80 || s.ax > w + 80 || s.ay < -80 || s.ay > h + 80) continue;
+        s.x = Math.min(w - edge, Math.max(edge, s.x));
+        s.y = Math.min(hi, Math.max(lo, s.y));
+      }
     }
     let d = '';
     if (!this.host.classList.contains('off')) for (const s of live) if (Math.hypot(s.x - s.ax, s.y - s.ay) > 4) d += `M${s.ax.toFixed(1)},${s.ay.toFixed(1)}L${s.x.toFixed(1)},${s.y.toFixed(1)}`;

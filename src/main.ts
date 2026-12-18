@@ -1,4 +1,5 @@
 import './style.css';
+import './ui2.css';
 import { Sphere } from 'three';
 import { applyI18n, langFrom, tu } from './i18n';
 import { Bus } from './app/bus';
@@ -9,6 +10,7 @@ import { installAr } from './app/ar';
 import { installBridge } from './app/bridge';
 import { installCards } from './app/cards';
 import { installControls } from './app/controls';
+import { installCredit } from './app/credit';
 import { installDebug } from './app/debug';
 import { installEmbed, installEmbedEntry, parseEmbed, prepareEmbed } from './app/embed';
 import { installFraming } from './app/framing';
@@ -17,6 +19,8 @@ import { startLoop } from './app/loop';
 import { installLighting } from './app/lighting';
 import { installModes } from './app/modes';
 import { installParts } from './app/parts';
+import { installQuote } from './app/quote';
+import { installViewMode } from './app/viewmode';
 import { installPicking } from './app/picking';
 import { installRegimes } from './app/regimes';
 import { installShare } from './app/share';
@@ -126,6 +130,7 @@ async function boot() {
   app.airflow = installAirflow(app);
   app.modes = installModes(app);
   app.controls = installControls(app);
+  installViewMode(app);
   app.picking = installPicking(app);
   app.cards = installCards(app); // also fills app.dock: modules that add dock buttons install after this line
   installBridge(app);
@@ -139,6 +144,8 @@ async function boot() {
   app.dimensions = installDimensions(app);
   installAr(app);
   if (embed) installEmbed(embed); else installEmbedEntry(app);
+  app.quote = installQuote(app); // last: the filled button is the right-most item of the header
+  installCredit(app);
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();

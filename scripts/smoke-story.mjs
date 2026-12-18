@@ -43,13 +43,15 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     check('regimes: no figures shown (labels only)', !/\d/.test(await app(() => document.getElementById('engine-dock').querySelector('.seg').textContent)));
 
     // section
-    const calls0 = await app(() => { window.__showcase.rig.setViewMode('normal', true); return window.__showcase.stage.renderer.info.render.calls; });
-    await page.waitForTimeout(400);
+    await app(() => window.__showcase.rig.setViewMode('normal', true));
+    await page.waitForTimeout(1200);
+    const calls0 = await app(() => window.__showcase.stage.renderer.info.render.calls);
     await page.evaluate(() => { const i = document.getElementById('section'); i.value = '55'; i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.waitForTimeout(700);
     const sec = await app(() => ({ t: window.__showcase.rig.sectionT, d: window.__showcase.rig.cut.value.w, calls: window.__showcase.stage.renderer.info.render.calls, hash: location.hash, out: document.querySelector('#engine-dock output').textContent }));
     check('section: the slider moves a clipping plane through the model and shows the cut', sec.t === 0.55 && sec.d < 100 && sec.out === '55%', JSON.stringify(sec));
-    check('section: cut faces are drawn (the caps add draw calls)', sec.calls > calls0, `${calls0} -> ${sec.calls}`);
+    const caps = await app(() => window.__showcase.rig.caps.filter((c) => c.visible).length);
+    check('section: cut faces are drawn (the cap meshes switch on)', caps > 0, `${caps} caps, calls ${calls0} -> ${sec.calls}`);
     check('section: kept in the URL hash', /section=55/.test(sec.hash), sec.hash);
     await page.screenshot({ path: `${out}desktop-story-section.png` });
     await app(() => window.__showcase.rig.setViewMode('casingoff', true));
@@ -64,58 +66,89 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     await page.waitForTimeout(1400);
     check('section: back to 0 removes the cut', await app(() => window.__showcase.rig.cut.value.w >= 1e4 && !document.location.hash.includes('section')));
 
-    // story
+    // the guided tour: ONE entry. The story chapter ("How thrust is made") is its first stop, in the same bar as the parts
+    check('guided tour: no separate Story button in the header or the bar', await page.locator('#btn-story-top, #btn-story').count() === 0);
     await app(() => window.__showcase.app.regimes.set('takeoff', true));
-    await page.click('#btn-story-top');
+    await page.click('#btn-tour');
     await page.waitForTimeout(700);
-    const st = await app(() => ({ active: window.__showcase.app.story.active, mode: window.__showcase.mode, count: document.querySelector('#story .story-count').textContent, name: document.querySelector('#story .story-name').textContent, caption: document.querySelector('#story .story-caption').textContent, controlsHidden: getComputedStyle(document.getElementById('controls')).visibility === 'hidden', visible: !document.getElementById('story').hidden }));
-    check('story: the entry button opens the story card on step 1 of 6 with a caption', st.active && st.visible && st.count === '01 / 06' && st.caption.length > 15 && st.name.length > 1 && st.mode === 'tour', JSON.stringify(st));
-    check('story: the control bar steps aside while it plays', st.controlsHidden);
+    const st = await app(() => ({ active: window.__showcase.app.story.active, mode: window.__showcase.mode, count: document.querySelector('#tour-count').textContent, name: document.querySelector('#tour-name').textContent, caption: document.querySelector('#tour-caption').textContent, bars: document.querySelectorAll('#tour').length, cards: document.querySelectorAll('#story').length, barShown: getComputedStyle(document.getElementById('tour')).visibility === 'visible', pressed: document.getElementById('btn-tour').getAttribute('aria-pressed'), hash: location.hash }));
+    check('guided tour: the Tour button opens the story chapter on beat 1 of 6 in the one tour bar, with a caption', st.active && st.barShown && st.count === '1 of 6' && st.caption.length > 15 && /thrust/i.test(st.name) && st.mode === 'tour' && st.bars === 1 && st.pressed === 'true' && /tour=0/.test(st.hash), JSON.stringify(st));
+    check('guided tour: no second player card, no Reset tour', st.cards === 0 && !/reset tour/i.test(await app(() => document.body.innerText)));
     await page.waitForTimeout(3500);
     await page.screenshot({ path: `${out}desktop-story-1.png` });
-    await page.click('#story [data-act="next"]');
+    await page.click('#tour-next');
     await page.waitForTimeout(500);
-    check('story: Next goes to step 2', (await page.locator('#story .story-count').textContent()) === '02 / 06');
-    await page.click('#story [data-act="play"]');
-    const frozen = await app(() => document.querySelector('#story .story-bar i:nth-child(2) b').style.getPropertyValue('--f'));
+    check('guided tour: Next goes to beat 2', (await page.locator('#tour-count').textContent()) === '2 of 6');
+    const space = () => app(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))); // from the page body: on a focused button Space presses that button
+    await space();
+    await page.waitForTimeout(150);
+    const frozen = await app(() => document.querySelector('#tour .tour-segs i:nth-child(2) b').style.getPropertyValue('--f'));
     await page.waitForTimeout(900);
-    check('story: Pause freezes the timeline', (await app(() => document.querySelector('#story .story-bar i:nth-child(2) b').style.getPropertyValue('--f'))) === frozen);
-    await page.click('#story [data-act="play"]');
+    check('guided tour: Space pauses the timeline', (await app(() => document.querySelector('#tour .tour-segs i:nth-child(2) b').style.getPropertyValue('--f'))) === frozen);
+    await space();
     await page.waitForTimeout(500);
-    // the whole story runs on its own timeline; here: jump to the last step and let it end
     for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); }
-    check('story: the arrow keys step and Next is off on the last step', (await page.locator('#story .story-count').textContent()) === '06 / 06' && await page.locator('#story [data-act="next"]').isDisabled());
+    const c6 = await page.locator('#tour-count').textContent();
+    check('guided tour: the arrow keys step the beats up to 6 of 6', c6 === '6 of 6', c6);
     await page.keyboard.press('ArrowLeft');
     await page.waitForTimeout(200);
-    check('story: Left arrow goes back', (await page.locator('#story .story-count').textContent()) === '05 / 06');
+    check('guided tour: Left arrow goes back', (await page.locator('#tour-count').textContent()) === '5 of 6');
     // Turkish
     await app(() => window.__showcase.app.text.switchLang('tr'));
     await page.waitForTimeout(900);
-    const tr = await app(() => ({ cap: document.querySelector('#story .story-caption').textContent, regime: document.querySelector('#story .story-regime').textContent, btn: document.querySelector('#story [data-act="close"]').getAttribute('aria-label') }));
-    check('story: captions, regime tag and controls follow the language (TR)', /Türbin|mil|fan/i.test(tr.cap) && tr.regime === 'Seyir' && /kapat/i.test(tr.btn), JSON.stringify(tr));
+    const tr = await app(() => ({ cap: document.querySelector('#tour-caption').textContent, count: document.querySelector('#tour-count').textContent, btn: document.querySelector('#tour-exit').getAttribute('title') }));
+    check('guided tour: caption, counter and controls follow the language (TR)', /Türbin|mil|fan|yakıt|gaz/i.test(tr.cap) && tr.count === '5 / 6' && /Bitir/i.test(tr.btn), JSON.stringify(tr));
     await app(() => window.__showcase.app.text.switchLang('en'));
     await page.waitForTimeout(700);
+    // after the last beat the tour goes on to the parts, and back
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(1500);
+    const part1 = await app(() => ({ story: window.__showcase.app.story.active, tour: window.__showcase.tour.state, count: document.querySelector('#tour-count').textContent, name: document.querySelector('#tour-name').textContent, hash: location.hash }));
+    check('guided tour: Next after the last beat goes on to part 1 of 6 (Fan) in the same bar', !part1.story && part1.tour === 'active' && part1.count === '1 of 6' && /fan/i.test(part1.name) && /tour=1/.test(part1.hash), JSON.stringify(part1));
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(1500);
+    check('guided tour: Prev from part 1 returns to the story chapter', await app(() => window.__showcase.app.story.active && document.querySelector('#tour-count').textContent === '6 of 6'));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(1800);
-    const after = await app(() => ({ active: window.__showcase.app.story.active, hidden: document.getElementById('story').hidden, mode: window.__showcase.mode, ex: window.__showcase.rig.explodeGoal, vm: window.__showcase.rig.viewMode, regime: window.__showcase.app.regimes.current, section: window.__showcase.app.section.value }));
-    check('story: Esc ends it at once and the viewer is back where it was (view mode, explode, regime, no cut)', !after.active && after.hidden && after.mode === 'free' && after.ex === 0 && after.vm === 'xray' && after.regime === 'takeoff' && after.section === 0, JSON.stringify(after));
+    const after = await app(() => ({ active: window.__showcase.app.story.active, tour: window.__showcase.tour.state, mode: window.__showcase.mode, ex: window.__showcase.rig.explodeGoal, vm: window.__showcase.rig.viewMode, regime: window.__showcase.app.regimes.current, section: window.__showcase.app.section.value, pressed: document.getElementById('btn-tour').getAttribute('aria-pressed') }));
+    check('guided tour: Esc ends it at once (free mode, assembled, no cut, the button released)', !after.active && after.tour === 'idle' && after.mode === 'free' && after.ex === 0 && after.section === 0 && after.pressed === 'false', JSON.stringify(after));
+    // a clean run: what the visitor had before the tour is what Esc gives back (view mode, regime)
+    await app(() => { window.__showcase.rig.setViewMode('xray', true); });
+    await page.click('#btn-tour');
+    await page.waitForTimeout(1500);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1800);
+    const clean = await app(() => ({ vm: window.__showcase.rig.viewMode, regime: window.__showcase.app.regimes.current }));
+    check('guided tour: ending it restores the view mode and the regime the visitor had', clean.vm === 'xray' && clean.regime === 'takeoff', JSON.stringify(clean));
 
     // exit by dragging the model
-    await page.click('#btn-story-top');
+    await page.click('#btn-tour');
     await page.waitForTimeout(900);
     await page.mouse.move(720, 330);
     await page.mouse.down();
     await page.mouse.move(780, 340, { steps: 4 });
     await page.mouse.up();
     await page.waitForTimeout(500);
-    check('story: any drag on the model ends it', !(await app(() => window.__showcase.app.story.active)));
+    check('guided tour: any drag on the model ends the story chapter', !(await app(() => window.__showcase.app.story.active)));
 
-    // exit by the close button
-    await page.click('#btn-story-top');
+    // exit by the End button; the Tour button ends it too
+    await page.click('#btn-tour');
     await page.waitForTimeout(600);
-    await page.click('#story [data-act="close"]');
+    await page.click('#tour-exit');
     await page.waitForTimeout(500);
-    check('story: the close button ends it', !(await app(() => window.__showcase.app.story.active)));
+    check('guided tour: End ends it', !(await app(() => window.__showcase.app.story.active)));
+    await page.click('#btn-tour');
+    await page.waitForTimeout(600);
+    await page.click('#btn-tour');
+    await page.waitForTimeout(500);
+    check('guided tour: the Tour button (shown as active) ends it', !(await app(() => window.__showcase.app.story.active)));
+    // #tour=0 deep link opens the story chapter
+    await page.goto(`${url}#tour=0`);
+    await ready(page);
+    await page.waitForTimeout(1500);
+    check('guided tour: #tour=0 opens the story chapter', await app(() => window.__showcase.app.story.active));
   } finally {
     await ctx.close();
   }

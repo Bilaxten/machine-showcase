@@ -10,6 +10,8 @@ export interface CardsApi {
   step(dir: 1 | -1): void;
   /** Copies the address of the current view (the URL hash state) and shows the "Copied" toast. */
   copyLink(): Promise<void>;
+  /** The address of the view on screen: the hash is written 150 ms after a change, so this waits for it. */
+  viewLink(): Promise<string>;
   /** Small confirmation near the top of the screen. */
   toast(message: string): void;
 }
@@ -27,12 +29,12 @@ const icon = (d: string) => {
   return svg;
 };
 
-interface Card { extra: HTMLElement; prev: HTMLButtonElement; next: HTMLButtonElement; note: HTMLElement | null }
+interface Card { extra: HTMLElement; prev: HTMLButtonElement; next: HTMLButtonElement }
 
 /**
  * The information card, on desktop docked beside the model (src/hotspots.ts places it) and on phones inside the bottom
  * sheet's Info tab. This module adds to both: previous / next arrows (and the arrow keys), the model facts of the
- * hotspot with their source, the call to action (product.json `cta`) and "copy link to this view".
+ * hotspot with their source, the quote request button (product.json `cta`; src/app/quote.ts) and Share.
  * It also installs the control dock (src/app/dock.ts) and puts it in `app.dock`.
  */
 export function installCards(app: App): CardsApi {
@@ -68,11 +70,14 @@ export function installCards(app: App): CardsApi {
     ta.remove();
     return ok;
   };
-  const copyLink = async () => {
+  const viewLink = async () => {
     app.url.writeHash();
     // the hash is written 150 ms after a change: wait for it so the link carries the state on screen
     await new Promise((r) => setTimeout(r, 190));
-    const url = location.href;
+    return location.href;
+  };
+  const copyLink = async () => {
+    const url = await viewLink();
     let ok = false;
     try { await navigator.clipboard.writeText(url); ok = true; } catch { ok = legacyCopy(url); }
     toast(tc(ok ? 'copied' : 'copyFailed', app.lang));
@@ -93,7 +98,7 @@ export function installCards(app: App): CardsApi {
     prev.dataset.dir = 'prev';
     next.dataset.dir = 'next';
     nav.prepend(prev, next);
-    const card = { extra: root.querySelector<HTMLElement>('.card-extra')!, prev, next, note: null } as Card;
+    const card = { extra: root.querySelector<HTMLElement>('.card-extra')!, prev, next } as Card;
     cards.push(card);
     return card;
   };
@@ -150,33 +155,19 @@ export function installCards(app: App): CardsApi {
     return [...(model.length ? [buildSpecBlock(model, false)] : []), ...(real.length ? [buildSpecBlock(real, true)] : [])];
   };
 
-  const buildActions = (card: Card) => {
+  const buildActions = () => {
     const lang = app.lang;
     const wrap = document.createElement('div');
     wrap.className = 'card-actions';
-    const cta = product.cta;
-    let note: HTMLElement | null = null; // a div, not a p: the card's own text is the only paragraph
-    if (cta) {
-      const a = document.createElement('a');
-      a.className = 'btn cta sm card-cta';
-      a.href = cta.href;
-      a.textContent = t(cta.label, lang) || tc('ctaDefault', lang);
-      if (cta.href.startsWith('#')) {
-        // demo target: an honest inline note instead of a form that goes nowhere
-        a.setAttribute('role', 'button');
-        a.setAttribute('aria-expanded', 'false');
-        note = document.createElement('div');
-        note.className = 'card-note';
-        note.hidden = true;
-        note.textContent = tc('ctaDemo', lang);
-        a.addEventListener('click', (e) => {
-          e.preventDefault();
-          note!.hidden = !note!.hidden;
-          a.setAttribute('aria-expanded', String(!note!.hidden));
-        });
-      } else if (/^https?:/i.test(cta.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      wrap.appendChild(a);
-    }
+    // one filled "Request a quote" button (same label and flow as the header's), and Share as an icon button beside it
+    const quote = document.createElement('button');
+    quote.type = 'button';
+    quote.className = 'btn cta fill sm card-cta';
+    quote.dataset.popoverFor = 'quote';
+    quote.setAttribute('aria-haspopup', 'dialog');
+    quote.textContent = (product.cta ? t(product.cta.label, lang) : '') || tc('ctaDefault', lang);
+    quote.addEventListener('click', () => app.quote?.activate(quote));
+    wrap.appendChild(quote);
     const copy = document.createElement('button');
     copy.type = 'button';
     if (document.documentElement.dataset.embed === '1') {
@@ -185,16 +176,17 @@ export function installCards(app: App): CardsApi {
       copy.append(icon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), tc('copyLink', lang));
       copy.addEventListener('click', () => { void copyLink(); });
     } else {
-      // one Share action: the card's button opens the same popover as the header (link, PNG, QR code)
-      copy.className = 'btn sm card-share';
+      // Share: an icon button that opens the same popover as the header (link, PNG, QR code)
+      copy.className = 'btn sm card-share icon-only';
       copy.dataset.popoverFor = 'share';
       copy.setAttribute('aria-haspopup', 'dialog');
-      copy.append(icon('<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>'), tx('shareLabel', lang));
+      copy.setAttribute('aria-label', tx('shareLabel', lang));
+      copy.title = tx('shareLabel', lang);
+      copy.append(icon('<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>'));
       copy.addEventListener('click', () => app.share?.toggleFrom(copy));
     }
     wrap.appendChild(copy);
-    card.note = note;
-    return { wrap, note };
+    return wrap;
   };
 
   const render = () => {
@@ -207,8 +199,8 @@ export function installCards(app: App): CardsApi {
       card.next.title = `${tc('cardNext', lang)} (→)`;
       if (!id) { card.extra.replaceChildren(); continue; }
       const specs = specsOf(id);
-      const { wrap, note } = buildActions(card);
-      card.extra.replaceChildren(...buildSpecs(specs), wrap, ...(note ? [note] : []));
+      // the actions come first (name, text, request), the model facts below them: a short sheet shows the request without scrolling
+      card.extra.replaceChildren(buildActions(), ...buildSpecs(specs));
     }
   };
   // ---- focus: a step re-targets the card (it fades, its text swaps, the tour bar changes state); the pressed key keeps the keyboard ----
@@ -246,5 +238,5 @@ export function installCards(app: App): CardsApi {
     step(e.key === 'ArrowRight' ? 1 : -1);
   });
 
-  return { step, copyLink, toast };
+  return { step, copyLink, viewLink, toast };
 }

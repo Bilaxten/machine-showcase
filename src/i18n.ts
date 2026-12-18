@@ -3,11 +3,11 @@ import type { Lang } from './types';
 const ui = {
   en: {
     parts: 'Parts', info: 'Info', explode: 'Explode', explodeAll: 'Explode all', assemble: 'Assemble',
-    play: 'Play', pause: 'Pause', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Cowls off', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
+    play: 'Play', pause: 'Pause', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Cutaway', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
     close: 'Close', model: 'Model', loading: 'Loading', language: 'Language', hotspots: 'Information points',
     eyebrow: 'Interactive 3D showcase', inspect: 'Inspect',
     introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine manufacturers. Orbit the product, take it apart, see through it, follow the airflow, take a guided tour, or place it in your own space with AR.', sampleLabel: 'Sample product',
-    tourPrev: 'Previous step', tourNext: 'Next step', tourExit: 'End tour', tourFinish: 'Finish', tourPaused: 'Tour paused', tourResume: 'Resume tour',
+    tourPrev: 'Previous step', tourNext: 'Next step', tourExit: 'End', tourFinish: 'Finish', tourPaused: 'Tour paused', tourResume: 'Resume tour',
     tourLabel: 'Guided tour', collapse: 'Collapse', expand: 'Expand', sheet: 'Details',
     hintTouch: 'Drag to rotate, two fingers to pan, pinch to zoom, double-tap a part to focus',
     hint: 'Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom, double-click a part to focus',
@@ -27,11 +27,11 @@ const ui = {
   },
   tr: {
     parts: 'Parçalar', info: 'Bilgi', explode: 'Ayır', explodeAll: 'Tümünü ayır', assemble: 'Birleştir',
-    play: 'Oynat', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Kaportasız', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
+    play: 'Oynat', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Kesit', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', inspect: 'İncele',
     introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin. Ürünü döndürün, parçalarına ayırın, içini görün, hava akışını izleyin, rehberli turla gezin ya da AR ile kendi mekânınıza yerleştirin.', sampleLabel: 'Örnek ürün',
-    tourPrev: 'Önceki adım', tourNext: 'Sonraki adım', tourExit: 'Turu bitir', tourFinish: 'Bitir', tourPaused: 'Tur duraklatıldı', tourResume: 'Turu sürdür',
+    tourPrev: 'Önceki adım', tourNext: 'Sonraki adım', tourExit: 'Bitir', tourFinish: 'Bitir', tourPaused: 'Tur duraklatıldı', tourResume: 'Turu sürdür',
     tourLabel: 'Rehberli tur', collapse: 'Daralt', expand: 'Genişlet', sheet: 'Ayrıntılar',
     hintTouch: 'Döndürmek için sürükleyin, kaydırmak için iki parmak kullanın, yakınlaştırmak için iki parmağınızı açın, odaklanmak için parçaya çift dokunun',
     hint: 'Döndürmek için sürükleyin, kaydırmak için sağ tuşla sürükleyin ya da iki parmak kullanın, yakınlaştırmak için tekerleği çevirin ya da iki parmağınızı açın, odaklanmak için parçaya çift tıklayın',
@@ -75,7 +75,7 @@ export function applyI18n(lang: Lang): void {
 const uiCards = {
   en: {
     cardPrev: 'Previous information point', cardNext: 'Next information point',
-    ctaDefault: 'Request technical info',
+    ctaDefault: 'Request a quote',
     ctaDemo: 'In your own product this button opens your sales form or an e-mail to your team.',
     copyLink: 'Copy link to this view', copied: 'Copied', copyFailed: 'Could not copy the link',
     specsTitle: 'Model facts', specsHint: 'counted in the 3D model', specSource: 'Source: model page',
@@ -84,7 +84,7 @@ const uiCards = {
   },
   tr: {
     cardPrev: 'Önceki bilgi noktası', cardNext: 'Sonraki bilgi noktası',
-    ctaDefault: 'Teknik bilgi iste',
+    ctaDefault: 'Teklif iste',
     ctaDemo: 'Kendi ürününüzde bu düğme satış formunuzu ya da ekibinize e-posta penceresini açar.',
     copyLink: 'Bu görünümün linkini kopyala', copied: 'Kopyalandı', copyFailed: 'Link kopyalanamadı',
     specsTitle: 'Model verileri', specsHint: '3B modelde sayıldı', specSource: 'Kaynak: model sayfası',
@@ -107,7 +107,7 @@ export const te = (key: keyof (typeof envUi)['en'], lang: Lang): string => envUi
 const v2 = {
   en: {
     storyEntry: 'Story', storyTitle: 'How thrust is made', storyLabel: 'Story',
-    storyInvite: 'Watch the {s}-second story: how thrust is made',
+    storyInvite: 'Take the guided tour: how thrust is made in {s} seconds, then each part',
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
     regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls', engineBtn: 'Engine',
@@ -115,7 +115,7 @@ const v2 = {
   },
   tr: {
     storyEntry: 'Hikâye', storyTitle: 'İtki nasıl üretilir', storyLabel: 'Hikâye',
-    storyInvite: '{s} saniyelik hikâyeyi izleyin: itki nasıl üretilir',
+    storyInvite: 'Rehberli tura çıkın: itki {s} saniyede nasıl üretilir, sonra her parça',
     storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
     storyStep: 'Adım',
     regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri', engineBtn: 'Motor',

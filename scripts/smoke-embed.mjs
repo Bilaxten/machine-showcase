@@ -29,8 +29,8 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       const bar = await page.evaluate(() => { const r = document.getElementById('controls').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
       check(`embed ${w}x${h}: no overflow, the bar is inside the frame`, s.sw <= s.iw && s.sh <= s.ih && bar.l >= 0 && bar.r <= w && bar.b <= h && bar.t > 0, JSON.stringify({ s, bar }));
       check(`embed ${w}x${h}: opens the viewer (no intro), no title block, no About / Help, no parts sheet`,
-        (await page.evaluate(() => document.body.dataset.mode)) === 'free' && !(await visible(page, '#title')) && !(await visible(page, '#btn-about')) && !(await visible(page, '#btn-help')) && !(await visible(page, '#sheet')) && !(await visible(page, '#parts-panel')) && !(await visible(page, '#intro')));
-      check(`embed ${w}x${h}: the model credit line stays`, await visible(page, '#credit'));
+        (await page.evaluate(() => document.body.dataset.mode)) === 'free' &&  !(await visible(page, '#btn-about')) && !(await visible(page, '#btn-help')) && !(await visible(page, '#sheet')) && !(await visible(page, '#parts-panel')) && !(await visible(page, '#intro')));
+      check(`embed ${w}x${h}: the model credit line stays, and the product name is shown`, await visible(page, '#credit') && await visible(page, 'h1') && /turbofan/i.test(await page.locator('h1').first().innerText()));
       check(`embed ${w}x${h}: the default bar is ${DEFAULT.join(', ')}`, same(await tools(page), DEFAULT), (await tools(page)).join());
       const inBar = await page.evaluate(() => { const c = document.getElementById('controls').getBoundingClientRect(); return [...document.querySelectorAll('#controls .btn.tool')].filter((b) => b.getClientRects().length).every((b) => { const r = b.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1; }); });
       check(`embed ${w}x${h}: every tool button sits inside the bar`, inBar);
@@ -112,7 +112,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await pd.click('#btn-dims');
       await pd.waitForTimeout(500);
       const on = await pd.evaluate(() => ({ lines: !document.getElementById('dims').hidden, hash: location.hash }));
-      check('embed: tools=dims shows the Dimensions toggle (engine row alone, no Engine button, no regimes or section) and it works', st.dims && !st.engineBtn && st.regimes.join() === 'dock-tools' && on.lines, JSON.stringify({ st, on }));
+      check('embed: tools=dims shows the Dimensions toggle in the bar (no Engine button, no regimes or section) and it works', st.dims && !st.engineBtn && st.regimes.length === 0 && on.lines, JSON.stringify({ st, on }));
     } finally { await cd.close(); }
     const { ctx: c3, page: p3 } = await open(600, 400, '?embed=1&bg=transparent');
     try {
@@ -189,9 +189,11 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(mp);
       await mp.tap('#btn-inspect');
       await mp.waitForTimeout(1200);
-      const where = await mp.evaluate(() => ({ png: document.getElementById('btn-share').parentElement.className, emb: document.getElementById('btn-embed').parentElement.className, pngDock: !!document.querySelector('#engine-dock #btn-share-dock'), pngHeader: getComputedStyle(document.getElementById('btn-share')).display, over: document.documentElement.scrollWidth > innerWidth }));
-      check('phone: Embed is a header icon, Share sits in the engine row (the bar keeps nine tools), no overflow', where.emb === 'top-actions' && where.pngDock && where.pngHeader === 'none' && !where.over, JSON.stringify(where));
-      await mp.tap('#btn-embed');
+      const where = await mp.evaluate(() => ({ share: document.getElementById('btn-share').parentElement.className, shareShown: getComputedStyle(document.getElementById('btn-share')).display !== 'none', embHeader: getComputedStyle(document.getElementById('btn-embed')).display, over: document.documentElement.scrollWidth > innerWidth }));
+      check('phone: Share is the header icon (Embed moves into More), the bar keeps its five buttons, no overflow', where.share === 'top-actions' && where.shareShown && where.embHeader === 'none' && !where.over, JSON.stringify(where));
+      await mp.tap('#btn-more');
+      await mp.waitForTimeout(300);
+      await mp.tap('#btn-embed-more');
       await mp.waitForSelector('#embed-config.open');
       const o = await mp.evaluate(() => { const c = document.querySelector('#embed-config .modal-card'); const st = document.querySelector('#embed-config .ecfg-stage').getBoundingClientRect(), sc = document.querySelector('#embed-config .ecfg-scaler').getBoundingClientRect(); return { x: c.scrollWidth > c.clientWidth + 1, inside: sc.left >= st.left && sc.right <= st.right + 0.5 }; });
       check('phone: the configurator fits the screen without sideways scrolling, the preview fits its box', !o.x && o.inside, JSON.stringify(o));

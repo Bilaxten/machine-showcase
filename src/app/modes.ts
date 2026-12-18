@@ -8,7 +8,19 @@ export function installModes(app: App): ModesApi {
 
   let hintTimer = 0;
   const hideHint = () => { clearTimeout(hintTimer); body.dataset.hint = 'off'; };
-  const showHint = () => { body.dataset.hint = 'on'; clearTimeout(hintTimer); hintTimer = window.setTimeout(hideHint, 7000); };
+  // the usage line has done its job once the visitor has dragged or zoomed: it fades, and stays away on later visits (localStorage)
+  const HINT_KEY = 'showroom.hint.done';
+  const hintDone = () => { try { return localStorage.getItem(HINT_KEY) === '1'; } catch { return false; } };
+  const learned = () => { try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode: the 7 s timer still applies */ } hideHint(); };
+  const showHint = () => { if (hintDone()) { hideHint(); return; } body.dataset.hint = 'on'; clearTimeout(hintTimer); hintTimer = window.setTimeout(hideHint, 7000); };
+  {
+    const cv = stage.renderer.domElement;
+    let from: { x: number; y: number } | null = null;
+    cv.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY }; });
+    cv.addEventListener('pointermove', (e) => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8 && modeOf() !== 'intro') { from = null; learned(); } });
+    for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { from = null; });
+    cv.addEventListener('wheel', () => { if (modeOf() !== 'intro') learned(); }, { passive: true });
+  }
 
   // an open information card is what the visitor is reading: the usage line has done its job
   bus.on('hotspot', (id) => { if (id) hideHint(); });
@@ -35,14 +47,27 @@ export function installModes(app: App): ModesApi {
   };
 
   const startTour = (from?: number, instant = false) => {
+    // no index: a paused tour resumes; otherwise the guided tour opens with its story chapter (when the product has one)
+    if (from === undefined && tour.state !== 'paused' && app.story.has) { app.story.start(); return; }
+    if (app.story.active) app.story.stop({ camera: false, handoff: true });
     if (modeOf() === 'intro') setMode('tour');
     if (tour.state === 'idle') app.airflow.beforeTour = app.airflow.on;
     stage.autoRotate = false;
     tour.start(from, instant);
   };
 
+  /** Prev: back through the story beats; from the first part back to the story chapter. */
+  const guidedPrev = () => {
+    if (app.story.active) { app.story.prev(); return; }
+    if (tour.state === 'active' && tour.index === 0 && app.story.has) { tour.stop(); app.story.start({ atEnd: true }); return; }
+    tour.prev();
+  };
+  /** Next: through the story beats, then the parts, then the end. */
+  const guidedNext = () => { if (app.story.active) app.story.next(); else tour.next(); };
+
   /** Leave the tour and put the model back together. */
   const endTour = () => {
+    if (app.story.active) { app.story.stop(); return; }
     tour.stop();
     hotspots.close();
     rig.setViewMode('normal');
@@ -53,5 +78,5 @@ export function installModes(app: App): ModesApi {
     void stage.resetView();
   };
 
-  return { setMode, hideHint, showHint, startExplore, startTour, endTour };
+  return { setMode, hideHint, showHint, startExplore, startTour, endTour, guidedPrev, guidedNext };
 }

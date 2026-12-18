@@ -73,7 +73,7 @@ export function installFraming(app: App): FramingApi {
       // Inspect must not change the framing the glide planned); on phones the bar rides on the sheet while it moves
       const at = (el: HTMLElement) => el.offsetTop - sheet.lift;
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
-      if (tour.state !== 'idle') edge = Math.min(edge, at(tourEl));
+      if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
       bottom = Math.max(0, h - edge + 8, app.story.insetBottom());
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;

@@ -53,6 +53,8 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await page.waitForTimeout(400);
       console.log(`     first load + preload + Inspect: ${urls.length} requests`);
       check('hangar: the page offers two environments, Studio first and pressed', await E(page, () => [...document.querySelectorAll('#env-seg button')].map((b) => `${b.dataset.env}:${b.getAttribute('aria-pressed')}`).join()) === 'studio:true,hangar:false');
+      await E(page, () => window.__showcase.app.airflow.set(true)); // the viewer opens with the airflow off: turn it on so the parked state is a change
+      await page.waitForTimeout(700);
       const before = await E(page, () => ({ air: window.__showcase.app.airflow.on, play: window.__showcase.rig.playing }));
       after = true;
       // the switch after the preload: no request, no wait
@@ -156,13 +158,13 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
 
       // the story keeps working and the visitor stays in the hangar
       await E(page, () => window.__showcase.rig.setViewMode('normal', true));
-      await page.click('#btn-story-top');
+      await page.click('#btn-tour'); // the guided tour opens with the story chapter
       await page.waitForTimeout(1500);
       const s1 = await E(page, () => ({ active: window.__showcase.app.story.active, env: window.__showcase.environment.current, h: window.__showcase.environment.hangarVisibility }));
-      await page.click('#story [data-act="next"]'); await page.waitForTimeout(900);
-      await page.click('#story [data-act="next"]'); await page.waitForTimeout(900);
-      const s2 = await E(page, () => ({ active: window.__showcase.app.story.active, env: window.__showcase.environment.current, h: window.__showcase.environment.hangarVisibility, count: document.querySelector('#story .story-count').textContent }));
-      check('hangar: the story runs inside the hangar and does not switch the environment', s1.active && s1.env === 'hangar' && s2.active && s2.env === 'hangar' && s2.h > 0.97 && s2.count === '03 / 06', JSON.stringify({ s1, s2 }));
+      await page.click('#tour-next'); await page.waitForTimeout(900);
+      await page.click('#tour-next'); await page.waitForTimeout(900);
+      const s2 = await E(page, () => ({ active: window.__showcase.app.story.active, env: window.__showcase.environment.current, h: window.__showcase.environment.hangarVisibility, count: document.querySelector('#tour-count').textContent }));
+      check('hangar: the story runs inside the hangar and does not switch the environment', s1.active && s1.env === 'hangar' && s2.active && s2.env === 'hangar' && s2.h > 0.97 && s2.count === '3 of 6', JSON.stringify({ s1, s2 }));
       await page.keyboard.press('Escape');
       await page.waitForTimeout(900);
       check('hangar: leaving the story keeps the visitor in the hangar', (await cur(page)) === 'hangar' && !(await E(page, () => window.__showcase.app.story.active)));

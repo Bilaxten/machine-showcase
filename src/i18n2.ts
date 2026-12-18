@@ -1,0 +1,33 @@
+import type { Lang } from './types';
+
+/** UI refinement strings (quote request, view segments, See inside, More, guided tour bar, sheet handle, hint memory). Kept apart from the older tables. */
+const t2 = {
+  en: {
+    quoteDefault: 'Request a quote', quoteTitle: 'Request a quote', quoteProduct: 'Product', quotePart: 'Part', quoteLink: 'View link', quoteWhole: 'Whole product',
+    quoteDemo: 'In your own product this button opens your sales form or an e-mail to your team, filled in with this:',
+    quoteSubject: 'Quote request: {product}', quoteBodyHead: 'Hello, I would like a quote for {product}.', quotePartLine: 'Part: {part}', quoteLinkLine: 'The view I was looking at: {link}',
+    quoteClose: 'Close',
+    seeInside: 'See inside', seeInsideTip: 'X-ray view with the airflow on', viewSegLabel: 'View mode',
+    more: 'More', moreLabel: 'More controls', done: 'Done', explodeScrub: 'Explode', explodeDone: 'Done', dimsShort: 'Dims',
+    tourGuided: 'Guided tour', tourShort: 'Tour', tourStepOf: '{n} of {total}', sheetExpand: 'Show more', sheetCollapse: 'Show less',
+    hintDone: 'Got it', shareClose: 'Close', viewShort: 'View',
+    creditLine: 'Model credit',
+  },
+  tr: {
+    quoteDefault: 'Teklif iste', quoteTitle: 'Teklif iste', quoteProduct: 'Ürün', quotePart: 'Parça', quoteLink: 'Görünüm linki', quoteWhole: 'Ürünün tamamı',
+    quoteDemo: 'Kendi ürününüzde bu düğme satış formunuzu ya da ekibinize e-posta penceresini şu bilgilerle dolu açar:',
+    quoteSubject: 'Teklif isteği: {product}', quoteBodyHead: 'Merhaba, {product} için teklif almak istiyorum.', quotePartLine: 'Parça: {part}', quoteLinkLine: 'Baktığım görünüm: {link}',
+    quoteClose: 'Kapat',
+    seeInside: 'İçini gör', seeInsideTip: 'Hava akışı açık röntgen görünümü', viewSegLabel: 'Görünüm modu',
+    more: 'Daha fazla', moreLabel: 'Diğer kontroller', done: 'Tamam', explodeScrub: 'Ayır', explodeDone: 'Tamam', dimsShort: 'Ölçü',
+    tourGuided: 'Rehberli tur', tourShort: 'Tur', tourStepOf: '{n} / {total}', sheetExpand: 'Daha fazla göster', sheetCollapse: 'Daha az göster',
+    hintDone: 'Anladım', shareClose: 'Kapat', viewShort: 'Görünüm',
+    creditLine: 'Model atfı',
+  },
+} as const;
+
+export type N2Key = keyof (typeof t2)['en'];
+export const tn = (key: N2Key, lang: Lang, vars?: Record<string, string | number>): string => {
+  const s: string = t2[lang][key];
+  return vars ? s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? '')) : s;
+};
