@@ -1,0 +1,1229 @@
+{
+  "schemaVersion": 1,
+  "title": {
+    "en": "Centrifugal pump set",
+    "tr": "Santrifüj pompa grubu"
+  },
+  "tagline": {
+    "en": "Take an end-suction pump and its motor apart, part by part, and follow the water from the suction flange to the discharge.",
+    "tr": "Uç emişli bir pompayı ve motorunu parça parça açın; suyun emişten basmaya yolunu izleyin."
+  },
+  "model": {
+    "src": "model.glb"
+  },
+  "credit": {
+    "text": {
+      "en": "Generic pump set modelled for this showcase (original work, generated in code), MIT licence.",
+      "tr": "Bu vitrin için hazırlanmış genel bir pompa grubu modeli (özgün çalışma, kodla üretildi), MIT lisansı."
+    },
+    "title": "Centrifugal pump set",
+    "author": "machine-showcase authors",
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    },
+    "modified": {
+      "en": "Original model, not based on a third-party model or on a specific manufacturer’s product.",
+      "tr": "Özgün model; üçüncü taraf bir modele ya da belirli bir üreticinin ürününe dayanmaz."
+    }
+  },
+  "camera": {
+    "position": [
+      1.13,
+      0.9,
+      1.83
+    ],
+    "target": [
+      -0.02,
+      0.32,
+      0.02
+    ],
+    "fov": 35,
+    "minDistance": 0.5,
+    "maxDistance": 7,
+    "phoneYaw": 34,
+    "frame": {
+      "v": 0.3153,
+      "h": 0.5045
+    }
+  },
+  "explode": {
+    "duration": 1.4,
+    "stagger": 0.07
+  },
+  "parts": [
+    {
+      "id": "base_frame",
+      "node": "base_frame__b1",
+      "name": {
+        "en": "Baseplate",
+        "tr": "Taban şasisi"
+      },
+      "category": 7,
+      "explode": {
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.3,
+        "order": 0
+      }
+    },
+    {
+      "id": "suction_flange",
+      "node": "suction_flange",
+      "name": {
+        "en": "Suction flange",
+        "tr": "Emiş flanşı"
+      },
+      "category": 2,
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.62,
+        "order": 1
+      }
+    },
+    {
+      "id": "volute_casing",
+      "node": "volute_casing",
+      "name": {
+        "en": "Volute casing",
+        "tr": "Salyangoz gövde"
+      },
+      "category": 1,
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.16
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.4,
+        "order": 2
+      }
+    },
+    {
+      "id": "discharge_flange",
+      "node": "discharge_flange",
+      "name": {
+        "en": "Discharge flange",
+        "tr": "Basma flanşı"
+      },
+      "category": 2,
+      "explode": {
+        "axis": [
+          0.74,
+          0.67,
+          0
+        ],
+        "distance": 0.54,
+        "order": 2
+      },
+      "view": {
+        "position": [
+          1.67,
+          1.02,
+          0.97
+        ],
+        "target": [
+          0.6,
+          0.61,
+          0
+        ]
+      }
+    },
+    {
+      "id": "impeller",
+      "node": "impeller",
+      "name": {
+        "en": "Impeller",
+        "tr": "Çark"
+      },
+      "category": 3,
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.2,
+        "order": 3
+      }
+    },
+    {
+      "id": "casing_cover",
+      "node": "casing_cover",
+      "name": {
+        "en": "Casing cover",
+        "tr": "Gövde kapağı"
+      },
+      "category": 1,
+      "ghost": true,
+      "fade": {
+        "xray": 0.3
+      },
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.08,
+        "order": 4
+      },
+      "view": {
+        "position": [
+          1.6,
+          0.58,
+          1.22
+        ],
+        "target": [
+          0.51,
+          0.3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "shaft",
+      "node": "shaft",
+      "name": {
+        "en": "Shaft",
+        "tr": "Mil"
+      },
+      "category": 4,
+      "explode": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.62,
+        "order": 5
+      }
+    },
+    {
+      "id": "bearing_bracket",
+      "node": "bearing_bracket",
+      "name": {
+        "en": "Bearing bracket",
+        "tr": "Yatak gövdesi"
+      },
+      "category": 4,
+      "ghost": true,
+      "fade": {
+        "xray": 0.28
+      },
+      "explode": {
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "distance": 0.01,
+        "order": 5
+      },
+      "view": {
+        "position": [
+          0.72,
+          0.9,
+          1.31
+        ],
+        "target": [
+          0.33,
+          0.27,
+          0
+        ]
+      }
+    },
+    {
+      "id": "coupling_guard",
+      "node": "coupling_guard",
+      "name": {
+        "en": "Coupling guard",
+        "tr": "Kaplin koruyucusu"
+      },
+      "category": 5,
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.18
+      },
+      "explode": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.4,
+        "order": 3
+      },
+      "view": {
+        "position": [
+          -0.17,
+          1.1,
+          1.22
+        ],
+        "target": [
+          0.07,
+          0.27,
+          0
+        ]
+      }
+    },
+    {
+      "id": "coupling",
+      "node": "coupling",
+      "name": {
+        "en": "Coupling",
+        "tr": "Kaplin"
+      },
+      "category": 5,
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.2,
+        "order": 4
+      }
+    },
+    {
+      "id": "motor",
+      "node": "motor__m2",
+      "name": {
+        "en": "Electric motor",
+        "tr": "Elektrik motoru"
+      },
+      "category": 6,
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.42,
+        "order": 5
+      }
+    },
+    {
+      "id": "fan_cover",
+      "node": "fan_cover__m2",
+      "name": {
+        "en": "Fan cover",
+        "tr": "Fan kapağı"
+      },
+      "category": 6,
+      "casing": true,
+      "fade": {
+        "casingoff": 0
+      },
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.8,
+        "order": 6
+      },
+      "view": {
+        "position": [
+          -1.5,
+          0.73,
+          1.12
+        ],
+        "target": [
+          -0.61,
+          0.3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "terminal_box",
+      "node": "terminal_box__m2",
+      "name": {
+        "en": "Terminal box",
+        "tr": "Klemens kutusu"
+      },
+      "category": 6,
+      "explode": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.4,
+        "order": 6
+      },
+      "view": {
+        "position": [
+          -1.18,
+          0.91,
+          1.13
+        ],
+        "target": [
+          -0.28,
+          0.48,
+          0.01
+        ]
+      }
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "volute",
+      "part": "volute_casing",
+      "title": {
+        "en": "Volute casing",
+        "tr": "Salyangoz gövde"
+      },
+      "body": {
+        "en": "The casing guides the water into the impeller, then collects it in a spiral channel that widens toward the outlet. As the channel widens the water slows down, and its speed turns into pressure.",
+        "tr": "Gövde suyu çarka yönlendirir, ardından çıkışa doğru genişleyen sarmal bir kanalda toplar. Kanal genişledikçe su yavaşlar ve hızı basınca dönüşür."
+      },
+      "view": {
+        "position": [
+          1.92,
+          0.63,
+          1.45
+        ],
+        "target": [
+          0.63,
+          0.3,
+          0.02
+        ]
+      },
+      "explode": 0,
+      "viewMode": "xray",
+      "children": [
+        "casing_cover"
+      ]
+    },
+    {
+      "id": "flanges",
+      "part": "suction_flange",
+      "title": {
+        "en": "Suction and discharge flanges",
+        "tr": "Emiş ve basma flanşları"
+      },
+      "body": {
+        "en": "The water enters straight along the shaft through the suction flange and leaves upward through the discharge flange. Both are bolted flanges, so the pump connects to the pipework and can be unbolted for service.",
+        "tr": "Su, emiş flanşından milin ekseni boyunca girer ve basma flanşından yukarı doğru çıkar. İkisi de cıvatalı flanştır; pompa boru hattına bağlanır ve bakım için sökülebilir."
+      },
+      "view": {
+        "position": [
+          1.74,
+          0.83,
+          0.97
+        ],
+        "target": [
+          0.66,
+          0.42,
+          0
+        ]
+      },
+      "explode": 0,
+      "viewMode": "normal",
+      "children": [
+        "discharge_flange"
+      ]
+    },
+    {
+      "id": "impeller",
+      "part": "impeller",
+      "title": {
+        "en": "Impeller",
+        "tr": "Çark"
+      },
+      "body": {
+        "en": "The impeller is the one part that moves the water. As it spins, its curved vanes sweep the water outward and raise its speed. Discs on both sides keep the flow between the vanes.",
+        "tr": "Suyu hareket ettiren tek parça çarktır. Dönerken eğri kanatçıkları suyu dışa savurur ve hızını artırır. İki yandaki diskler akışı kanatçıkların arasında tutar."
+      },
+      "view": {
+        "position": [
+          1.9,
+          0.4,
+          0.72
+        ],
+        "target": [
+          0.59,
+          0.3,
+          0
+        ]
+      },
+      "explode": 0,
+      "viewMode": "xray"
+    },
+    {
+      "id": "shaft",
+      "part": "shaft",
+      "title": {
+        "en": "Shaft and bearings",
+        "tr": "Mil ve yataklama"
+      },
+      "body": {
+        "en": "The shaft carries the motor torque to the impeller. It turns in bearings inside the bearing bracket, and a seal where it leaves the casing keeps the water in.",
+        "tr": "Mil, motor torkunu çarka taşır. Yatak gövdesinin içindeki yataklarda döner; gövdeden çıktığı yerdeki conta suyu içeride tutar."
+      },
+      "view": {
+        "position": [
+          0.73,
+          0.9,
+          1.31
+        ],
+        "target": [
+          0.34,
+          0.27,
+          0
+        ]
+      },
+      "explode": 0,
+      "viewMode": "xray",
+      "children": [
+        "bearing_bracket"
+      ]
+    },
+    {
+      "id": "coupling",
+      "part": "coupling",
+      "title": {
+        "en": "Coupling and guard",
+        "tr": "Kaplin ve koruyucu"
+      },
+      "body": {
+        "en": "The coupling joins the motor shaft to the pump shaft and passes the torque on. A flexible element between its two halves takes up small misalignment. The guard over it is a safety part, so nobody can reach a turning coupling.",
+        "tr": "Kaplin, motor milini pompa miline bağlar ve torku iletir. İki yarısı arasındaki esnek eleman küçük hizalama hatalarını karşılar. Üzerindeki koruyucu bir güvenlik parçasıdır; dönen kaplinle temas olmasını önler."
+      },
+      "view": {
+        "position": [
+          -0.17,
+          1.1,
+          1.22
+        ],
+        "target": [
+          0.07,
+          0.27,
+          0
+        ]
+      },
+      "explode": 0,
+      "viewMode": "casingoff",
+      "children": [
+        "coupling_guard"
+      ]
+    },
+    {
+      "id": "motor",
+      "part": "motor",
+      "title": {
+        "en": "Electric motor",
+        "tr": "Elektrik motoru"
+      },
+      "body": {
+        "en": "A standard electric motor drives the pump. A fan at the back blows air over the finned frame to cool it, and the power cable connects in the terminal box on top. This showcase offers three motor sizes.",
+        "tr": "Pompayı standart bir elektrik motoru döndürür. Arkadaki fan, kanatçıklı gövdenin üzerine hava üfleyerek motoru soğutur; güç kablosu üstteki klemens kutusuna bağlanır. Bu vitrinde üç motor boyutu seçilebilir."
+      },
+      "view": {
+        "position": [
+          -1.41,
+          0.86,
+          1.37
+        ],
+        "target": [
+          -0.32,
+          0.34,
+          0
+        ]
+      },
+      "explode": 0,
+      "viewMode": "normal",
+      "children": [
+        "fan_cover",
+        "terminal_box"
+      ]
+    },
+    {
+      "id": "base",
+      "part": "base_frame",
+      "title": {
+        "en": "Baseplate",
+        "tr": "Taban şasisi"
+      },
+      "body": {
+        "en": "The baseplate holds the pump and the motor in line and carries them as one unit. It is bolted or grouted to the foundation. This showcase shows two types: an open steel baseplate and a skid with a drip tray.",
+        "tr": "Taban şasisi pompayı ve motoru aynı hizada tutar, tek bir ünite olarak taşır. Temele cıvatalanır veya grout ile sabitlenir. Bu vitrinde iki tür görülür: açık çelik şasi ve damlama tavalı kızak."
+      },
+      "view": {
+        "position": [
+          0.54,
+          1.63,
+          1.77
+        ],
+        "target": [
+          -0.17,
+          0.07,
+          0
+        ]
+      },
+      "explode": 0,
+      "viewMode": "normal"
+    }
+  ],
+  "animations": [
+    {
+      "id": "impeller",
+      "node": "impeller",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 5
+    },
+    {
+      "id": "shaft",
+      "node": "shaft",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 5
+    },
+    {
+      "id": "coupling",
+      "node": "coupling",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 5
+    }
+  ],
+  "tour": [
+    {
+      "hotspot": "volute",
+      "explode": 0,
+      "viewMode": "xray",
+      "highlight": [
+        "volute_casing",
+        "casing_cover"
+      ]
+    },
+    {
+      "hotspot": "flanges",
+      "explode": 0,
+      "viewMode": "normal",
+      "highlight": [
+        "suction_flange",
+        "discharge_flange"
+      ]
+    },
+    {
+      "hotspot": "impeller",
+      "explode": 0,
+      "viewMode": "xray",
+      "highlight": [
+        "impeller"
+      ]
+    },
+    {
+      "hotspot": "shaft",
+      "explode": 0,
+      "viewMode": "xray",
+      "highlight": [
+        "shaft",
+        "bearing_bracket"
+      ]
+    },
+    {
+      "hotspot": "coupling",
+      "explode": 0,
+      "viewMode": "casingoff",
+      "highlight": [
+        "coupling",
+        "coupling_guard"
+      ]
+    },
+    {
+      "hotspot": "motor",
+      "explode": 0,
+      "viewMode": "normal",
+      "highlight": [
+        "motor",
+        "fan_cover",
+        "terminal_box"
+      ]
+    },
+    {
+      "hotspot": "base",
+      "explode": 0,
+      "viewMode": "normal",
+      "highlight": [
+        "base_frame"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "volute",
+      "n": 1,
+      "name": {
+        "en": "Casing",
+        "tr": "Gövde"
+      },
+      "hotspot": "volute"
+    },
+    {
+      "id": "flanges",
+      "n": 2,
+      "name": {
+        "en": "Flanges",
+        "tr": "Flanşlar"
+      },
+      "hotspot": "flanges"
+    },
+    {
+      "id": "impeller",
+      "n": 3,
+      "name": {
+        "en": "Impeller",
+        "tr": "Çark"
+      },
+      "hotspot": "impeller"
+    },
+    {
+      "id": "shaft",
+      "n": 4,
+      "name": {
+        "en": "Shaft and bearings",
+        "tr": "Mil ve yataklama"
+      },
+      "hotspot": "shaft"
+    },
+    {
+      "id": "coupling",
+      "n": 5,
+      "name": {
+        "en": "Coupling",
+        "tr": "Kaplin"
+      },
+      "hotspot": "coupling"
+    },
+    {
+      "id": "motor",
+      "n": 6,
+      "name": {
+        "en": "Motor",
+        "tr": "Motor"
+      },
+      "hotspot": "motor"
+    },
+    {
+      "id": "base",
+      "n": 7,
+      "name": {
+        "en": "Baseplate",
+        "tr": "Taban şasisi"
+      },
+      "hotspot": "base"
+    }
+  ],
+  "start": {
+    "view": "normal",
+    "play": true
+  },
+  "about": {
+    "what": {
+      "en": "A generic end-suction centrifugal pump driven by an electric motor on a baseplate: orbit it, take it apart, see through the casing and follow the water from the suction flange to the discharge. It also carries a small configuration: motor size, baseplate type and paint.",
+      "tr": "Taban şasisi üzerinde elektrik motoruyla çalışan, genel bir uç emişli santrifüj pompa: etrafında dönün, parçalarına ayırın, gövdenin içini görün ve suyun emişten basmaya yolunu izleyin. Küçük bir yapılandırma da içerir: motor boyutu, şasi türü ve boya."
+    },
+    "how": {
+      "en": "The model is original and generated in code. It has one node per part, so explode, cards, x-ray and the configuration options are all data in product.json. Texts describe the machine type in general terms and state no performance figures.",
+      "tr": "Model özgündür ve kodla üretilmiştir. Her parça ayrı bir düğümdür; bu yüzden patlatma, kartlar, röntgen görünümü ve yapılandırma seçenekleri product.json içindeki veridir. Metinler makine türünü genel olarak anlatır, performans değeri vermez."
+    },
+    "performance": [
+      {
+        "label": {
+          "en": "Model file (GLB, meshopt)",
+          "tr": "Model dosyası (GLB, meshopt)"
+        },
+        "stat": "model"
+      },
+      {
+        "label": {
+          "en": "Model geometry",
+          "tr": "Model geometrisi"
+        },
+        "live": "geometry"
+      },
+      {
+        "label": {
+          "en": "Initial JavaScript (gzip)",
+          "tr": "İlk JavaScript (gzip)"
+        },
+        "stat": "jsGzip"
+      },
+      {
+        "label": {
+          "en": "Triangles drawn per frame",
+          "tr": "Kare başına çizilen üçgen"
+        },
+        "live": "triangles"
+      },
+      {
+        "label": {
+          "en": "First frame on this device",
+          "tr": "Bu cihazda ilk kare"
+        },
+        "live": "firstRender"
+      }
+    ],
+    "stack": [
+      "three.js",
+      "TypeScript",
+      "Vite",
+      "glTF"
+    ]
+  },
+  "specs": [
+    {
+      "key": {
+        "en": "Impeller vanes",
+        "tr": "Çark kanatçıkları"
+      },
+      "value": 6,
+      "note": {
+        "en": "Counted in this 3D model.",
+        "tr": "Bu 3B modelde sayılmıştır."
+      },
+      "hotspot": "impeller",
+      "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+      "group": "model"
+    },
+    {
+      "key": {
+        "en": "Suction flange bolts",
+        "tr": "Emiş flanşı cıvataları"
+      },
+      "value": 8,
+      "note": {
+        "en": "Counted in this 3D model.",
+        "tr": "Bu 3B modelde sayılmıştır."
+      },
+      "hotspot": "flanges",
+      "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+      "group": "model"
+    },
+    {
+      "key": {
+        "en": "Discharge flange bolts",
+        "tr": "Basma flanşı cıvataları"
+      },
+      "value": 4,
+      "note": {
+        "en": "Counted in this 3D model.",
+        "tr": "Bu 3B modelde sayılmıştır."
+      },
+      "hotspot": "flanges",
+      "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+      "group": "model"
+    },
+    {
+      "key": {
+        "en": "Casing cover bolts",
+        "tr": "Gövde kapağı cıvataları"
+      },
+      "value": 8,
+      "note": {
+        "en": "Counted in this 3D model.",
+        "tr": "Bu 3B modelde sayılmıştır."
+      },
+      "hotspot": "volute",
+      "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+      "group": "model"
+    }
+  ],
+  "dimensions": {
+    "caption": {
+      "en": "Nominal size of this 3D model (1 unit = 1 m), not a catalogue datasheet.",
+      "tr": "Bu 3B modelin nominal ölçüsüdür (1 birim = 1 m); katalog verisi değildir."
+    },
+    "items": [
+      {
+        "id": "length",
+        "label": {
+          "en": "Overall length",
+          "tr": "Toplam uzunluk"
+        },
+        "basis": "model",
+        "a": [
+          -0.86,
+          0,
+          0.212
+        ],
+        "b": [
+          0.804,
+          0,
+          0.212
+        ],
+        "offset": [
+          0,
+          0,
+          0.34
+        ],
+        "value": {
+          "n": 1.664,
+          "dp": 3,
+          "unit": "m",
+          "alt": {
+            "n": 65.5,
+            "dp": 1,
+            "unit": "in"
+          }
+        },
+        "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+        "sourceLabel": {
+          "en": "Nominal size of this 3D model",
+          "tr": "Bu 3B modelin nominal ölçüsü"
+        },
+        "quote": "Baseplate end to suction flange face, in the model (1 unit = 1 m)."
+      },
+      {
+        "id": "height",
+        "label": {
+          "en": "Overall height",
+          "tr": "Toplam yükseklik"
+        },
+        "basis": "model",
+        "a": [
+          0.804,
+          0,
+          0
+        ],
+        "b": [
+          0.804,
+          0.638,
+          0
+        ],
+        "offset": [
+          0.3,
+          0,
+          0
+        ],
+        "value": {
+          "n": 0.638,
+          "dp": 3,
+          "unit": "m",
+          "alt": {
+            "n": 25.1,
+            "dp": 1,
+            "unit": "in"
+          }
+        },
+        "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+        "sourceLabel": {
+          "en": "Nominal size of this 3D model",
+          "tr": "Bu 3B modelin nominal ölçüsü"
+        },
+        "quote": "Floor to the discharge flange face, in the model (1 unit = 1 m)."
+      },
+      {
+        "id": "axis",
+        "label": {
+          "en": "Shaft centre height",
+          "tr": "Mil merkez yüksekliği"
+        },
+        "basis": "model",
+        "a": [
+          0.804,
+          0,
+          0.1
+        ],
+        "b": [
+          0.804,
+          0.3,
+          0.1
+        ],
+        "offset": [
+          0.18,
+          0,
+          0
+        ],
+        "value": {
+          "n": 0.3,
+          "dp": 3,
+          "unit": "m",
+          "alt": {
+            "n": 11.8,
+            "dp": 1,
+            "unit": "in"
+          }
+        },
+        "source": "https://bilaxten.art/showroomv2/?product=pump-set",
+        "sourceLabel": {
+          "en": "Nominal size of this 3D model",
+          "tr": "Bu 3B modelin nominal ölçüsü"
+        },
+        "quote": "Floor to the shaft axis, in the model (1 unit = 1 m)."
+      }
+    ]
+  },
+  "cta": {
+    "label": {
+      "en": "Request technical info",
+      "tr": "Teknik bilgi iste"
+    },
+    "href": "#request-info"
+  },
+  "configurator": {
+    "note": {
+      "en": "Illustrative options of this showcase, not a catalogue or a price list.",
+      "tr": "Bu vitrinin örnek seçenekleridir; katalog ya da fiyat listesi değildir."
+    },
+    "options": [
+      {
+        "id": "motor",
+        "code": "m",
+        "label": {
+          "en": "Motor size",
+          "tr": "Motor boyutu"
+        },
+        "default": "m2",
+        "choices": [
+          {
+            "id": "m1",
+            "code": "1",
+            "label": {
+              "en": "5.5 kW",
+              "tr": "5,5 kW"
+            },
+            "detail": {
+              "en": "IEC frame 132S, 4-pole",
+              "tr": "IEC gövde 132S, 4 kutuplu"
+            },
+            "nodes": {
+              "motor": "motor__m1",
+              "fan_cover": "fan_cover__m1",
+              "terminal_box": "terminal_box__m1"
+            }
+          },
+          {
+            "id": "m2",
+            "code": "2",
+            "label": {
+              "en": "7.5 kW",
+              "tr": "7,5 kW"
+            },
+            "detail": {
+              "en": "IEC frame 132M, 4-pole",
+              "tr": "IEC gövde 132M, 4 kutuplu"
+            },
+            "nodes": {
+              "motor": "motor__m2",
+              "fan_cover": "fan_cover__m2",
+              "terminal_box": "terminal_box__m2"
+            }
+          },
+          {
+            "id": "m3",
+            "code": "3",
+            "label": {
+              "en": "11 kW",
+              "tr": "11 kW"
+            },
+            "detail": {
+              "en": "IEC frame 160M, 4-pole",
+              "tr": "IEC gövde 160M, 4 kutuplu"
+            },
+            "nodes": {
+              "motor": "motor__m3",
+              "fan_cover": "fan_cover__m3",
+              "terminal_box": "terminal_box__m3"
+            }
+          }
+        ]
+      },
+      {
+        "id": "base",
+        "code": "b",
+        "label": {
+          "en": "Baseplate",
+          "tr": "Taban şasisi"
+        },
+        "default": "b1",
+        "choices": [
+          {
+            "id": "b1",
+            "code": "1",
+            "label": {
+              "en": "Open steel baseplate",
+              "tr": "Açık çelik şasi"
+            },
+            "nodes": {
+              "base_frame": "base_frame__b1"
+            }
+          },
+          {
+            "id": "b2",
+            "code": "2",
+            "label": {
+              "en": "Skid with drip tray",
+              "tr": "Damlama tavalı kızak"
+            },
+            "nodes": {
+              "base_frame": "base_frame__b2"
+            }
+          }
+        ]
+      },
+      {
+        "id": "finish",
+        "code": "f",
+        "label": {
+          "en": "Paint finish",
+          "tr": "Boya rengi"
+        },
+        "default": "blue",
+        "target": "paint_blue",
+        "choices": [
+          {
+            "id": "blue",
+            "code": "1",
+            "label": {
+              "en": "Blue",
+              "tr": "Mavi"
+            },
+            "color": "#17498a",
+            "variant": "finish-blue"
+          },
+          {
+            "id": "green",
+            "code": "2",
+            "label": {
+              "en": "Green",
+              "tr": "Yeşil"
+            },
+            "color": "#15613c",
+            "variant": "finish-green"
+          },
+          {
+            "id": "grey",
+            "code": "3",
+            "label": {
+              "en": "Grey",
+              "tr": "Gri"
+            },
+            "color": "#80888f",
+            "variant": "finish-grey"
+          }
+        ]
+      }
+    ]
+  },
+  "story": {
+    "steps": [
+      {
+        "id": "suction",
+        "hotspot": "flanges",
+        "highlight": [
+          "suction_flange"
+        ],
+        "state": {
+          "explode": 0,
+          "viewMode": "xray",
+          "play": true
+        },
+        "caption": {
+          "en": "Water enters straight along the shaft through the suction flange.",
+          "tr": "Su, emiş flanşından milin ekseni boyunca içeri girer."
+        },
+        "duration": 7
+      },
+      {
+        "id": "impeller",
+        "hotspot": "impeller",
+        "highlight": [
+          "impeller"
+        ],
+        "state": {
+          "explode": 0,
+          "viewMode": "xray",
+          "play": true
+        },
+        "caption": {
+          "en": "The spinning impeller sweeps the water outward and raises its speed.",
+          "tr": "Dönen çark suyu dışa savurur ve hızını artırır."
+        },
+        "duration": 8
+      },
+      {
+        "id": "volute",
+        "hotspot": "volute",
+        "highlight": [
+          "volute_casing"
+        ],
+        "state": {
+          "explode": 0,
+          "viewMode": "xray",
+          "play": true
+        },
+        "caption": {
+          "en": "The widening volute slows the water down: speed becomes pressure.",
+          "tr": "Genişleyen salyangoz gövde suyu yavaşlatır: hız basınca dönüşür."
+        },
+        "duration": 8
+      },
+      {
+        "id": "drive",
+        "hotspot": "coupling",
+        "highlight": [
+          "shaft",
+          "coupling",
+          "motor"
+        ],
+        "state": {
+          "explode": 0,
+          "viewMode": "casingoff",
+          "play": true
+        },
+        "caption": {
+          "en": "The motor turns the shaft through the coupling.",
+          "tr": "Motor, kaplin üzerinden mili döndürür."
+        },
+        "duration": 8
+      },
+      {
+        "id": "apart",
+        "hotspot": "base",
+        "highlight": [],
+        "state": {
+          "explode": 100,
+          "viewMode": "normal",
+          "play": false
+        },
+        "caption": {
+          "en": "Thirteen parts, each one a separate piece. Take it apart yourself.",
+          "tr": "On üç parça, her biri ayrı bir parça. Siz de ayırıp inceleyin."
+        },
+        "duration": 8
+      }
+    ]
+  }
+}

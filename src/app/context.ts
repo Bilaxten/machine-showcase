@@ -192,4 +192,6 @@ export interface App {
   section: SectionApi;
   story: StoryApi;
   dimensions: DimensionsApi;
+  /** The picked configuration of a product that has a `configurator` (applied before the rig was built). */
+  config?: import('./configurator').ConfigState;
 }

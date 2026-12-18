@@ -93,6 +93,8 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 | `airflow` | Optional airflow overlay (the Airflow button, `A`, `#airflow=1`; lazy-loaded on first use). `colors` (named hex), `streams[]` (`id`, `rings` x `perRing` lines, `stations` `[x, innerRadius, outerRadius, swirl?]` along +X, colour `ramp` `[x, colour]`, `overlay` (draw over parts in x-ray / casing off), `follow` `[x, part]` so lines stretch with an exploded model, `speed`), `plume` (hot jet: radius profile, `hot` / `cool` colours, `alpha`, `follow`, `haze` radius and strength), `steps[]` (per hotspot: `emphasis` per stream id and `plume`, `focus` x range that stays bright; applied for any opened information point) and `legend[]` (colour + label). Tour steps can set `airflow: true`. It is an illustration along computed paths, not a simulation, with no afterburner (this is a civil high-bypass engine): thin lines with light travelling along them, a soft hot core jet and a faint heat haze. The haze (a small copy of the frame, drawn back distorted) is off on coarse-pointer or software GPUs and with reduced motion; a frame-time guard drops the haze first and then lines. Without `airflow` the button is not shown. |
 | `about` | Optional content of the About modal's sample section: `what`, `how` as L, `performance[]` rows `{ label, value? or live: "triangles" \| "firstRender" }`, `stack[]` strings. |
 | `animations[]` | `id`, `node` (any node, parts or their children), `type` `rotate` or `translate`, `axis`, `speed` (rad/s; for translate the oscillation speed), `amount?` (translate amplitude). All run together from the "Run motion" button. |
+| `configurator` | Optional options a visitor can pick (motor size, baseplate, paint): see "Configurator data" under the second product. |
+| `dimensions.items[].basis` | `real` (default: a figure of the real machine, official source required) or `model` (the nominal size of the 3D model, `source` points at the product's own page). |
 | `specs[]` | Legacy and ignored: the specifications panel was removed. |
 
 Hotspots dim to 35 % when the model hides them and close their callout after half a second of being hidden (not during the tour). The X-ray view (V) fades `ghost` parts to 20 % opacity (depth write off); "casing off" (C, or `#view=casingoff`) fades the `casing` parts out and hides them. The two views are exclusive. Faded or hidden parts no longer hide hotspots. Hotspot dots and leader lines of spinning parts (a rotate animation on the part node) stay fixed while it spins and still follow the part when it explodes. The open callout always sits above the dots; a dot that would show through it is hidden.
@@ -122,6 +124,55 @@ node scripts/model/make-turbofan.mjs <raw-dir>     # raw-dir: folder with scene.
 Check the result with `node scripts/model/render.mjs <model.glb> <out-dir> --views 3q,side,front,top,xray,cut,fan,compressor,turbine`.
 
 Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 + z^2); every part group node sits at the origin, so rotating a group about X spins it on the axis, and explode moves it along X.
+
+## Second product: centrifugal pump set (`?product=pump-set`)
+
+`public/products/pump-set/` is a generic end-suction centrifugal pump driven by an electric motor on a baseplate: 13 parts, explode, x-ray (the casing, the bracket and the guard fade), casing off, information cards, a guided tour, a story, dimension lines and a configuration. The turbofan stays the default product; the pump set opens with `?product=pump-set` (the existing product.json path, no engine change was needed for that). There is no product switcher yet.
+
+**Model and licence.** The model is original work: `scripts/model/build-pump-set.mjs` generates it from code (metres, +Y up, shaft along +X at 0.30 m, floor at y = 0, one node per part, no textures) and `node scripts/optimize-model.mjs <raw.glb> pump-set --texture-format none` welds and meshopt-compresses it. It is not based on a third-party model or on a specific manufacturer's product, and it is released under the project licence (MIT); the credit is in `product.json` `credit` (header line, About) and here. No third-party asset ships with it. A search for a downloadable model with a commercial-use licence and separable parts found none that could be used (single fused meshes, no licence, non-commercial licence, an account or a bulk-download gate); the comparison is in the research notes (`machine-showcase-assets/v2-research/product2/candidates.md`).
+
+```sh
+node scripts/model/build-pump-set.mjs <raw-out.glb>
+node scripts/optimize-model.mjs <raw-out.glb> pump-set --texture-format none
+node scripts/validate-product.mjs pump-set     # product.json against the GLB: nodes, variants, materials
+node scripts/model/inspect-glb.mjs public/products/pump-set/model.glb
+node scripts/product2-shots.mjs <outDir>       # desktop and phone shots, every option, console errors
+node scripts/smoke-product2.mjs                # part of ./t fast
+```
+
+Copy rule: the texts describe the machine type in general terms and state no performance figures. The only numbers are counted or measured in the model itself (vanes, bolts, the model's nominal size, `basis: "model"` on a dimension).
+
+### Configurator data
+
+`product.json` `configurator` (types `ConfiguratorDef` in `src/types.ts`, code `src/app/configurator.ts`) describes the options a visitor can pick. This is the data layer only; the picker UI is phase 2.
+
+```jsonc
+"configurator": {
+  "note": { "en": "...", "tr": "..." },
+  "options": [
+    { "id": "motor", "code": "m", "label": {...}, "default": "m2",
+      "choices": [
+        { "id": "m1", "code": "1", "label": {...}, "detail": {...},
+          "nodes": { "motor": "motor__m1", "fan_cover": "fan_cover__m1", "terminal_box": "terminal_box__m1" } }, ... ] },
+    { "id": "base", "code": "b", "default": "b1", "choices": [ { "id": "b2", "code": "2", "nodes": { "base_frame": "base_frame__b2" } }, ... ] },
+    { "id": "finish", "code": "f", "default": "blue", "target": "paint_blue",
+      "choices": [ { "id": "green", "code": "2", "label": {...}, "color": "#1d7a4e", "variant": "finish-green" }, ... ] }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| option `id`, `code`, `label`, `default` | `code` is one lowercase letter (unique), `default` a choice id. |
+| choice `id`, `code`, `label`, `detail?` | `code` is one character `a-z` or `0-9` (unique inside the option). `label` and `detail` are `{ en, tr }`, ready for a picker. |
+| choice `nodes` | Mesh swap: part id to glTF node name. The part follows the picked node, the nodes of the other choices are removed from the scene. Each variant is a real node in the GLB (`motor__m1`, `fan_cover__m1`, `base_frame__b2`, ...), so explode, bounds, cards and camera framing only ever see the chosen configuration. |
+| option `target`, choice `color`, `variant` | Paint: the glTF material `target` (`paint_blue`, the material every paint primitive uses) is recoloured with `color`. The GLB also carries the same finishes as standard `KHR_materials_variants` (`finish-blue`, `finish-green`, `finish-grey`), named by `variant`, so any glTF viewer (and Blender) can switch them. `validate-product.mjs` checks every node, material and variant name against the GLB. |
+
+The options of the pump set: motor size (5.5 / 7.5 / 11 kW, IEC frames 132S / 132M / 160M, 4-pole; each frame has its own body, fan cover and terminal box), baseplate (open steel baseplate or skid with a drip tray) and paint (blue, green, grey). 3 x 2 x 3 = 18 configurations. The option labels are illustrative, not a catalogue or a price list.
+
+**Configuration code** (URL hash `#cfg=`): each option contributes its code letter and the choice code, in option order, `m3b2f2` = 11 kW motor, skid, green. Options at their default are left out (`#cfg=m3` is a 11 kW motor with the default baseplate and paint) and the default configuration has no `cfg` at all. `parseConfig` ignores unknown pairs, so a stale link opens the default. `url.ts` keeps `cfg` in the hash while the viewer is used, so the configuration is part of every shared link.
+
+API for a picker (`src/app/configurator.ts`): `parseConfig(def, code)` returns the choice id per option, `configCode(def, choices, full?)` the code, `applyConfiguration(root, product, code)` applies it (called once in `main.ts` after the model loads and before the rig is built; the result is `app.config = { choices, code }`). Changing a choice later: write the new `#cfg=` and reload the page (the nodes of the other choices are removed at load). A live switch is possible but needs the rig and the parts list rebuilt, which is the phase 2 decision.
 
 ## Optimise script
 
@@ -247,4 +298,5 @@ Titles, part descriptions, camera views, tour steps and both languages live in `
 - three.js (MIT), gltf-transform (MIT), Vite (MIT).
 - Inter (running text), Barlow Condensed (titles) and JetBrains Mono (labels, part numbers, values), all SIL Open Font License 1.1, bundled in `src/fonts/` (latin and latin-ext subsets, which include the Turkish letters).
 - The placeholder gearbox is generated in code and released under the project licence.
+- Pump set model: original work generated by `scripts/model/build-pump-set.mjs`, MIT (the project licence); no third-party asset.
 - Turbofan model: "Roll Royce Trent XWB Engine" by hakai315 (https://sketchfab.com/hakai315), CC BY 4.0, modified (assembled, regrouped, re-materialed, optimized).

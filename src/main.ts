@@ -7,6 +7,7 @@ import { $, base, getEls, readHash } from './app/dom';
 import { installAirflow } from './app/airflowLayer';
 import { installAr } from './app/ar';
 import { installBridge } from './app/bridge';
+import { applyConfiguration } from './app/configurator';
 import { installCards } from './app/cards';
 import { installControls } from './app/controls';
 import { installDebug } from './app/debug';
@@ -77,6 +78,7 @@ async function boot() {
     showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang), reload: tu('reload', lang) });
     return;
   }
+  const config = applyConfiguration(root, product, readHash().get('cfg')); // before the rig: it reads the nodes
   stage.scene.add(root);
   const rig = new Rig(root, product);
   rig.cameraAt = () => stage.goalPosition();
@@ -117,7 +119,7 @@ async function boot() {
     stage, rig, hotspots, tour, sheet,
     help: new Popover($('help'), el.btnHelp),
     about: new Modal($('about')),
-    el, bus: new Bus(), viewModes,
+    el, bus: new Bus(), viewModes, config,
   } as App;
   app.framing = installFraming(app);
   app.parts = installParts(app);
