@@ -14,7 +14,7 @@
 // (cbox / revolve profiles keep crisp normals so highlights catch), three small generated textures (a tileable bump map for paint
 // and cast iron, an alpha-tested perforation for the coupling guard, a generic nameplate), no image files on disk.
 import { ColorUtils, Document, NodeIO } from '@gltf-transform/core';
-import { KHRMaterialsVariants, KHRMaterialsClearcoat, ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { KHRMaterialsVariants, KHRMaterialsClearcoat, KHRMaterialsSpecular, ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import sharp from 'sharp';
@@ -114,9 +114,9 @@ const MATS = {
   paint_blue_cast: { c: '#143a5e', m: 0, r: 0.52, cc: 0.1, bump: 0.09, uv: true },
   paint_green: { c: '#1f4a3a', m: 0, r: 0.4, cc: 0.2, bump: 0.05, uv: true },
   paint_green_cast: { c: '#1f4a3a', m: 0, r: 0.52, cc: 0.1, bump: 0.09, uv: true },
-  paint_grey: { c: '#5a636b', m: 0.25, r: 0.35, cc: 0.2, bump: 0.05, uv: true },
-  paint_grey_cast: { c: '#5a636b', m: 0.25, r: 0.45, cc: 0.1, bump: 0.09, uv: true },
-  paint_base: { c: '#20252b', m: 0.05, r: 0.7, bump: 0.08, uv: true },          // baseplate: fixed anthracite epoxy in every finish
+  paint_grey: { c: '#232930', m: 0.05, r: 0.42, cc: 0.2, bump: 0.05, uv: true },
+  paint_grey_cast: { c: '#232930', m: 0.05, r: 0.5, cc: 0.1, bump: 0.09, uv: true },
+  paint_base: { c: '#121619', m: 0, r: 0.9, spec: 0.15, bump: 0.08, uv: true },          // baseplate: fixed anthracite epoxy in every finish
   steel_machined: { c: '#9ea6ae', m: 0.9, r: 0.38 },
   cast_iron: { c: '#3c4046', m: 0.2, r: 0.62, bump: 0.18, uv: true },
   steel_zinc: { c: '#858c94', m: 0.7, r: 0.55 },
@@ -124,8 +124,8 @@ const MATS = {
   rubber: { c: '#17181a', m: 0, r: 0.85 },
   fastener: { c: '#a0a8b0', m: 0.9, r: 0.35 },
   plastic_black: { c: '#1d1f22', m: 0, r: 0.5 },
-  guard_yellow: { c: '#d99b00', m: 0, r: 0.42, cc: 0.15, double: true },
-  guard_mesh: { c: '#d99b00', m: 0, r: 0.45, double: true, perf: true },
+  guard_yellow: { c: '#90560a', m: 0, r: 0.7, spec: 0, double: true },
+  guard_mesh: { c: '#90560a', m: 0, r: 0.7, spec: 0, double: true, perf: true },
   guard_inner: { c: '#0f1113', m: 0, r: 0.7, double: true, perf: true },
   nameplate: { c: '#ffffff', m: 0.85, r: 0.38, plate: true },
 };
@@ -226,6 +226,7 @@ const buffer = doc.createBuffer();
 const scene = doc.createScene('pump-set');
 const variantsExt = doc.createExtension(KHRMaterialsVariants);
 const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
+const specularExt = doc.createExtension(KHRMaterialsSpecular);
 const hexColor = (c) => ColorUtils.hexToFactor(parseInt(c.slice(1), 16), [0, 0, 0, 1]);
 const maps = await surfaceMaps();
 const tex = {
@@ -238,6 +239,7 @@ const mats = {};
 for (const [name, d] of Object.entries(MATS)) {
   const m = doc.createMaterial(name).setBaseColorFactor(hexColor(d.c)).setMetallicFactor(d.m).setRoughnessFactor(d.r).setDoubleSided(!!d.double);
   if (d.cc) m.setExtension('KHR_materials_clearcoat', clearcoatExt.createClearcoat().setClearcoatFactor(d.cc).setClearcoatRoughnessFactor(0.22));
+  if (d.spec !== undefined) m.setExtension('KHR_materials_specular', specularExt.createSpecular().setSpecularFactor(d.spec));
   if (d.bump) { m.setNormalTexture(tex.bump).setNormalScale(d.bump).setMetallicRoughnessTexture(tex.mr); }
   if (d.perf) { m.setBaseColorTexture(tex.perf).setAlphaMode('MASK').setAlphaCutoff(0.35); }
   if (d.plate) m.setBaseColorTexture(tex.plate);
