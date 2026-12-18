@@ -30,7 +30,7 @@ export function installLighting(app: App) {
     const { explode, xray, focus, hot } = cur;
     // the rim also lights the hangar room: while the hangar is up its boost mostly fades out, so the room stays dark and calm
     // and the engine stays the brightest thing (the modes only ever dim the environment, never brighten it)
-    const room = 1 - 0.85 * (app.environment?.hangarVisibility ?? 0);
+    const room = 1 - 0.85 * (app.environment?.roomVisibility ?? 0);
     stage.rim.intensity = RIM * (1 + (0.7 * explode + 0.9 * xray) * room);
     stage.key.intensity = KEY * (1 - 0.05 * explode - 0.12 * xray);
     rig.focusGain = 1 + 0.35 * focus;

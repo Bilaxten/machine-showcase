@@ -14,3 +14,9 @@ hangar-props.glb (171 kB, lazy: fetched only when Hangar is first chosen) holds 
   - Korean Fire Extinguisher 01, UM Joorin   https://polyhaven.com/a/korean_fire_extinguisher_01
 The dusk sky card, apron, parked airliner tail, corrugated wall normal map, signs, gantry crane, tarped engine and light cones are procedural (original work, no download).
 No HDRI is used for the hangar (aircraft_workshop_01 was considered for reflections and left out: the studio environment already drives the metal, and a second environment would cost ~1 MB for a change the dim room hides).
+
+Factory environment (src/app/factory.ts, src/app/factory-parts/, the pump set's Studio / Factory switch):
+Fully procedural (canvas-painted epoxy floor, block-and-cladding wall with a window band, concrete plinth, merged-primitive pipework: flanged suction and discharge lines with a gate valve, a pressure gauge, a pipe support and a flexible conduit; a vertical tank silhouette). No texture or HDRI is downloaded. The lazy chunk also fetches the two files the hangar already ships:
+  - hangar-figure.glb: the 1.8 m scale mannequin (original work, see above).
+  - hangar-props.glb: four of its nine Poly Haven models are placed in the far background, all CC0 (https://polyhaven.com/license), credited above under "Hangar background": Industrial Storage Cart (Jule Bielitz), Korean Fire Extinguisher 01 (UM Joorin), Barrel_01 (Jorge Camacho), Barrel 03 (Serhii Khromov).
+No new third-party asset was added for the factory; nothing needs a login and nothing is non-commercial.

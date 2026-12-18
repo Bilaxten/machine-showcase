@@ -262,7 +262,7 @@ export function validateProduct(p, { dir } = {}) {
   (p.environments ?? []).forEach((e, i) => {
     const at = `environments[${i}]`;
     text(`${at}.label`, e.label);
-    if (!['studio', 'hangar'].includes(e.id)) err(`${at}.id`, `unknown environment "${e.id}" (studio, hangar)`);
+    if (!['studio', 'hangar', 'factory'].includes(e.id)) err(`${at}.id`, `unknown environment "${e.id}" (studio, hangar, factory)`);
     const vec3 = (path, v) => { if (!Array.isArray(v) || v.length !== 3 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) err(path, 'needs [x, y, z] numbers'); };
     for (const [name, pose] of Object.entries(e.poses ?? {})) { vec3(`${at}.poses.${name}.position`, pose?.position); vec3(`${at}.poses.${name}.target`, pose?.target); }
     if (e.id === 'hangar') {
@@ -272,6 +272,22 @@ export function validateProduct(p, { dir } = {}) {
         else m.forEach((q, j) => { if (!(typeof q?.x === 'number' && typeof q?.radius === 'number' && q.radius > 0)) err(`${at}.stand.mounts[${j}]`, 'needs numbers x and radius > 0'); });
       }
       if (e.metresPerUnit !== undefined && !(typeof e.metresPerUnit === 'number' && e.metresPerUnit > 0)) err(`${at}.metresPerUnit`, 'must be a number > 0');
+    }
+    if (e.id === 'factory') {
+      const f = e.factory;
+      const num3 = (path, v) => { if (!Array.isArray(v) || v.length !== 3 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) err(path, 'needs [x, y, z] numbers'); };
+      if (typeof f !== 'object' || f === null) err(`${at}.factory`, 'a factory needs its `factory` data (ports, terminals, anchors)');
+      else {
+        for (const name of ['suction', 'discharge']) {
+          const q = f.ports?.[name], pa = `${at}.factory.ports.${name}`;
+          if (!q) { err(pa, 'missing port'); continue; }
+          num3(`${pa}.at`, q.at); num3(`${pa}.dir`, q.dir);
+          for (const k of ['flangeR', 'flangeT', 'pipeR', 'boltCircle', 'bolts']) if (!(typeof q[k] === 'number' && q[k] > 0)) err(`${pa}.${k}`, 'must be a number > 0');
+        }
+        for (const [id, v] of Object.entries(f.terminals ?? {})) num3(`${at}.factory.terminals.${id}`, v);
+        if (!Object.keys(f.terminals ?? {}).length) err(`${at}.factory.terminals`, 'needs at least one terminal position');
+        if (!Array.isArray(f.anchors?.x) || typeof f.anchors?.z !== 'number') err(`${at}.factory.anchors`, 'needs { x: [..], z }');
+      }
     }
   });
   void envs;

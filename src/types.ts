@@ -308,8 +308,31 @@ export interface EnvironmentDef {
   poses?: Record<string, View>;
   /** Hangar: where the transport stand cradles the engine (world x on the engine axis, and the casing's outer radius there). Default: two mounts from the model's box. */
   stand?: { mounts: { x: number; radius: number }[] };
-  /** Hangar: real metres per model unit, so the 1.8 m scale figure is the right size (default: the casing is 3 m across). */
+  /** Hangar and factory: real metres per model unit, so the 1.8 m scale figure is the right size (default: the casing is 3 m across; the factory expects metres). */
   metresPerUnit?: number;
+  /** Factory: where the room's pipework meets the product (read from the model: flange faces, bolt circles, terminal boxes). */
+  factory?: FactoryDef;
+}
+
+/** A flanged port of the product: the pipework's mating flange sits on it. Model units (metres), model coordinates. */
+export interface FactoryPort {
+  /** Centre of the product flange's outer face (the mating flange starts here). */
+  at: [number, number, number];
+  /** Unit direction the pipe leaves in. */
+  dir: [number, number, number];
+  flangeR: number;
+  flangeT: number;
+  pipeR: number;
+  boltCircle: number;
+  bolts: number;
+  boltPhase?: number;
+}
+export interface FactoryDef {
+  ports: { suction: FactoryPort; discharge: FactoryPort };
+  /** Rear gland of the terminal box for each motor choice id (the configurator's `motor` option). */
+  terminals: Record<string, [number, number, number]>;
+  /** Anchor lugs of the open baseplate (the configurator's `base` choice b1): x positions and the z offset of the bolts. */
+  anchors: { x: number[]; z: number };
 }
 
 export interface Product {

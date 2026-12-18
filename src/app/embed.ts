@@ -10,7 +10,7 @@ import type { App } from './context';
  *   embed=1            switch on (anything else leaves the normal page)
  *   lang=en|tr         language
  *   accent=<hex>       accent colour, 3 or 6 hex digits, with or without `#`
- *   env=studio|hangar         environment the viewer opens in (wing, from older links, opens the hangar)
+ *   env=studio|hangar|factory environment the viewer opens in (hangar for the turbofan, factory for the pump set; wing, from older links, opens the hangar)
  *   airflow=0|1        airflow layer off / on (product default without it)
  *   view=normal|xray|casingoff
  *   tools=a,b,c        which tools the bar shows (DEFAULT_TOOLS without it)
@@ -26,7 +26,7 @@ export interface EmbedConfig {
   lang?: Lang;
   /** `#rrggbb`, lower case. */
   accent?: string;
-  env?: 'studio' | 'hangar';
+  env?: 'studio' | 'hangar' | 'factory';
   airflow?: boolean;
   view?: ViewMode;
   tools: ReadonlySet<EmbedTool>;
@@ -57,7 +57,7 @@ export function parseEmbed(search: string, hash: string): EmbedConfig | null {
   return {
     lang: lang === 'tr' || lang === 'en' ? lang : undefined,
     accent: parseHex(get('accent')),
-    env: env === 'hangar' || env === 'wing' ? 'hangar' : env === 'studio' ? 'studio' : undefined,
+    env: env === 'hangar' || env === 'wing' ? 'hangar' : env === 'factory' ? 'factory' : env === 'studio' ? 'studio' : undefined,
     airflow: airflow === '1' ? true : airflow === '0' ? false : undefined,
     view: isViewMode(view) ? view : undefined,
     tools: new Set(asked.length ? asked : DEFAULT_TOOLS),
@@ -83,7 +83,7 @@ export function prepareEmbed(cfg: EmbedConfig): void {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
   p.delete('embed');
   if (cfg.lang === 'tr') p.set('lang', 'tr');
-  if (cfg.env === 'hangar') p.set('env', 'hangar');
+  if (cfg.env === 'hangar' || cfg.env === 'factory') p.set('env', cfg.env);
   if (cfg.airflow !== undefined) p.set('airflow', cfg.airflow ? '1' : '0');
   if (cfg.view) p.set('view', cfg.view);
   const h = p.toString();
@@ -97,7 +97,7 @@ const ELEMENTS: Record<EmbedTool, string[]> = {
   about: ['btn-about'], help: ['btn-help'],
 };
 /** Shortcut key of each tool: a disabled tool's key does nothing. */
-const KEYS: Record<string, EmbedTool> = { e: 'explode', v: 'view', a: 'airflow', r: 'reset', t: 'tour', w: 'env', h: 'env', g: 'engine', m: 'dims', p: 'png', ' ': 'play', '?': 'help' };
+const KEYS: Record<string, EmbedTool> = { e: 'explode', v: 'view', a: 'airflow', r: 'reset', t: 'tour', w: 'env', h: 'env', f: 'env', g: 'engine', m: 'dims', p: 'png', ' ': 'play', '?': 'help' };
 
 /** After the modules are installed: hides the tools the address did not ask for (the story autostart is in main.ts, after the first frame). */
 export function installEmbed(cfg: EmbedConfig): void {
