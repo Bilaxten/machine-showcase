@@ -1,16 +1,26 @@
-import type { Airflow } from '../airflow';
+import type { FlowLayer } from '../flowLayer';
 import type { AirflowApi, App } from './context';
 import { $, readHash } from './dom';
 
-/** The airflow layer (lazy: its code and shaders load on the first toggle). */
+/** Speed factor of a water flow from the picked configuration (`flow.speedBy`: e.g. the motor size); 1 without a rule. */
+const speedOf = (app: App) => {
+  const rule = app.product.flow?.speedBy;
+  return (rule && app.config ? rule.factors[app.config.choices[rule.option]] : undefined) ?? 1;
+};
+
+/**
+ * The flow layer of a product (lazy: its code and shaders load on the first toggle): the turbofan's airflow (`product.airflow`) or the
+ * pump's water flow (`product.flow.kind === 'water'`). One toggle, one legend, one hash key (`airflow`) for both.
+ */
 export function installAirflow(app: App): AirflowApi {
   const { product, rig, stage, hotspots, bus } = app;
   const { body, btnAirflow } = app.el;
 
-  let layer: Airflow | undefined;
+  let layer: FlowLayer | undefined;
   let on = false;
   let load: Promise<void> | undefined;
-  const has = !!product.airflow;
+  const water = product.flow?.kind === 'water';
+  const has = water || !!product.airflow;
   /** The product wants the airflow layer on when the viewer opens (product.json `airflow.default`). */
   const defaultOn = !!product.airflow?.default;
 
@@ -21,8 +31,11 @@ export function installAirflow(app: App): AirflowApi {
   };
   /** Loads the layer's code and builds it (hidden): the first switch-on, often inside a tour step, then costs nothing. */
   const ensure = () => {
-    load ??= import('../airflow').then(({ Airflow }) => {
-      layer = new Airflow(product.airflow!, rig, stage.renderer);
+    load ??= (water
+      ? import('../waterFlow').then(({ WaterFlow }) => new WaterFlow(product.flow!, rig, stage.renderer, () => speedOf(app)))
+      : import('../airflow').then(({ Airflow }) => new Airflow(product.airflow!, rig, stage.renderer))
+    ).then((made) => {
+      layer = made;
       stage.scene.add(layer.group);
       layer.setMode(rig.viewMode);
       emphasize(hotspots.openId);
@@ -72,6 +85,7 @@ export function installAirflow(app: App): AirflowApi {
     layer.setShade(rects);
   });
 
+  bus.on('config', () => layer?.refit?.());
   btnAirflow.hidden = !has;
   window.addEventListener('resize', () => layer?.setSize());
 

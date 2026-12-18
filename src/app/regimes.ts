@@ -68,7 +68,8 @@ export function installRegimes(app: App): RegimesApi {
 
   const syncAirflow = () => {
     const def = list.find((r) => r.id === current);
-    if (def) app.airflow.layer?.setRegime(def.airflowSpeed, densityOf(def.airflowSpeed), true);
+    // the layer snaps to the regime it hears first and eases to every later one, so a switch that arrives with the layer (a story step) does not jump
+    if (def) app.airflow.layer?.setRegime(def.airflowSpeed, densityOf(def.airflowSpeed));
   };
 
   const set = (id: string, instant = false) => {

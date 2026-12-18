@@ -1239,7 +1239,8 @@
         "state": {
           "explode": 0,
           "viewMode": "xray",
-          "play": true
+          "play": true,
+          "airflow": true
         },
         "caption": {
           "en": "Water enters straight along the shaft through the suction flange.",
@@ -1256,7 +1257,8 @@
         "state": {
           "explode": 0,
           "viewMode": "xray",
-          "play": true
+          "play": true,
+          "airflow": true
         },
         "caption": {
           "en": "The spinning impeller sweeps the water outward and raises its speed.",
@@ -1273,7 +1275,8 @@
         "state": {
           "explode": 0,
           "viewMode": "xray",
-          "play": true
+          "play": true,
+          "airflow": true
         },
         "caption": {
           "en": "The widening volute slows the water down: speed becomes pressure.",
@@ -1292,7 +1295,8 @@
         "state": {
           "explode": 0,
           "viewMode": "casingoff",
-          "play": true
+          "play": true,
+          "airflow": false
         },
         "caption": {
           "en": "The motor turns the shaft through the coupling.",
@@ -1307,7 +1311,8 @@
         "state": {
           "explode": 100,
           "viewMode": "normal",
-          "play": false
+          "play": false,
+          "airflow": false
         },
         "caption": {
           "en": "Fifteen parts, each one a separate piece. Take it apart yourself.",
@@ -1316,6 +1321,17 @@
         "duration": 8
       }
     ]
+  },
+  "flow": {
+    "kind": "water",
+    "label": { "en": "Water flow", "tr": "Su akışı" },
+    "colors": { "suction": "#7fe8ff", "discharge": "#2f5bff" },
+    "legend": [
+      { "color": "suction", "label": { "en": "Suction", "tr": "Emme" } },
+      { "color": "discharge", "label": { "en": "Discharge", "tr": "Basma" } }
+    ],
+    "stubs": { "suction": 0.14, "rise": 0.05, "bend": 0.09, "run": 0.04, "turn": [1, 0, 0] },
+    "speedBy": { "option": "motor", "factors": { "m1": 0.7, "m2": 1, "m3": 1.45 } }
   },
   "ui": {
     "engineBtn": {

@@ -127,6 +127,8 @@ export interface AirflowStream {
   follow?: [number, string][];
   /** Flow speed relative to the others (default 1). */
   speed?: number;
+  /** Local flow pace along x: `[x, factor]` (default 1 everywhere). The light travels faster where the factor is above 1 (the nozzle) and its dashes stretch there. */
+  pace?: [number, number][];
 }
 
 export interface AirflowDef {
@@ -141,6 +143,30 @@ export interface AirflowDef {
   steps?: { hotspot: string; emphasis?: Record<string, number>; focus?: [number, number] }[];
   /** The two legend swatches (colour key and label). */
   legend?: { color: string; label: L }[];
+}
+
+/**
+ * The flow layer of a product (the Airflow / Water flow toggle): `air` is drawn from `airflow` (streams along the engine axis), `water` is
+ * built from the loaded model (suction flange, impeller eye, volute, discharge flange; see src/waterFlow.ts) and needs only the colours here.
+ */
+export interface FlowDef {
+  kind: 'air' | 'water';
+  /** The toggle's label ("Airflow", "Water flow"). Omitted: the generic text. */
+  label?: L;
+  /** Named colours (hex) of a water flow: `suction`, `discharge`. */
+  colors?: Record<string, string>;
+  /** Legend swatches (colour key and label); an air flow falls back to `airflow.legend`. */
+  legend?: { color: string; label: L }[];
+  /** Water flow speed per picked configurator choice: `{ option: "motor", factors: { m1: 0.7, m2: 1, m3: 1.4 } }`. */
+  speedBy?: { option: string; factors: Record<string, number> };
+  /**
+   * Water flow, the pipes the streamlines run in: faint ghost stubs on both flanges (default), or `false` for none (an environment with real
+   * pipes). Lengths in metres: `suction` the straight stub, `rise` + `bend` (elbow radius) + `run` the discharge stub, `turn` the horizontal
+   * direction the elbow bends to (default +X).
+   */
+  stubs?: false | { suction?: number; rise?: number; bend?: number; run?: number; turn?: [number, number, number] };
+  /** Water flow: model-space points (metres) of real pipes the streamlines follow instead of the stubs: `suction` ends at the suction flange face, `discharge` starts at the discharge flange face. Also settable at run time with `layer.setStubs`. */
+  path?: { suction?: number[][]; discharge?: number[][] };
 }
 
 export interface AboutDef {
@@ -340,6 +366,8 @@ export interface Product {
   animations: AnimDef[];
   /** Optional airflow overlay (flow lines, hot exhaust plume). Without it the Airflow control is not offered. */
   airflow?: AirflowDef;
+  /** The flow toggle of this product: what it shows (`air` along `airflow`, `water` through the pump), its label, legend and speed rule. */
+  flow?: FlowDef;
   /** How the viewer opens on Inspect: view mode and whether the parts move (explode starts at 0, the tour off). */
   start?: { view?: ViewMode; play?: boolean };
   tour?: TourStep[];
