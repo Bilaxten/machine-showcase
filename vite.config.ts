@@ -17,7 +17,8 @@ const buildStats = (): Plugin => {
 export default defineConfig({
   base: process.env.BASE_PATH ?? './',
   plugins: [buildStats()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 700 },
+  // two pages: the viewer (index.html) and the sales page (overview/index.html, served at <base>overview/)
+  build: { target: 'es2022', chunkSizeWarningLimit: 700, rollupOptions: { input: { index: resolve(__dirname, 'index.html'), overview: resolve(__dirname, 'overview/index.html') } } },
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
 });

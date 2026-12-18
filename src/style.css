@@ -474,6 +474,8 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 .kv dd { margin: 0 0 0 auto; text-align: right; color: var(--text-2); text-wrap: pretty; }
 .kv dd.tabular, .kv dd .tabular { font-family: var(--mono); font-size: 12px; }
 .kv a { color: var(--text); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.modal-body p.about-more { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); font-size: 13px; }
+.about-more a { color: var(--text-2); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .chips li { padding: 2px var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); font-family: var(--mono); font-size: 11px; color: var(--text-2); }
 

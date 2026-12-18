@@ -5,10 +5,11 @@ cd "$(dirname "$0")"
 cmd="${1:-list}"
 case "$cmd" in
   fast)
-    # <= 60 s: type check, production build (prints bundle size), browser smoke with screenshots
+    # <= 60 s: type check, production build (prints bundle size), browser smoke with screenshots, sales page smoke (overview/)
     npx tsc --noEmit
     npm run build --silent
     node scripts/smoke.mjs
+    node scripts/smoke-landing.mjs
     ;;
   full)
     # fast + Lighthouse mobile run (LCP, TTI, total transfer)

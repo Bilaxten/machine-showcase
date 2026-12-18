@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b1c1f" />
+  <meta name="color-scheme" content="dark" />
+  <title>Showroom: makineniz için etkileşimli 3B vitrin</title>
+  <meta name="description" content="Makine üreticileri için etkileşimli 3B vitrin. Alıcı makineyi döndürür, parçalarına ayırır, içine bakar. Sitenize tek satırla gömülür; fuarda, tablette ve telefonda AR ile çalışır." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bilaxten" />
+  <meta property="og:title" content="Showroom: makineniz için etkileşimli 3B vitrin" />
+  <meta property="og:description" content="Alıcı makineyi döndürür, parçalarına ayırır, içine bakar. Sitenize tek satırla gömülür." />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <!-- og:url, og:image and the canonical link are made absolute for the target by scripts/publish-site.sh -->
+  <meta property="og:url" content="./og-url" />
+  <meta property="og:image" content="./og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Yüksek bypass oranlı bir turbofan motorun içi: hava akışı çizgileri, koyu gri stüdyo zemininde." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Showroom: makineniz için etkileşimli 3B vitrin" />
+  <meta name="twitter:description" content="Alıcı makineyi döndürür, parçalarına ayırır, içine bakar. Sitenize tek satırla gömülür." />
+  <meta name="twitter:image" content="./og.png" />
+  <link rel="canonical" href="./og-url" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preload" href="../src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="../src/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./fonts.css" />
+  <link rel="stylesheet" href="./landing.css" />
+  <script>
+    /* language before first paint: #lang=en|tr, else the browser's language (the viewer does the same) */
+    (function () {
+      var m = /(?:^|[#&])lang=(en|tr)/.exec(location.hash), l = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+      document.documentElement.lang = m ? m[1] : /^tr/i.test(l) ? 'tr' : 'en';
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main"><span lang="en">Skip to content</span><span lang="tr">İçeriğe geç</span></a>
+
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="#top" aria-label="Showroom"><span class="brand-mark" aria-hidden="true"></span>Showroom</a>
+      <div class="top-r">
+        <div class="lang" role="group" aria-label="Language / Dil">
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+        </div>
+        <a class="btn btn-sm" data-mail href="mailto:uguryurumez.uy@gmail.com"><span lang="en">Request a demo</span><span lang="tr">Demo iste</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <p class="eyebrow"><span lang="en">Interactive 3D showroom for machine manufacturers</span><span lang="tr">Makine üreticileri için etkileşimli 3B vitrin</span></p>
+      <h1><span lang="en">Your machine, in the buyer's hands.</span><span lang="tr">Makineniz, müşterinin elinde.</span></h1>
+      <p class="lead"><span lang="en">Buyers turn it, take it apart and read what each part does. In the browser, with nothing to install.</span><span lang="tr">Alıcı makineyi döndürür, parçalarına ayırır, her parçanın ne yaptığını okur. Tarayıcıda, kurulum olmadan.</span></p>
+      <div class="cta-row">
+        <a class="btn btn-primary" data-mail href="mailto:uguryurumez.uy@gmail.com"><span lang="en">Request a demo</span><span lang="tr">Demo iste</span></a>
+        <a class="btn" data-live href="../"><span lang="en">Open live demo</span><span lang="tr">Canlı demoyu aç</span></a>
+      </div>
+
+      <div class="demo" id="demo">
+        <picture><source media="(max-width: 600px)" srcset="/poster/portrait.webp" /><img class="demo-poster" src="/poster/embed.webp" width="900" height="600" alt="" /></picture>
+        <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span><span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
+        <button type="button" class="launch" id="launch">
+          <span class="launch-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+          <span lang="en">Launch live demo</span><span lang="tr">Canlı demoyu başlat</span>
+        </button>
+        <p class="demo-note"><span lang="en">Sample product: a high-bypass turbofan. The 3D viewer loads only when you start it.</span><span lang="tr">Örnek ürün: yüksek bypass oranlı bir turbofan. 3B görüntüleyici yalnızca başlattığınızda yüklenir.</span></p>
+      </div>
+    </section>
+
+    <section class="sec wrap" aria-labelledby="h-do">
+      <header class="sec-h"><span class="sec-n">01</span><h2 id="h-do"><span lang="en">What a buyer can do</span><span lang="tr">Alıcı ne yapabilir</span></h2></header>
+      <p class="sec-sub"><span lang="en">Every picture below is a screenshot of the running product, with the sample engine.</span><span lang="tr">Aşağıdaki her görsel, çalışan ürünün örnek motorla alınmış ekran görüntüsüdür.</span></p>
+
+      <div class="grid">
+        <figure class="tile">
+          <img data-shot="explode" src="/overview/img/explode-en.webp" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The engine exploded into parts along its axis, with the parts list open on the left." data-alt-tr="Motor, eksen boyunca parçalarına ayrılmış; solda parça listesi açık." alt="" />
+          <figcaption>
+            <h3><span lang="en">Take it apart</span><span lang="tr">Parçalarına ayırın</span></h3>
+            <p><span lang="en">One slider separates the machine into parts. The camera keeps everything in frame while it opens.</span><span lang="tr">Tek bir kaydırıcı makineyi parçalarına ayırır. Açılırken kamera her şeyi kadrajda tutar.</span></p>
+          </figcaption>
+        </figure>
+        <figure class="tile">
+          <img data-shot="xray" src="/overview/img/xray-en.webp" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The engine casing made transparent, with cool air in blue and hot gas in orange flowing through it." data-alt-tr="Gövdesi saydam yapılmış motor; içinden akan soğuk hava mavi, sıcak gaz turuncu çizgilerle görünüyor." alt="" />
+          <figcaption>
+            <h3><span lang="en">See inside, follow the air</span><span lang="tr">İçine bakın, havayı izleyin</span></h3>
+            <p><span lang="en">Make the casing transparent. Cool air and hot gas are drawn as lines through the machine.</span><span lang="tr">Gövdeyi saydam yapın. Soğuk hava ve sıcak gaz, makinenin içinde çizgiler olarak akar.</span></p>
+          </figcaption>
+        </figure>
+        <figure class="tile">
+          <img data-shot="card" src="/overview/img/card-en.webp" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The turbine selected, with its card open: description, counted model facts and real engine figures with source links." data-alt-tr="Türbin seçili ve kartı açık: açıklama, modelden sayılan bilgiler ve kaynak bağlantılı gerçek motor değerleri." alt="" />
+          <figcaption>
+            <h3><span lang="en">A card for every part</span><span lang="tr">Her parçaya bir kart</span></h3>
+            <p><span lang="en">What the part does, facts counted from the model, and figures that link to their source.</span><span lang="tr">Parçanın ne yaptığı, modelden sayılan bilgiler ve kaynağına bağlanan değerler.</span></p>
+          </figcaption>
+        </figure>
+        <figure class="tile">
+          <img data-shot="share" src="/overview/img/share-en.webp" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The share menu open over the fan view: copy link, save PNG and a QR code." data-alt-tr="Fan görünümünün üzerinde paylaşım menüsü: bağlantıyı kopyala, PNG kaydet ve bir QR kod." alt="" />
+          <figcaption>
+            <h3><span lang="en">Share the exact view</span><span lang="tr">Tam o görünümü paylaşın</span></h3>
+            <p><span lang="en">Any view becomes a link or a QR code. Whoever opens it sees the same part, angle and opening.</span><span lang="tr">Her görünüm bir bağlantıya ya da QR koda dönüşür. Açan kişi aynı parçayı, aynı açıyı ve aynı ayrılma düzeyini görür.</span></p>
+          </figcaption>
+        </figure>
+      </div>
+
+      <figure class="band">
+        <img data-shot="ar" src="/overview/img/ar-en.webp" width="560" height="1212" loading="lazy" decoding="async"
+          data-alt-en="A phone showing the engine and the AR choice: real length, 4.5 metres, or tabletop, 50 centimetres." data-alt-tr="Telefonda motor ve AR seçimi: gerçek boy 4,5 metre ya da masa üstü 50 santimetre." alt="" />
+        <figcaption>
+          <h3><span lang="en">On a phone, in your space</span><span lang="tr">Telefonda, kendi mekânınızda</span></h3>
+          <p><span lang="en">The buyer places the machine in the room at real size, or as a 50 cm tabletop model. It works on iPhone and on Android phones that support AR.</span><span lang="tr">Alıcı makineyi odasına gerçek boyutunda ya da 50 cm'lik masa üstü model olarak yerleştirir. iPhone'da ve AR destekleyen Android telefonlarda çalışır.</span></p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="sec wrap" aria-labelledby="h-where">
+      <header class="sec-h"><span class="sec-n">02</span><h2 id="h-where"><span lang="en">Where it runs</span><span lang="tr">Nerede çalışır</span></h2></header>
+      <dl class="rows">
+        <div><dt><span lang="en">Your website</span><span lang="tr">Web siteniz</span></dt><dd><span lang="en">One iframe line. The viewer sits in your page and opens when the visitor scrolls to it.</span><span lang="tr">Tek satır iframe. Görüntüleyici sayfanızda durur, ziyaretçi o noktaya geldiğinde yüklenir.</span></dd></div>
+        <div><dt><span lang="en">Trade-fair screen or kiosk</span><span lang="tr">Fuar ekranı ya da kiosk</span></dt><dd><span lang="en">Opens full screen in the browser and works with touch or mouse. Nothing to install on the machine.</span><span lang="tr">Tarayıcıda tam ekran açılır, dokunmatik ya da fareyle çalışır. Cihaza kurulum gerekmez.</span></dd></div>
+        <div><dt><span lang="en">Sales rep's tablet</span><span lang="tr">Satış temsilcisinin tableti</span></dt><dd><span lang="en">The same link on an iPad or Android tablet: drag to turn, pinch to zoom, tap a part for its card.</span><span lang="tr">Aynı bağlantı iPad'de ya da Android tablette: sürükleyerek çevirin, iki parmakla yakınlaştırın, kartı için parçaya dokunun.</span></dd></div>
+        <div><dt><span lang="en">Dealer sites</span><span lang="tr">Bayi siteleri</span></dt><dd><span lang="en">Dealers paste the same line into their own pages. The language, colour and tools can be set per embed.</span><span lang="tr">Bayiler aynı satırı kendi sayfalarına yapıştırır. Dil, renk ve araçlar her gömme için ayarlanabilir.</span></dd></div>
+        <div><dt><span lang="en">AR on a phone</span><span lang="tr">Telefonda AR</span></dt><dd><span lang="en">Scan a QR code on a brochure or a stand, open the viewer and tap AR.</span><span lang="tr">Broşürdeki ya da standdaki QR kodu okutun, görüntüleyiciyi açın ve AR düğmesine dokunun.</span></dd></div>
+      </dl>
+    </section>
+
+    <section class="sec wrap" aria-labelledby="h-num">
+      <header class="sec-h"><span class="sec-n">03</span><h2 id="h-num"><span lang="en">Light enough to open in a meeting</span><span lang="tr">Toplantıda açılacak kadar hafif</span></h2></header>
+      <div class="stats">
+        <div class="stat"><p class="stat-n">~1 MB</p><p class="stat-l"><span lang="en">transferred to reach a live 3D model</span><span lang="tr">canlı 3B modele ulaşana dek indirilen veri</span></p></div>
+        <div class="stat"><p class="stat-n">1–2<span class="unit"><span lang="en">s</span><span lang="tr">sn</span></span></p><p class="stat-l"><span lang="en">from opening the page to a model you can turn</span><span lang="tr">sayfayı açmaktan, çevirebileceğiniz bir modele kadar</span></p></div>
+      </div>
+      <p class="fine"><span lang="en">Measured on the live site, bilaxten.art/showroomv2/, on 18 December 2026: first visit with an empty cache, no network throttling, Chromium with a GPU, sample turbofan. Desktop 1440×900, iPad 820×1180 and phone 390×844 all transferred 1.07 to 1.08 MB; the model was drawn and usable after 0.9 to 2.0 s. A slower connection takes longer.</span><span lang="tr">Canlı sitede, bilaxten.art/showroomv2/ adresinde, 18 Aralık 2026'da ölçüldü: boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium, örnek turbofan. Masaüstü 1440×900, iPad 820×1180 ve telefon 390×844 ekranlarında indirilen veri 1,07 ile 1,08 MB; model 0,9 ile 2,0 sn sonra çizilmiş ve kullanıma hazırdı. Daha yavaş bağlantıda süre uzar.</span></p>
+    </section>
+
+    <section class="sec wrap" aria-labelledby="h-how">
+      <header class="sec-h"><span class="sec-n">04</span><h2 id="h-how"><span lang="en">How it works</span><span lang="tr">Nasıl çalışır</span></h2></header>
+      <ol class="steps">
+        <li><span class="step-n">1</span><h3><span lang="en">You send CAD or a 3D model</span><span lang="tr">Siz CAD ya da 3B model gönderirsiniz</span></h3><p><span lang="en">The machine as you already have it.</span><span lang="tr">Makine, elinizde zaten olduğu haliyle.</span></p></li>
+        <li><span class="step-n">2</span><h3><span lang="en">We prepare the scene, part cards and copy</span><span lang="tr">Biz sahneyi, parça kartlarını ve metinleri hazırlarız</span></h3><p><span lang="en">The model is prepared for the web, parts are grouped and described, text is written in Turkish and English.</span><span lang="tr">Model web için hazırlanır, parçalar gruplanıp anlatılır, metinler Türkçe ve İngilizce yazılır.</span></p></li>
+        <li><span class="step-n">3</span><h3><span lang="en">You embed it with one line</span><span lang="tr">Siz tek satırla gömersiniz</span></h3><p><span lang="en">Paste it into your page. Or share the link.</span><span lang="tr">Sayfanıza yapıştırın. Ya da bağlantıyı paylaşın.</span></p>
+          <pre class="code" tabindex="0"><code>&lt;iframe src="https://bilaxten.art/showroomv2/?embed=1"
+  loading="lazy" allow="xr-spatial-tracking; fullscreen"&gt;&lt;/iframe&gt;</code></pre></li>
+      </ol>
+    </section>
+
+    <section class="cta wrap" aria-labelledby="h-cta">
+      <div class="cta-box">
+        <h2 id="h-cta"><span lang="en">See your machine here.</span><span lang="tr">Makinenizi burada görelim.</span></h2>
+        <p><span lang="en">Write to us with the machine and where you would show it. We reply with a demo.</span><span lang="tr">Makinenizi ve onu nerede göstermek istediğinizi yazın. Size bir demoyla dönelim.</span></p>
+        <div class="cta-row">
+          <a class="btn btn-primary" data-mail href="mailto:uguryurumez.uy@gmail.com"><span lang="en">Request a demo</span><span lang="tr">Demo iste</span></a>
+          <a class="btn" data-live href="../"><span lang="en">Open live demo</span><span lang="tr">Canlı demoyu aç</span></a>
+        </div>
+        <p class="addr">uguryurumez.uy@gmail.com</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <p><span lang="en">Sample model: </span><span lang="tr">Örnek model: </span><a href="https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce" target="_blank" rel="noopener noreferrer">"Roll Royce Trent XWB Engine"</a> by hakai315, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <span lang="en">Modified: assembled, regrouped, given new materials and optimized. No cookies, no tracking, no forms.</span><span lang="tr">Değiştirildi: birleştirildi, yeniden gruplandı, yeni malzeme verildi, optimize edildi. Çerez, takip ve form yok.</span></p>
+  </footer>
+
+  <script type="module" src="./landing.ts"></script>
+</body>
+</html>

@@ -137,6 +137,14 @@ export function installText(app: App): TextApi {
       text.append(c.url ? link(c.url, t(c.text, lang)) : t(c.text, lang));
       section(num(), tu('aboutCredits', lang), text);
     }
+    // a quiet way to the sales page (overview/, next to this page)
+    const more = p('');
+    const ml = document.createElement('a');
+    ml.href = `${new URL('overview/', new URL(base, document.baseURI)).href}#lang=${lang}`;
+    ml.textContent = tu('aboutProduct', lang);
+    more.className = 'about-more';
+    more.append(ml);
+    host.appendChild(more);
   };
 
   const setLabel = (btn: HTMLElement, key: UiKey) => {

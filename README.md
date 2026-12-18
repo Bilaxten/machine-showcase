@@ -248,3 +248,13 @@ Titles, part descriptions, camera views, tour steps and both languages live in `
 - Inter (running text), Barlow Condensed (titles) and JetBrains Mono (labels, part numbers, values), all SIL Open Font License 1.1, bundled in `src/fonts/` (latin and latin-ext subsets, which include the Turkish letters).
 - The placeholder gearbox is generated in code and released under the project licence.
 - Turbofan model: "Roll Royce Trent XWB Engine" by hakai315 (https://sketchfab.com/hakai315), CC BY 4.0, modified (assembled, regrouped, re-materialed, optimized).
+
+## Sales page (`overview/`)
+
+A short bilingual (TR/EN) product page for machine manufacturers, served at `<base>overview/` (published: https://bilaxten.art/showroomv2/overview/). It is a second Vite page (`overview/index.html`, `overview/landing.css`, `overview/landing.ts`, see `build.rollupOptions.input` in `vite.config.ts`) and imports no three.js: the hero shows a poster and starts the real viewer (`?embed=1` in an iframe) only when the visitor presses **Launch live demo**. The URL is `overview/` and not `product/` because the data folder is already `products/`. The viewer's About panel links to it ("About this product").
+
+- Screenshots in `public/overview/img/` come from the real build: `npm run build && node scripts/landing-shots.mjs` (the AR shot fakes only the WebXR capability check, so the real AR chooser shows).
+- The contact in the **Request a demo** mailto is the address bilaxten.art already shows (`MAIL` in `overview/landing.ts`); the subject is pre-filled per language.
+- The numbers (about 1 MB, 1 to 2 s) are the measurements on the live site with the conditions in the small print; change them only after measuring again.
+- `scripts/landing-review.mjs <dir>` writes full-page shots at 1440, 820 and 390 plus a sheet; `scripts/smoke-landing.mjs` (part of `./t fast`) checks no console errors, no viewer/three.js request before the click, the mailto subject and the language toggle.
+- `scripts/publish-site.sh` sets the absolute og:url, og:image and canonical for both pages.
