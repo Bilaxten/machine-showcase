@@ -1,9 +1,14 @@
 import {
   HemisphereLight,
   Box3, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Shape, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointsMaterial, Quaternion, RepeatWrapping, Shape, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fogify } from './hangar-parts/fog';
+import { buildOutside } from './hangar-parts/outside';
+import { buildProps, loadProps, type PropGeos } from './hangar-parts/props';
+
+export { loadProps };
 
 /**
  * Hangar environment (lazy chunk: the code, its textures and its geometry are built when the visitor first picks Hangar; nothing of
@@ -30,6 +35,8 @@ export interface HangarOptions {
   envMap: Texture | null;
   /** The mannequin (metres, feet on the floor), from loadFigure; without it a flat silhouette stands in. */
   figure?: BufferGeometry | null;
+  /** The background props (loadProps); without them the room keeps its crane, tarped engine and light cones but no carts, barrels or lamps. */
+  props?: PropGeos | null;
 }
 
 export interface Hangar {
@@ -134,7 +141,16 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
   // dado band and a painted safety rail
   g.fillStyle = 'rgba(38,43,51,0.92)'; g.fillRect(0, Y(3.2), w, Y(0) - Y(3.2));
   g.fillStyle = 'rgba(190,198,208,0.12)'; g.fillRect(0, Y(3.2), w, Math.max(1, s * 0.12));
-  g.fillStyle = 'rgba(122,104,40,0.75)'; g.fillRect(0, Y(0.9), w, Math.max(1, s * 0.22));
+  {
+    // yellow-black hazard band along the foot of the wall, dim like everything on the walls
+    const y0 = Y(1.15), y1 = Y(0), st = (y1 - y0) * 1.1;
+    g.save(); g.beginPath(); g.rect(0, y0, w, y1 - y0); g.clip();
+    g.fillStyle = 'rgba(150,112,24,0.62)'; g.fillRect(0, y0, w, y1 - y0);
+    g.fillStyle = 'rgba(10,11,13,0.78)';
+    for (let x = -st; x < w + st; x += st * 1.6) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + st * 0.8, y1); g.lineTo(x + st * 0.8 + (y1 - y0), y0); g.lineTo(x + (y1 - y0), y0); g.closePath(); g.fill(); }
+    g.restore();
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y0 - Math.max(1, s * 0.1), w, Math.max(1, s * 0.1));
+  }
   // a grazing fill on the upper wall so the corrugation reads faintly before the darkness takes it
   const graze = g.createLinearGradient(0, Y(3.2), 0, Y(26));
   graze.addColorStop(0, 'rgba(120,136,158,0.13)'); graze.addColorStop(1, 'rgba(120,136,158,0)');
@@ -142,30 +158,37 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
   if (withDoor) {
     const dx0 = DOOR.x - DOOR.w / 2, dx1 = DOOR.x + DOOR.w / 2;
     const L = X(dx0), R = X(dx1), T = Y(DOOR.h), B = Y(0);
-    g.save();
-    g.beginPath(); g.rect(L, T, R - L, B - T); g.clip();
-    // dim overcast daylight: a soft gradient to the horizon over a dark apron (no detail: the opening only gives the room its scale)
-    const sky = g.createLinearGradient(0, T, 0, Y(10.5));
-    sky.addColorStop(0, '#1b2330'); sky.addColorStop(1, '#3b4a5c');
-    g.fillStyle = sky; g.fillRect(L, T, R - L, Y(10.5) - T);
-    const apron = g.createLinearGradient(0, Y(10.5), 0, B);
-    apron.addColorStop(0, '#3b4a5c'); apron.addColorStop(0.35, '#232c36'); apron.addColorStop(1, '#12161b');
-    g.fillStyle = apron; g.fillRect(L, Y(10.5), R - L, B - Y(10.5));
-    // the light falling in: a soft wash from the opening down the wall edges
-    const wash = g.createLinearGradient(0, T, 0, B);
-    wash.addColorStop(0, 'rgba(0,0,0,0.28)'); wash.addColorStop(0.4, 'rgba(0,0,0,0)'); wash.addColorStop(1, 'rgba(0,0,0,0.1)');
-    g.fillStyle = wash; g.fillRect(L, T, R - L, B - T);
-    g.restore();
+    // the opening is cut out of the wall (alpha 0): the dusk sky card, the apron and the parked aircraft are real geometry behind it
+    g.clearRect(L, T, R - L, B - T);
     // door frame and the stacked door leaves at both sides
-    g.fillStyle = '#15181c';
+    g.fillStyle = '#0e1013';
     g.fillRect(L - s * 1.6, T - s * 2, s * 1.6, B - T + s * 2); g.fillRect(R, T - s * 2, s * 1.6, B - T + s * 2); g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, s * 2.2);
     g.fillStyle = 'rgba(190,204,222,0.22)'; g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, Math.max(1, s * 0.14));
     g.fillRect(L - s * 1.6, T - s * 2, Math.max(1, s * 0.12), B - T + s * 2); g.fillRect(R + s * 1.5, T - s * 2, Math.max(1, s * 0.12), B - T + s * 2);
+    // the door's overhead track: a beam over the opening with hanger brackets, and a pair of guide rails down each jamb
+    {
+      const bt = T - s * 5.2, bh = s * 1.7, bl = L - s * 14, br = R + s * 14;
+      g.fillStyle = '#1c2128'; g.fillRect(bl, bt, br - bl, bh);
+      g.fillStyle = 'rgba(190,204,222,0.16)'; g.fillRect(bl, bt, br - bl, Math.max(1, s * 0.1));
+      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(bl, bt + bh * 0.62, br - bl, Math.max(1, s * 0.12));
+      g.fillStyle = '#14181d';
+      for (let x = bl + s * 2; x < br; x += s * 4.5) g.fillRect(x, bt + bh, s * 0.35, s * 1.9);
+    }
     for (const [x0, dir] of [[L, 1], [R, -1]] as const) {
-      g.fillStyle = '#20252b'; g.fillRect(dir > 0 ? x0 : x0 - s * 3.2, T, s * 3.2, B - T);
+      g.fillStyle = '#07080a'; g.fillRect(dir > 0 ? x0 : x0 - s * 3.2, T, s * 3.2, B - T);
       g.fillStyle = 'rgba(0,0,0,0.35)';
       for (let k = 1; k < 4; k++) g.fillRect((dir > 0 ? x0 : x0 - s * 3.2) + k * s * 0.8, T, Math.max(1, s * 0.12), B - T);
     }
+  }
+  if (withDoor) {
+    // the bay sign, right of the door between two lamps
+    const sx0 = X(36.5), sy0 = Y(18.6), sw = s * 9, sh = s * 5;
+    g.fillStyle = 'rgba(16,24,30,0.96)'; g.fillRect(sx0, sy0, sw, sh);
+    g.strokeStyle = 'rgba(176,128,26,0.75)'; g.lineWidth = Math.max(1.5, s * 0.22); g.strokeRect(sx0 + s * 0.3, sy0 + s * 0.3, sw - s * 0.6, sh - s * 0.6);
+    g.fillStyle = 'rgba(232,196,104,0.88)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${Math.round(s * 2.7)}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; g.fillText('BAY 3', sx0 + sw / 2, sy0 + sh * 0.43);
+    g.font = `600 ${Math.round(s * 0.62)}px "JetBrains Mono", "Courier New", monospace`; g.fillStyle = 'rgba(190,200,212,0.7)'; g.fillText('ENGINE MAINTENANCE', sx0 + sw / 2, sy0 + sh * 0.82);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(sx0 + sw * 0.15, sy0 - s * 1.6, Math.max(1, s * 0.16), s * 1.6); g.fillRect(sx0 + sw * 0.85, sy0 - s * 1.6, Math.max(1, s * 0.16), s * 1.6);
   }
   // darkness above and a touch of grain, so the cladding never reads as a flat ramp
   const r = rng(7);
@@ -202,9 +225,16 @@ function paintFloor(w: number, h: number, pools: [number, number, number][]): HT
     line(cx, cz, cx + dx * arm, cz, 0.28, Y); line(cx, cz, cx, cz + dz * arm, 0.28, Y);
   }
   // the walkway lines and the door sill
-  const W = 'rgba(190,198,208,0.28)';
+  const W = 'rgba(190,198,208,0.28)', YL = 'rgba(196,142,22,0.38)';
+  // the engine bay: a full rectangle under the corner brackets, a pedestrian aisle in yellow on each side, a keep-clear line along the back wall
+  g.strokeStyle = 'rgba(200,146,22,0.22)'; g.lineWidth = Math.max(1.5, 0.16 * sx); g.strokeRect(X(bx0), Z(bz0), (bx1 - bx0) * sx, (bz1 - bz0) * sz);
+  line(-34, 12.5, 34, 12.5, 0.2, YL); line(-34, -12.5, 34, -12.5, 0.2, YL); line(-34, -12.5, -34, 12.5, 0.2, YL); line(34, -12.5, 34, 12.5, 0.2, YL);
+  line(-60, Z0 + 5.5, 60, Z0 + 5.5, 0.22, 'rgba(196,142,22,0.3)');
   line(-30, 10.5, 30, 10.5, 0.16, W); line(-30, -10.5, 30, -10.5, 0.16, W);
   for (let x = -30; x < 30; x += 3) line(x, 0.0, x + 1.4, 0.0, 0.1, 'rgba(200,206,214,0.08)');
+  // the sliding door's floor rails and their ties
+  for (const zr of [Z0 + 0.55, Z0 + 1.55]) line(DOOR.x - DOOR.w / 2 - 6, zr, DOOR.x + DOOR.w / 2 + 6, zr, 0.14, 'rgba(176,188,204,0.34)');
+  for (let x = DOOR.x - DOOR.w / 2 - 5; x < DOOR.x + DOOR.w / 2 + 6; x += 2.6) line(x, Z0 + 0.55, x, Z0 + 1.55, 0.08, 'rgba(10,12,14,0.5)');
   // hazard hatching: along the door sill and in the bay's far edge
   const hatch = (x0: number, z0: number, x1: number, z1: number) => {
     g.save(); g.beginPath(); g.rect(X(x0), Z(z0), (x1 - x0) * sx, (z1 - z0) * sz); g.clip();
@@ -397,6 +427,7 @@ export function buildHangar(o: HangarOptions): Hangar {
   }
   const rough = new CanvasTexture(rc);
   const floorMat = new MeshStandardMaterial({ map: floorMap, roughnessMap: rough, color: 0x9aa0a8, roughness: 1, metalness: 0.05, transparent: true, depthWrite: false });
+  fogify(floorMat);
   if (o.envMap) { floorMat.envMap = o.envMap; floorMat.envMapIntensity = 0.1; }
   room.push(floorMat);
   const floor = mk(new PlaneGeometry(X1 - X0, Z1 - Z0), floorMat, -4);
@@ -405,7 +436,22 @@ export function buildHangar(o: HangarOptions): Hangar {
   // ---- walls and roof ----
   const wallBack = tex(paintWall(coarse ? 1536 : 2560, Math.round((coarse ? 1536 : 2560) * CEIL / (X1 - X0)), true), o.anisotropy);
   const wallPlain = tex(paintWall(coarse ? 1024 : 1536, Math.round((coarse ? 1024 : 1536) * CEIL / (X1 - X0)), false), o.anisotropy);
-  const wallMat = (map: Texture) => { const m = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide }); room.push(m); return m; };
+  // Corrugated cladding: a tiling normal map (desktop; lit by the scene's light and environment). Phones keep the unlit painted wall.
+  let ribs: Texture | null = null;
+  if (!coarse) {
+    const nc = canvas(32, 4), ng = nc.getContext('2d')!;
+    for (let x = 0; x < 32; x++) {
+      const a = -Math.cos((x / 32) * Math.PI * 2) * 0.55, l = Math.hypot(a, 1);
+      ng.fillStyle = `rgb(${Math.round((a / l * 0.5 + 0.5) * 255)},128,${Math.round((1 / l * 0.5 + 0.5) * 255)})`; ng.fillRect(x, 0, 1, 4);
+    }
+    ribs = new CanvasTexture(nc); ribs.wrapS = ribs.wrapT = RepeatWrapping; ribs.repeat.set((X1 - X0) / 0.9, 1); ribs.anisotropy = o.anisotropy;
+  }
+  const wallMat = (map: Texture) => {
+    const m = fogify(ribs
+      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.9, 0.9), roughness: 0.75, metalness: 0.15, color: 0x2a2d33, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.62, envMapIntensity: 0.04, transparent: true, depthWrite: false, side: DoubleSide })
+      : new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide }));
+    room.push(m); return m;
+  };
   const mB = wallMat(wallBack), mP = wallMat(wallPlain);
   const back = mk(new PlaneGeometry(X1 - X0, CEIL), mB, -6);
   back.position.set((X0 + X1) / 2, CEIL / 2, Z0);
@@ -419,7 +465,7 @@ export function buildHangar(o: HangarOptions): Hangar {
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, CEIL, (Z0 + Z1) / 2);
 
   // trusses spanning the hall every 13 units, with purlins across them
-  const steelDark = std(0x161a20, 0.75, 0.3, []);
+  const steelDark = fogify(std(0x161a20, 0.75, 0.3, []));
   room.push(steelDark);
   const T: BufferGeometry[] = [];
   const nP = 24, yT = CEIL - 0.2, yB = CEIL - 3.2;
@@ -443,10 +489,20 @@ export function buildHangar(o: HangarOptions): Hangar {
   }
   mk(merge(L), lampMat, -5);
 
+  // beyond the door, the gantry crane, furniture and light cones
+  const outside = buildOutside({ coarse, doorX: DOOR.x, z0: Z0 });
+  const props = buildProps({
+    geos: o.props ?? null, mpu: metresPerUnit, coarse, hall: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: CEIL }, yc,
+    cones: [[-30, -14], [30, -14], [-54, -4], [54, -4]],
+  });
+  for (const ob of [...outside.objects, ...props.objects]) group.add(ob);
+  room.push(...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[]));
+  const lightsMats = [...outside.lights, ...props.lights];
+
   const standSet = new Set<Object3D>(standObjs);
   // Lit surfaces with no alpha in their maps are drawn opaque once fully faded in: blending the full-screen floor and the
   // stand every frame cost the hangar ~10 % of the frame rate against the studio. They turn transparent again for a fade.
-  const solid = new Set<MeshStandardMaterial | MeshBasicMaterial>([yellow, rubber, steel, figMat, floorMat]);
+  const solid = new Set<MeshStandardMaterial | MeshBasicMaterial>([yellow, rubber, steel, figMat, floorMat, ...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[])]);
   const fade = (m: MeshStandardMaterial | MeshBasicMaterial, v: number) => {
     m.opacity = v;
     if (!solid.has(m)) return;
@@ -458,6 +514,7 @@ export function buildHangar(o: HangarOptions): Hangar {
     lastR = r; lastS = s;
     for (const m of room) fade(m, r);
     lampMat.opacity = r * 0.45;
+    outside.apply(r, performance.now() / 1000); props.apply(r);
     for (const m of stand) fade(m, s);
     for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 && (ch !== fig || figOn) : r > 0.004;
     fill.intensity = 0.5 * r;
@@ -470,6 +527,7 @@ export function buildHangar(o: HangarOptions): Hangar {
     showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     dispose() {
       group.traverse((ob) => { const m = ob as Mesh; if (m.isMesh) m.geometry.dispose(); });
+      for (const m of lightsMats) { (m as PointsMaterial).map?.dispose(); m.dispose(); }
       for (const m of [...room, ...stand]) { (m as MeshStandardMaterial).map?.dispose(); (m as MeshStandardMaterial).roughnessMap?.dispose(); m.dispose(); }
     },
   };
