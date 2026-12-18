@@ -202,7 +202,7 @@ export function validateProduct(p, { dir } = {}) {
   (p.environments ?? []).forEach((e, i) => {
     const at = `environments[${i}]`;
     text(`${at}.label`, e.label);
-    if (!['studio', 'hangar', 'wing'].includes(e.id)) err(`${at}.id`, `unknown environment "${e.id}" (studio, hangar, wing)`);
+    if (!['studio', 'hangar'].includes(e.id)) err(`${at}.id`, `unknown environment "${e.id}" (studio, hangar)`);
     const vec3 = (path, v) => { if (!Array.isArray(v) || v.length !== 3 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) err(path, 'needs [x, y, z] numbers'); };
     for (const [name, pose] of Object.entries(e.poses ?? {})) { vec3(`${at}.poses.${name}.position`, pose?.position); vec3(`${at}.poses.${name}.target`, pose?.target); }
     if (e.id === 'hangar') {

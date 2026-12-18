@@ -45,7 +45,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
         const a = window.__showcase.app, root = document.documentElement;
         return { lang: root.lang, accent: root.style.getPropertyValue('--accent'), env: window.__showcase.environment.current, airflow: a.airflow.on, story: a.story.active, bg: getComputedStyle(document.body).backgroundColor, bgImg: getComputedStyle(document.body).backgroundImage, rootBg: getComputedStyle(root).backgroundColor };
       });
-      check('embed params: lang=tr, accent=d4572a, env=wing, airflow=0', st.lang === 'tr' && st.accent === 'rgb(212 87 42)' && st.env === 'wing' && st.airflow === false, JSON.stringify(st));
+      check('embed params: lang=tr, accent=d4572a, airflow=0, and an old env=wing link opens the hangar (the wing is part of it now)', st.lang === 'tr' && st.accent === 'rgb(212 87 42)' && st.env === 'hangar' && st.airflow === false, JSON.stringify(st));
       check('embed params: bg=transparent clears the page background', st.bg === 'rgba(0, 0, 0, 0)' && st.bgImg === 'none' && st.rootBg === 'rgba(0, 0, 0, 0)', JSON.stringify(st));
       check('embed params: tools=explode,airflow shows only those two', same(await tools(page), ['explode', 'airflow']), (await tools(page)).join());
     } finally { await ctx.close(); }

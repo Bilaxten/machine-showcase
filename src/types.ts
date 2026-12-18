@@ -269,7 +269,7 @@ export interface CtaDef { label: L; href: string }
 export interface EnvironmentDef {
   id: string;
   label: L;
-  /** Named camera poses of this environment (the wing environment authors `wingWide`: the wide opening shot). */
+  /** Named camera poses of this environment (the hangar authors `hangarWide`: the wide shot). */
   poses?: Record<string, View>;
   /** Hangar: where the transport stand cradles the engine (world x on the engine axis, and the casing's outer radius there). Default: two mounts from the model's box. */
   stand?: { mounts: { x: number; radius: number }[] };

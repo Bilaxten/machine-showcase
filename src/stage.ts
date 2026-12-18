@@ -144,7 +144,7 @@ export class Stage {
   /** Phone portrait: yaw (degrees from the engine axis) of the home view direction, from product.camera.phoneYaw; 0 = keep the authored direction. */
   private phoneYaw = 0;
   private homeIsBase = true;
-  /** Home distance factor on narrow screens (the wing scene stands out so the pylon and the wing's root read), and the lift of its target. */
+  /** Home distance factor on narrow screens (an environment that needs a wider shot), and the lift of its target. */
   homeWiden = 1;
   private box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
   private ball: Ball = { c: new Vector3(), r: 1 };
@@ -485,7 +485,7 @@ export class Stage {
   }
 
   /**
-   * Swaps the authored default pose (the wing environment's wide shot, or back to product.camera with null). Reset and the
+   * Swaps the authored default pose (the hangar's wide shot, or back to product.camera with null). Reset and the
    * home auto-framing follow it from the next frame on; the camera itself is not moved here (resetView does that).
    */
   setHomePose(view: View | null) {
@@ -753,7 +753,7 @@ export class Stage {
     this.scene.traverse((o) => { const m = o as Mesh; if (m.isMesh && m !== plane && m !== floor) m.castShadow = true; });
   }
 
-  /** Strength of the floor shadows (0-1); the wing environment lowers it a little. Eases are the caller's job. */
+  /** Strength of the floor shadows (0-1); the hangar lowers it a little. Eases are the caller's job. */
   setGroundStrength(k: number) {
     if (this.shadow) (this.shadow.material as MeshBasicMaterial).opacity = k;
     if (this.floor) (this.floor.material as ShadowMaterial).opacity = SHADOW_OPACITY * k;

@@ -70,7 +70,6 @@ export function createPlayer(app: App): Player {
   let index = 0, elapsed = 0, fired = 0;
   let beats: Beat[] = [];
   let saved: { explode: number; view: ViewMode; section: number; regime: string | null; airflow: boolean; playing: boolean; overlay: boolean; env?: string } | undefined;
-  let switchedEnv = false;
   const env = () => app.environment;
 
   const render = () => {
@@ -120,35 +119,12 @@ export function createPlayer(app: App): Player {
     if (step.regime) regimes.set(step.regime);
   };
 
-  /** Back to the studio when the story left the visitor's environment (a no-op once there). */
-  const leaveWing = () => {
-    const e = env();
-    if (switchedEnv && e.current === 'wing' && saved?.env !== 'wing') void e.set('studio', { camera: false });
-  };
-
-  /**
-   * Timed moments inside one step. The first step opens under the wing (when the product has one and the visitor is in the
-   * studio): the home pose swaps without the camera (the story flies itself), the camera starts at the wide wing shot,
-   * flies in to the engine, and the scene returns to the studio as the engine fills the frame.
-   */
-  const beatsOf = (i: number): Beat[] => {
-    const step = steps[i];
-    const e = env();
-    const wide = i === 0 && e.hasWing && (saved?.env ?? 'studio') === 'studio' ? e.pose('wingWide') : undefined; // a visitor in the hangar or on the wing keeps their environment
-    if (wide) {
-      return [
-        { at: 0, run: () => { switchedEnv = true; void e.set('wing', { camera: false }); void stage.focusView(wide, false, 1.4); } },
-        { at: 2.6, run: () => flyTo(step, 2.8) },
-        { at: 3.8, run: () => leaveWing() },
-      ];
-    }
-    return [{ at: 0, run: () => flyTo(step, i === 0 ? 2.6 : FLY) }];
-  };
+  /** Timed moments inside one step: the story stays in the visitor's environment and flies the camera itself. */
+  const beatsOf = (i: number): Beat[] => [{ at: 0, run: () => flyTo(steps[i], i === 0 ? 2.6 : FLY) }];
 
   const goto = (i: number) => {
     index = Math.min(last, Math.max(0, i));
     elapsed = 0; fired = 0; done = false;
-    if (index > 0) leaveWing();
     beats = beatsOf(index);
     applyState(steps[index]);
     render();
@@ -180,7 +156,6 @@ export function createPlayer(app: App): Player {
       explode: rig.explodeGoal, view: rig.viewMode, section: app.section.value, regime: regimes.current, airflow: app.airflow.on,
       playing: rig.playing, overlay: rig.overlay, env: env()?.current,
     };
-    switchedEnv = false;
     active = true; paused = false;
     hotspots.close();
     app.modes.hideHint();
@@ -212,8 +187,6 @@ export function createPlayer(app: App): Player {
     rig.playing = s.playing;
     if (s.regime) regimes.set(s.regime);
     if (app.airflow.on !== s.airflow) void app.airflow.set(s.airflow);
-    const e = env();
-    if (switchedEnv && s.env && e.has && e.current !== s.env) void e.set(s.env as 'studio' | 'hangar' | 'wing', { camera: false });
     if (modeOf() === 'tour' && tour.state === 'idle') app.modes.setMode('free');
     if (opts.camera ?? true) { stage.homeActive = true; void stage.resetView(); }
     bus.emit('story', false);

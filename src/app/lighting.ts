@@ -10,7 +10,7 @@ import type { App } from './context';
  *  - focus (a part is selected): the selected part is lit a little more (the rig's highlight lift) and the room a touch less,
  *  - hot gas (the airflow layer is on): a faint warm emissive tint on the combustor, turbines and exhaust.
  * Each goal is eased over T.light (0.4 s). Environment: the strength of the environment map is multiplied on top of whatever the
- * scene package (studio, wing, hangar) set this frame, so the three environments keep their own base look.
+ * scene package (studio, hangar) set this frame, so the environments keep their own base look.
  */
 export function installLighting(app: App) {
   const { stage, rig, hotspots, bus, product } = app;

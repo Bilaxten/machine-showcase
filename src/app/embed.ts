@@ -10,7 +10,7 @@ import type { App } from './context';
  *   embed=1            switch on (anything else leaves the normal page)
  *   lang=en|tr         language
  *   accent=<hex>       accent colour, 3 or 6 hex digits, with or without `#`
- *   env=studio|hangar|wing    environment the viewer opens in
+ *   env=studio|hangar         environment the viewer opens in (wing, from older links, opens the hangar)
  *   airflow=0|1        airflow layer off / on (product default without it)
  *   view=normal|xray|casingoff
  *   tools=a,b,c        which tools the bar shows (DEFAULT_TOOLS without it)
@@ -26,7 +26,7 @@ export interface EmbedConfig {
   lang?: Lang;
   /** `#rrggbb`, lower case. */
   accent?: string;
-  env?: 'studio' | 'hangar' | 'wing';
+  env?: 'studio' | 'hangar';
   airflow?: boolean;
   view?: ViewMode;
   tools: ReadonlySet<EmbedTool>;
@@ -57,7 +57,7 @@ export function parseEmbed(search: string, hash: string): EmbedConfig | null {
   return {
     lang: lang === 'tr' || lang === 'en' ? lang : undefined,
     accent: parseHex(get('accent')),
-    env: env === 'wing' || env === 'hangar' || env === 'studio' ? env : undefined,
+    env: env === 'hangar' || env === 'wing' ? 'hangar' : env === 'studio' ? 'studio' : undefined,
     airflow: airflow === '1' ? true : airflow === '0' ? false : undefined,
     view: isViewMode(view) ? view : undefined,
     tools: new Set(asked.length ? asked : DEFAULT_TOOLS),
@@ -83,7 +83,7 @@ export function prepareEmbed(cfg: EmbedConfig): void {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
   p.delete('embed');
   if (cfg.lang === 'tr') p.set('lang', 'tr');
-  if (cfg.env === 'wing' || cfg.env === 'hangar') p.set('env', cfg.env);
+  if (cfg.env === 'hangar') p.set('env', 'hangar');
   if (cfg.airflow !== undefined) p.set('airflow', cfg.airflow ? '1' : '0');
   if (cfg.view) p.set('view', cfg.view);
   const h = p.toString();
