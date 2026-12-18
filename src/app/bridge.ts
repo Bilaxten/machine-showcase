@@ -27,7 +27,24 @@ export function installBridge(app: App) {
 
   rig.onExplodeChange = (t) => { stage.explodeFrame(t); app.framing.reframe(); app.text.updateButtons(); app.url.writeHash(); bus.emit('explode', t); };
   rig.onViewModeChange = (m) => { app.airflow.layer?.setMode(m); app.framing.reframe(); app.text.updateButtons(); app.url.writeHash(); bus.emit('viewMode', m); };
+  // a portrait tablet cannot hold the parts list and the card beside the engine: the list folds while a card is open (as in the tour) and comes back
+  const portraitTablet = matchMedia('(min-width: 721px) and (max-width: 1100px) and (orientation: portrait)');
+  let foldedByCard = false;
+  const foldList = (open: boolean) => {
+    const panel = app.el.partsPanel;
+    if (open && portraitTablet.matches && !panel.classList.contains('collapsed')) {
+      panel.classList.add('collapsed');
+      panel.querySelector('.collapse')?.setAttribute('aria-expanded', 'false');
+      foldedByCard = true;
+    } else if (!open && foldedByCard) {
+      panel.classList.remove('collapsed');
+      panel.querySelector('.collapse')?.setAttribute('aria-expanded', 'true');
+      foldedByCard = false;
+    }
+    app.framing.updateInsets();
+  };
   hotspots.onChange = (id) => {
+    foldList(!!id);
     app.text.updateButtons();
     app.url.writeHash();
     app.airflow.emphasize(id);

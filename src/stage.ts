@@ -130,6 +130,8 @@ export class Stage {
   /** Phone portrait: yaw (degrees from the engine axis) of the home view direction, from product.camera.phoneYaw; 0 = keep the authored direction. */
   private phoneYaw = 0;
   private homeIsBase = true;
+  /** Home distance factor on narrow screens (the wing scene stands out so the pylon and the wing's root read), and the lift of its target. */
+  homeWiden = 1;
   private box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
   private ball: Ball = { c: new Vector3(), r: 1 };
   private fitted = false;
@@ -393,7 +395,9 @@ export class Stage {
       // aim at the middle of the silhouette (not of the box), then fit it
       if (pts) c.add(this.silhouetteShift(pts, dir, c));
       const dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
-      return { position: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray() };
+      const w = this.homeWiden;
+      c.y += (w - 1) * 1.6;
+      return { position: c.clone().addScaledVector(dir, dist * w).toArray(), target: c.toArray() };
     }
     // taken apart, the authored distance (fitted for the assembled engine, wide in the hangar) leaves the stack small: bring
     // it in until the exploded silhouette fills DESKTOP_EXPLODE_FILL of the free area, never further out than the authored distance
@@ -609,6 +613,14 @@ export class Stage {
     const { u0, p, a, b } = this.ex;
     const u = exEase(s);
     const pose = u >= u0 ? mixPose(p, b, u0 >= 1 ? 1 : (u - u0) / (1 - u0)) : mixPose(p, a, u0 <= 0 ? 1 : (u0 - u) / u0);
+    // the user's own (closer) view: while the parts come apart the camera never stands nearer than the whole stack needs, so no part
+    // swells past the screen on the way out; the floor grows in with the explode and is off at the assembled end
+    if (!this.homeActive && s > 0.0005) {
+      const dir = pose.position.clone().sub(pose.target), d = dir.length();
+      dir.normalize();
+      const need = this.fitBoxDistance(this.boxAt!(s), dir, 0.92, pose.target) * MathUtils.clamp(u / 0.45, 0, 1);
+      if (d < need) pose.position.copy(pose.target).addScaledVector(dir, need);
+    }
     this.setPose(pose.position, pose.target);
   }
 

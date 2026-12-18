@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, FramebufferTexture, Group, LinearFilter, MathUtils, Mesh, ShaderMaterial, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, FramebufferTexture, Group, LinearFilter, MathUtils, Mesh, ShaderMaterial, Vector2, Vector3, Vector4,
   type Camera, type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
 import { reducedMotion } from './motion';
@@ -53,6 +53,7 @@ uniform int uN;
 uniform float uEmph;
 uniform vec2 uFocus;
 uniform float uFocusAmt;
+uniform vec4 uShade[3];
 varying vec3 vCutPos;
 attribute vec3 aPrev;
 attribute vec3 aNext;
@@ -81,6 +82,12 @@ void main() {
   float x = position.x;
   float inRange = smoothstep(uFocus.x - 0.4, uFocus.x + 0.1, x) * (1.0 - smoothstep(uFocus.y - 0.1, uFocus.y + 0.4, x));
   vAmp = uEmph * mix(1.0, mix(0.28, 1.0, inRange), uFocusAmt);
+  // lines that cross an open panel (the card, the parts list, the sheet) thin out to a third, so text keeps its quiet ground
+  vec2 ndc = c.xy / max(c.w, 0.05);
+  for (int i = 0; i < 3; i++) {
+    vec4 r = uShade[i];
+    if (r.z > r.x) { vec2 e = smoothstep(r.xy - 0.04, r.xy + 0.04, ndc) * (1.0 - smoothstep(r.zw - 0.04, r.zw + 0.04, ndc)); vAmp *= 1.0 - 0.68 * e.x * e.y; }
+  }
   if (c.w < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 sc = c.xy / c.w * uRes * 0.5;
   vec2 sa = a.w > 0.05 ? a.xy / a.w * uRes * 0.5 : sc;
@@ -366,7 +373,7 @@ export class Airflow {
       uniforms: {
         uRes: { value: this.res }, uPx: { value: LINE_PX }, uPhase: { value: 0 }, uAlpha: { value: 0 }, uPeriod: { value: PERIOD },
         uOffX: { value: new Array(MAX_FOLLOW).fill(0) }, uOffV: { value: new Array(MAX_FOLLOW).fill(0) }, uN: { value: follow.length },
-        uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 }, uCut: this.rig.cut,
+        uEmph: { value: 1 }, uFocus: { value: this.focus }, uFocusAmt: { value: 0 }, uShade: { value: this.shade }, uCut: this.rig.cut,
         uHeat: { value: 0 }, uConeX: { value: this.def.plume?.profile[0][0] ?? 1e6 }, uXray: { value: 0 }, uXrayFade: { value: XRAY_COOL[def.id]?.fade ?? 0.5 },
       },
     });
@@ -419,6 +426,18 @@ export class Airflow {
   setVisible(on: boolean) {
     this.goalVis = on ? 1 : 0;
     if (on) this.group.visible = true;
+  }
+
+  /** Screen rectangles (clip space: left, bottom, right, top) the lines fade over; at most three. */
+  readonly shade: Vector4[] = [new Vector4(), new Vector4(), new Vector4()];
+  /** The panels that are open now, as CSS-pixel rectangles (left, top, right, bottom). */
+  setShade(rects: { l: number; t: number; r: number; b: number }[]) {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.shade.forEach((v, i) => {
+      const r = rects[i];
+      if (r && r.r > r.l && r.b > r.t) v.set((r.l / w) * 2 - 1, 1 - (r.b / h) * 2, (r.r / w) * 2 - 1, 1 - (r.t / h) * 2);
+      else v.set(0, 0, 0, 0);
+    });
   }
 
   /** Per-step emphasis (0-1 per stream id and `plume`) and an x range that stays bright; omitted: all lines full. */

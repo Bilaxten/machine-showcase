@@ -32,6 +32,17 @@ export function installDebug(app: App) {
     partName(id: string) { return t(product.parts.find((p) => p.id === id)!.name, app.lang); },
     /** Parts-list rows currently lit by a hover on the model. */
     get hoverRows() { return app.picking.hoverRows.map((b) => b.textContent); },
+    /** Screen rectangle of a part's projected box (corners), and the free area the panels leave (for the framing checks). */
+    partRect(ids: string[]) {
+      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+      for (const id of ids) {
+        const bx = rig.partBox(id, rig.explodeT);
+        for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) { const [sx, sy] = toScreen(new Vector3(x, y, z)); l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy); }
+      }
+      return { l, t, r, b };
+    },
+    get freeInsets() { return { ...stage.insetsGoal }; },
+    get framing() { return hotspots.framing; },
     /** Screen rectangle of the model's real surface (not its bounding box, which has empty corners in a front-quarter view). */
     silhouetteRect() {
       let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;

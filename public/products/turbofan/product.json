@@ -600,9 +600,9 @@
       "id": "bypass",
       "part": "nacelle_aft",
       "anchor": [
-        2.3,
-        1.36,
-        0.24
+        -1.2,
+        1.7,
+        0.3
       ],
       "title": {
         "en": "Bypass duct",

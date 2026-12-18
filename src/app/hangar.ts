@@ -1,4 +1,5 @@
 import {
+  HemisphereLight,
   Box3, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Shape, SRGBColorSpace, Texture, TorusGeometry, Vector2, Vector3,
 } from 'three';
@@ -38,6 +39,8 @@ export interface Hangar {
   floorY: number;
   /** room: floor, walls, roof, figure (0-1). stand: the transport stand (0-1). */
   setOpacity(room: number, stand: number): void;
+  /** The scale figure shows (on) or stays away (a narrow screen would cut it in half). */
+  showFigure(on: boolean): void;
   dispose(): void;
 }
 
@@ -146,7 +149,7 @@ function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
     sky.addColorStop(0, '#1b2330'); sky.addColorStop(1, '#3b4a5c');
     g.fillStyle = sky; g.fillRect(L, T, R - L, Y(10.5) - T);
     const apron = g.createLinearGradient(0, Y(10.5), 0, B);
-    apron.addColorStop(0, '#2a333e'); apron.addColorStop(0.4, '#1d242c'); apron.addColorStop(1, '#12161b');
+    apron.addColorStop(0, '#3b4a5c'); apron.addColorStop(0.35, '#232c36'); apron.addColorStop(1, '#12161b');
     g.fillStyle = apron; g.fillRect(L, Y(10.5), R - L, B - Y(10.5));
     // the light falling in: a soft wash from the opening down the wall edges
     const wash = g.createLinearGradient(0, T, 0, B);
@@ -263,6 +266,9 @@ export function buildHangar(o: HangarOptions): Hangar {
   const floorY = box.min.y - standH;
   const yc = centre.y - floorY; // the engine axis, above the floor
   const group = new Group();
+  // a soft sky-over-floor fill: the room and the engine read a little lighter without a hotter key (always in the scene once built, so a fade never changes the light count)
+  const fill = new HemisphereLight(0x9fb2cc, 0x20252c, 0);
+  group.add(fill);
   group.name = 'environment-hangar';
   group.position.set(centre.x, floorY, centre.z);
 
@@ -348,15 +354,15 @@ export function buildHangar(o: HangarOptions): Hangar {
   const kx = aoC.width / aoW, kz = aoC.height / aoD;
   const px = (x: number) => (x - railX0 + 1.5) * kx, pz = (z: number) => (z + railZ + 1.5) * kz;
   for (let k = 8; k >= 1; k--) {
-    ag.fillStyle = 'rgba(0,0,0,0.09)';
+    ag.fillStyle = 'rgba(0,0,0,0.13)';
     const e = k * 0.16;
     ag.fillRect(px(railX0 - e), pz(-railZ - 0.5 - e), (railX1 - railX0 + 2 * e) * kx, (2 * railZ + 1 + 2 * e) * kz);
   }
   for (const [wx, wz] of wheels) {
     const cx = px(wx), cz = pz(wz);
-    const gr = ag.createRadialGradient(cx, cz, 0, cx, cz, 0.7 * kx);
-    gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ag.fillStyle = gr; ag.fillRect(cx - kx, cz - kx, 2 * kx, 2 * kx);
+    const gr = ag.createRadialGradient(cx, cz, 0, cx, cz, 0.95 * kx);
+    gr.addColorStop(0, 'rgba(0,0,0,0.95)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ag.fillStyle = gr; ag.fillRect(cx - 1.2 * kx, cz - 1.2 * kx, 2.4 * kx, 2.4 * kx);
   }
   const aoMat = new MeshBasicMaterial({ map: new CanvasTexture(aoC), transparent: true, depthWrite: false });
   stand.push(aoMat);
@@ -447,16 +453,21 @@ export function buildHangar(o: HangarOptions): Hangar {
     const t = v < 0.999;
     if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
   };
+  let lastR = 0, lastS = 0;
   const setOpacity = (r: number, s: number) => {
+    lastR = r; lastS = s;
     for (const m of room) fade(m, r);
     lampMat.opacity = r * 0.45;
     for (const m of stand) fade(m, s);
-    for (const ch of group.children) ch.visible = standSet.has(ch) ? s > 0.004 : r > 0.004;
+    for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 && (ch !== fig || figOn) : r > 0.004;
+    fill.intensity = 0.5 * r;
   };
+  let figOn = true;
   setOpacity(0, 0);
 
   return {
     group, floorY, setOpacity,
+    showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     dispose() {
       group.traverse((ob) => { const m = ob as Mesh; if (m.isMesh) m.geometry.dispose(); });
       for (const m of [...room, ...stand]) { (m as MeshStandardMaterial).map?.dispose(); (m as MeshStandardMaterial).roughnessMap?.dispose(); m.dispose(); }

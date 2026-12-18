@@ -125,7 +125,7 @@ export function installParts(app: App): PartsApi {
     syncPartButtons();
   };
 
-  const openPart = () => (hotspots.openId ? product.hotspots.find((h) => h.id === hotspots.openId)?.part : null) ?? app.pinned;
+  const openPart = () => hotspots.framing ?? (hotspots.openId ? product.hotspots.find((h) => h.id === hotspots.openId)?.part : null) ?? app.pinned;
   const syncPartButtons = () => {
     const open = openPart();
     catButtons.forEach((b, hsId) => b.setAttribute('aria-pressed', String(hsId === hotspots.openId)));
@@ -137,7 +137,8 @@ export function installParts(app: App): PartsApi {
   const selectPart = (id: string) => {
     if (tour.state === 'active') tour.pause();
     const hs = hotspotOfPart(id);
-    if (hs) { void hotspots.toggle(hs.id); return; }
+    // after a sub-part focus the group's card is already open on that part: the category row takes it to the group itself
+    if (hs) { if (hotspots.framing) { app.pinned = null; void hotspots.open(hs.id); } else void hotspots.toggle(hs.id); return; }
     focusPart(id);
   };
 
@@ -164,7 +165,7 @@ export function installParts(app: App): PartsApi {
   /** Sub-item click: focus that part with the camera (and pin its highlight), without an information point. */
   const focusPart = (id: string) => {
     if (tour.state === 'active') tour.pause();
-    app.pinned = app.pinned === id && !hotspots.openId ? null : id;
+    app.pinned = app.pinned === id && (!hotspots.openId || hotspots.framing === id) ? null : id;
     hotspots.close();
     // an inner part is hidden behind the casing: take the casing off so the focus shows it; a casing part comes back
     const def = rig.parts.get(id)?.def;
@@ -177,7 +178,11 @@ export function installParts(app: App): PartsApi {
     syncPartButtons();
     restoreHighlight();
     if (isMobile() && sheet.open) sheet.setOpen(false);
-    const pose = app.pinned ? poseOfPart(id) : undefined;
+    if (!app.pinned) return;
+    // the camera frames the part itself (3/4 angle, in the free area) and its group's card stays open, the other pins step aside
+    const hsId = categoryOf(id);
+    if (hsId && product.hotspots.some((h) => h.id === hsId)) { void hotspots.open(hsId, { frame: id }); return; }
+    const pose = poseOfPart(id);
     if (pose) void stage.focusView(pose);
   };
   hotspots.autoExplode = params.get('noautoexplode') !== '1';

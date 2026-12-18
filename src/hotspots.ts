@@ -1,4 +1,4 @@
-import { Object3D, Raycaster, Vector3 } from 'three';
+import { Box3, Object3D, Raycaster, Vector3 } from 'three';
 import type { Rig } from './rig';
 import type { Stage } from './stage';
 import { resolveView, t, type HotspotDef, type Lang, type Product, type View, type ViewMode } from './types';
@@ -35,6 +35,8 @@ export interface OpenOptions {
   highlight?: string[];
   /** Authored camera pose for this opening (a tour step's own); default: the hotspot's `view`. */
   camera?: View;
+  /** A sub-part focus (parts list): the camera frames this part at a 3/4 angle, other pins hide, explode and view mode stay as they are. */
+  frame?: string;
   /** Seconds of the camera flight (default: T.focus). */
   flight?: number;
   /** Seconds of the view-mode fade (default: T.fade; the tour passes T.tourFade). */
@@ -45,6 +47,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const mobileQuery = window.matchMedia('(max-width: 720px)');
 /** Dot diameter plus a small gap: dots closer than this are moved apart. */
 const DOT_GAP = 30;
+/** Share of the free area (what the header, panels and bar leave) that a framed part fills; the rest is its safe margin. */
+const FRAME_FILL = 0.76;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -64,6 +68,8 @@ export class Hotspots {
   private panelH = 0;
   private panelW = 0;
   private openToken = 0;
+  /** A sub-part is focused: only the open pin shows. */
+  private frameId: string | null = null;
   private keepPathUntil = 0;
   private panelRect = { l: 0, t: 0, r: 0, b: 0 };
   private measuredAt = 0;
@@ -143,6 +149,8 @@ export class Hotspots {
     return s ? this.worldOf(s, new Vector3()) : null;
   }
 
+  /** The sub-part the camera is framed on (parts list), or null. */
+  get framing() { return this.frameId; }
   get openId() { return this.openSpot?.def.id ?? null; }
   get count() { return this.spots.length; }
   ids(): string[] { return this.spots.map((s) => s.def.id); }
@@ -187,13 +195,40 @@ export class Hotspots {
     return { position: add(view.position), target: add(view.target) };
   }
 
-  /** The same pose (direction and distance) aimed at the centre of `part` as it will sit at explode amount `t`. */
-  private centred(view: View, part: string, t: number): View {
-    const box = this.rig.partBox(part, t);
+  /**
+   * The authored direction, framed on `parts` as they will sit at explode amount `t`: the camera aims at the middle of their
+   * projected box and stands far enough that it fills `FRAME_FILL` of the free area the open panels leave (insets), so the
+   * selected part is whole, with a margin, and never under the header or a panel. `threeQuarter` turns an end-on direction
+   * (down the engine axis) to a front 3/4 one. Read on the move's first frame, once the layout settled.
+   */
+  private framed(view: View, parts: string[], t: number, threeQuarter = false): View {
+    const box = new Box3();
+    for (const p of parts) box.union(this.rig.partBox(p, t));
     if (box.isEmpty()) return view;
-    const target = box.getCenter(new Vector3());
-    const off = new Vector3().fromArray(view.position).sub(new Vector3().fromArray(view.target));
-    return { ...view, position: target.clone().add(off).toArray(), target: target.toArray() };
+    const c0 = box.getCenter(new Vector3());
+    let dir = new Vector3().fromArray(view.position).sub(new Vector3().fromArray(view.target)).normalize();
+    if (threeQuarter) {
+      const sx = dir.x < 0 ? -1 : 1, yz = Math.hypot(dir.y, dir.z) || 1;
+      if (Math.abs(dir.x) > 0.62) dir.set(sx * 0.62, (dir.y / yz) * 0.78, (dir.z / yz) * 0.78);
+      if (dir.y < 0.22) { dir.y = 0.22; }
+      if (Math.abs(dir.z) < 0.35) dir.z = 0.5;
+      dir.normalize();
+    }
+    else {
+      // a part in the aft two thirds is seen side-on: from the front quarter the fan's blades fill the foreground and cut across it
+      const all = this.rig.bounds();
+      if (c0.x > all.min.x + 0.3 * (all.max.x - all.min.x) && dir.x < -0.1) {
+        const yz = Math.hypot(dir.y, dir.z) || 1;
+        dir.set(-0.1, (dir.y / yz) * 0.995, (dir.z / yz) * 0.995).normalize();
+      }
+    }
+    const pts: Vector3[] = [];
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new Vector3(x, y, z));
+    const c = c0.clone().add(this.stage.silhouetteShift(pts, dir, c0));
+    let dist = this.stage.fitPointsDistance(pts, dir, FRAME_FILL, c) / this.stage.frameScale();
+    // an authored close-up is never pulled in: the framing only stands further out when the part would not fit (or sit inside the margin)
+    if (!threeQuarter) dist = Math.max(dist, new Vector3().fromArray(view.position).distanceTo(new Vector3().fromArray(view.target)));
+    return { ...view, position: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray() };
   }
 
   /** Opens one hotspot (closing any other first): fly the camera, then play the reveal. */
@@ -207,19 +242,20 @@ export class Hotspots {
     this.hidePanel();
     this.openSpot = spot;
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
-    this.rig.highlight(new Set(opts.highlight ?? [spot.def.part]));
+    this.rig.highlight(new Set(opts.frame ? [opts.frame] : opts.highlight ?? [spot.def.part]));
     if (fading) {
       this.fillInfo(spot);
       window.setTimeout(() => { if (token === this.openToken) { this.fill(spot); this.measurePanel(); } }, 160);
     } else this.fill(spot);
     this.measurePanel();
     this.reserveRight = mobileQuery.matches ? 0 : this.panelW + this.dockMargin() + 16;
-    const view = opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
+    this.frameId = opts.frame ?? null;
+    const view = opts.frame ? undefined : opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
     if (view !== undefined) this.rig.setViewMode(view, instant, opts.viewFade);
     this.onChange?.(id);
     const jobs: Promise<unknown>[] = [];
     // `autoExplode` off (?noautoexplode=1): a hotspot no longer explodes/assembles the model by itself; only an explicit amount does
-    const explode = opts.explode ?? (this.autoExplode ? spot.def.explode : undefined);
+    const explode = opts.frame ? undefined : opts.explode ?? (this.autoExplode ? spot.def.explode : undefined);
     const targetT = explode !== undefined ? explode / 100 : this.rig.explodeT;
     if (explode !== undefined) {
       if (instant) this.rig.setExplode(targetT);
@@ -228,7 +264,10 @@ export class Hotspots {
     // one move to the authored pose of this opening (read on the move's first frame, once the layout settled)
     // a hotspot's own pose is re-aimed at the middle of its part, so the part ends up in the middle of the free area (an authored tour pose stays as written)
     const pose = opts.camera ?? spot.def.view;
-    if (pose) jobs.push(this.stage.focusView(() => (opts.camera ? this.poseAt(pose, spot.def.part, targetT) : this.centred(this.poseAt(pose, spot.def.part, targetT), spot.def.part, targetT)), instant, opts.flight));
+    const shown = opts.frame ? [opts.frame] : opts.highlight ?? [spot.def.part];
+    const subView = opts.frame ? this.rig.parts.get(opts.frame)?.def.view ?? pose : undefined;
+    if (subView) jobs.push(this.stage.focusView(() => this.framed(this.poseAt(subView, opts.frame!, targetT), [opts.frame!], targetT, true), instant, opts.flight));
+    else if (pose) jobs.push(this.stage.focusView(() => (opts.camera ? this.poseAt(pose, spot.def.part, targetT) : this.framed(this.poseAt(pose, spot.def.part, targetT), shown, targetT)), instant, opts.flight));
     await Promise.all(jobs);
     if (token !== this.openToken) return; // superseded by another click
     this.measurePanel();
@@ -239,6 +278,7 @@ export class Hotspots {
     if (!this.openSpot) return;
     this.openToken++;
     this.openSpot = null;
+    this.frameId = null;
     this.reserveRight = 0;
     this.spots.forEach((s) => s.dot.classList.remove('active'));
     this.rig.highlight(new Set());
@@ -281,6 +321,7 @@ export class Hotspots {
     for (const s of this.spots) {
       const under = r.r > r.l && s !== this.openSpot && s.x > r.l - 14 && s.x < r.r + 14 && s.y > r.t - 14 && s.y < r.b + 14;
       s.dot.style.visibility = s.behind || under ? 'hidden' : 'visible';
+      s.dot.classList.toggle('quiet', !!this.openSpot && s !== this.openSpot && (!!this.frameId || s.occluded));
     }
   }
 
@@ -291,16 +332,18 @@ export class Hotspots {
    */
   private declutter() {
     const tour = document.body.dataset.mode === 'tour';
-    const live = this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot));
+    // the dot is 34 px on phones (touch targets): the gap follows its real size, or the numbers overlap
+    const gap = Math.max(DOT_GAP, (this.spots[0]?.dot.offsetWidth || 26) + 6);
+    const live = this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot) && !(this.frameId && s !== this.openSpot));
     for (let it = 0; it < 24; it++) {
       let moved = false;
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
         const a = live[i], b = live[j];
         let dx = b.x - a.x, dy = b.y - a.y;
         let d = Math.hypot(dx, dy);
-        if (d >= DOT_GAP - 0.5) continue;
+        if (d >= gap - 0.5) continue;
         if (d < 0.01) { const ang = (j * 2.399) % (Math.PI * 2); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
-        const push = (DOT_GAP - d) / d;
+        const push = (gap - d) / d;
         const wa = a === this.openSpot ? 0 : b === this.openSpot ? 1 : 0.5;
         a.x -= dx * push * wa; a.y -= dy * push * wa;
         b.x += dx * push * (1 - wa); b.y += dy * push * (1 - wa);
@@ -332,7 +375,7 @@ export class Hotspots {
     }
     const o = this.openSpot;
     // a hotspot that has been hidden behind the model for a while takes its panel with it
-    if (this.autoClose && o && o.occluded && !this.stage.tweening && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
+    if (this.autoClose && !this.frameId && o && o.occluded && !this.stage.tweening && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
   }
 
   /** Extra room at the top of the stage (kept for the framing; the docked card no longer needs it). */

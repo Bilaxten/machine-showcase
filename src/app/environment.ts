@@ -161,6 +161,12 @@ export function installEnvironment(app: App): EnvironmentApi {
   const waiting: (() => void)[] = [];
 
   const poseOf = (name: string): View | undefined => {
+    const v = poseBase(name);
+    // an upright tablet or a phone: the wing and the pylon must read beside the engine, so the wide shot stands further out
+    if (v && name === 'wingWide' && window.innerWidth / window.innerHeight < 1.15) return { ...v, position: v.position.map((p, i) => v.target[i] + (p - v.target[i]) * 1.5) as View['position'] };
+    return v;
+  };
+  const poseBase = (name: string): View | undefined => {
     const own = wingDef?.poses?.[name] ?? hangarDef?.poses?.[name];
     if (own) return own;
     if (name === 'wingWide') return wingWide;
@@ -265,16 +271,17 @@ export function installEnvironment(app: App): EnvironmentApi {
     sVis += (sGoal - sVis) * k;
     if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
     // one lighting for the engine and the room: a little less light on the metal while the hangar is up (the inlet wall blows out otherwise)
-    stage.renderer.toneMappingExposure = 1 - 0.12 * hVis;
+    stage.renderer.toneMappingExposure = 1 - 0.08 * hVis;
     stage.scene.environmentIntensity = 1 - 0.15 * hVis;
     if (hangar) {
+      hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
       hangar.setOpacity(hVis, sVis);
       if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
       // the floor is a floor: an orbiting camera slides along it instead of passing through
       if (hVis > 0.5 && stage.camera.position.y < hangar.floorY + 0.9) stage.camera.position.y = hangar.floorY + 0.9;
     }
     // the hangar's contact shadow is a wide, very soft one (the tight occlusion is painted under the stand and fades with it); it also fades as the engine comes apart
-    stage.setGroundStrength((1 - 0.3 * vis) * (1 - 0.65 * hVis) * (1 - 0.5 * hVis * MathUtils.smoothstep(rig.explodeT, 0, 0.5)));
+    stage.setGroundStrength((1 - vis) * (1 - 0.65 * hVis) * (1 - 0.5 * hVis * MathUtils.smoothstep(rig.explodeT, 0, 0.5)));
     if (vis === goal && hVis === hGoal && sVis === sGoal) resolveWaiting(); // settled (the explode / cowls-off rules may hold a part at 0: the switch is still done)
   };
   bus.on('frame', ({ dt }) => step(dt));
@@ -366,6 +373,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     // Reset and the home framing follow the environment; the camera flies there unless the caller (story mode) flies itself
     const pose = id === 'wing' ? poseOf('wingWide') ?? null : id === 'hangar' ? poseOf(window.innerWidth / window.innerHeight < 1.15 && !isMobile() ? 'hangarWidePortrait' : 'hangarWide') ?? null : null;
     const flies = opts.camera !== false && hasHome() && changed;
+    stage.homeWiden = id === 'wing' && window.innerWidth / window.innerHeight < 1.15 ? 1.6 : 1;
     stage.setHomePose(pose);
     const flight = flies ? stage.resetView(instant) : Promise.resolve();
     if (changed) bus.emit('env', id);

@@ -563,10 +563,15 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   .buttons { grid-area: btns; min-width: 0; padding-left: 0; border-left: 0; gap: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
   .buttons::-webkit-scrollbar { display: none; }
   #controls .lang { grid-area: lang; padding-left: 0; border-left: 0; }
-  /* a language toggle: it offers the other language (the pressed one is hidden) */
-  #controls .lang button[aria-pressed='true'] { display: none; }
-  #controls .lang button { min-width: 40px; height: 44px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text-2); }
-  #controls .lang button::after { display: none; }
+  /* the language toggle shows both languages, the active one lit and underlined (as on desktop): EN | TR, one 40 x 44 box */
+  #controls .lang { gap: 0; border: 0; border-radius: var(--radius); overflow: hidden; background: rgba(255, 255, 255, 0.05); width: 40px; }
+  /* each button is a full 34 px target; they overlap into one 40 px box, the later one on top, so the label of each stays visible at its end */
+  #controls .lang button { min-width: 34px; width: 34px; padding: 0 3px; height: 44px; border: 0; border-radius: 0; color: var(--muted); font-size: 10.5px; letter-spacing: 0; text-align: left; }
+  #controls .lang button + button { margin-left: -28px; text-align: right; }
+  #controls .lang button[aria-pressed='true'] { color: var(--text); }
+  #controls .lang button::after { display: block; left: 3px; right: auto; width: 14px; bottom: 5px; }
+  #controls .lang button + button::after { left: auto; right: 3px; }
+  #controls .lang button[aria-pressed='false'] { z-index: 2; }
   /* nine tool buttons plus the language toggle must fit a 360-390 px bar without scrolling: 36 px wide, 48 px tall */
   #controls .btn.tool { flex: 1 1 36px; min-width: 34px; height: 48px; padding: 0; }
   #btn-explode { flex: none; width: 40px; }
@@ -978,3 +983,10 @@ button, a, label, summary, [role='tab'], [role='button'], .hs-dot { touch-action
 #xr-overlay .xr-close { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,0.45); border-radius: 50%; background: rgba(20,22,26,0.62); color: #fff; pointer-events: auto; cursor: pointer; }
 #xr-overlay .xr-close svg { width: 22px; height: 22px; }
 #xr-overlay .xr-hint { position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px)); translate: -50% 0; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 8px; background: rgba(20,22,26,0.62); font-size: 13px; line-height: 1.3; letter-spacing: 0.04em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* a sub-part is focused, or the pin sits behind an opaque shell while a card is open: the pin steps aside (it would float on the outer shell) */
+.hs-dot.quiet { opacity: 0; pointer-events: none; }
+
+/* touch screens: a question mark (the help lists the gestures), not a keyboard */
+.ic-touch { display: none; }
+@media (pointer: coarse) { #btn-help .ic-kbd { display: none; } #btn-help .ic-touch { display: block; } }

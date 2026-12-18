@@ -84,4 +84,19 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     check('polish embed: the snippet has allow="xr-spatial-tracking; fullscreen" and the dialog explains it', code.includes('allow="xr-spatial-tracking; fullscreen"') && /xr-spatial-tracking/.test(note), note.slice(0, 80));
     await ctx.close();
   }
+
+  // ---- framing: a selected part sits whole inside the free area the open panels leave, at the three viewports; a sub-part focus hides the other pins
+  for (const [label, o] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['iPad portrait', { viewport: { width: 820, height: 1180 }, hasTouch: true }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+    const ctx = await newContext(o);
+    const page = await ctx.newPage(); watch(page);
+    await page.goto(`${url}#lang=en&hotspot=compressor`); await ready(page); await settle(page, 2600);
+    const r = await page.evaluate(() => { const s = window.__showcase; return { rect: s.partRect(['compressor_ip']), ins: s.freeInsets, w: innerWidth, h: innerHeight }; });
+    const m = 3;
+    check(`polish framing ${label}: the compressor's part box (its projected corners) stays inside the free area (card, header, bar, parts list)`, r.rect.l >= r.ins.left - m && r.rect.r <= r.w - r.ins.right + m && r.rect.t >= r.ins.top - m && r.rect.b <= r.h - r.ins.bottom + m, JSON.stringify(r));
+    await page.evaluate(() => { const s = window.__showcase; s.focusPart(s.posedParts[0]); });
+    await settle(page, 2600);
+    const f = await page.evaluate(() => { const s = window.__showcase; return { framing: s.framing, rect: s.partRect([s.framing]), ins: s.freeInsets, w: innerWidth, h: innerHeight, shown: [...document.querySelectorAll('.hs-dot')].filter((d) => getComputedStyle(d).opacity !== '0' && getComputedStyle(d).visibility !== 'hidden').length }; });
+    check(`polish framing ${label}: a sub-part focus frames the part inside the free area and leaves one pin`, !!f.framing && f.rect.l >= f.ins.left - m && f.rect.r <= f.w - f.ins.right + m && f.rect.t >= f.ins.top - m && f.rect.b <= f.h - f.ins.bottom + m && f.shown <= 1, JSON.stringify(f));
+    await ctx.close();
+  }
 }

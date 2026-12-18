@@ -42,6 +42,22 @@ export function installAirflow(app: App): AirflowApi {
     bus.emit('airflow', on);
   };
 
+  // the lines fade over whatever panel is open: the card, the parts list (desktop and tablet), the sheet (phone)
+  const sheetEl = document.getElementById('sheet');
+  bus.on('frame', () => {
+    if (!layer || !on) return;
+    const rects: { l: number; t: number; r: number; b: number }[] = [];
+    const box = (el: HTMLElement | null) => {
+      if (!el || el.hidden || el.dataset.hidden === 'true' || el.classList.contains('collapsed') || !el.offsetWidth) return;
+      const r = el.getBoundingClientRect();
+      rects.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    };
+    const card = hotspots.calloutRect;
+    if (card) rects.push(card);
+    if (window.matchMedia('(max-width: 720px)').matches) { if (app.sheet.open) box(sheetEl); } else box(app.el.partsPanel);
+    layer.setShade(rects);
+  });
+
   btnAirflow.hidden = !has;
   window.addEventListener('resize', () => layer?.setSize());
 

@@ -492,7 +492,7 @@ try {
   check('leaving the sub-item removes the highlight', await page.waitForFunction(() => window.__showcase.look('compressor_hp').lift === 0, null, { timeout: 2000 }).then(() => true, () => false));
   await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).click();
   await settle(page, 300);
-  check('clicking a sub-item focuses it (pressed, no info point)', (await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).getAttribute('aria-pressed')) === 'true' && (await S(page, () => window.__showcase.openHotspot)) === null);
+  check('clicking a sub-item focuses it (pressed, framed, its group card stays open, other pins step aside)', (await page.locator('#part-list .cat').nth(2).locator('.sub-btn').nth(1).getAttribute('aria-pressed')) === 'true' && (await S(page, () => window.__showcase.openHotspot)) === 'compressor' && (await S(page, () => window.__showcase.framing)) === 'compressor_hp');
   await page.locator('#part-list .cat').nth(0).locator('.cat-toggle').click();
   await page.locator('#part-list .cat').nth(4).locator('.cat-toggle').click();
   await page.waitForTimeout(600);
@@ -610,7 +610,7 @@ try {
       const last = d.at(-1);
       if (!monotonic(d) || Math.abs(end - last) > 0.03 * end) bad.push(`${name}: flips ${monotonic(d) ? 0 : '>0'}, end ${end.toFixed(2)} vs ${last.toFixed(2)}`);
       // the opened hotspot's part ends in the middle of the free area (what no panel or bar covers)
-      const off = await pg.evaluate(() => { const s = window.__showcase, sp = s.hotspots.openSpot; if (!sp) return 0; const c = s.rig.partBox(sp.def.part).getCenter(s.stage.camera.position.clone()); c.project(s.stage.camera); const i = s.stage.insets; return Math.hypot((c.x * 0.5 + 0.5) * innerWidth - (i.left + innerWidth - i.right) / 2, (-c.y * 0.5 + 0.5) * innerHeight - (i.top + innerHeight - i.bottom) / 2); });
+      const off = await pg.evaluate(() => { const s = window.__showcase, sp = s.hotspots.openSpot; if (!sp) return 0; const c = s.rig.partBox(s.hotspots.framing ?? sp.def.part).getCenter(s.stage.camera.position.clone()); c.project(s.stage.camera); const i = s.stage.insets; return Math.hypot((c.x * 0.5 + 0.5) * innerWidth - (i.left + innerWidth - i.right) / 2, (-c.y * 0.5 + 0.5) * innerHeight - (i.top + innerHeight - i.bottom) / 2); });
       // a flight also keeps the model's silhouette above the control bar: with the taller free area of the docked card a close pose can lift the part by a few px
       if (off > 12) bad.push(`${name}: part ${off.toFixed(1)} px off the middle of the free area`);
     }
