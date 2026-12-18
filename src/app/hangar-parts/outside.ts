@@ -28,11 +28,11 @@ function paintSky(coarse: boolean): HTMLCanvasElement {
   const X = (x: number) => ((x + SKY.w / 2) / SKY.w) * w, Y = (y: number) => h - ((y - SKY.y0) / SKY.h) * h;
   const gr = g.createLinearGradient(0, Y(110), 0, Y(-1));
   gr.addColorStop(0, '#060a15'); gr.addColorStop(0.32, '#0b1426'); gr.addColorStop(0.6, '#15233d'); gr.addColorStop(0.8, '#2a3a58');
-  gr.addColorStop(0.9, '#3d3c4e'); gr.addColorStop(0.955, '#5c4448'); gr.addColorStop(1, '#8a6048');
+  gr.addColorStop(0.9, '#3d3c4e'); gr.addColorStop(0.955, '#3a3444'); gr.addColorStop(1, '#4a3a44');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   // the sun's afterglow, off to one side
   const gl = g.createRadialGradient(X(34), Y(0), 0, X(34), Y(0), 150 * (w / SKY.w));
-  gl.addColorStop(0, 'rgba(255,170,105,0.28)'); gl.addColorStop(0.35, 'rgba(230,130,100,0.1)'); gl.addColorStop(1, 'rgba(200,110,100,0)');
+  gl.addColorStop(0, 'rgba(255,170,105,0.14)'); gl.addColorStop(0.35, 'rgba(230,130,100,0.1)'); gl.addColorStop(1, 'rgba(200,110,100,0)');
   g.save(); g.translate(X(34), Y(0)); g.scale(1, 0.32); g.translate(-X(34), -Y(0)); g.fillStyle = gl; g.fillRect(0, 0, w, h * 4); g.restore();
   // a few faint stars, only in the deep part of the sky
   const r = rng(3);
@@ -76,6 +76,10 @@ function paintApron(coarse: boolean): HTMLCanvasElement {
   g.strokeStyle = 'rgba(214,166,40,0.32)'; g.lineWidth = Math.max(1.2, 0.5 * (w / APRON.w)); g.beginPath(); g.moveTo(X(-6), V(0));
   g.lineTo(X(-6), V(80)); g.stroke();
   g.strokeStyle = 'rgba(210,214,222,0.16)'; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(X(-40), V(10)); g.lineTo(X(-40), V(80)); g.stroke(); g.setLineDash([]);
+  // the far end melts into the sky's lowest, dimmed band: no bright seam at the horizon
+  const mist = g.createLinearGradient(0, 0, 0, h * 0.35); mist.addColorStop(0, 'rgba(8,12,22,0.9)'); mist.addColorStop(1, 'rgba(8,12,22,0)');
+  g.fillStyle = mist; g.fillRect(0, 0, w, h * 0.35);
+  g.fillStyle = 'rgba(5,9,18,0.55)'; g.fillRect(0, 0, w, h);
   return c;
 }
 
