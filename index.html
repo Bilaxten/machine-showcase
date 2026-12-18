@@ -32,53 +32,59 @@
   <link rel="preload" href="/src/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/src/fonts/jetbrains-mono-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
   <script>
-    /* Start the data and model downloads now, in parallel with the scripts (index.json -> product.json -> model),
-       instead of after the app has booted. src/main.ts and src/loader.ts pick the results up from window.__early. */
+    /* Start the data and model downloads at the first parse, in parallel with the scripts. The build bakes a small manifest (vite.config.ts,
+       speedManifest: product ids, model file, content hashes, poster names) into this page, so the product's product.json and model.glb
+       are requested at once instead of after index.json -> product.json. Files are fetched as `file?v=<hash>` with cache 'force-cache':
+       a warm visit never revalidates them, a changed file has a new URL. src/main.ts and src/loader.ts pick the results up from window.__early.
+       An id the manifest does not know (or a build without it) takes the plain chain index.json -> product.json -> model. */
     (function () {
       /* the build's base (Vite fills it in): absolute for a published sub-path, so /showroomv2 without the slash fetches the same files as /showroomv2/ */
-      var e = (window.__early = { base: new URL('%BASE_URL%', document.baseURI).href, loaded: 0, total: 0 });
-      function json(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); }
-      var pid = new URLSearchParams(location.search).get('product');
-      try {
-        e.product = (pid ? Promise.resolve({ default: pid }) : json(e.base + 'products/index.json')).then(function (m) {
-          e.id = m.default;
-          return json(e.base + 'products/' + e.id + '/product.json');
-        });
-        // The product name is the first thing on screen: paint it as soon as product.json is here, and only then
-        // (after that frame) start the heavy model download, so the download never competes with the first paint.
-        e.glb = e.product.then(function (p) {
-          var nm = document.getElementById('loader-name'), tr = /(^|[#&])lang=tr/.test(location.hash) || (!/(^|[#&])lang=en/.test(location.hash) && /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''));
-          if (nm && !nm.textContent) {
-            nm.textContent = (p.brand && p.brand.name) || (p.title && (tr ? p.title.tr || p.title.en : p.title.en)) || '';
-            nm.className = 'name on';
-          }
-          // go = the name has been painted (the browser reports it as the largest contentful paint); a timer covers a hidden tab or no support
-          return new Promise(function (go) {
-            try {
-              new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { if (x.element && x.element.id === 'loader-name') go(); }); }).observe({ type: 'largest-contentful-paint', buffered: true });
-            } catch (err) { go(); }
-            setTimeout(go, 2000);
-          }).then(function () { return p; });
-        }).then(function (p) {
-          var src = p.model && p.model.src;
-          if (!src) return null;
-          return fetch(e.base + 'products/' + e.id + '/' + src).then(function (r) {
-            if (!r.ok || !r.body) throw new Error(src);
-            e.total = Number(r.headers.get('content-length')) || 0;
-            var rd = r.body.getReader(), parts = [];
-            return (function pump() {
-              return rd.read().then(function (x) {
-                if (x.done) {
-                  var out = new Uint8Array(e.loaded), at = 0;
-                  parts.forEach(function (c) { out.set(c, at); at += c.length; });
-                  return out.buffer;
-                }
-                parts.push(x.value); e.loaded += x.value.length;
-                return pump();
-              });
-            })();
+      var e = (window.__early = { base: new URL('%BASE_URL%', document.baseURI).href, loaded: 0, total: 0, man: %SC_MANIFEST% });
+      var M = e.man;
+      function ok(r, u) { if (!r.ok) throw new Error(u); return r; }
+      function json(u, c) { return fetch(u, c ? { cache: 'force-cache' } : undefined).then(function (r) { return ok(r, u).json(); }); }
+      function pull(r) {
+        if (!r.body) return r.arrayBuffer();
+        e.total = Number(r.headers.get('content-length')) || 0;
+        var rd = r.body.getReader(), parts = [];
+        return (function pump() {
+          return rd.read().then(function (x) {
+            if (x.done) {
+              var out = new Uint8Array(e.loaded), at = 0;
+              parts.forEach(function (c) { out.set(c, at); at += c.length; });
+              return out.buffer;
+            }
+            parts.push(x.value); e.loaded += x.value.length;
+            return pump();
           });
-        });
+        })();
+      }
+      /* the product name is the first thing on screen after the poster */
+      function paintName(p) {
+        var nm = document.getElementById('loader-name'), tr = /(^|[#&])lang=tr/.test(location.hash) || (!/(^|[#&])lang=en/.test(location.hash) && /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''));
+        if (nm && !nm.textContent) {
+          nm.textContent = (p.brand && p.brand.name) || (p.title && (tr ? p.title.tr || p.title.en : p.title.en)) || '';
+          nm.className = 'name on';
+        }
+        return p;
+      }
+      try {
+        var pid = new URLSearchParams(location.search).get('product'), pm;
+        if (M && (pm = M.products[pid || M.def])) {
+          e.id = pid || M.def;
+          var dir = e.base + 'products/' + e.id + '/';
+          e.product = json(dir + 'product.json?v=' + pm.j, true).then(paintName);
+          e.glb = pm.m ? fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }).then(function (r) { return pull(ok(r, pm.m)); }) : Promise.resolve(null);
+        } else {
+          e.product = (pid ? Promise.resolve({ default: pid }) : json(e.base + 'products/index.json')).then(function (m) {
+            e.id = m.default;
+            return json(e.base + 'products/' + e.id + '/product.json');
+          }).then(paintName);
+          e.glb = e.product.then(function (p) {
+            var src = p.model && p.model.src;
+            return src ? fetch(e.base + 'products/' + e.id + '/' + src).then(function (r) { return pull(ok(r, src)); }) : null;
+          });
+        }
         e.product.catch(function () {}); e.glb.catch(function () {});
       } catch (err) {}
     })();
@@ -118,22 +124,24 @@
     </div>
   </div>
   <script id="poster-boot">
-    /* The poster of the engine: one still per aspect (phone, portrait tablet, desktop; the embed has its own), picked here so an embed
+    /* The poster of the product: one still per aspect (phone, portrait tablet, desktop; the embed has its own), picked here so an embed
        or another product never downloads the wrong one. A link that opens a certain view (a hotspot, an explode amount, ...) has no
-       poster: it would show the intro framing first. The poster sits behind the name and the progress hairline inside #loader. */
+       poster: it would show the intro framing first (a product switch from the viewer carries sw=1 and view=, and keeps it). The poster
+       sits behind the name and the progress hairline inside #loader. It is fetched with cache 'force-cache' like the data, so a warm
+       visit (or one the switcher prefetched) shows it at once. */
     (function () {
-      var l = document.getElementById('loader'), e = window.__early;
-      if (!l || !e) return;
-      var q = new URLSearchParams(location.search), emb = q.get('embed') === '1', pid = q.get('product');
-      if ((pid && pid !== 'turbofan') || /[#&](hotspot|explode|tour|view|airflow|section|dims|env)=/.test(location.hash)) return;
-      var r = innerWidth / innerHeight, kind = emb ? 'embed' : r < 0.55 ? 'phone' : r < 1 ? 'portrait' : 'desktop';
+      var l = document.getElementById('loader'), e = window.__early, q = new URLSearchParams(location.search);
+      var pm = e && e.man && e.man.products[q.get('product') || e.man.def];
+      if (!l || !pm || typeof pm.po !== 'string') return;
+      if (/[#&](hotspot|explode|tour|airflow|section|dims|env)=/.test(location.hash) || (/[#&]view=/.test(location.hash) && !/[#&]sw=1/.test(location.hash))) return;
+      var r = innerWidth / innerHeight, kind = q.get('embed') === '1' ? 'embed' : r < 0.55 ? 'phone' : r < 1 ? 'portrait' : 'desktop';
       var fig = document.createElement('div'), img = new Image();
-      fig.className = 'poster'; img.alt = ''; img.decoding = 'async'; img.setAttribute('fetchpriority', 'high');
+      fig.className = 'poster'; img.alt = ''; img.dataset.still = pm.po + kind + '.webp'; img.decoding = 'async'; img.setAttribute('fetchpriority', 'high');
       img.onload = function () { img.className = 'in'; };
-      img.onerror = function () { l.classList.remove('has-poster'); fig.remove(); };
-      img.src = e.base + 'poster/' + kind + '.webp';
+      var fail = function () { l.classList.remove('has-poster'); fig.remove(); };
+      img.onerror = fail;
+      fetch(e.base + 'poster/' + pm.po + kind + '.webp?v=' + pm.pv, { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { img.src = URL.createObjectURL(b); }).catch(fail);
       fig.appendChild(img); l.insertBefore(fig, l.firstChild); l.classList.add('has-poster');
-      e.product.then(function () { if (e.id !== 'turbofan') { l.classList.remove('has-poster'); fig.remove(); } }).catch(function () {});
     })();
   </script>
 

@@ -3,11 +3,13 @@ import { t, type ProductListItem } from '../types';
 import { Popover } from '../ui';
 import type { App } from './context';
 import { $, base, modeOf } from './dom';
+import { loadPoster, manifest, prefetchOthers } from './prefetch';
 
 /** The products the viewer can switch to: products/index.json `products` (the file is a few hundred bytes). */
 export async function fetchProductList(): Promise<ProductListItem[]> {
   try {
-    const r = await fetch(`${base}products/index.json`);
+    const ix = manifest()?.ix; // content hash from the build: the list comes from the cache on a warm visit
+    const r = await fetch(`${base}products/index.json${ix ? `?v=${ix}` : ''}`, ix ? { cache: 'force-cache' } : undefined);
     if (!r.ok) return [];
     const j = (await r.json()) as { products?: ProductListItem[] };
     return Array.isArray(j.products) ? j.products : [];
@@ -30,15 +32,34 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   if (list.length < 2 || here < 0 || document.documentElement.dataset.embed === '1') return;
   const defaultId = list[0].id; // products/index.json `default` is listed first
 
+  let leaving = false;
   const go = (id: string) => {
-    if (id === app.product.id) return;
+    if (id === app.product.id || leaving) return;
+    leaving = true;
     const u = new URL(location.href);
     if (id === defaultId) u.searchParams.delete('product'); else u.searchParams.set('product', id);
     const h = new URLSearchParams();
     h.set('lang', app.lang);
     // inside the viewer the next product opens in the viewer too (a view key skips the intro); a mode the product lacks is ignored there
-    if (modeOf() !== 'intro') h.set('view', app.rig.viewMode);
-    location.assign(`${u.pathname}${u.search}#${h}`);
+    if (modeOf() !== 'intro') { h.set('view', app.rig.viewMode); h.set('sw', '1'); }
+    const dest = `${u.pathname}${u.search}#${h}`;
+    // The new product's poster fades in over this page at once and the navigation starts in the same moment: the new page opens on the
+    // very same still (its loader), so the switch never shows a blank, and the data and the model come from the cache (prefetchOthers).
+    void (async () => {
+      const src = await Promise.race([loadPoster(id), new Promise<undefined>((r) => window.setTimeout(r, 120))]);
+      if (src) {
+        const veil = document.createElement('div');
+        veil.className = 'switch-veil';
+        const img = new Image();
+        img.alt = ''; img.decoding = 'sync'; img.src = src;
+        veil.append(img);
+        document.body.append(veil);
+        void veil.offsetWidth;
+        veil.classList.add('on');
+      }
+      location.assign(dest);
+      window.setTimeout(() => { leaving = false; }, 4000); // a cancelled navigation does not lock the switcher
+    })();
   };
 
   const itemEls: { id: string; el: HTMLButtonElement; item: ProductListItem }[] = [];
@@ -124,4 +145,6 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   };
   paint();
   app.bus.on('lang', paint);
+  // once the viewer is interactive and idle, the other products' files are fetched in the background (src/app/prefetch.ts)
+  prefetchOthers(app.product.id, list);
 }

@@ -48,7 +48,7 @@ export function startLoop(app: App) {
     app.picking.hoverStep();
     stage.render(dt);
     hotspots.update(now);
-    if (!app.firstFrameMs) app.firstFrameMs = performance.now();
+    if (!app.firstFrameMs) { app.firstFrameMs = performance.now(); performance.mark('sc:first-frame'); }
     bus.emit('frame', { dt, now });
     requestAnimationFrame(frame);
   };

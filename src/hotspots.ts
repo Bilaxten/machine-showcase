@@ -332,7 +332,8 @@ export class Hotspots {
     }
     this.declutter();
     for (const s of this.spots) s.dot.style.transform = `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0) translate(-50%,-50%)`;
-    if (now - this.lastOcclusion > 120) {
+    // raycasts only while the dots are shown (the intro hides them: ~130 ms of ray tests on a phone during the first frames)
+    if (now - this.lastOcclusion > 120 && !this.host.classList.contains('off')) {
       this.lastOcclusion = now;
       this.updateOcclusion(now);
     }

@@ -67,6 +67,7 @@ export async function loadModel(product: Product, base: string, renderer: import
     buffer = await early.glb.catch(() => null).finally(() => window.clearInterval(poll));
   }
   buffer ??= await fetchBuffer(`${dir}${src}`, onProgress);
+  performance.mark('sc:glb-buffer');
   const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const json = glbExtensions(buffer);
@@ -83,7 +84,9 @@ export async function loadModel(product: Product, base: string, renderer: import
     loader.setKTX2Loader(ktx2);
     disposables.push(ktx2);
   }
+  performance.mark('sc:parse-start');
   const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
+  performance.mark('sc:parse-end');
   disposables.forEach((d) => d.dispose());
   onProgress(1);
   tuneMaterials(gltf.scene);

@@ -11,7 +11,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     await page.route('**/model.glb', async (route) => { await new Promise((r) => setTimeout(r, 1800)); await route.continue(); });
     await page.goto(`${url}#lang=en`);
     await page.waitForFunction(() => { const i = document.querySelector('#loader .poster img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 6000 }).catch(() => {});
-    const early = await S(page, () => { const i = document.querySelector('#loader .poster img'); const r = i?.getBoundingClientRect(); return { src: i?.currentSrc.split('/').pop(), w: i?.naturalWidth, vis: !!i && getComputedStyle(i).opacity === '1' && r.width >= innerWidth - 1 && r.height >= innerHeight - 1, state: document.body.dataset.state, live: !!window.__showcase, bar: !!document.querySelector('#loader #progress') }; });
+    const early = await S(page, () => { const i = document.querySelector('#loader .poster img'); const r = i?.getBoundingClientRect(); return { src: i?.dataset.still, w: i?.naturalWidth, vis: !!i && getComputedStyle(i).opacity === '1' && r.width >= innerWidth - 1 && r.height >= innerHeight - 1, state: document.body.dataset.state, live: !!window.__showcase, bar: !!document.querySelector('#loader #progress') }; });
     check('poster: the still (desktop) fills the loader and is visible before the canvas has drawn, with a progress bar', early.vis && early.src === 'desktop.webp' && early.state === 'loading' && !early.live && early.bar, JSON.stringify(early));
     await ready(page); await page.waitForTimeout(900);
     const late = await S(page, () => ({ op: getComputedStyle(document.getElementById('loader')).opacity, none: getComputedStyle(document.getElementById('loader')).pointerEvents === 'none' }));
@@ -27,7 +27,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
       await p.route('**/model.glb', async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
       await p.goto(`${url}${q}${hash}`);
       await p.waitForTimeout(500);
-      const r = await S(p, () => document.querySelector('#loader .poster img')?.currentSrc.split('/').pop() ?? null);
+      const r = await S(p, () => document.querySelector('#loader .poster img')?.dataset.still ?? null);
       await c.close(); return r;
     };
     const phone = await pick({ viewport: { width: 390, height: 844 } });

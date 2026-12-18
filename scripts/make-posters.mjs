@@ -2,12 +2,15 @@
 // gradient, with every piece of page chrome hidden. One still per aspect: phone (390x844), portrait tablet (820x1180), desktop
 // (1440x900) and the embed (900x600, the embed's own framing). Each is encoded as webp, tuned to stay in 30-60 kB.
 // Run `npm run build` first, then `npm run posters` (the dev loader shows them as soon as the built site is served).
+//   node scripts/make-posters.mjs [product-id]   default turbofan (files desktop.webp ...); another product writes <id>-desktop.webp ... (the build's speed manifest picks them up).
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serveDist } from './serve.mjs';
 
+const product = process.argv[2] || 'turbofan';
+const prefix = product === 'turbofan' ? '' : `${product}-`;
 const out = fileURLToPath(new URL('../public/poster/', import.meta.url));
 mkdirSync(out, { recursive: true });
 const SETS = [
@@ -27,7 +30,8 @@ try {
     const page = await ctx.newPage();
     // no poster of its own while it is being made: the loader would cover the canvas
     await page.route('**/poster/*.webp', (r) => r.abort());
-    await page.goto(`${server.url}${set.query ?? ''}#lang=en`);
+    const qs = [set.query?.replace('?', ''), product === 'turbofan' ? '' : `product=${product}`].filter(Boolean).join('&');
+    await page.goto(`${server.url}${qs ? `?${qs}` : ''}#lang=en`);
     await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 30000 });
     await page.evaluate(() => {
       const { stage, rig } = window.__showcase;
@@ -43,7 +47,7 @@ try {
       buf = await sharp(png).resize({ width: set.width }).webp({ quality: q, effort: 6, smartSubsample: true }).toBuffer();
       if (buf.length <= MAX) break;
     }
-    writeFileSync(`${out}${set.name}.webp`, buf);
+    writeFileSync(`${out}${prefix}${set.name}.webp`, buf);
     console.log(`${set.name.padEnd(9)} ${set.w}x${set.h} -> ${set.width} px wide, q${q}, ${(buf.length / 1024).toFixed(1)} kB${buf.length < MIN ? ' (under 30 kB: fine)' : ''}`);
     await ctx.close();
   }

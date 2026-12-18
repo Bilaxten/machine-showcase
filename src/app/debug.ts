@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { t } from '../types';
 import type { App } from './context';
 import { $, modeOf } from './dom';
+import { prefetched } from './prefetch';
 
 /** `window.__showcase`: the handle the smoke test and manual debugging read. */
 export function installDebug(app: App) {
@@ -9,6 +10,9 @@ export function installDebug(app: App) {
   const toScreen = (v: Vector3) => { const p = v.clone().project(stage.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; };
   (window as unknown as Record<string, unknown>).__showcase = {
     get explode() { return rig.explodeT; },
+    get productId() { return product.id; },
+    /** Product ids whose files the background fetch has completed (src/app/prefetch.ts). */
+    get prefetched() { return prefetched(); },
     get lang() { return app.lang; },
     get mode() { return modeOf(); },
     get tour() { return { state: tour.state, index: tour.index, length: tour.length }; },

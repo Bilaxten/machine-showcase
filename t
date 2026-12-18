@@ -11,6 +11,7 @@ case "$cmd" in
     node scripts/smoke.mjs
     node scripts/smoke-landing.mjs
     node scripts/smoke-product2.mjs
+    node scripts/smoke-switch.mjs
     ;;
   full)
     # fast + Lighthouse mobile run (LCP, TTI, total transfer)
@@ -18,7 +19,7 @@ case "$cmd" in
     node scripts/lighthouse.mjs
     ;;
   list)
-    echo "fast  tsc --noEmit, vite build (+ size report, 250 kB JS budget), Playwright smoke of the second product (?product=pump-set: loads clean, explode, card, dimensions, #cfg=), Playwright smoke (intro, tour, hotspot callout, explode framing, x-ray, shortcuts, About, sheet, TR, deep link; screenshots in test-results/)"
+    echo "fast  tsc --noEmit, vite build (+ size report, 250 kB JS budget), Playwright smoke of the product switch (background prefetch, poster-first switch from the cache), Playwright smoke of the second product (?product=pump-set: loads clean, explode, card, dimensions, #cfg=), Playwright smoke (intro, tour, hotspot callout, explode framing, x-ray, shortcuts, About, sheet, TR, deep link; screenshots in test-results/)"
     echo "full  fast + Lighthouse mobile (LCP, TTI, total transfer)"
     ;;
   *)
