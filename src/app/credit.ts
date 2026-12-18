@@ -9,7 +9,9 @@ import { $ } from './dom';
 export function installCredit(app: App) {
   const credit = $('credit');
   const info = $('info-pane');
-  const mq = window.matchMedia('(max-width: 720px)');
+  const phoneMq = window.matchMedia('(max-width: 720px)');
+  const isEmbed = document.documentElement.dataset.embed === '1'; // an embed keeps the credit in its corner
+  const mq = { get matches() { return phoneMq.matches && !isEmbed; }, addEventListener: (t: 'change', f: () => void) => phoneMq.addEventListener(t, f) };
   const place = () => {
     if (document.documentElement.dataset.embed === '1') return;
     if (mq.matches) info.append(credit);

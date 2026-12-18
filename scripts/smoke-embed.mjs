@@ -5,10 +5,27 @@ import sharp from 'sharp';
 
 const SIZE = (page) => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, iw: innerWidth, ih: innerHeight }));
 /** Ids of the bar tools that are shown (the explode button counts for the explode tool). */
-const tools = (page) => page.evaluate(() => [...document.querySelectorAll('#controls .btn.tool, #controls .lang')].filter((b) => b.getClientRects().length > 0).map((b) => b.id.replace(/^btn-/, '') || 'lang'));
+// the tools an embed offers: on a phone width the dock keeps Explode / View / Tour in the bar and the rest in More, so a tool counts when it is not switched off by `tools` and sits in the bar or the More group
+const tools = (page) => page.evaluate(() => {
+  const out = [];
+  for (const b of document.querySelectorAll('#controls .btn.tool, #controls .lang')) {
+    const id = b.id.replace(/^btn-/, '') || 'lang';
+    if (['more', 'panel-done', 'viewmenu', 'inside', 'embed-more'].includes(id) || b.hasAttribute('data-embed-off') || b.hidden) continue;
+    if (b.getClientRects().length > 0 || b.closest('#more-panel')) out.push(id);
+  }
+  const seg = document.getElementById('view-seg');
+  if (seg && !seg.hasAttribute('data-embed-off')) out.push('view');
+  return out;
+});
 const visible = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }, sel);
 const DEFAULT = ['explode', 'view', 'airflow', 'reset', 'tour', 'png'];
 const same = (a, b) => [...a].sort().join() === [...b].sort().join();
+
+/** Clicks a tool; at phone widths the secondary ones sit in the More group, so it is opened first. */
+async function clickTool(page, sel) {
+  if (!(await page.locator(sel).isVisible()) && (await page.locator('#btn-more').isVisible())) { await page.click('#btn-more'); await page.waitForTimeout(300); }
+  await page.click(sel);
+}
 
 export async function smokeEmbed({ newContext, url, check, watch, ready }) {
   const open = async (w, h, q, opts = {}) => {
@@ -63,7 +80,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
     try {
       const st = await page.evaluate(() => ({ embed: document.documentElement.dataset.embed, lang: document.documentElement.lang, view: window.__showcase.viewMode }));
       check('embed: #embed=1 in the hash works (lang, view)', st.embed === '1' && st.lang === 'tr' && st.view === 'xray', JSON.stringify(st));
-      check('embed: tools=about,help,lang shows About, Help and the language switch', (await visible(page, '#btn-about')) && (await visible(page, '#btn-help')) && (await visible(page, '#controls .lang')));
+      check('embed: tools=about,help,lang shows About, Help and the language switch', (await visible(page, '#btn-about')) && (await visible(page, '#btn-help')) && (await page.evaluate(() => { const l = document.querySelector('#controls .lang'); return !!l && !l.hasAttribute('data-embed-off'); })));
     } finally { await ctx.close(); }
   }
   {
@@ -84,7 +101,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
   {
     const { ctx, page } = await open(600, 400, '?embed=1');
     try {
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#btn-png')]);
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), clickTool(page, '#btn-png')]);
       const name = dl.suggestedFilename();
       const path = await dl.path();
       const buf = readFileSync(path);
@@ -116,7 +133,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
     } finally { await cd.close(); }
     const { ctx: c3, page: p3 } = await open(600, 400, '?embed=1&bg=transparent');
     try {
-      const [dl] = await Promise.all([p3.waitForEvent('download', { timeout: 8000 }), p3.click('#btn-png')]);
+      const [dl] = await Promise.all([p3.waitForEvent('download', { timeout: 8000 }), clickTool(p3, '#btn-png')]);
       const raw = await sharp(await dl.path()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       let clear = 0; for (let i = 3; i < raw.data.length; i += 4) if (raw.data[i] === 0) clear++;
       check('png: a transparent embed saves a transparent background', clear > raw.info.width * raw.info.height * 0.1, `${clear} clear pixels`);
@@ -142,10 +159,10 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.waitForFunction(() => document.querySelector('#embed-config .ecfg-frame')?.getAttribute('src')?.includes('embed=1'), null, { timeout: 5000 });
       const fr = page.frames().find((f) => f.url().includes('embed=1'));
       await fr.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 20000 });
-      check('configurator: the live preview is the embed (chrome-light, in an iframe)', await fr.evaluate(() => document.documentElement.dataset.embed === '1' && getComputedStyle(document.getElementById('title')).display === 'none'));
+      check('configurator: the live preview is the embed (chrome-light, in an iframe)', await fr.evaluate(() => document.documentElement.dataset.embed === '1' && getComputedStyle(document.getElementById('intro')).display === 'none' && getComputedStyle(document.getElementById('sheet')).display === 'none'));
       await page.click('#embed-config [data-f=lang] [data-v=tr]');
       await page.fill('#embed-config .ecfg-color', '#d4572a');
-      await page.uncheck('#embed-config [data-f=airflow] input');
+      await page.check('#embed-config [data-f=airflow] input'); // the product opens with the airflow off now, so on is the change
       await page.check('#embed-config .ecfg-toollist input[value=story]');
       await page.uncheck('#embed-config .ecfg-toollist input[value=png]');
       await page.click('#embed-config [data-f=bg] [data-v=clear]');
@@ -153,7 +170,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.fill('#embed-config .ecfg-h-in', '320');
       const s = await code();
       const q = new URL(/src="([^"]*)"/.exec(s)[1].replace(/&amp;/g, '&')).searchParams;
-      check('configurator: the snippet follows the choices (lang, accent, airflow, tools, background, size)', q.get('embed') === '1' && q.get('lang') === 'tr' && q.get('accent') === 'd4572a' && q.get('airflow') === '0' && q.get('bg') === 'transparent' && q.get('tools') === 'explode,view,airflow,reset,tour,story' && /width="480" height="320"/.test(s), s);
+      check('configurator: the snippet follows the choices (lang, accent, airflow, tools, background, size)', q.get('embed') === '1' && q.get('lang') === 'tr' && q.get('accent') === 'd4572a' && q.get('airflow') === '1' && q.get('bg') === 'transparent' && q.get('tools') === 'explode,view,airflow,reset,tour,story' && /width="480" height="320"/.test(s), s);
       await page.waitForFunction(() => document.querySelector('#embed-config .ecfg-frame').getAttribute('src').includes('lang=tr'), null, { timeout: 5000 });
       await page.click('#embed-config .ecfg-copy');
       await page.waitForTimeout(200);

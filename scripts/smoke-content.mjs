@@ -46,9 +46,8 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     await page.evaluate(() => window.__showcase.app.hotspots.open('exhaust'));
     await page.waitForTimeout(900);
     // call-to-action note: customer-facing, no file names, both languages
-    const note = async () => { await page.click('#hs-panel .card-cta'); await page.waitForTimeout(150); return page.evaluate(() => document.querySelector('#hs-panel .card-note')?.textContent ?? ''); };
+    const note = async () => { await page.click('#hs-panel .card-cta'); await page.waitForTimeout(400); const txt = await page.evaluate(() => { const q = document.getElementById('quote'); return q?.classList.contains('open') ? q.innerText : ''; }); if (await page.evaluate(() => document.getElementById('quote')?.classList.contains('open'))) await page.click('#hs-panel .card-cta'); await page.waitForTimeout(300); return txt; };
     const noteTr = await note();
-    await page.click('#hs-panel .card-cta');
     await page.click('#controls .lang button[data-lang="en"]');
     await page.waitForTimeout(700);
     const noteEn = await note();

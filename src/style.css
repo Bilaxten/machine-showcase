@@ -852,7 +852,7 @@ body[data-story='on'] #controls, body[data-story='on'] #tour, body[data-story='o
 [data-embed-off] { display: none !important; }
 html[data-embed='1'] { --ctl-bottom: 8px; }
 /* chrome-light: no title block, parts list, sheet, intro, hotspot dots or hints; the model credit line stays (CC BY) */
-html[data-embed='1'] :is(#sheet, #parts-panel, #intro, #hint, #frame, #hotspots, #leaders, #story-invite, #env-seg, #btn-story-top, #btn-embed, #brand-name, h1) { display: none !important; }
+html[data-embed='1'] :is(#sheet, #parts-panel, #intro, #hint, #frame, #hotspots, #leaders, #story-invite, #env-seg, #btn-story-top, #btn-embed, #brand-name) { display: none !important; }
 html[data-embed='1'] #top { padding: 8px 10px 0; gap: var(--s2); }
 html[data-embed='1'] .credit { margin: 0; white-space: normal; max-width: min(46ch, 72vw); font-size: 11px; text-wrap: balance; }
 html[data-embed='1'] .top-actions > :not(#btn-about):not(#btn-help) { display: none; }

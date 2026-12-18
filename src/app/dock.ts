@@ -84,6 +84,7 @@ export function installDock(app: App): DockApi {
 
   // ---- phone: five labelled buttons (Explode, View, Tour, Dimensions, More); Explode and View swap the dock in place for a scrub / segments + Done ----
   const mq = window.matchMedia('(max-width: 720px)');
+  const isEmbed = document.documentElement.dataset.embed === '1';
   type Panel = '' | 'explode' | 'view' | 'more';
   const svg = (inner: string) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
   const mkBtn = (id: string, icon: string, cls = 'btn tool') => {
@@ -126,7 +127,7 @@ export function installDock(app: App): DockApi {
     }
     const langTo = phone ? morePanel : rowEl;
     if (langEl.parentElement !== langTo) langTo.append(langEl);
-    if (phone && !embedMore && document.getElementById('btn-embed')) {
+    if (phone && !isEmbed && !embedMore && document.getElementById('btn-embed')) {
       embedMore = mkBtn('btn-embed-more', '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/>');
       embedMore.addEventListener('click', () => { document.getElementById('btn-embed')?.click(); setPanel(''); });
       morePanel.append(embedMore);

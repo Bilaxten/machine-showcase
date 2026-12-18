@@ -16,6 +16,13 @@ async function spread(buf) {
   return Math.sqrt(sum2 / n - mean * mean);
 }
 
+/** On a phone the environment button lives in the More group: open it, then tap. */
+async function tapEnv(page) {
+  if (!(await page.locator('#controls[data-panel="more"]').count())) { await page.tap('#btn-more'); await page.waitForTimeout(300); }
+  await page.tap('#btn-env');
+  await page.waitForTimeout(250);
+}
+
 export async function smokeHangar({ newContext, url, check, watch, ready }) {
   const E = (page, fn, arg) => page.evaluate(fn, arg);
   const idle = (page, extra = 600) => page.waitForFunction(() => !window.__showcase.busy, null, { timeout: 20000 }).then(() => page.waitForTimeout(extra));
@@ -320,10 +327,10 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await go();
       await page.tap('#btn-inspect');
       await page.waitForTimeout(1200);
-      check('hangar: phone 390: the dock button is the entry (the header control is hidden)', await E(page, () => document.getElementById('env-seg').getClientRects().length === 0 && document.getElementById('btn-env').getClientRects().length > 0));
+      check('hangar: phone 390: the environment button is the entry, in the More group (the header control is hidden)', await E(page, () => document.getElementById('env-seg').getClientRects().length === 0 && !!document.getElementById('btn-env').closest('#more-panel')));
       const seen = [];
       for (let i = 0; i < 2; i++) {
-        await page.tap('#btn-env');
+        await tapEnv(page);
         await page.waitForTimeout(900);
         seen.push(await cur(page));
       }
@@ -331,7 +338,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await E(page, () => window.__showcase.environment.set('studio', { instant: true }));
       await page.waitForTimeout(800);
       const fPhoneStudio = await fps(page);
-      await page.tap('#btn-env'); await idleSafe(page);
+      await tapEnv(page); await idleSafe(page);
       const f = await fps(page);
       console.log(`     phone hangar fps: ${f}`);
       check('hangar: phone 390x844: frames stay near display speed (>= 24 fps, or >= 16.8 where the studio itself draws below 30 fps; the studio view is measured beside it)', f >= Math.min(24, fPhoneStudio * 0.7) && f >= fPhoneStudio * 0.85, `hangar ${f} fps, studio ${fPhoneStudio} fps`);
