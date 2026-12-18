@@ -66,7 +66,12 @@ export function installEnvironment(app: App): EnvironmentApi {
   let sVis = 0; // hangar wing, mannequin and contact shadows (they give way to explode and the view modes)
   const waiting: (() => void)[] = [];
 
-  const poseOf = (name: string): View | undefined => poseBase(name);
+  // an upright screen (tablet, phone): the wide shot stands about 10 % further out, so the wing does not jam against the top edge
+  const poseOf = (name: string): View | undefined => {
+    const v = poseBase(name);
+    if (v && window.innerWidth / window.innerHeight < 1.15) return { ...v, position: v.position.map((p, i) => v.target[i] + (p - v.target[i]) * 1.1) as View['position'] };
+    return v;
+  };
   const poseBase = (name: string): View | undefined => {
     const own = hangarDef?.poses?.[name];
     if (own) return own;
@@ -143,7 +148,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     performance.mark('hangar:data');
     await breathe();
     const h = m.buildHangar({
-      box: box0, standH: 1.0 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
+      box: box0, standH: 0.65 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
       envMap: stage.scene.environment, figure, props, fill,

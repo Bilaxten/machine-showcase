@@ -12,14 +12,15 @@ import { canvas, merge, rng } from './shared';
  * into the room's dusk.
  */
 
-const Z0 = -7.2, Z1 = 8.8, NZ = 64, NX = 40;
-const chordAt = (z: number) => 3.85 - 0.17 * z;
+/** Span stations (R units) and the lengths over which each end dissolves: the inboard end melts into the hangar's dark close to the pylon, before it can reach the headline or the parts list. */
+const Z0 = -4.4, Z1 = 8.8, NZ = 64, NX = 40, FADE_IN = 3.0, FADE_OUT = 2.6;
+const chordAt = (z: number) => 5.0 - 0.3 * z;
 const leAt = (z: number) => -0.31 + 0.577 * z;
 /** Height of the section's mean line above the engine axis: dihedral of about 3 degrees. */
-const midAt = (z: number) => 1.92 + 0.06 * z;
-const thick = (x: number) => 5 * 0.12 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+const midAt = (z: number) => 2.3 + 0.06 * z;
+const thick = (x: number) => 5 * 0.16 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
 const camberAt = (x: number) => 0.025 * 4 * x * (1 - x);
-const fadeAt = (z: number) => MathUtils.smoothstep(z, Z0, Z0 + 3.2) * (1 - MathUtils.smoothstep(z, Z1 - 2.6, Z1));
+const fadeAt = (z: number) => MathUtils.smoothstep(z, Z0, Z0 + FADE_IN) * (1 - MathUtils.smoothstep(z, Z1 - FADE_OUT, Z1));
 /** Cosine-spaced chord positions: dense at both edges. */
 const cos = (i: number, n: number) => 0.5 - 0.5 * Math.cos((Math.PI * i) / n);
 
@@ -34,7 +35,9 @@ function wingGeometry(): BufferGeometry {
     for (const [x, s] of ring) {
       const y = camberAt(x) + s * thick(x) * (s > 0 ? 1 : 0.8);
       pos.push(le + x * chord, mid + y * chord, z);
-      col.push(1, 1, 1, a);
+      // contact darkening where the pylon meets the underside (a soft pool round the pylon's footprint)
+      const ao = s < 0 ? 1 - 0.55 * Math.exp(-((z / 1.1) ** 2)) * MathUtils.smoothstep(x, 0.0, 0.12) * (1 - MathUtils.smoothstep(x, 0.38, 0.55)) : 1;
+      col.push(ao, ao, ao, a);
       uv.push(x, v);
     }
   }
@@ -51,7 +54,7 @@ function wingGeometry(): BufferGeometry {
   g.computeVertexNormals();
   // three bands: the dissolving inboard end, the section that is always whole (drawn opaque once the wing is fully in: no blending over the screen),
   // the dissolving outboard end
-  const jA = Math.ceil(((3.2 / (Z1 - Z0)) * NZ)), jB = Math.floor(((Z1 - Z0 - 2.6) / (Z1 - Z0)) * NZ), n = per * 6;
+  const jA = Math.ceil(((FADE_IN / (Z1 - Z0)) * NZ)), jB = Math.floor(((Z1 - Z0 - FADE_OUT) / (Z1 - Z0)) * NZ), n = per * 6;
   g.addGroup(0, jA * n, 1); g.addGroup(jA * n, (jB - jA) * n, 0); g.addGroup(jB * n, (NZ - jB) * n, 1);
   return g;
 }
@@ -66,19 +69,19 @@ function pylonGeometry(top: (xR: number) => number): BufferGeometry {
     const u = 1 - t;
     return [u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0], u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1]];
   };
-  const Y0 = 0.9, Y1 = 1.86;
+  const Y0 = 0.9, Y1 = 1.95;
   const lePts: [number, number][] = [], tePts: [number, number][] = [];
   for (let i = 0; i <= 48; i++) {
-    lePts.push(bez([-1.02, Y0], [-0.78, 1.2], [-0.6, 1.5], [-0.36, Y1], i / 48));
-    tePts.push(bez([1.5, Y0], [1.62, 1.0], [2.0, 1.4], [1.8, 1.84], i / 48));
+    lePts.push(bez([-1.02, Y0], [-0.78, 1.25], [-0.6, 1.6], [-0.36, Y1], i / 48));
+    tePts.push(bez([1.45, Y0], [1.55, 1.0], [1.85, 1.4], [1.65, 1.9], i / 48));
   }
   const xAt = (pts: [number, number][], y: number) => {
     for (let i = 1; i < pts.length; i++) if (pts[i][1] >= y) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return x0 + ((x1 - x0) * (y - y0)) / Math.max(1e-6, y1 - y0); }
     return pts[pts.length - 1][0];
   };
   const NY = 18, NXp = 28;
-  const half = (x: number) => 5 * 0.07 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4);
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const half = (x: number) => 5 * 0.06 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4);
+  const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
   for (let j = 0; j <= NY; j++) {
     const k = j / NY, yNom = Y0 + (Y1 - Y0) * k;
     const x0 = xAt(lePts, yNom), chord = xAt(tePts, yNom) - x0;
@@ -91,7 +94,10 @@ function pylonGeometry(top: (xR: number) => number): BufferGeometry {
       const r = top(wx);
       const yFoot = Math.sqrt(Math.max(r * r - wz * wz, 0.04)) - 0.02;
       pos.push(wx, yFoot + (Y1 - yFoot) * k, wz);
-      uv.push(x * 0.7, k * 0.5);
+      uv.push(x, k);
+      // contact darkening: where it sits on the nacelle and where it runs into the wing
+      const c = 0.42 + 0.58 * MathUtils.smoothstep(k, 0.0, 0.32) - 0.3 * MathUtils.smoothstep(k, 0.82, 1.0);
+      col.push(c, c, c);
     }
   }
   const per = NXp * 2;
@@ -102,23 +108,24 @@ function pylonGeometry(top: (xR: number) => number): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }
 
-/** Flap-track fairings: long, slim canoes under the trailing edge, reaching back past it. */
+/** Flap-track fairings: slim canoes at the trailing edge, reaching back past it, dark like the underside they sit in. */
 function canoes(): BufferGeometry {
   const list: BufferGeometry[] = [];
-  for (const z of [-5.6, -3.5, 2.7, 4.8, 6.8]) {
+  for (const z of [-3.6, 2.8, 4.9, 6.9]) {
     const chord = chordAt(z), le = leAt(z), mid = midAt(z);
-    const xc = 0.8, low = mid + (camberAt(xc) - thick(xc) * 0.8) * chord;
+    const xc = 0.86, low = mid + (camberAt(xc) - thick(xc) * 0.8) * chord;
     const g = new SphereGeometry(1, 20, 12);
-    g.applyMatrix4(new Matrix4().compose(new Vector3(le + 0.88 * chord, low - 0.03, z), new Quaternion(), new Vector3(0.62, 0.085, 0.085)));
+    g.applyMatrix4(new Matrix4().compose(new Vector3(le + 1.0 * chord, low - 0.02, z), new Quaternion(), new Vector3(0.5, 0.07, 0.07)));
     g.deleteAttribute('uv');
     const n = g.getAttribute('position').count;
     g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
-    g.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 4).fill(1), 4));
+    g.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 4).fill(0.42), 4));
     list.push(g);
   }
   return merge(list);
@@ -149,12 +156,12 @@ function skin(aniso: number, size: number): { map: Texture } {
   };
   // chordwise breaks: slat / front spar / box / flap hinge / flap trailing edge
   const u = (v: number, w: number, dark: number, rivets = false) => line(U(v), 0, U(v), H, w, dark, rivets);
-  u(0.095, 3, 0.8, true); u(0.17, 1.4, 0.5); u(0.36, 1.2, 0.4); u(0.58, 1.2, 0.4); u(0.69, 3, 0.8, true); u(0.93, 1.6, 0.55);
+  u(0.095, 2, 0.28, false); u(0.17, 1.4, 0.5); u(0.36, 1.2, 0.4); u(0.58, 1.2, 0.4); u(0.69, 3, 0.8, true); u(0.93, 1.6, 0.55);
   // spanwise seams: slat segments forward of the break, skin panels over the box, flap segments aft
-  const sl = [-6.6, -5.2, -3.9, -2.6, -1.2, 0.2, 1.5, 2.9, 4.2, 5.6, 6.9, 8.1];
-  for (const z of sl) line(U(0), V(z), U(0.095), V(z), 2.4, 0.8, false);
-  for (let z = -6.8; z < 8.8; z += 0.82) line(U(0.095), V(z), U(0.69), V(z), 1.1, 0.34, false);
-  for (const z of [-5.6, -3.5, 2.7, 4.8, 6.8, 8.2]) { line(U(0.69), V(z - 0.5), U(0.93), V(z - 0.5), 2.2, 0.7, false); line(U(0.69), V(z + 0.5), U(0.93), V(z + 0.5), 2.2, 0.7, false); }
+  const sl = [-4.6, -2.2, 0.2, 2.9, 5.6, 8.1];
+  for (const z of sl) line(U(0), V(z), U(0.095), V(z), 1.6, 0.26, false);
+  for (let z = -5.0; z < 8.8; z += 0.82) line(U(0.095), V(z), U(0.69), V(z), 1.1, 0.34, false);
+  for (const z of [-3.6, 2.8, 4.9, 6.9]) { line(U(0.69), V(z - 0.5), U(0.93), V(z - 0.5), 2.2, 0.7, false); line(U(0.69), V(z + 0.5), U(0.93), V(z + 0.5), 2.2, 0.7, false); }
   // access panels: small rectangles on the box
   for (let i = 0; i < 70; i++) {
     const x = U(0.2 + r() * 0.36), y = V(Z0 + r() * (Z1 - Z0)), w = 14 + r() * 26, h = 9 + r() * 12;
@@ -182,11 +189,19 @@ export function buildWing(o: { R: number; yc: number; topUnits: (x: number) => n
   const { R } = o;
   const { map } = skin(o.anisotropy, o.coarse ? 1024 : 2048);
   // the panel lines are painted into the skin colour; the same texture lifts the underside a little (emissive) so they read in the dim hall; no relief map (it doubled the cost of this big surface)
-  const base = { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, transparent: true, side: DoubleSide } as const;
-  const wingColour = { color: 0x8a929c, metalness: 0.1, roughness: 0.62, envMapIntensity: 0.3 };
+  // dark slate paint, matte: the engine is the bright thing in the room
+  const base = { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.14, transparent: true, side: DoubleSide, vertexColors: true } as const;
+  const wingColour = { color: 0x474d55, metalness: 0.04, roughness: 0.8, envMapIntensity: 0.12 };
   const wingMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour }));
-  const endMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour, vertexColors: true }));
-  const pylonMat = fogify(new MeshStandardMaterial({ ...base, color: 0x727a84, metalness: 0.15, roughness: 0.58, envMapIntensity: 0.3 }));
+  const endMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour }));
+  // the pylon: plainer and darker, a few faint seams only
+  const pc = canvas(256, 256), pg = pc.getContext('2d')!;
+  pg.fillStyle = '#5a6068'; pg.fillRect(0, 0, 256, 256);
+  pg.strokeStyle = 'rgba(8,10,13,0.22)'; pg.lineWidth = 2;
+  for (const x of [0.3, 0.62]) { pg.beginPath(); pg.moveTo(x * 256, 0); pg.lineTo(x * 256, 256); pg.stroke(); }
+  pg.beginPath(); pg.moveTo(0, 0.55 * 256); pg.lineTo(256, 0.55 * 256); pg.stroke();
+  const pmap = new CanvasTexture(pc); pmap.colorSpace = SRGBColorSpace;
+  const pylonMat = fogify(new MeshStandardMaterial({ map: pmap, emissive: 0x0b0d10, color: 0x3a4048, metalness: 0.04, roughness: 0.85, envMapIntensity: 0.1, transparent: true, side: DoubleSide, vertexColors: true }));
   const group = new Group();
   group.name = 'environment-wing';
   const wing = new Mesh(wingGeometry(), [wingMat, endMat]);

@@ -351,7 +351,7 @@ export function buildHangar(o: HangarOptions): Hangar {
       ag.beginPath(); ag.ellipse(px(0), pz(0), (xb - xa + 6.2 + e) * 0.5 * kx, (R * 1.04 + e) * kz, 0, 0, Math.PI * 2); ag.fill();
     }
     const gr = ag.createRadialGradient(px(0), pz(0), 0, px(0), pz(0), R * 1.1 * kz);
-    gr.addColorStop(0, 'rgba(0,0,0,0.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     ag.save(); ag.translate(px(0), pz(0)); ag.scale((xb - xa + 8) / (2.2 * R), 1); ag.translate(-px(0), -pz(0)); ag.fillStyle = gr; ag.fillRect(px(0) - R * 1.1 * kz * 4, pz(0) - R * 1.1 * kz, R * 8.8 * kz, R * 2.2 * kz); ag.restore();
   }
   const aoMat = new MeshBasicMaterial({ map: new CanvasTexture(aoC), transparent: true, depthWrite: false });
