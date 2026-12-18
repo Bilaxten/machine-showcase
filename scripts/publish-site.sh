@@ -42,14 +42,19 @@ cleanup() { rm -rf "$out"; [ -z "$wt" ] || git -C "$site" worktree remove --forc
 trap cleanup EXIT
 (cd "$repo" && node scripts/validate-product.mjs >/dev/null && node scripts/copy-decoders.mjs >/dev/null && MSYS2_ENV_CONV_EXCL=BASE_PATH BASE_PATH="/$target/" npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
 [ -s "$out/index.html" ] && [ -s "$out/products/turbofan/model.glb" ] || die "build output incomplete"
-grep -q "\"/$target/assets/" "$out/index.html" || die "index.html does not use the /$target/ base"
-# Link previews need an absolute image URL.
-sed -i "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"#" "$out/index.html"
-grep -q "content=\"https://bilaxten.art/$target/og.png\"" "$out/index.html" || die "og:image was not made absolute"
-sed -i "s#content=\"\./og-url\"#content=\"$url\"#" "$out/index.html"
-grep -q "content=\"$url\"" "$out/index.html" || die "og:url was not set"
-sed -i "s#href=\"\./og-url\"#href=\"$url\"#" "$out/index.html"
-grep -q "rel=\"canonical\" href=\"$url\"" "$out/index.html" || die "canonical was not set"
+[ -s "$out/overview/index.html" ] || die "overview/index.html missing from the build"
+# index.html is the viewer ($url); overview/index.html is the sales page (${url}overview/). Both need absolute link-preview URLs.
+for page in index.html overview/index.html; do
+  purl="$url"; [ "$page" = index.html ] || purl="${url}overview/"
+  grep -q "\"/$target/assets/" "$out/$page" || die "$page does not use the /$target/ base"
+  # Link previews need an absolute image URL.
+  sed -i "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"#" "$out/$page"
+  grep -q "content=\"https://bilaxten.art/$target/og.png\"" "$out/$page" || die "$page: og:image was not made absolute"
+  sed -i "s#content=\"\./og-url\"#content=\"$purl\"#" "$out/$page"
+  grep -q "content=\"$purl\"" "$out/$page" || die "$page: og:url was not set"
+  sed -i "s#href=\"\./og-url\"#href=\"$purl\"#" "$out/$page"
+  grep -q "rel=\"canonical\" href=\"$purl\"" "$out/$page" || die "$page: canonical was not set"
+done
 echo "ok    built, $(find "$out" -type f | wc -l | tr -d ' ') files, $(du -sk "$out" | cut -f1) kB"
 
 say "3. copy into bilaxten.art master"
