@@ -1,5 +1,5 @@
 // Smoke checks for AR ("see it in your space"): the AR files themselves (static), the button on emulated devices (iPhone Safari, Android
-// Chrome, WebView, desktop), the exact links it builds, the size choice, the embed tool, and that nothing AR-related is fetched until a tap.
+// Chrome with a stubbed navigator.xr that says yes / no / throws, WebView, desktop), the iOS links it builds, that Android has no intent links, the size choice, the embed tool, and that nothing AR-related is fetched until a tap.
 // A real phone is still needed for the viewers themselves. Hooked from smoke.mjs: SMOKE_ONLY=ar runs only this.
 // Called as smokeAr({ newContext, url, check, watch, ready }).
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -13,13 +13,19 @@ const UA = {
   firefox: 'Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0',
 };
 /** iOS Safari answers relList.supports('ar') with true; headless Chromium does not, so the iPhone cases stub exactly that answer. */
+/** Android Chrome: navigator.xr as a stub. `yes` / `no` answer isSessionSupported; `throw` rejects it. requestSession records its arguments in window.__xrAsked and is refused like a denied permission. */
+const STUB_XR = (mode) => {
+  const xr = {
+    isSessionSupported: async (m) => { if (mode === 'throw') throw new Error('boom'); return mode === 'yes' && m === 'immersive-ar'; },
+    requestSession: async (m, o) => { (window.__xrAsked ??= []).push({ m, req: o.requiredFeatures, opt: o.optionalFeatures, overlay: !!o.domOverlay?.root }); throw new DOMException('denied', 'NotAllowedError'); },
+  };
+  Object.defineProperty(navigator, 'xr', { value: xr, configurable: true });
+};
 const STUB_AR = () => { const s = DOMTokenList.prototype.supports; DOMTokenList.prototype.supports = function (t) { return t === 'ar' ? true : s.call(this, t); }; };
 
 export async function smokeAr({ newContext, url, check, watch, ready }) {
   const rel = (p) => new URL(p, url).href;
   const sizes = JSON.parse(readFileSync(`${dir}product.json`, 'utf8')).ar.sizes;
-  const e = encodeURIComponent;
-  const intent = (glb, title) => `intent://arvr.google.com/scene-viewer/1.0?file=${e(rel(`products/turbofan/${glb}`))}&mode=ar_preferred&resizable=true&title=${e(title)}&link=${e(url)}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${e(url)};end;`;
 
   // ---- the files ----------------------------------------------------------------------------------------------------------
   for (const s of sizes) {
@@ -38,9 +44,10 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
   }
 
   // the intro screen covers the header on a phone (as for every tool): the cases start in the viewer, as after Inspect
-  const open = async (opts, q = '#view=normal', stub = false) => {
+  const open = async (opts, q = '#view=normal', stub = false, xr = '') => {
     const ctx = await newContext({ deviceScaleFactor: 2, ...opts });
     if (stub) await ctx.addInitScript(STUB_AR);
+    if (xr) await ctx.addInitScript(STUB_XR, xr);
     const page = await ctx.newPage();
     watch(page);
     const asked = [];
@@ -53,7 +60,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
   const arAsks = (asked) => asked.filter((u) => /\/ar\/|\.usdz|engine-ar|50cm/.test(u));
   const btn = (page) => page.evaluate(() => { const b = document.getElementById('btn-ar'); if (!b) return null; const r = b.getBoundingClientRect(); return { shown: b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden', in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, w: r.width, h: r.height, label: b.getAttribute('aria-label'), expanded: b.getAttribute('aria-expanded'), inHeader: !!b.closest('.top-actions'), text: b.textContent.trim(), title: b.title }; });
-  const links = (page) => page.evaluate(() => [...document.querySelectorAll('#ar-pop a.ar-opt')].map((a) => ({ href: a.getAttribute('href'), rel: a.getAttribute('rel'), img: !!a.querySelector(':scope > img'), text: a.textContent.trim(), vis: a.getClientRects().length > 0, box: (({ left, right, top, bottom, height }) => ({ left, right, top, bottom, height }))(a.getBoundingClientRect()) })));
+  const links = (page) => page.evaluate(() => [...document.querySelectorAll('#ar-pop .ar-opt')].map((a) => ({ href: a.getAttribute('href'), rel: a.getAttribute('rel'), img: !!a.querySelector(':scope > img'), text: a.textContent.trim(), vis: a.getClientRects().length > 0, box: (({ left, right, top, bottom, height }) => ({ left, right, top, bottom, height }))(a.getBoundingClientRect()) })));
   const popOpen = (page) => page.evaluate(() => document.getElementById('ar-pop')?.classList.contains('open') ?? false);
 
   // ---- desktop: nothing, and nothing fetched --------------------------------------------------------------------------------
@@ -125,36 +132,51 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
     const { ctx, page } = await open({ ...phone, userAgent: UA.iphone }, undefined, false);
     try { check('ar iPhone without relList "ar" support: no AR button', (await btn(page)) === null); } finally { await ctx.close(); }
   }
-  // ---- Android --------------------------------------------------------------------------------------------------------------
+  // ---- Android: WebXR, the button only after isSessionSupported('immersive-ar') resolved true -------------------------------------
   {
-    const { ctx, page, asked } = await open({ ...phone, userAgent: UA.pixel });
+    const { ctx, page, asked } = await open({ ...phone, userAgent: UA.pixel }, undefined, false, 'yes');
     try {
       const b = await btn(page);
-      check('ar Android Chrome: the AR button is there, in the header, inside the screen', !!b && b.shown && b.in && b.inHeader && b.label === 'View in AR', JSON.stringify(b));
+      check('ar Android (xr stub: supported): the AR button is there, in the header, inside the screen', !!b && b.shown && b.in && b.inHeader && b.label === 'View in AR', JSON.stringify(b));
+      check('ar Android (xr stub: supported): no AR file and no WebXR chunk requested on load', arAsks(asked).length === 0 && !asked.some((u) => /\/xr-[\w-]+\.js/.test(u)), asked.filter((u) => /xr-|\/ar\//.test(u)).join());
       await page.locator('#btn-ar').tap();
       await page.waitForTimeout(450);
       const l = await links(page);
-      const title = (s) => `High-bypass turbofan · ${s}`;
-      check('ar Android Chrome: the Scene Viewer intents are exact (GLB, ar_preferred, resizable=true, title, link and fallback back to the page)',
-        l.length === 2 && l[0].href === intent('ar/engine-ar.glb', title('Real length · 4.5 m')) && l[1].href === intent('ar/engine-ar-50cm.glb', title('Tabletop · 50 cm')) && l.every((x) => !x.rel), JSON.stringify(l.map((x) => x.href)));
-      check('ar Android Chrome: no AR file requested on load or when the choice opens', arAsks(asked).length === 0, arAsks(asked).join());
+      check('ar Android: the choice has the two sizes as buttons, with no href, no intent link anywhere', l.length === 2 && l[0].text === 'Real length · 4.5 m' && l[1].text === 'Tabletop · 50 cm' && l.every((x) => x.href === null && !x.rel), JSON.stringify(l.map((x) => [x.text, x.href])));
+      check('ar Android: the page holds no intent:// or scene-viewer address', !(await page.evaluate(() => /intent:\/\/|scene-viewer/i.test(document.documentElement.outerHTML))));
+      await page.locator('#ar-pop .ar-opt').nth(1).tap();
+      await page.waitForTimeout(900);
+      const got = await page.evaluate(() => ({ asked: window.__xrAsked ?? [], toast: document.getElementById('toast').textContent, on: document.getElementById('toast').classList.contains('on'), overlay: !!document.getElementById('xr-overlay') }));
+      check('ar Android: a size starts requestSession("immersive-ar", hit-test required, dom-overlay + light-estimation optional, with an overlay root)',
+        got.asked.length === 1 && got.asked[0].m === 'immersive-ar' && got.asked[0].req.join() === 'hit-test' && got.asked[0].opt.join() === 'dom-overlay,light-estimation' && got.asked[0].overlay, JSON.stringify(got.asked));
+      check('ar Android: a refused session shows the short message in the toast, removes the overlay, and the button stays', got.on && got.toast === 'AR needs camera permission' && !got.overlay && (await btn(page)).shown, JSON.stringify(got));
       await page.evaluate(() => document.querySelector('#controls .lang button[data-lang="tr"]').click());
       await page.waitForTimeout(700);
       const t = await links(page);
-      check('ar Android Chrome: the intent title follows the language', t[0].href === intent('ar/engine-ar.glb', 'Yüksek bypass oranlı turbofan · Gerçek uzunluk · 4,5 m'), t[0].href);
+      check('ar Android: the size labels follow the language', t[0].text === 'Gerçek uzunluk · 4,5 m' && t[1].text === 'Masa üstü · 50 cm', JSON.stringify(t.map((x) => x.text)));
     } finally { await ctx.close(); }
   }
+  for (const [name, mode] of [['not supported', 'no'], ['throws', 'throw']]) {
+    const { ctx, page } = await open({ ...phone, userAgent: UA.pixel }, undefined, false, mode);
+    try {
+      check(`ar Android (xr stub: ${name}): no AR button and no popover`, (await btn(page)) === null && (await page.locator('#ar-pop').count()) === 0);
+    } finally { await ctx.close(); }
+  }
+  {
+    const { ctx, page } = await open({ ...phone, userAgent: UA.pixel });
+    try { check('ar Android Chrome without navigator.xr support (headless default): no AR button', (await btn(page)) === null || !(await btn(page)).shown); } finally { await ctx.close(); }
+  }
   for (const [name, ua] of [['Android WebView', UA.webview], ['Android Firefox', UA.firefox]]) {
-    const { ctx, page } = await open({ ...phone, userAgent: ua });
+    const { ctx, page } = await open({ ...phone, userAgent: ua }, undefined, false, name === 'Android WebView' ? 'yes' : '');
     try { check(`ar ${name}: no AR button`, (await btn(page)) === null); } finally { await ctx.close(); }
   }
   // ---- embed ----------------------------------------------------------------------------------------------------------------
   {
-    const { ctx, page } = await open({ ...phone, userAgent: UA.pixel }, '?embed=1');
+    const { ctx, page } = await open({ ...phone, userAgent: UA.pixel }, '?embed=1', false, 'yes');
     try { check('ar embed on Android: off by default (the default bar has no AR)', (await btn(page)) === null || !(await btn(page)).shown); } finally { await ctx.close(); }
   }
   {
-    const { ctx, page } = await open({ ...phone, userAgent: UA.pixel }, '?embed=1&tools=explode,ar');
+    const { ctx, page } = await open({ ...phone, userAgent: UA.pixel }, '?embed=1&tools=explode,ar', false, 'yes');
     try {
       const b = await btn(page);
       await page.locator('#btn-ar').tap();

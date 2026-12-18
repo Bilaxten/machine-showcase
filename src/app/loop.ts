@@ -1,5 +1,6 @@
 import { Vector2 } from 'three';
 import type { App } from './context';
+import { arLive } from './arState';
 
 /** The render loop: one `requestAnimationFrame` chain; features hook in through the `frame` bus event. */
 export function startLoop(app: App) {
@@ -33,6 +34,7 @@ export function startLoop(app: App) {
     }
   };
   const frame = (now: number) => {
+    if (arLive.active) { last = now; winStart = 0; requestAnimationFrame(frame); return; } // an AR session owns the renderer: nothing is drawn here until it ends
     const dt = Math.min(0.1, (now - last) / 1000);
     const gap = now - last;
     last = now;

@@ -5,7 +5,7 @@
 //
 // Reads  public/products/<id>/model.glb and the `ar` block of product.json, writes into public/products/<id>/<ar dir>/
 //   engine-ar.glb / engine-ar-50cm.glb   (one pair per entry of product.json ar.sizes: real size, then the 50 cm tabletop model)
-//   engine-ar.glb   plain glTF 2.0 for Android Scene Viewer: no EXT_meshopt_compression, no KHR_mesh_quantization, no Draco (Google's
+//   engine-ar.glb   plain glTF 2.0 for Android WebXR (loaded by three's GLTFLoader; it also stays Scene-Viewer-safe): no EXT_meshopt_compression, no KHR_mesh_quantization, no Draco (Google's
 //                   Scene Viewer page lists only KHR_materials_unlit and KHR_texture_transform, and says nothing about compression),
 //                   <= 10 materials, one mesh per material, <= ~100k triangles, +Y up, 1 unit = 1 m.
 //   engine.usdz     for iOS AR Quick Look, made from that GLB by Blender (scripts/model/ar-usdz.py, headless): Y up, metersPerUnit 1.
@@ -34,7 +34,7 @@ const product = JSON.parse(readFileSync(join(dir, 'product.json'), 'utf8'));
 if (!product.ar?.sizes?.length) { console.error(`build-ar: ${id}/product.json has no "ar.sizes"`); process.exit(2); }
 const REAL = product.ar.sizes[0].lengthM; // the first size is the real one: the stand's parts are authored in metres for it and scaled for the others
 
-/** Source materials folded into one, so the file stays at or under Scene Viewer's 10 materials (name -> name it becomes). */
+/** Source materials folded into one, so the file stays at or under 10 materials (name -> name it becomes). */
 const MERGE = {
   pipe_steel: 'steel_brushed', shaft_steel: 'steel_brushed', compressor_alloy: 'steel_brushed',
   spinner_dark: 'dark_metal', exhaust_matte: 'dark_metal', turbine_drum: 'turbine_blue',

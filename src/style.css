@@ -956,3 +956,10 @@ body[data-mode='tour'] #dims-caption, body[data-story='on'] #dims-caption { opac
   .btn.cta.sm, #part-list button, #part-list .sub-btn { min-height: 44px; }
   .card-src { display: inline-block; padding-block: 12px; margin-block: -12px; }
 }
+/* v2: AR on Android is a button, not a link; the size options look the same */
+#ar-pop button.ar-opt { width: 100%; background: none; cursor: pointer; text-align: left; }
+/* v2: WebXR overlay (src/app/xr.ts): a 44 px close button and one line of hint over the camera picture */
+#xr-overlay { position: fixed; inset: 0; z-index: 9999; pointer-events: none; font-family: var(--mono); color: #fff; }
+#xr-overlay .xr-close { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,0.45); border-radius: 50%; background: rgba(20,22,26,0.62); color: #fff; pointer-events: auto; cursor: pointer; }
+#xr-overlay .xr-close svg { width: 22px; height: 22px; }
+#xr-overlay .xr-hint { position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px)); translate: -50% 0; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 8px; background: rgba(20,22,26,0.62); font-size: 13px; line-height: 1.3; letter-spacing: 0.04em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
