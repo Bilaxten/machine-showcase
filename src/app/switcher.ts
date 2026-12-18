@@ -3,6 +3,7 @@ import { t, type ProductListItem } from '../types';
 import { Popover } from '../ui';
 import type { App } from './context';
 import { $, base, modeOf } from './dom';
+import { installPeer, isPeer as isPeerWindow, navigate, softSwitch } from './peer';
 import { loadPoster, manifest, prefetchOthers } from './prefetch';
 
 /** The products the viewer can switch to: products/index.json `products` (the file is a few hundred bytes). */
@@ -35,6 +36,7 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   let leaving = false;
   const go = (id: string) => {
     if (id === app.product.id || leaving) return;
+    if (softSwitch(app, id)) { pop.close(); return; } // the other copy of the viewer is ready: shown in place, no reload
     leaving = true;
     const u = new URL(location.href);
     if (id === defaultId) u.searchParams.delete('product'); else u.searchParams.set('product', id);
@@ -57,7 +59,7 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
         void veil.offsetWidth;
         veil.classList.add('on');
       }
-      location.assign(dest);
+      navigate(dest);
       window.setTimeout(() => { leaving = false; }, 4000); // a cancelled navigation does not lock the switcher
     })();
   };
@@ -146,5 +148,6 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   paint();
   app.bus.on('lang', paint);
   // once the viewer is interactive and idle, the other products' files are fetched in the background (src/app/prefetch.ts)
-  prefetchOthers(app.product.id, list);
+  if (!isPeerWindow) prefetchOthers(app.product.id, list);
+  installPeer(app, list);
 }

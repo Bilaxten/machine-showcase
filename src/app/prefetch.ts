@@ -24,6 +24,10 @@ export function saveBytes(): boolean {
 }
 
 const done = new Set<string>();
+const afterCbs: (() => void)[] = [];
+let prefetchDone = false;
+/** Runs once the background fetch of all other products has finished (the soft-switch peer is built then). */
+export const afterPrefetch = (cb: () => void) => { if (prefetchDone) cb(); else afterCbs.push(cb); };
 /** Ids whose files the background fetch has finished (tests read it through window.__showcase.prefetched). */
 export const prefetched = () => [...done];
 
@@ -74,6 +78,8 @@ export function prefetchOthers(currentId: string, list: ProductListItem[]) {
       } catch { /* offline or blocked: the switch just loads it then */ }
     }
     performance.mark('sc:prefetch-done');
+    prefetchDone = true;
+    afterCbs.splice(0).forEach((cb) => cb());
   };
   const start = () => { if (document.hidden) { document.addEventListener('visibilitychange', start, { once: true }); return; } void run(); };
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
