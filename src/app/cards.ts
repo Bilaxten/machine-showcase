@@ -1,5 +1,5 @@
 import { fmtValue } from '../format';
-import { tc } from '../i18n';
+import { tc, tx } from '../i18n';
 import { t, type SpecDef } from '../types';
 import type { App } from './context';
 import { installDock, type DockApi } from './dock';
@@ -20,6 +20,7 @@ const icon = (d: string) => {
   svg.setAttribute('class', 'ic');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
+  if (d.startsWith('<')) { svg.innerHTML = d; return svg; }
   const p = document.createElementNS(SVG_NS, 'path');
   p.setAttribute('d', d);
   svg.appendChild(p);
@@ -178,9 +179,19 @@ export function installCards(app: App): CardsApi {
     }
     const copy = document.createElement('button');
     copy.type = 'button';
-    copy.className = 'btn sm card-copy';
-    copy.append(icon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), tc('copyLink', lang));
-    copy.addEventListener('click', () => { void copyLink(); });
+    if (document.documentElement.dataset.embed === '1') {
+      // an embed has no Share popover: the card keeps its plain Copy link
+      copy.className = 'btn sm card-copy';
+      copy.append(icon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), tc('copyLink', lang));
+      copy.addEventListener('click', () => { void copyLink(); });
+    } else {
+      // one Share action: the card's button opens the same popover as the header (link, PNG, QR code)
+      copy.className = 'btn sm card-share';
+      copy.dataset.popoverFor = 'share';
+      copy.setAttribute('aria-haspopup', 'dialog');
+      copy.append(icon('<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>'), tx('shareLabel', lang));
+      copy.addEventListener('click', () => app.share?.toggleFrom(copy));
+    }
     wrap.appendChild(copy);
     card.note = note;
     return { wrap, note };

@@ -104,28 +104,8 @@ export function installSnapshot(app: App): SnapshotApi {
     void save();
   });
 
-  // outside an embed the tool sits in the header next to Embed and About (the bar has no room for another button: the explode
-  // slider keeps its 200 px, and the phone dock its nine tools); an embed keeps it in the bar, where `tools` can switch it off
-  if (document.documentElement.dataset.embed !== '1') {
-    document.querySelector('.top-actions')?.insertBefore(btn, document.getElementById('btn-embed'));
-    // phones: the header has no room for it (the title block would wrap to more lines), so the same action sits in the engine row
-    const row = Object.assign(document.createElement('div'), { id: 'dock-tools', className: 'dock-row dock-tools' });
-    const alt = document.createElement('button');
-    alt.type = 'button'; alt.id = 'btn-png-dock'; alt.className = 'dock-toggle';
-    alt.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${btn.querySelector('svg')!.innerHTML}</svg><span class="lbl"></span>`;
-    alt.addEventListener('click', () => { void save(); });
-    row.append(alt);
-    app.regimes.dock.append(row);
-    // phones: the sheet's Info tab (what is open before any card) carries the action as well, one tap from the bar, no panel to open first
-    const sheetBtn = document.createElement('button');
-    sheetBtn.type = 'button'; sheetBtn.id = 'btn-png-sheet'; sheetBtn.className = 'btn';
-    sheetBtn.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${btn.querySelector('svg')!.innerHTML}</svg><span class="lbl"></span>`;
-    sheetBtn.addEventListener('click', () => { void save(); });
-    document.getElementById('info-default')?.append(sheetBtn);
-    const paint = () => { const l = tx('snapLabel', app.lang); alt.querySelector('.lbl')!.textContent = l; alt.title = `${l} (P)`; alt.setAttribute('aria-label', l); sheetBtn.querySelector('.lbl')!.textContent = l; };
-    paint();
-    app.bus.on('lang', paint);
-  }
+  // outside an embed Save PNG lives in the Share popover (src/app/share.ts), not in the bar; an embed keeps it in the bar, where `tools` can switch it off
+  if (document.documentElement.dataset.embed !== '1') btn.remove();
 
   return { save, fileName };
 }

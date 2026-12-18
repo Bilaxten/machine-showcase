@@ -71,7 +71,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
     const evil = '?embed=1&lang=xx&accent=red%3Bcolor&env=%3Cb%3E&airflow=2&view=zzz&story=yes&bg=%22%3E%3Cscript%3Ewindow.__pwn=1%3C%2Fscript%3E&tools=%3Cimg%20src%3Dx%20onerror%3Dwindow.__pwn%3D1%3E,bogus';
     const { ctx, page } = await open(600, 400, evil);
     try {
-      const st = await page.evaluate(() => ({ lang: document.documentElement.lang, accent: document.documentElement.style.getPropertyValue('--accent'), env: window.__showcase.environment.current, bg: document.documentElement.dataset.embedBg ?? null, pwn: window.__pwn ?? null, injected: document.querySelectorAll('img[src="x"], body script:not([src])').length, story: window.__showcase.app.story.active }));
+      const st = await page.evaluate(() => ({ lang: document.documentElement.lang, accent: document.documentElement.style.getPropertyValue('--accent'), env: window.__showcase.environment.current, bg: document.documentElement.dataset.embedBg ?? null, pwn: window.__pwn ?? null, injected: document.querySelectorAll('img[src="x"], body script:not([src]):not(#poster-boot)').length, story: window.__showcase.app.story.active }));
       check('embed params: invalid or hostile values are ignored (lang, accent, env, bg, story) and nothing is injected', st.lang === 'en' && st.accent === '' && st.env === 'studio' && st.bg === null && st.pwn === null && st.injected === 0 && st.story === false, JSON.stringify(st));
       check('embed params: unknown tools fall back to the default bar', same(await tools(page), DEFAULT), (await tools(page)).join());
     } finally { await ctx.close(); }
@@ -177,8 +177,9 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.waitForSelector('#embed-config.open');
       check('configurator: Turkish strings (button, title, Copy)', (await page.textContent('#btn-embed .lbl')) === 'Göm' && (await page.textContent('#ecfg-title')) === 'Bu vitrini sitenize gömün' && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
       await page.keyboard.press('Escape');
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#btn-png')]);
-      check('png: the bar tool of the normal page saves a view too', /^turbofan-[a-z0-9-]+\.png$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+      await page.click('#btn-share');
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#share-png')]);
+      check('png: Save PNG in the Share popover of the normal page saves a view too', /^turbofan-[a-z0-9-]+\.png$/.test(dl.suggestedFilename()), dl.suggestedFilename());
     } finally { await ctx.close(); }
     const mctx = await newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     const mp = await mctx.newPage();
@@ -188,8 +189,8 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(mp);
       await mp.tap('#btn-inspect');
       await mp.waitForTimeout(1200);
-      const where = await mp.evaluate(() => ({ png: document.getElementById('btn-png').parentElement.className, emb: document.getElementById('btn-embed').parentElement.className, pngDock: !!document.querySelector('#engine-dock #btn-png-dock'), pngHeader: getComputedStyle(document.getElementById('btn-png')).display, over: document.documentElement.scrollWidth > innerWidth }));
-      check('phone: Embed is a header icon, Save PNG sits in the engine row (the bar keeps nine tools), no overflow', where.emb === 'top-actions' && where.pngDock && where.pngHeader === 'none' && !where.over, JSON.stringify(where));
+      const where = await mp.evaluate(() => ({ png: document.getElementById('btn-share').parentElement.className, emb: document.getElementById('btn-embed').parentElement.className, pngDock: !!document.querySelector('#engine-dock #btn-share-dock'), pngHeader: getComputedStyle(document.getElementById('btn-share')).display, over: document.documentElement.scrollWidth > innerWidth }));
+      check('phone: Embed is a header icon, Share sits in the engine row (the bar keeps nine tools), no overflow', where.emb === 'top-actions' && where.pngDock && where.pngHeader === 'none' && !where.over, JSON.stringify(where));
       await mp.tap('#btn-embed');
       await mp.waitForSelector('#embed-config.open');
       const o = await mp.evaluate(() => { const c = document.querySelector('#embed-config .modal-card'); const st = document.querySelector('#embed-config .ecfg-stage').getBoundingClientRect(), sc = document.querySelector('#embed-config .ecfg-scaler').getBoundingClientRect(); return { x: c.scrollWidth > c.clientWidth + 1, inside: sc.left >= st.left && sc.right <= st.right + 0.5 }; });

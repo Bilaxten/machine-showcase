@@ -14,10 +14,12 @@ import { installEmbed, installEmbedEntry, parseEmbed, prepareEmbed } from './app
 import { installFraming } from './app/framing';
 import { fetchProduct, LoaderBar, showError } from './app/load';
 import { startLoop } from './app/loop';
+import { installLighting } from './app/lighting';
 import { installModes } from './app/modes';
 import { installParts } from './app/parts';
 import { installPicking } from './app/picking';
 import { installRegimes } from './app/regimes';
+import { installShare } from './app/share';
 import { installSnapshot } from './app/snapshot';
 import { installSection } from './app/section';
 import { installDimensions } from './app/dimensions';
@@ -77,6 +79,7 @@ async function boot() {
   }
   stage.scene.add(root);
   const rig = new Rig(root, product);
+  rig.cameraAt = () => stage.goalPosition();
   stage.addGroundShadow();
   await stage.precompile();
   const restBall = rig.bounds().getBoundingSphere(new Sphere());
@@ -128,9 +131,11 @@ async function boot() {
   installBridge(app);
   app.environment = (await environmentModule).installEnvironment(app);
   app.regimes = installRegimes(app);
+  installLighting(app); // after the environment: its frame handler multiplies what the scene package wrote
   app.section = installSection(app);
   app.story = installStory(app);
-  installSnapshot(app);
+  app.snapshot = installSnapshot(app);
+  installShare(app);
   app.dimensions = installDimensions(app);
   installAr(app);
   if (embed) installEmbed(embed); else installEmbedEntry(app);
@@ -159,6 +164,8 @@ async function boot() {
   el.body.dataset.state = 'ready';
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
 
+  // after the first frame, in the background: the see-through shader variants the selection isolation needs
+  window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);
   installDebug(app);
   // an embed that asked for the story starts it once the first frame is on screen
   if (embed?.story && app.story.has) app.story.start();

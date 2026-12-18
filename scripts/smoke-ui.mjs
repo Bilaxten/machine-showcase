@@ -56,7 +56,8 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     const noteShut = !(await page.locator('#hs-panel .card-note').isVisible());
     check('ui desktop: the CTA takes its label and href from product.json; the demo href opens a customer-facing inline note (no file names) and closes it again', href === spec.cta.href && (await cta.textContent()) === spec.cta.label.en && noteOpen && noteText.length > 20 && !/demo|json|product\./i.test(noteText) && noteShut, JSON.stringify({ href, noteOpen, noteShut }));
     // copy link: the URL with the hash state lands on the clipboard, a toast confirms
-    await page.locator('#hs-panel .card-copy').click();
+    await page.locator('#hs-panel .card-share').click();
+    await page.locator('#share-copy').click();
     await page.waitForTimeout(450);
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     const toast = await page.locator('#toast.on').textContent().catch(() => ''); // innerText would be upper-cased by the CSS
@@ -64,10 +65,11 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     // Turkish
     await page.locator('#controls .lang button[data-lang="tr"]').click();
     await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
-    await page.locator('#hs-panel .card-copy').click();
+    await page.locator('#hs-panel .card-share').click();
+    await page.locator('#share-copy').click();
     await page.waitForTimeout(450);
-    const tr = await page.evaluate(() => ({ cta: document.querySelector('#hs-panel .card-cta')?.textContent, copy: document.querySelector('#hs-panel .card-copy')?.textContent, toast: document.getElementById('toast').textContent, specs: document.querySelector('#hs-panel .card-specs h4')?.textContent }));
-    check('ui desktop TR: CTA, copy button, facts title and toast are Turkish', tr.cta === 'Teknik bilgi iste' && tr.copy.includes('Bu görünümün linkini kopyala') && tr.toast === 'Kopyalandı' && /Model verileri/.test(tr.specs), JSON.stringify(tr));
+    const tr = await page.evaluate(() => ({ cta: document.querySelector('#hs-panel .card-cta')?.textContent, copy: document.querySelector('#hs-panel .card-share')?.textContent, toast: document.getElementById('toast').textContent, specs: document.querySelector('#hs-panel .card-specs h4')?.textContent }));
+    check('ui desktop TR: CTA, copy button, facts title and toast are Turkish', tr.cta === 'Teknik bilgi iste' && tr.copy.includes('Paylaş') && tr.toast === 'Kopyalandı' && /Model verileri/.test(tr.specs), JSON.stringify(tr));
     await ctx.close();
   }
 

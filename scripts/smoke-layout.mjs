@@ -57,7 +57,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     await settle(page, 900);
     const g = await page.evaluate(() => {
       const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-      const card = document.getElementById('hs-panel'), cp = r('#hs-panel .card-copy'), cr = r('#hs-panel');
+      const card = document.getElementById('hs-panel'), cp = r('#hs-panel .card-share'), cr = r('#hs-panel');
       return { credit: r('#credit'), actions: r('.top-actions'), panel: r('#parts-panel'), card: cr, copy: cp, ctl: r('#controls'), h: innerHeight, scroll: card.scrollHeight > card.clientHeight };
     });
     check(`${tag}: the credit line does not run under the header tools and the parts panel starts below it`, g.credit.r <= g.actions.l + 1 && g.panel.t >= g.credit.b, JSON.stringify({ credit: g.credit, actions: g.actions, panel: g.panel.t }));
@@ -88,7 +88,8 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     await page.waitForFunction(() => document.activeElement?.matches?.('.card-step[data-dir="prev"]'), null, { timeout: 3000 }).then(() => true).catch(() => false)
       .then((ok) => check('ui layout: after Previous the focus is on the Previous button', ok));
     // toast vs airflow legend
-    await page.locator('#hs-panel .card-copy').click();
+    await page.locator('#hs-panel .card-share').click();
+    await page.locator('#share-copy').click();
     await page.waitForTimeout(500);
     const tl = await page.evaluate(`({ toast: ${box('#toast')}, legend: ${box('#airflow-legend')}, on: document.getElementById('toast').classList.contains('on') })`);
     check('ui layout: the "Copied" toast does not sit on the airflow legend', tl.on && !overlap(tl.toast, tl.legend), JSON.stringify(tl));
@@ -139,7 +140,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     await go(zp);
     await free(zp);
     await zp.evaluate(() => window.__showcase.hotspots.open('combustor')); await settle(zp, 900);
-    const c = await zp.evaluate(`({ card: ${box('#hs-panel')}, copy: ${box('#hs-panel .card-copy')}, ctl: ${box('#controls')}, h: innerHeight, hint: getComputedStyle(document.getElementById('hint')).display })`);
+    const c = await zp.evaluate(`({ card: ${box('#hs-panel')}, copy: ${box('#hs-panel .card-share')}, ctl: ${box('#controls')}, h: innerHeight, hint: getComputedStyle(document.getElementById('hint')).display })`);
     check('ui layout: at 200 % zoom (960x540) the card keeps its copy-link button in view and clear of the dock, and the hint is out of the way', !!c.copy && c.copy.b <= c.card.b + 0.5 && c.card.b <= c.ctl.t && c.hint === 'none', JSON.stringify(c));
     await z.close();
   }

@@ -93,6 +93,15 @@
     #loader .name.on{opacity:1}
     #progress{width:100%;height:2px;background:rgba(255,255,255,.14);overflow:hidden}
     #progress i{display:block;height:100%;width:100%;background:#145234;transform-origin:0 50%;transform:scaleX(0);transition:transform .25s cubic-bezier(.215,.61,.355,1)}
+    /* Poster first: a pre-rendered still of the engine (public/poster, scripts/make-posters.mjs) fills the loader at once; the live canvas
+       takes over under it, and the loader fades out. The spinner goes, the name and a hairline of progress sit quietly at the foot. */
+    #loader .poster{position:absolute;inset:0;margin:0;overflow:hidden}
+    #loader .poster img{display:block;width:100%;height:100%;object-fit:cover;opacity:0}
+    #loader .poster img.in{opacity:1}
+    #loader.has-poster .box{position:absolute;left:0;right:0;bottom:0;width:auto;justify-items:start;gap:10px;padding:0 max(20px,env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+    #loader.has-poster svg{display:none}
+    #loader.has-poster .name{font-size:11px;color:rgba(236,238,240,.62);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+    #loader.has-poster #progress{position:fixed;left:0;right:0;bottom:0;width:auto;height:2px;background:rgba(255,255,255,.08)}
   </style>
 </head>
 <body data-state="loading" data-mode="intro">
@@ -108,6 +117,25 @@
       <div id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
     </div>
   </div>
+  <script id="poster-boot">
+    /* The poster of the engine: one still per aspect (phone, portrait tablet, desktop; the embed has its own), picked here so an embed
+       or another product never downloads the wrong one. A link that opens a certain view (a hotspot, an explode amount, ...) has no
+       poster: it would show the intro framing first. The poster sits behind the name and the progress hairline inside #loader. */
+    (function () {
+      var l = document.getElementById('loader'), e = window.__early;
+      if (!l || !e) return;
+      var q = new URLSearchParams(location.search), emb = q.get('embed') === '1', pid = q.get('product');
+      if ((pid && pid !== 'turbofan') || /[#&](hotspot|explode|tour|view|airflow|section|dims|env)=/.test(location.hash)) return;
+      var r = innerWidth / innerHeight, kind = emb ? 'embed' : r < 0.55 ? 'phone' : r < 1 ? 'portrait' : 'desktop';
+      var fig = document.createElement('div'), img = new Image();
+      fig.className = 'poster'; img.alt = ''; img.decoding = 'async'; img.setAttribute('fetchpriority', 'high');
+      img.onload = function () { img.className = 'in'; };
+      img.onerror = function () { l.classList.remove('has-poster'); fig.remove(); };
+      img.src = e.base + 'poster/' + kind + '.webp';
+      fig.appendChild(img); l.insertBefore(fig, l.firstChild); l.classList.add('has-poster');
+      e.product.then(function () { if (e.id !== 'turbofan') { l.classList.remove('has-poster'); fig.remove(); } }).catch(function () {});
+    })();
+  </script>
 
   <div id="stage"></div>
   <svg id="leaders" aria-hidden="true"></svg>

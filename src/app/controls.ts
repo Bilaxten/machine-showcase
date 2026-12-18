@@ -56,7 +56,8 @@ export function installControls(app: App): ControlsApi {
     const target = e.target as HTMLElement;
     const key = e.key;
     if (key === 'Escape') {
-      if (help.isOpen) help.close(true);
+      if (app.share?.isOpen) app.share.close(true);
+      else if (help.isOpen) help.close(true);
       else if (about.isOpen) about.close();
       else if (tour.state === 'active') app.modes.endTour();
       else if (hotspots.openId) hotspots.close();

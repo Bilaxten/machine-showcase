@@ -24,6 +24,8 @@ export class LoaderBar {
 export function showError(msg: string, opts: { title?: string; hint?: string; reload?: string } = {}) {
   const loader = $('loader');
   loader.classList.add('failed');
+  loader.classList.remove('has-poster');
+  loader.querySelector('.poster')?.remove(); // the failure panel has its own still image
   loader.setAttribute('role', 'alert');
   document.body.dataset.state = 'error';
   const box = loader.querySelector<HTMLElement>('.box');

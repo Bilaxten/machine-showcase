@@ -25,12 +25,26 @@ const popovers = new Set<Popover>();
  * outside it, and when another popover opens.
  */
 export class Popover {
+  /** Width in px (placed within the viewport). */
+  width = 340;
+  /** The element it is anchored to now: its own trigger, or another one that asked for it with `openFrom` (marked `data-popover-for="<id>"`). */
+  private cur: HTMLElement;
   constructor(readonly el: HTMLElement, readonly trigger: HTMLElement) {
+    this.cur = trigger;
     popovers.add(this);
     trigger.addEventListener('click', () => this.toggle());
     document.addEventListener('pointerdown', (e) => {
-      if (this.isOpen && !el.contains(e.target as Node) && !trigger.contains(e.target as Node)) this.close();
+      const t = e.target as HTMLElement | null;
+      if (this.isOpen && !el.contains(t) && !trigger.contains(t) && !t?.closest?.(`[data-popover-for="${el.id}"]`)) this.close();
     });
+  }
+
+  /** Opens (or closes, when it is open from the same element) anchored to another trigger. */
+  toggleFrom(from: HTMLElement) {
+    if (this.isOpen && this.cur === from) { this.close(); return; }
+    if (this.isOpen) this.close();
+    this.cur = from;
+    this.open();
   }
 
   get isOpen() { return this.el.classList.contains('open'); }
@@ -41,20 +55,20 @@ export class Popover {
     for (const p of popovers) if (p !== this) p.close();
     this.place();
     reveal(this.el);
-    this.trigger.setAttribute('aria-expanded', 'true');
+    this.cur.setAttribute('aria-expanded', 'true');
   }
 
   close(returnFocus = false) {
     if (!this.isOpen) return;
     conceal(this.el);
-    this.trigger.setAttribute('aria-expanded', 'false');
-    if (returnFocus) this.trigger.focus();
+    this.cur.setAttribute('aria-expanded', 'false');
+    if (returnFocus) this.cur.focus();
   }
 
   /** Opens below a trigger in the top half of the screen (the header), above one in the bottom half. */
   private place() {
-    const r = this.trigger.getBoundingClientRect();
-    const w = Math.min(340, window.innerWidth - 16);
+    const r = this.cur.getBoundingClientRect();
+    const w = Math.min(this.width, window.innerWidth - 16);
     this.el.style.width = `${w}px`;
     const left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
     this.el.style.left = `${left}px`;

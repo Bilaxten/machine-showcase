@@ -56,8 +56,8 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     const bad = await page.evaluate(() => [...document.querySelectorAll('button, [role="tab"]')].filter((e) => e.offsetParent !== null && !['manipulation', 'none'].includes(getComputedStyle(e).touchAction)).map((e) => e.id || e.className));
     check('polish touch: every visible button has touch-action manipulation (no double-tap zoom)', bad.length === 0, bad.join(','));
     await page.locator('#tab-info').tap(); await page.waitForTimeout(600);
-    const vis = await page.evaluate(() => { const b = document.getElementById('btn-png-sheet'), r = b?.getBoundingClientRect(); return { ok: !!b && r.height >= 44 && r.right <= innerWidth && r.bottom <= innerHeight, r: r && [Math.round(r.top), Math.round(r.bottom), innerHeight], open: window.__showcase.sheetOpen }; });
-    check('polish phone: Save PNG sits in the sheet Info tab (44 px, in view)', vis.ok, JSON.stringify(vis));
+    const vis = await page.evaluate(() => { const b = document.getElementById('btn-share-sheet'), r = b?.getBoundingClientRect(); return { ok: !!b && r.height >= 44 && r.right <= innerWidth && r.bottom <= innerHeight, r: r && [Math.round(r.top), Math.round(r.bottom), innerHeight], open: window.__showcase.sheetOpen }; });
+    check('polish phone: Share sits in the sheet Info tab (44 px, in view)', vis.ok, JSON.stringify(vis));
     await ctx.close();
   }
 

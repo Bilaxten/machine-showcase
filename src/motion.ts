@@ -15,9 +15,21 @@ export const T = {
   tourIn: 1.5,
   explode: 1.4,
   stagger: 0.06,
+  /** Camera move table: a short hop takes `camShort`, a long one `camLong` (the user-facing range is 0.8 to 1.6 s). Stage.moveSeconds scales between them by distance. */
+  camShort: 0.8,
+  camLong: 1.5,
+  /** The guided tour glides slower between its stops: its moves sit in the upper part of the table. */
+  tourShort: 1.2,
+  tourLong: 1.6,
+  /** A part selection: the others fade to a ghost, the selected one lifts, and back. */
+  isolate: 0.4,
+  /** Light setup of a mode (exploded, x-ray, focus, hot gas) eases to its goal over this. */
+  light: 0.4,
 };
 
 export const ease = {
+  /** The one curve of every camera move (flights, panel glides, the explode framing): smootherstep, peak speed 1.9x the mean, soft at both ends. */
+  camera: (x: number) => x * x * x * (x * (x * 6 - 15) + 10),
   inOutQuad: (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2),
   inOutCubic: (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
 };

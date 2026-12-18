@@ -177,6 +177,7 @@ export function installParts(app: App): PartsApi {
     if (owner && app.pinned) setExpanded(owner, true, true);
     syncPartButtons();
     restoreHighlight();
+    rig.isolate(new Set(app.pinned ? [app.pinned] : [])); // the pinned part stands out; the others ghost (an open card's own set takes over in hotspots.open)
     if (isMobile() && sheet.open) sheet.setOpen(false);
     if (!app.pinned) return;
     // the camera frames the part itself (3/4 angle, in the free area) and its group's card stays open, the other pins step aside
