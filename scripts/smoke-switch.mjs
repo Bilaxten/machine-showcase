@@ -82,6 +82,39 @@ try {
     await ctx.close();
   }
 
+  // ======================= SOFT switch with environments ======================================================================================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(`${server.url}#lang=en&view=normal&env=hangar`);
+    await page.waitForFunction(isReady, null, { timeout: 40000 });
+    await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready({ lang: 'en', mode: 'free', view: 'normal', env: 'studio' }), null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__showcase.app.environment.roomReady && window.__showcase.app.environment.current === 'hangar', null, { timeout: 40000 });
+    const peerState = () => page.evaluate(() => { const w = document.querySelector('iframe[name="sc-peer"]').contentWindow; const e = w.__showcase.app.environment; return { env: e.current, vis: +e.roomVisibility.toFixed(2), idle: w.document.documentElement.dataset.peerIdle, hash: location.hash }; });
+    await page.evaluate(() => document.getElementById('btn-product').click());
+    await page.locator('.pmenu-item[data-product="pump-set"]').click();
+    await page.waitForFunction(() => window.__fadeAt || document.querySelector('iframe[name="sc-peer"]')?.style.opacity === '1', null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const hp = await peerState();
+    check('soft switch turbofan in the Hangar -> pump set: the pump has no hangar, it opens in its own default (Studio), shown, no stale hash', hp.env === 'studio' && hp.vis === 0 && hp.idle === '0' && !hp.hash.includes('env='), JSON.stringify(hp));
+    await page.evaluate(() => document.querySelector('iframe[name="sc-peer"]').contentWindow.__showcase.app.environment.set('factory', { instant: true }));
+    await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]').contentWindow.__showcase.app.environment.roomVisibility > 0.99, null, { timeout: 15000 });
+    await page.waitForTimeout(400);
+    check('the pump in the Factory writes env=factory to the address bar (the top page)', (await page.evaluate(() => location.hash)).includes('env=factory') && (await page.evaluate(() => location.search)).includes('product=pump-set'), await page.evaluate(() => location.search + location.hash));
+    const fr = page.frameLocator('iframe[name="sc-peer"]');
+    await fr.locator('#btn-product').click();
+    await fr.locator('.pmenu-item[data-product="turbofan"]').click();
+    await page.waitForTimeout(900);
+    const tb = await page.evaluate(() => { const e = window.__showcase.app.environment; return { env: e.current, vis: +e.roomVisibility.toFixed(2), idle: document.documentElement.dataset.peerIdle, url: location.search + location.hash }; });
+    check('soft switch pump in the Factory -> turbofan: the turbofan lands in its default (Studio, the Hangar is left), shown, the address has no env', tb.env === 'studio' && tb.vis === 0 && tb.idle === '0' && !tb.url.includes('env=') && !tb.url.includes('product='), JSON.stringify(tb));
+    // the other way: Studio -> Hangar stays in the turbofan; a switch after that carries nothing wrong
+    check('no console errors across the soft switches with environments', errors.length === 0, errors.join(' | ').slice(0, 300));
+    await ctx.close();
+  }
+
   // ======================= RELOAD fallback (no peer on a low-memory device) ====================================================================
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });

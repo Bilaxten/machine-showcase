@@ -43,7 +43,11 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
     const h = new URLSearchParams();
     h.set('lang', app.lang);
     // inside the viewer the next product opens in the viewer too (a view key skips the intro); a mode the product lacks is ignored there
-    if (modeOf() !== 'intro') { h.set('view', app.rig.viewMode); h.set('sw', '1'); }
+    if (modeOf() !== 'intro') {
+      h.set('view', app.rig.viewMode); h.set('sw', '1');
+      // the room goes along; a product that does not list it (the pump has no hangar) opens in its own default, the studio
+      if (app.environment.current !== 'studio') h.set('env', app.environment.current);
+    }
     const dest = `${u.pathname}${u.search}#${h}`;
     // The new product's poster fades in over this page at once and the navigation starts in the same moment: the new page opens on the
     // very same still (its loader), so the switch never shows a blank, and the data and the model come from the cache (prefetchOthers).

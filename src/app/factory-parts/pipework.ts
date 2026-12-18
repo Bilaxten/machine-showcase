@@ -38,6 +38,8 @@ export interface Pipework {
   /** Picks the variant parts: the conduit of the motor choice, the shanks of the open baseplate. */
   setConfig(choices: Record<string, string>): void;
   triangles: number;
+  /** Centre lines of the two process pipes (group-local metres) for the water flow: `suction` runs from the floor to the pump's suction flange face, `discharge` from the discharge flange face up the riser, round the bend to the wall. */
+  flowPaths: { suction: number[][]; discharge: number[][] };
   dispose(): void;
 }
 
@@ -127,6 +129,8 @@ export function buildPipework(o: PipeworkOptions): Pipework {
   let tris = 0;
   const floor = o.floorY;
   let faceGeo: BufferGeometry | undefined;
+  const arcPts = (p0: Vector3, d0: Vector3, d1: Vector3, rb: number, n = 8) => { const c = new Arc3(p0, d0, d1, rb); return Array.from({ length: n + 1 }, (_, i) => c.getPoint(i / n)); };
+  const flowSuction: Vector3[] = [], flowDischarge: Vector3[] = [];
 
   // ---- suction: out of the pump's flange, a long-radius bend, down into the floor ----
   {
@@ -139,6 +143,8 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     const down = V(0, -1, 0), rb = 0.12;
     P.push(bend(p1, d, down, rb, s.pipeR, o.coarse ? 10 : 16));
     const p2 = bendEnd(p1, d, down, rb);
+    // the water's path: up from the floor collar, round the bend, along the pipe into the pump's flange face
+    flowSuction.push(V(p2.x, floor + 0.04, p2.z), ...arcPts(p1, d, down, rb).reverse(), at.clone());
     const foot = V(p2.x, floor + 0.012, p2.z);
     P.push(cyl(p2, foot, s.pipeR, seg, true));
     // the floor collar: a sleeve plate where the line goes into the floor
@@ -234,6 +240,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
   P.push(bend(b0, dd, back, rb, rd, o.coarse ? 10 : 16));
   const b1 = bendEnd(b0, dd, back, rb);
   const wall = V(b1.x, b1.y, o.wallZ);
+  flowDischarge.push(dat.clone(), b0.clone(), ...arcPts(b0, dd, back, rb).slice(1), V(b1.x, b1.y, o.wallZ + 0.12));
   P.push(cyl(b1, wall, rd, seg, true));
   // wall penetration: an escutcheon plate and a ring of four screws
   P.push(disc(V(wall.x, wall.y, wall.z + 0.014), back, rd + 0.034, 0.014, seg));
@@ -293,6 +300,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
 
   return {
     objects, materials: mats, triangles: tris,
+    flowPaths: { suction: flowSuction.map((v) => [v.x, v.y, v.z]), discharge: flowDischarge.map((v) => [v.x, v.y, v.z]) },
     setConfig(choices) {
       for (const v of variants) v.mesh.visible = choices[v.kind] === v.value;
     },

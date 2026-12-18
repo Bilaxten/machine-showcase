@@ -143,7 +143,7 @@ try {
   {
     const reqs = [];
     let counting = false;
-    page.on('request', (r) => { if (counting && !/favicon/.test(r.url())) reqs.push(r.url()); });
+    page.on('request', (r) => { if (counting && r.frame() === page.mainFrame() && !/favicon/.test(r.url())) reqs.push(r.url()); });
     const env = () => S(() => window.__showcase.environment);
     const state = () => S(() => { const e = window.__showcase.environment; return { cur: e.current, room: e.roomVisibility, stand: e.standVisibility, ready: e.factoryReady, has: e.hasFactory, hangar: e.hasHangar }; });
     const pipes = () => S(() => { const g = window.__showcase.stage.scene.getObjectByName('factory-pipework'); return { shown: !!g && g.visible, names: g ? g.children.filter((c) => c.visible).map((c) => c.name).filter(Boolean) : [] }; });
@@ -203,6 +203,30 @@ try {
     await S(() => window.__showcase.rig.setViewMode('normal', true));
     await page.waitForTimeout(700);
     check('factory: x-ray ghosts the pipes (~0.3) and cutaway removes them; the room stays', xr.stand > 0.2 && xr.stand < 0.4 && co.stand < 0.03 && co.room > 0.99, `xray ${xr.stand.toFixed(2)} cutaway ${co.stand.toFixed(2)}`);
+    // the water flow runs along the real pipes: the ghost stubs are the studio's pipes, the pipes turn see-through for the water
+    await S(() => window.__showcase.app.airflow.set(true));
+    await page.waitForFunction(() => window.__showcase.app.airflow.layer?.info?.ghostStubs === false, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const pipeOp = () => S(() => { const g = window.__showcase.stage.scene.getObjectByName('factory-pipework'); const m = g?.children.find((c) => c.material)?.material; return { vis: !!g?.visible, op: +(m?.opacity ?? -1).toFixed(2), dw: m?.depthWrite }; });
+    const fl = await S(() => window.__showcase.app.airflow.layer?.info);
+    const fn = await pipeOp();
+    check('factory + water flow: ghost stubs off (the streamlines follow the real pipes), pipes see-through but there, not hiding the water (no depth write)', fl?.kind === 'water' && fl.ghostStubs === false && fn.vis && fn.op > 0.3 && fn.op < 0.5 && fn.dw === false, JSON.stringify({ ghost: fl?.ghostStubs, ...fn }));
+    await S(() => window.__showcase.rig.setViewMode('xray', true));
+    await page.waitForTimeout(1200);
+    const fx = await pipeOp();
+    await S(() => window.__showcase.rig.setViewMode('casingoff', true));
+    await page.waitForTimeout(1200);
+    const fc = await pipeOp();
+    await S(() => window.__showcase.rig.setViewMode('normal', true));
+    await page.waitForTimeout(900);
+    check('factory + water flow: X-ray and Cutaway keep the pipes as faint ghosts around the water (Cutaway without flow removes them)', fx.vis && fx.op >= 0.2 && fc.vis && fc.op >= 0.15 && fc.op < 0.3, JSON.stringify({ xray: fx, cutaway: fc }));
+    await page.locator('#explode').fill('100');
+    await idle();
+    await page.waitForTimeout(900);
+    check('factory + water flow: exploded hides the water and the pipes', !(await pipeOp()).vis, JSON.stringify(await pipeOp()));
+    await page.locator('#explode').fill('0');
+    await idle();
+    await page.waitForTimeout(900);
     // live configuration: the conduit follows the motor, the shanks the base
     await page.locator('#btn-configure').click();
     await page.waitForTimeout(300);
@@ -217,6 +241,8 @@ try {
     await page.waitForFunction(() => window.__showcase.environment.roomVisibility < 0.01, null, { timeout: 8000 });
     await page.waitForTimeout(400);
     check('factory: Factory -> Studio fades the room out and clears env from the hash', (await S(() => location.hash)).includes('env=') === false && (await state()).cur === 'studio');
+    check('factory -> Studio: the water flow gets its ghost stubs back', (await S(() => window.__showcase.app.airflow.layer?.info?.ghostStubs)) === true);
+    await S(() => window.__showcase.app.airflow.set(false));
     // labels: EN Factory, TR Fabrika
     await page.locator('#controls .lang button[data-lang="tr"]').click();
     await page.waitForTimeout(500);

@@ -7,6 +7,7 @@ import { reducedMotion } from '../motion';
 import { t, type View } from '../types';
 import type { App } from './context';
 import { $, readHash } from './dom';
+import { baseSearch, idle, mirrorUrl } from './peer';
 
 export type EnvId = 'studio' | 'hangar' | 'factory';
 /** The one non-studio room a product lists: the turbofan's hangar, the pump set's factory. */
@@ -46,6 +47,8 @@ export interface EnvironmentApi {
   readonly standVisibility: number;
   /** The environment the viewer shows now (the target while a fade runs). */
   readonly current: EnvId;
+  /** This product lists the environment (the studio always; the hangar or factory only when product.json does). */
+  offers(id: EnvId): boolean;
   /** Switches the environment. Resolves when the fade (and the camera flight, if any) has finished. No-op for an environment the product does not list. */
   set(id: EnvId, opts?: EnvOptions): Promise<void>;
   /** Studio <-> hangar (the H key). */
@@ -127,6 +130,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     get roomVisibility() { return hVis; },
     preload: () => preload(),
     get current() { return current; },
+    offers: (id) => id === 'studio' || id === roomId,
     get hangarVisibility() { return hVis; },
     get standVisibility() { return sVis; },
     set: (id, opts) => setEnv(id, opts),
@@ -243,6 +247,24 @@ export function installEnvironment(app: App): EnvironmentApi {
     return ensureHangar().catch(() => undefined);
   };
 
+  // ---- the pump's water flow in the factory: the streamlines run along the real pipes (the ghost stubs are the studio's pipes) ----------
+  let realPipes = false;
+  let flowK = 0;
+  const syncFlow = (f: Factory, goal: number, k: number) => {
+    const layer = app.airflow.layer;
+    if (!layer?.setStubs) return;
+    const want = goal > 0;
+    if (realPipes !== want) {
+      realPipes = want;
+      layer.setStubs(want ? { ghost: false, suction: f.flowPaths.suction, discharge: f.flowPaths.discharge } : null);
+    }
+    // the pipes give way to the water while it shows (and while the room is up); explode hides the water and brings the pipes back to their own rules
+    const flowGoal = want && app.airflow.on ? 1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.2) : 0;
+    flowK += (flowGoal - flowK) * k;
+    if (Math.abs(flowGoal - flowK) < 0.004) flowK = flowGoal;
+    f.setFlow(flowK);
+  };
+
   const resolveWaiting = () => { while (waiting.length) waiting.pop()!(); };
   const step = (dt: number) => {
     // the room stays in every view mode and when exploded; what hangs on the product (the hangar's wing and pylon, the factory's pipework), the figure and the contact shadows give way
@@ -259,6 +281,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     // one lighting for the product and the room: a little less light on the metal while the room is up (the hangar's inlet wall blows out otherwise; the factory stays calm and dark)
     stage.renderer.toneMappingExposure = 1 - look.exposure * hVis;
     stage.scene.environmentIntensity = 1 - look.env * hVis;
+    if (hangar && hasFactory) syncFlow(hangar as Factory, hGoal, kh);
     if (hangar) {
       hangar.group.visible = hVis > 0.004 || hGoal > 0;
       hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
@@ -402,10 +425,13 @@ export function installEnvironment(app: App): EnvironmentApi {
     writeOrig();
     clearTimeout(hashTimer);
     hashTimer = window.setTimeout(() => {
+      if (idle()) return; // a copy paused behind the other product never touches the address (it is the top page's)
+      // the hash the url module just wrote: in a peer that is the iframe's own, the top page gets the mirrored one
       const p = new URLSearchParams(location.hash.replace(/^#/, ''));
       if (current !== 'studio' && document.body.dataset.mode !== 'intro') p.set('env', current); else p.delete('env');
       const h = p.toString();
-      history.replaceState(null, '', `${location.pathname}${location.search}${h ? `#${h}` : ''}`);
+      history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
+      mirrorUrl(h ? `#${h}` : '');
     }, 170);
   };
   const applyOrig = app.url.applyHash;

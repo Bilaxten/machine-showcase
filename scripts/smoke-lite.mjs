@@ -89,6 +89,7 @@ try {
 
   // the swap itself: the synchronous part (all parts in one task) and the camera in an intro that nobody touched
   {
+    await a.page.close(); // the first page's background work (peer, room and airflow warm-up) must not share the machine with the measurement
     const c = await open('');
     await full(c.page);
     const m = await c.page.evaluate(() => {

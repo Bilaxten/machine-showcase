@@ -190,8 +190,8 @@ async function boot() {
   performance.mark('sc:ready');
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
   // the poster has cross-faded to the live model: warm the hangar up in the background (idle slots, small steps), so choosing it later is instant
-  window.setTimeout(() => { void app.environment.preload(); }, 1000);
-  window.setTimeout(() => app.airflow.warm(), 1500);
+  window.setTimeout(() => { app.lod.whenFull(() => { window.setTimeout(() => { void app.environment.preload(); }, 1200); }); }, 1000); // after the lite -> full swap: the room's build and compile never share frames with it
+  window.setTimeout(() => app.lod.whenFull(() => window.setTimeout(() => app.airflow.warm(), 800)), 1500); // the same rule as the room: never inside the lite -> full swap
 
   // after the first frame, in the background: the see-through shader variants the selection isolation needs
   window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);

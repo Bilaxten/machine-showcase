@@ -1,5 +1,5 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, HemisphereLight, Matrix4, Mesh, MeshBasicMaterial,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, HemisphereLight, Material, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import { fogify } from './factory-parts/fog';
@@ -47,6 +47,10 @@ export interface Factory {
   showFigure(on: boolean): void;
   /** The configurator picked another choice (motor frame, baseplate). */
   setConfig(choices: Record<string, string>): void;
+  /** Centre lines of the suction and discharge pipes in world (model) space, metres: the water flow runs along them. */
+  flowPaths: { suction: number[][]; discharge: number[][] };
+  /** 0-1: how much of the water flow is showing. The pipes then turn see-through (Normal) or stay as faint ghosts (X-ray, Cutaway) so the water reads inside them. */
+  setFlow(v: number): void;
   /** The room's walls, as the camera may move inside them. */
   bounds: { x0: number; x1: number; z0: number; z1: number; ceil: number };
   triangles: number;
@@ -364,7 +368,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   // exactly 1.8 m, feet on y = 0 (from the geometry's own bounding box)
   bodyGeo.computeBoundingBox();
   { const bb = bodyGeo.boundingBox!, k = 1.8 / (bb.max.y - bb.min.y); bodyGeo.scale(k, k, k); bodyGeo.translate(0, -bb.min.y * k, 0); bodyGeo.computeBoundingBox(); }
-  const figX = -2.1, figZ = -1.6;
+  const figX = -2.8, figZ = -1.6;
   const fig = mk(count(bodyGeo), figMat, -2);
   fig.name = 'factory-figure';
   standObjs.push(fig);
@@ -400,7 +404,14 @@ export function buildFactory(o: FactoryOptions): Factory {
     if (!solid.has(m)) return;
     const t = v < 0.999;
     if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
+    // a faded pipe never hides the water lines drawn after it (they test against the depth buffer in Normal)
+    if (pipeMats.has(m)) m.depthWrite = !t;
   };
+  const pipeMats = new Set<Material>(pipes.materials);
+  /** Water flow showing (0-1): the pipes give way to it. */
+  let flowK = 0;
+  /** Opacity of the pipework: its share of the stand, thinned while the water runs inside it (Normal), and never fully gone while it does (X-ray, Cutaway). */
+  const pipeOp = (r: number, s: number) => Math.max(s * (1 - 0.62 * flowK), 0.2 * flowK * r) * (r > 0 ? 1 : 0);
   let lastR = 0, lastS = 0, figOn = true;
   // the plinth and its grout bed go darker while the pump comes apart (a bright slab would draw the eye from the parts)
   const plinthBase = plinthMat.color.clone(), groutBase = groutMat.color.clone();
@@ -409,8 +420,9 @@ export function buildFactory(o: FactoryOptions): Factory {
     plinthMat.color.copy(plinthBase).multiplyScalar(0.3 + 0.7 * s); groutMat.color.copy(groutBase).multiplyScalar(0.3 + 0.7 * s);
     for (const m of room) fade(m, r);
     fade(plinthMat, r * (0.3 + 0.7 * s)); fade(groutMat, r * (0.3 + 0.7 * s));
-    for (const m of stand) fade(m, s);
-    for (const ch of group.children) ch.visible = standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : r > 0.004;
+    const pOp = pipeOp(r, s);
+    for (const m of stand) fade(m, pipeMats.has(m) ? pOp : s);
+    for (const ch of group.children) ch.visible = ch === pipeGroup ? pOp > 0.004 : standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : r > 0.004;
     fill.intensity = 0.42 * r;
   };
   setOpacity(0, 0);
@@ -419,6 +431,11 @@ export function buildFactory(o: FactoryOptions): Factory {
     group, floorY: box.min.y, roomFloorY: floorY, setOpacity, triangles: tris,
     showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     setConfig(choices) { pipes.setConfig(choices); },
+    flowPaths: {
+      suction: pipes.flowPaths.suction.map(([x, y, z]) => [x, y + box.min.y, z]),
+      discharge: pipes.flowPaths.discharge.map(([x, y, z]) => [x, y + box.min.y, z]),
+    },
+    setFlow(v) { if (Math.abs(v - flowK) > 0.002) { flowK = v; setOpacity(lastR, lastS); } },
     bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: floorY + WALL_H },
     dispose() {
       group.traverse((ob) => { const m = ob as Mesh; if (m.isMesh) m.geometry.dispose(); });

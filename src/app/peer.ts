@@ -1,5 +1,6 @@
 import type { ProductListItem } from '../types';
 import type { App } from './context';
+import type { EnvId } from './environment';
 import { modeOf } from './dom';
 import { afterPrefetch, manifest, saveBytes } from './prefetch';
 
@@ -12,8 +13,8 @@ import { afterPrefetch, manifest, saveBytes } from './prefetch';
  * prefetched and the viewer has been idle for a moment, never on Data Saver / 2g, on low-memory devices or in an embed. When the
  * peer is not there yet (or this is a third product), the switcher falls back to the page reload.
  */
-export interface PeerState { lang: string; mode: string; view: string }
-interface Host { id: string; enter(s: PeerState): void; setIdle(on: boolean): void; ready(): boolean }
+export interface PeerState { lang: string; mode: string; view: string; env: string }
+interface Host { id: string; enter(s: PeerState): void; setIdle(on: boolean): void; ready(s?: PeerState): boolean }
 type W = Window & { __scHome?: Host & { takeover(s: PeerState): void }; __scPeerApp?: Host; __scSoftTo?: (id: string) => boolean };
 
 const NAME = 'sc-peer';
@@ -36,15 +37,20 @@ export function mirrorUrl(hash: string) {
 
 export function installPeer(app: App, list: ProductListItem[]) {
   const w = window as W;
+  /** The environment this product shows for the visitor's: the same one when it offers it (hangar to hangar), otherwise its own default, the studio. */
+  const envFor = (s?: PeerState): EnvId => (s?.env && app.environment.offers(s.env as EnvId) ? (s.env as EnvId) : 'studio');
   const host: Host = {
     id: app.product.id,
-    ready: () => document.body.dataset.state === 'ready' && document.documentElement.dataset.lod !== 'lite', // a copy still on the lite proxy is not shown
+    // a copy still on the lite proxy is not shown; nor one whose room for the visitor's environment is not built yet (it would pop in)
+    ready: (s) => document.body.dataset.state === 'ready' && document.documentElement.dataset.lod !== 'lite' && (envFor(s) === 'studio' || app.environment.roomReady),
     setIdle(on) { document.documentElement.dataset.peerIdle = on ? '1' : '0'; if (!on) window.dispatchEvent(new Event('resize')); },
     enter(s) {
       // the visitor's language and where they are (intro or viewer, and the view mode) carry over
       if (s.lang !== app.lang) document.querySelector<HTMLButtonElement>(`.lang button[data-lang="${s.lang}"]`)?.click();
       if (s.mode !== 'intro' && modeOf() === 'intro') app.modes.startExplore();
       if (s.mode !== 'intro' && app.viewModes.includes(s.view as never)) app.rig.setViewMode(s.view as never, true);
+      // the environment is set before the copy is shown (instant, in the same task as the show), so its first visible frame is already the right room
+      if (app.environment.current !== envFor(s)) void app.environment.set(envFor(s), { instant: true });
       app.url.writeHash();
       host.setIdle(false);
     },
@@ -61,7 +67,7 @@ export function installPeer(app: App, list: ProductListItem[]) {
   if (!other) return;
 
   let frame: HTMLIFrameElement | undefined;
-  const state = (): PeerState => ({ lang: app.lang, mode: modeOf(), view: app.rig.viewMode });
+  const state = (): PeerState => ({ lang: app.lang, mode: modeOf(), view: app.rig.viewMode, env: app.environment.current });
   const peerApp = () => (frame?.contentWindow as W | null | undefined)?.__scPeerApp;
   const show = (on: boolean) => {
     if (!frame) return;
@@ -74,8 +80,9 @@ export function installPeer(app: App, list: ProductListItem[]) {
   // the other copy takes over (called from this page's switcher)
   w.__scSoftTo = (id: string) => {
     const p = peerApp();
-    if (id !== other.id || !p || !p.ready() || !frame) return false;
-    p.enter(state());
+    const st = state();
+    if (id !== other.id || !p || !p.ready(st) || !frame) return false;
+    p.enter(st);
     host.setIdle(true);
     show(true);
     frame.contentWindow?.focus();
@@ -109,8 +116,9 @@ export function softSwitch(app: App, id: string): boolean {
   const w = window as W;
   if (isPeer) {
     const home = (window.parent as W).__scHome;
-    if (!home || id !== home.id) return false;
-    home.takeover({ lang: app.lang, mode: modeOf(), view: app.rig.viewMode });
+    const st: PeerState = { lang: app.lang, mode: modeOf(), view: app.rig.viewMode, env: app.environment.current };
+    if (!home || id !== home.id || !home.ready(st)) return false;
+    home.takeover(st);
     document.documentElement.dataset.peerIdle = '1';
     return true;
   }

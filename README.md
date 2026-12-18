@@ -256,6 +256,15 @@ A cold open shows a live model after the first ~120 kB instead of after the whol
 - **Data Saver / 2g:** the proxy is fetched first and the full model starts only after it (the proxy gets the whole link); both are still fetched, since the viewer needs the full model for close-ups. **Embeds** use the same path.
 - **Adding a product:** `npm run build` makes its lite file; check the sizes it prints (target 80 to 130 kB over the wire) and that the silhouette holds (`node scripts/smoke-lite.mjs` also runs the swap).
 
+## Merged build (speed + flow + factory)
+
+How the three v2 branches (speed, flow, factory) fit together; each keeps its own notes above.
+
+- **Water flow in the Factory.** In Studio the pump's water runs through the faint ghost stubs (`flow.stubs`). In the Factory the ghost stubs go (`layer.setStubs({ ghost: false, suction, discharge })`, applied by `src/app/environment.ts` whenever the factory becomes the target, restored with `setStubs(null)` when it is left) and the streamlines run along the real pipes: `buildPipework` (`factory-parts/pipework.ts`) returns the centre lines of the suction line (floor collar, long bend, flange face) and the discharge line (flange face, riser through the valve, bend, run to the wall); `Factory.flowPaths` adds the plinth height to put them in model space. The suction list ends at the flange face, the discharge list starts there (`waterFlow.ts` reverses the suction one and uses the points as authored, dense in the bends). While the water shows, the pipes turn see-through (Normal ~0.38, no depth write, so the lines are not hidden by them), stay as faint ghosts in X-ray and Cutaway (>= 0.2) and go with the rest of the stand when exploded; the worker keeps the stand rules. Switching Studio / Factory re-routes the lines live.
+- **Soft switch with environments.** The peer state carries the environment. The product that is shown keeps it only when it lists it (hangar to hangar); otherwise it opens in its own default, the Studio (turbofan in the Hangar to the pump: Studio; pump in the Factory to the turbofan: Studio, the turbofan leaves the Hangar). `enter()` sets it instantly before the copy is shown, so the first visible frame is the right room; a copy whose wanted room is not built yet is not shown (the switch falls back to the reload, which carries `env=` in the hash and ignores a room the product lacks). A paused copy never writes the address; the environment's `env=` is mirrored to the top page like the rest of the hash.
+- **Lite proxy and the lazy room.** The factory, the worker and the pipework are built only after the lite to full swap (`environment.preload()` waits for `lod.whenFull`), so their compile never shares frames with the swap. A room asked for earlier is built at once on the proxy's bounds (the proxy keeps the silhouette within 3 mm on the pump), so nothing sits mis-scaled on the model.
+- **Budget.** Initial JS stays under 250 kB gzip (the build prints it).
+
 ## Performance notes
 
 - Renderer pixel ratio is capped at 2 (1.25 on touch devices and weak machines: 4 cores or fewer, 4 GB or less).

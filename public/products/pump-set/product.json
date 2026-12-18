@@ -1333,7 +1333,7 @@
   "flow": {
     "kind": "water",
     "label": { "en": "Water flow", "tr": "Su akışı" },
-    "colors": { "suction": "#7fe8ff", "discharge": "#2f5bff" },
+    "colors": { "suction": "#7fe8ff", "discharge": "#2f9bff" },
     "legend": [
       { "color": "suction", "label": { "en": "Suction", "tr": "Emme" } },
       { "color": "discharge", "label": { "en": "Discharge", "tr": "Basma" } }

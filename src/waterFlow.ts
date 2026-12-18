@@ -174,7 +174,7 @@ export class WaterFlow implements FlowLayer {
     this.weak = weakGpu(renderer);
     this.share = this.weak ? 0.6 : 1;
     this.suction = new Color(def.colors?.suction ?? '#7fe8ff');
-    this.discharge = new Color(def.colors?.discharge ?? '#2f5bff');
+    this.discharge = new Color(def.colors?.discharge ?? '#2f9bff');
     this.ghost = def.stubs !== false;
     this.override = { suction: def.path?.suction?.map((q) => new Vector3(q[0], q[1], q[2])), discharge: def.path?.discharge?.map((q) => new Vector3(q[0], q[1], q[2])) };
     this.mat = new ShaderMaterial({
@@ -232,7 +232,7 @@ export class WaterFlow implements FlowLayer {
     const dir = kind === 'suction' ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
     const o = this.override[kind];
     let pts: Vector3[];
-    if (o && o.length > 1) pts = o.map((q) => this.toLocal(q));
+    if (o && o.length > 1) { pts = o.map((q) => this.toLocal(q)); if (kind === 'suction') pts.reverse(); } // the suction list ends at the flange face; the stub runs from the face outwards
     else if (!this.ghost) pts = [face.clone(), face.clone().addScaledVector(dir, 0.002)];
     else if (kind === 'suction') pts = [face.clone(), face.clone().addScaledVector(dir, cfg.suction ?? STUB_DEFAULT.suction)];
     else {
@@ -243,18 +243,25 @@ export class WaterFlow implements FlowLayer {
       for (let i = 1; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; pts.push(top.clone().addScaledVector(turn, rb * (1 - Math.cos(a))).addScaledVector(up, rb * Math.sin(a))); }
       pts.push(pts[pts.length - 1].clone().addScaledVector(turn, run));
     }
-    // resample evenly by length
     const seg: number[] = [0];
     for (let i = 1; i < pts.length; i++) seg.push(seg[i - 1] + pts[i].distanceTo(pts[i - 1]));
     const len = seg[seg.length - 1];
-    const m = kind === 'suction' && pts.length === 2 ? 4 : 10, c: Vector3[] = [];
-    for (let j = 0; j < m; j++) {
-      const t = (j / (m - 1)) * len;
-      let i = 1;
-      while (i < pts.length - 1 && seg[i] < t) i++;
-      const f = seg[i] > seg[i - 1] ? (t - seg[i - 1]) / (seg[i] - seg[i - 1]) : 0;
-      c.push(pts[i - 1].clone().lerp(pts[i], MathUtils.clamp(f, 0, 1)));
+    let c: Vector3[] = [];
+    if (o && o.length > 1) {
+      // a real pipe: the author's points are used as they are (dense in the bends, sparse on the straights), only repeated points go
+      c = pts.filter((q, i) => i === 0 || q.distanceToSquared(pts[i - 1]) > 1e-8);
+    } else {
+      // resample evenly by length
+      const m0 = kind === 'suction' && pts.length === 2 ? 4 : 10;
+      for (let j = 0; j < m0; j++) {
+        const t = (j / (m0 - 1)) * len;
+        let i = 1;
+        while (i < pts.length - 1 && seg[i] < t) i++;
+        const f = seg[i] > seg[i - 1] ? (t - seg[i - 1]) / (seg[i] - seg[i - 1]) : 0;
+        c.push(pts[i - 1].clone().lerp(pts[i], MathUtils.clamp(f, 0, 1)));
+      }
     }
+    const m = c.length;
     // rotation-minimising frames, starting from the same cross-section axes the streamlines use at the flange
     const tan = (i: number) => c[Math.min(m - 1, i + 1)].clone().sub(c[Math.max(0, i - 1)]).normalize();
     const n: Vector3[] = [kind === 'suction' ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)], b: Vector3[] = [new Vector3(0, 0, 1)];
