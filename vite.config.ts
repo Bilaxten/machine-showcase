@@ -82,8 +82,8 @@ const bootPreload = (): Plugin => {
 export default defineConfig({
   base: process.env.BASE_PATH ?? './',
   plugins: [buildStats(), speedManifest(), bootPreload()],
-  // two pages: the viewer (index.html) and the sales page (overview/index.html, served at <base>overview/)
-  build: { target: 'es2022', chunkSizeWarningLimit: 700, rollupOptions: { input: { index: resolve(__dirname, 'index.html'), overview: resolve(__dirname, 'overview/index.html') } } },
+  // pages: the viewer (index.html), the sales page (overview/index.html, served at <base>overview/), the scroll story (story/index.html) and its host demo
+  build: { target: 'es2022', chunkSizeWarningLimit: 700, rollupOptions: { input: { index: resolve(__dirname, 'index.html'), overview: resolve(__dirname, 'overview/index.html'), story: resolve(__dirname, 'story/index.html'), storyDemo: resolve(__dirname, 'story/embed-demo.html') } } },
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
 });

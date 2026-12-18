@@ -1,0 +1,99 @@
+/* Scroll story page: the app's graphite, one green accent, Barlow Condensed and Inter (tokens as in overview/landing.css). No library, no gimmicks. */
+:root {
+  --bg-0: #1b1c1f; --bg-1: #2a2c30; --bg-2: #3f4247; --surface: #232529; --surface-2: #2c2e33;
+  --line: rgba(255, 255, 255, 0.12); --line-strong: rgba(255, 255, 255, 0.26);
+  --text: #eceef0; --text-2: #c9cdd2; --muted: #a3a9b1;
+  --accent: #2a8c5a; --accent-text: #4cb784; --accent-fill: #145234; --accent-ink: #f4f7f5;
+  --display: 'Barlow Condensed', 'Arial Narrow', 'Inter', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --gut: clamp(20px, 5vw, 64px);
+  --beat: 110vh;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-feature-settings: 'cv11', 'ss03';
+  color: var(--text); background: var(--bg-0); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg-0); line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+a { color: inherit; }
+
+.skip { position: fixed; left: -9999px; top: 8px; z-index: 20; background: var(--surface-2); color: var(--text); padding: 8px 12px; font-size: 14px; }
+.skip:focus { left: 8px; }
+
+/* header: the brand and the language, nothing else */
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--gut); pointer-events: none; }
+.bar > * { pointer-events: auto; }
+html[data-embed='1'] .bar { display: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font: 600 22px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); text-decoration: none; }
+.brand i { width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; }
+.lang { display: flex; }
+.lang button { font: 500 13px/1 'Inter', sans-serif; letter-spacing: 0.06em; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 8px; min-height: 44px; cursor: pointer; }
+.lang button[aria-pressed='true'] { color: var(--text); border-bottom-color: var(--accent); }
+.lang button:hover { color: var(--text); }
+
+/* the sticky canvas: one screen tall, the panels pass over it */
+.story { position: relative; }
+.stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: radial-gradient(ellipse 90% 80% at 50% 38%, var(--bg-2) 0%, var(--bg-1) 52%, var(--bg-0) 100%); }
+#gl { position: absolute; inset: 0; }
+#gl canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+@media (pointer: fine) { #gl canvas { cursor: grab; } }
+.poster { position: absolute; inset: 0; margin: 0; overflow: hidden; transition: opacity 0.7s var(--ease); }
+.poster img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.4s var(--ease); }
+.poster img.in { opacity: 1; }
+body[data-state='ready'] .poster { opacity: 0; pointer-events: none; }
+/* a soft scrim behind the text on narrow screens, where the text takes the lower third */
+.stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 44%; pointer-events: none; opacity: 0; background: linear-gradient(to top, rgba(27, 28, 31, 0.92) 0%, rgba(27, 28, 31, 0.6) 55%, rgba(27, 28, 31, 0) 100%); }
+html[data-layout='bottom'] .stage::after { opacity: 1; }
+
+/* the panels */
+.beats { position: relative; z-index: 2; margin-top: -100vh; pointer-events: none; }
+.beat { height: var(--beat); display: flex; align-items: center; padding: 0 var(--gut); }
+.beat:first-child, .beat:last-child { height: 100vh; }
+html[data-layout='side'] .beat[data-side='right'] { justify-content: flex-end; }
+.panel { width: min(420px, 100%); pointer-events: auto; will-change: opacity; text-shadow: 0 1px 14px rgba(27, 28, 31, 0.7); }
+.panel h1, .panel h2 { font: 600 clamp(36px, 4vw, 60px)/1 var(--display); letter-spacing: 0.005em; text-wrap: balance; margin-bottom: 16px; }
+.panel p { font-size: clamp(15px, 1.2vw, 18px); line-height: 1.55; color: var(--text-2); max-width: 34em; margin-bottom: 12px; text-wrap: pretty; }
+.panel p.kick { font: 500 11.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 14px; }
+.parts { list-style: none; margin-top: 6px; }
+.parts li { margin: 0 0 6px; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); color: var(--text); font-size: 15px; line-height: 1.35; }
+.panel p.hint { margin-top: 24px; font: 500 11.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); transition: opacity 0.4s var(--ease); }
+html[data-scrolled] .hint { opacity: 0; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; font: 500 15px/1 'Inter', sans-serif; letter-spacing: 0.02em; color: var(--text); text-decoration: none; text-shadow: none; background: rgba(27, 28, 31, 0.5); border: 1px solid var(--line-strong); border-radius: 2px; cursor: pointer; transition: border-color 0.3s var(--ease), background-color 0.3s var(--ease); }
+.btn:hover { border-color: var(--text-2); background: rgba(255, 255, 255, 0.06); }
+.btn.primary { background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { background: #1a6641; border-color: var(--accent-text); }
+.panel p.note { font-size: 13px; color: var(--text-2); margin-top: 14px; }
+.panel p.note:empty { display: none; }
+
+/* the model credit (CC BY): one small line at the foot of every view */
+.credit { position: fixed; left: var(--gut); right: var(--gut); bottom: 10px; z-index: 5; margin: 0; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 0.85; text-shadow: 0 1px 8px rgba(27, 28, 31, 0.9); pointer-events: none; }
+.credit a { color: inherit; text-decoration: none; pointer-events: auto; }
+.credit a:hover { text-decoration: underline; }
+
+/* narrow and portrait screens: the text takes the lower third, over the soft scrim */
+html[data-layout='bottom'] .beat { align-items: flex-end; justify-content: center; padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+html[data-layout='bottom'] .panel { width: min(560px, 100%); }
+html[data-layout='bottom'] .panel h1, html[data-layout='bottom'] .panel h2 { font-size: clamp(30px, 8vw, 44px); margin-bottom: 10px; }
+html[data-layout='bottom'] .panel p { font-size: 15px; margin-bottom: 8px; }
+html[data-layout='bottom'] .acts { margin-top: 14px; }
+html[data-layout='bottom'] .acts .btn { flex: 1 1 100%; }
+
+/* embedded with the host's scroll (?embed=1&mode=scroll): no page scroll here, the panels take turns in place */
+html[data-mode='scroll'], html[data-mode='scroll'] body { height: 100%; overflow: hidden; }
+html[data-mode='scroll'] .stage { position: fixed; inset: 0; height: auto; }
+html[data-mode='scroll'] .beats { position: fixed; inset: 0; margin: 0; }
+html[data-mode='scroll'] .beat, html[data-mode='scroll'] .beat:first-child, html[data-mode='scroll'] .beat:last-child { position: absolute; inset: 0; height: auto; }
+html[data-mode='scroll'] .skip { display: none; }
+
+/* no WebGL, or the model did not come: the poster stays and the text sits on a plate */
+body[data-gl='off'] .poster { opacity: 1; }
+body[data-gl='off'] .poster img { opacity: 1; }
+body[data-gl='off'] .panel { background: rgba(27, 28, 31, 0.84); border: 1px solid var(--line); padding: 22px; text-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .poster, .poster img, .panel p.hint, .btn { transition: none; }
+}

@@ -29,6 +29,7 @@ function paint(): void {
   const mail = `mailto:${MAIL}?subject=${encodeURIComponent(SUBJECT[l])}&body=${encodeURIComponent(BODY[l])}`;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-mail]')) a.href = mail;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-live]')) a.href = `${viewerRoot}#lang=${l}`;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-story]')) a.href = `${viewerRoot}story/?lang=${l}`;
   for (const img of document.querySelectorAll<HTMLImageElement>('img[data-shot]')) {
     const src = img.src.replace(/-(en|tr)\.webp$/, `-${l}.webp`);
     if (img.src !== src) img.src = src;

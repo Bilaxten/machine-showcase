@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-layout="side">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b1c1f" />
+  <meta name="color-scheme" content="dark" />
+  <title>Showroom: the story, from the whole machine to the airflow</title>
+  <meta name="description" content="Scroll through a machine: whole, taken apart, then the flow through it. An interactive 3D story for machine manufacturers." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/src/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    /* Same start as the viewer (index.html): the product data and the model (the lite proxy first) are requested at the first parse, in
+       parallel with the scripts, and the poster of the product is painted before any script has run. src/story/main.ts and src/loader.ts
+       pick the results up from window.__early. The site root is the build base when it is absolute, else one level above /story/. */
+    (function () {
+      var narrow = matchMedia('(max-width: 760px), (max-width: 1000px) and (orientation: portrait)').matches;
+      document.documentElement.dataset.layout = narrow ? 'bottom' : 'side';
+      var b = '%BASE_URL%';
+      var e = (window.__early = { base: new URL(b.charAt(0) === '.' ? '../' : b, document.baseURI).href, loaded: 0, total: 0, man: %SC_MANIFEST% });
+      var M = e.man;
+      function ok(r, u) { if (!r.ok) throw new Error(u); return r; }
+      function json(u, c) { return fetch(u, c ? { cache: 'force-cache' } : undefined).then(function (r) { return ok(r, u).json(); }); }
+      function pull(r) {
+        if (!r.body) return r.arrayBuffer();
+        e.total = Number(r.headers.get('content-length')) || 0;
+        var rd = r.body.getReader(), parts = [];
+        return (function pump() {
+          return rd.read().then(function (x) {
+            if (x.done) { var out = new Uint8Array(e.loaded), at = 0; parts.forEach(function (c) { out.set(c, at); at += c.length; }); return out.buffer; }
+            parts.push(x.value); e.loaded += x.value.length;
+            return pump();
+          });
+        })();
+      }
+      try {
+        var q = new URLSearchParams(location.search), pid = q.get('product'), pm;
+        if (M && (pm = M.products[pid || M.def])) {
+          e.id = pid || M.def;
+          var dir = e.base + 'products/' + e.id + '/';
+          e.product = json(dir + 'product.json?v=' + pm.j, true);
+          var cn = navigator.connection, slow = !!cn && (cn.saveData === true || /(^|-)2g$/.test(cn.effectiveType || ''));
+          function full() { return fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }).then(function (r) { return pull(ok(r, pm.m)); }); }
+          e.lite = pm.m && pm.l ? fetch(dir + pm.l + '?v=' + pm.lv, { cache: 'force-cache', priority: 'high' }).then(function (r) { return ok(r, pm.l).arrayBuffer(); }) : null;
+          if (e.lite) e.lite.catch(function () {});
+          e.glb = !pm.m ? Promise.resolve(null) : slow && e.lite ? e.lite.then(full, full) : full();
+          e.product.catch(function () {}); e.glb.catch(function () {});
+          /* the poster: the viewer's still of this product (one per aspect; the embed has its own) */
+          if (typeof pm.po === 'string') {
+            var r = innerWidth / innerHeight, kind = q.get('embed') === '1' ? 'embed' : r < 0.55 ? 'phone' : r < 1 ? 'portrait' : 'desktop';
+            var img = new Image(), fig = null;
+            function put() { fig = document.getElementById('poster'); if (fig) fig.appendChild(img); }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', put); else put();
+            img.alt = ''; img.decoding = 'async'; img.setAttribute('fetchpriority', 'high');
+            img.onload = function () { img.className = 'in'; };
+            img.onerror = function () { if (fig) fig.hidden = true; };
+            fetch(e.base + 'poster/' + pm.po + kind + '.webp?v=' + pm.pv, { cache: 'force-cache' }).then(function (x) { if (!x.ok) throw 0; return x.blob(); }).then(function (bl) { img.src = URL.createObjectURL(bl); }).catch(function () { if (fig) fig.hidden = true; })
+          }
+        }
+      } catch (err) {}
+    })();
+  </script>
+</head>
+<body data-state="loading">
+  <noscript><p style="position:fixed;inset:0;z-index:60;margin:0;display:grid;place-items:center;padding:24px;text-align:center;background:#232529;color:#eceef0;font:15px/1.5 Inter,system-ui,sans-serif">This story needs JavaScript. / Bu hikâye JavaScript gerektirir.</p></noscript>
+  <a class="skip" id="skip" href="#end">Skip to the actions</a>
+  <header class="bar">
+    <a class="brand" href="../overview/"><i aria-hidden="true"></i>Showroom</a>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+    </div>
+  </header>
+  <div class="story">
+    <div class="stage" id="stage" role="img" aria-label="3D view">
+      <div class="poster" id="poster"></div>
+      <div id="gl"></div>
+    </div>
+    <main class="beats" id="beats"></main>
+  </div>
+  <p class="credit" id="credit"></p>
+  <script type="module" src="/src/story/main.ts"></script>
+</body>
+</html>
