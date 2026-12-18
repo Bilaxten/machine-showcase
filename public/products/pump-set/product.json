@@ -74,7 +74,7 @@
           0,
           0
         ],
-        "distance": 0.72,
+        "distance": 0.85,
         "order": 7
       }
     },
@@ -97,7 +97,7 @@
           0,
           0
         ],
-        "distance": 0.54,
+        "distance": 0.64,
         "order": 6
       }
     },
@@ -111,11 +111,11 @@
       "category": 2,
       "explode": {
         "axis": [
-          0.968,
-          0.251,
+          0.9701,
+          0.2425,
           0.0
         ],
-        "distance": 0.558,
+        "distance": 0.66,
         "order": 7
       },
       "view": {
@@ -145,7 +145,7 @@
           0,
           0
         ],
-        "distance": 0.42,
+        "distance": 0.5,
         "order": 5
       }
     },
@@ -167,7 +167,7 @@
           0,
           0
         ],
-        "distance": 0.15,
+        "distance": 0.2,
         "order": 4
       },
       "view": {
@@ -197,7 +197,7 @@
           0,
           0
         ],
-        "distance": 0.3,
+        "distance": 0.34,
         "order": 4
       }
     },
@@ -219,7 +219,7 @@
           0,
           0
         ],
-        "distance": 0.07,
+        "distance": 0.12,
         "order": 3
       },
       "view": {
@@ -250,11 +250,11 @@
       },
       "explode": {
         "axis": [
-          -0.0995,
-          0.995,
+          0.0,
+          1.0,
           0.0
         ],
-        "distance": 0.2,
+        "distance": 0.36,
         "order": 3
       },
       "view": {
@@ -274,17 +274,53 @@
       "id": "coupling",
       "node": "coupling",
       "name": {
-        "en": "Coupling",
-        "tr": "Kaplin"
+        "en": "Coupling hub, motor side",
+        "tr": "Kaplin göbeği, motor tarafı"
       },
       "category": 5,
       "explode": {
         "axis": [
-          -0.7071,
-          0.7071,
-          0.0
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.14,
+        "order": 2
+      }
+    },
+    {
+      "id": "coupling_hub_pump",
+      "node": "coupling_hub_pump",
+      "name": {
+        "en": "Coupling hub, pump side",
+        "tr": "Kaplin göbeği, pompa tarafı"
+      },
+      "category": 5,
+      "explode": {
+        "axis": [
+          1,
+          0,
+          0
         ],
         "distance": 0.17,
+        "order": 3
+      }
+    },
+    {
+      "id": "coupling_spider",
+      "node": "coupling_spider",
+      "name": {
+        "en": "Coupling elastomer element",
+        "tr": "Kaplin elastomer eleman"
+      },
+      "category": 5,
+      "explode": {
+        "axis": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.07,
         "order": 2
       }
     },
@@ -302,7 +338,7 @@
           0,
           0
         ],
-        "distance": 0.26,
+        "distance": 0.22,
         "order": 1
       }
     },
@@ -324,8 +360,8 @@
           0,
           0
         ],
-        "distance": 0.44,
-        "order": 2
+        "distance": 0.22,
+        "order": 1
       },
       "view": {
         "position": [
@@ -350,12 +386,12 @@
       "category": 6,
       "explode": {
         "axis": [
-          -0.945,
-          0.3271,
-          0.0
+          -1,
+          0,
+          0
         ],
-        "distance": 0.275,
-        "order": 2
+        "distance": 0.22,
+        "order": 1
       },
       "view": {
         "position": [
@@ -443,9 +479,9 @@
       },
       "view": {
         "position": [
-          1.9,
-          0.4,
-          0.72
+          2.07,
+          0.44,
+          0.2
         ],
         "target": [
           0.59,
@@ -511,7 +547,9 @@
       "explode": 0,
       "viewMode": "casingoff",
       "children": [
-        "coupling_guard"
+        "coupling_guard",
+        "coupling_spider",
+        "coupling_hub_pump"
       ]
     },
     {
@@ -604,6 +642,28 @@
         0
       ],
       "speed": 5
+    },
+    {
+      "id": "coupling_spider",
+      "node": "coupling_spider",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 5
+    },
+    {
+      "id": "coupling_hub_pump",
+      "node": "coupling_hub_pump",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "speed": 5
     }
   ],
   "tour": [
@@ -648,6 +708,8 @@
       "viewMode": "casingoff",
       "highlight": [
         "coupling",
+        "coupling_spider",
+        "coupling_hub_pump",
         "coupling_guard"
       ]
     },
@@ -1100,7 +1162,7 @@
               "en": "Blue",
               "tr": "Mavi"
             },
-            "color": "#193e57",
+            "color": "#143a5e",
             "variant": "finish-blue"
           },
           {
@@ -1110,7 +1172,7 @@
               "en": "Green",
               "tr": "Yeşil"
             },
-            "color": "#223f35",
+            "color": "#1f4a3a",
             "variant": "finish-green"
           },
           {
@@ -1120,7 +1182,7 @@
               "en": "Grey",
               "tr": "Gri"
             },
-            "color": "#59626a",
+            "color": "#5a636b",
             "variant": "finish-grey"
           }
         ]
@@ -1184,9 +1246,9 @@
         "id": "drive",
         "hotspot": "coupling",
         "highlight": [
-          "shaft",
           "coupling",
-          "motor"
+          "coupling_spider",
+          "coupling_hub_pump"
         ],
         "state": {
           "explode": 0,
@@ -1209,8 +1271,8 @@
           "play": false
         },
         "caption": {
-          "en": "Thirteen parts, each one a separate piece. Take it apart yourself.",
-          "tr": "On üç parça, her biri ayrı bir parça. Siz de ayırıp inceleyin."
+          "en": "Fifteen parts, each one a separate piece. Take it apart yourself.",
+          "tr": "On beş parça, her biri ayrı bir parça. Siz de ayırıp inceleyin."
         },
         "duration": 8
       }

@@ -23,7 +23,7 @@ try {
   const idle = () => page.waitForFunction(() => !window.__showcase.busy, null, { timeout: 15000 }).catch(() => {});
 
   await open('?product=pump-set');
-  check('?product=pump-set loads: title and part count', (await S(() => document.getElementById('title').textContent)) === 'Centrifugal pump set' && (await S(() => window.__showcase.rig.parts.size)) === 13);
+  check('?product=pump-set loads: title and part count', (await S(() => document.getElementById('title').textContent)) === 'Centrifugal pump set' && (await S(() => window.__showcase.rig.parts.size)) === 15);
   check('default configuration: 7.5 kW motor node, no cfg in the hash', (await S(() => window.__showcase.rig.parts.get('motor').obj.name)) === 'motor__m2' && !(await S(() => location.hash.includes('cfg'))));
 
   await page.locator('#btn-inspect').click();
@@ -47,7 +47,7 @@ try {
 
   await open('?product=pump-set', 'cfg=m3b2f2');
   const cfg = await S(() => ({ node: window.__showcase.rig.parts.get('motor').obj.name, base: window.__showcase.rig.parts.get('base_frame').obj.name, cfg: window.__showcase.app.config, parts: window.__showcase.rig.parts.size, ids: [...window.__showcase.rig.parts.values()].map((p) => p.obj.name) }));
-  check('#cfg=m3b2f2 picks the 11 kW motor and the skid, green paint', cfg.node === 'motor__m3' && cfg.base === 'base_frame__b2' && cfg.cfg?.choices.finish === 'green' && cfg.cfg?.code === 'm3b2f2' && cfg.parts === 13, JSON.stringify(cfg.cfg));
+  check('#cfg=m3b2f2 picks the 11 kW motor and the skid, green paint', cfg.node === 'motor__m3' && cfg.base === 'base_frame__b2' && cfg.cfg?.choices.finish === 'green' && cfg.cfg?.code === 'm3b2f2' && cfg.parts === 15, JSON.stringify(cfg.cfg));
   check('variant nodes that were not picked are gone from the scene', await S(() => { const names = []; window.__showcase.stage.scene.traverse((o) => names.push(o.name)); return !names.includes('motor__m1') && !names.includes('motor__m2') && !names.includes('base_frame__b1') && names.includes('motor__m3'); }));
   check('paint colour follows the finish (green)', await S(() => { const m = window.__showcase.rig.parts.get('volute_casing').meshes.map((x) => x.material).flat().find((x) => x.name === 'paint_blue'); return !!m && m.color.g > m.color.b && m.color.g > m.color.r; }));
   await page.locator('#btn-inspect').click();

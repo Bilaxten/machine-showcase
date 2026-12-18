@@ -54,12 +54,12 @@ export function applyConfiguration(root: Object3D, product: Product, code: strin
       if (part) part.node = node;
     }
     for (const c of opt.choices) for (const node of Object.values(c.nodes ?? {})) if (!keep.has(node)) root.getObjectByName(node)?.removeFromParent();
-    // a paint choice re-colours the glTF material the option targets (the material every KHR_materials_variants mapping starts from)
+    // a paint choice re-colours the glTF material the option targets and the ones named `<target>_...` (the material every KHR_materials_variants mapping starts from)
     if (opt.target && pick.color) {
       const seen = new Set<Material>();
       root.traverse((o) => {
         for (const m of [(o as Mesh).material].flat() as (Material | undefined)[]) {
-          if (m && m.name === opt.target && !seen.has(m)) { seen.add(m); (m as MeshStandardMaterial).color.set(new Color(pick.color)); }
+          if (m && (m.name === opt.target || m.name.startsWith(`${opt.target}_`)) && !seen.has(m)) { seen.add(m); (m as MeshStandardMaterial).color.set(new Color(pick.color)); }
         }
       });
     }
