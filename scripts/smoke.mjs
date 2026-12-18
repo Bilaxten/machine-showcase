@@ -570,9 +570,16 @@ try {
   await page.mouse.move(900, 380, { steps: 8 });
   await page.mouse.move(1430, 120, { steps: 12 });
   await page.mouse.up({ button: 'right' });
-  await page.waitForTimeout(900);
-  const t1p = await tgt();
-  const inside = await S(page, () => { const { rig, stage } = window.__showcase; const b = rig.bounds(); const r = Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2; const t = stage.controls.target, m = 0.05 * r + 0.05; return t.x >= b.min.x - m && t.x <= b.max.x + m && t.y >= b.min.y - m && t.y <= b.max.y + m && t.z >= b.min.z - m && t.z <= b.max.z + m; });
+  // let the pan settle (damping): wait until the target has stopped moving, so a frame under load cannot read it mid-overshoot
+  let t1p = await tgt();
+  for (let i = 0, still = 0; i < 40 && still < 4; i++) {
+    await page.waitForTimeout(150);
+    const n = await tgt();
+    still = Math.hypot(...n.map((v, k) => v - t1p[k])) < 0.002 ? still + 1 : 0;
+    t1p = n;
+  }
+  // margin: 5 % of the model radius + 0.05 as before, plus 2 % of the radius for a last damped frame; a broken clamp travels many radii
+  const inside = await S(page, () => { const { rig, stage } = window.__showcase; const b = rig.bounds(); const r = Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2; const t = stage.controls.target, m = 0.07 * r + 0.05; return t.x >= b.min.x - m && t.x <= b.max.x + m && t.y >= b.min.y - m && t.y <= b.max.y + m && t.z >= b.min.z - m && t.z <= b.max.z + m; });
   check('right-drag pans the target, clamped to the model bounds', Math.hypot(...t1p.map((v, i) => v - t0p[i])) > 0.3 && inside, `${t0p.map((v) => v.toFixed(1))} -> ${t1p.map((v) => v.toFixed(1))}`);
   await page.mouse.move(700, 480);
   await page.mouse.down();
