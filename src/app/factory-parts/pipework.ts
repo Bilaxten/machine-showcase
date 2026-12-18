@@ -112,17 +112,18 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     mats.push(m); return m;
   };
   // process pipe: a dark blue-grey epoxy; flanges slightly darker; valve body a deeper blue; bright parts a dull zinc
-  const pipeM = std(0x262e34, 0.55, 0.35);
+  const pipeM = std(0x262e34, 0.42, 0.5);
   const valveM = std(0x15242f, 0.55, 0.25);
   const steelM = std(0x535a61, 0.5, 0.8);
   const wheelM = std(0x4a2723, 0.65, 0.2);
   const conduitM = std(0x15171a, 0.55, 0.1);
   const boxM = std(0x5b6168, 0.55, 0.5);
+  const bandM = std(0x2b5a47, 0.55, 0.2); // service identification bands on the pipes (a muted green: water)
   const postM = std(0x2d333a, 0.6, 0.4);
   const faceM = fogify(new MeshBasicMaterial({ map: dial(), transparent: true }));
   mats.push(faceM);
 
-  const P: BufferGeometry[] = [], VB: BufferGeometry[] = [], ST: BufferGeometry[] = [], WH: BufferGeometry[] = [], PO: BufferGeometry[] = [];
+  const BA: BufferGeometry[] = [], P: BufferGeometry[] = [], VB: BufferGeometry[] = [], ST: BufferGeometry[] = [], WH: BufferGeometry[] = [], PO: BufferGeometry[] = [];
   let tris = 0;
   const floor = o.floorY;
   let faceGeo: BufferGeometry | undefined;
@@ -142,6 +143,9 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     P.push(cyl(p2, foot, s.pipeR, seg, true));
     // the floor collar: a sleeve plate where the line goes into the floor
     P.push(disc(V(p2.x, floor, p2.z), Y, s.pipeR + 0.03, 0.012, seg));
+    P.push(cyl(V(p2.x, floor + 0.012, p2.z), V(p2.x, floor + 0.05, p2.z), s.pipeR + 0.014, seg, true));
+    P.push(disc(V(p2.x, floor + 0.05, p2.z), Y, s.pipeR + 0.02, 0.008, seg));
+    BA.push(cyl(V(p2.x, floor + 0.13, p2.z), V(p2.x, floor + 0.19, p2.z), s.pipeR + 0.003, seg, true));
     ST.push(...heads(V(p2.x, floor + 0.012, p2.z), Y, s.pipeR + 0.018, 6, 0, 0.006, 0.008));
   }
 
@@ -233,6 +237,9 @@ export function buildPipework(o: PipeworkOptions): Pipework {
   P.push(cyl(b1, wall, rd, seg, true));
   // wall penetration: an escutcheon plate and a ring of four screws
   P.push(disc(V(wall.x, wall.y, wall.z + 0.014), back, rd + 0.034, 0.014, seg));
+  P.push(cyl(V(wall.x, wall.y, wall.z + 0.1), V(wall.x, wall.y, wall.z + 0.014), rd + 0.016, seg, true));
+  P.push(disc(V(wall.x, wall.y, wall.z + 0.1), back, rd + 0.022, 0.012, seg));
+  for (const zb of [0.45, 1.2]) BA.push(cyl(V(wall.x, wall.y, wall.z + zb), V(wall.x, wall.y, wall.z + zb + 0.06), rd + 0.003, seg, true));
   ST.push(...heads(V(wall.x, wall.y, wall.z + 0.014), V(0, 0, 1), rd + 0.021, 4, Math.PI / 4, 0.005, 0.007));
   // pipe support: one post with a U-clamp, a base plate with its anchor bolts
   {
@@ -279,7 +286,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     variants.push({ key: 'base-b1', kind: 'base', value: 'b1', mesh: m });
   }
 
-  const solids: [BufferGeometry[], Material][] = [[P, pipeM], [VB, valveM], [ST, steelM], [WH, wheelM], [PO, postM]];
+  const solids: [BufferGeometry[], Material][] = [[P, pipeM], [BA, bandM], [VB, valveM], [ST, steelM], [WH, wheelM], [PO, postM]];
   for (const [list, m] of solids) { if (list.length) objects.push(toMesh(list, m)); }
   const face = new Mesh(faceGeo!, faceM); face.renderOrder = -1; face.frustumCulled = false; objects.push(face); tris += tri(faceGeo!);
   // the bores: the flanges' dark insides are hidden by the pump's own faces; no caps needed elsewhere

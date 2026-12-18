@@ -65,9 +65,9 @@ const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; expl
   factory: { exposure: 0.05, env: 0.12, ground: 0.12, explodedGround: 0.25 },
 };
 /** Upright screens (the fitted home view): how much further out the factory's camera stands, so the discharge riser is not cut by the top edge. */
-const FACTORY_WIDEN = 1.2;
+const FACTORY_WIDEN = 1.0;
 /** The wide shot of the factory when product.json authors none (metres: the pump set's own framing, a little further back and lower). */
-export const factoryWide: View = { position: [1.7, 0.84, 2.75], target: [0.0, 0.5, -0.1] };
+export const factoryWide: View = { position: [1.36, 0.78, 2.3], target: [0.0, 0.5, -0.1] };
 
 /** The hangar room eases in faster (95% at 0.25 s, 97% at 0.29 s at 60 fps; a long frame moves it by no more than 30%): once it is ready the switch must feel immediate. */
 const HANGAR_FADE_RATE = 12;

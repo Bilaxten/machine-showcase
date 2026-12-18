@@ -1327,7 +1327,7 @@
       "label": { "en": "Factory", "tr": "Fabrika" },
       "metresPerUnit": 1,
       "poses": {
-        "factoryWide": { "position": [1.7, 0.84, 2.75], "target": [0.0, 0.5, -0.1] }
+        "factoryWide": { "position": [1.36, 0.78, 2.3], "target": [0.0, 0.5, -0.1] }
       },
       "factory": {
         "ports": {

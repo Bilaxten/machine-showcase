@@ -121,11 +121,11 @@ function paintWall(w: number, windows: boolean): HTMLCanvasElement {
     // a high ribbon of windows (dim dusk daylight): glass, thin mullions, a sill and a faint spill down the wall
     const m0 = 1.8, m1 = 2.5, bay = 1.5;
     const spill = g.createLinearGradient(0, Y(m0), 0, Y(m0 - 1.1));
-    spill.addColorStop(0, 'rgba(120,146,176,0.10)'); spill.addColorStop(1, 'rgba(120,146,176,0)');
+    spill.addColorStop(0, 'rgba(120,146,176,0.06)'); spill.addColorStop(1, 'rgba(120,146,176,0)');
     g.fillStyle = spill; g.fillRect(X(-7.5), Y(m0), X(7.5) - X(-7.5), Y(m0 - 1.1) - Y(m0));
     g.fillStyle = '#0d0f12'; g.fillRect(X(-7.6), Y(m1 + 0.06), X(7.6) - X(-7.6), Y(m0 - 0.06) - Y(m1 + 0.06));
     const glass = g.createLinearGradient(0, Y(m1), 0, Y(m0));
-    glass.addColorStop(0, '#6f87a4'); glass.addColorStop(1, '#a5b9cd');
+    glass.addColorStop(0, '#3f5066'); glass.addColorStop(1, '#68798c');
     for (let x = -7.5; x < 7.5 - 0.01; x += bay) {
       g.fillStyle = glass; g.fillRect(X(x) + s * 0.04, Y(m1), s * (bay - 0.08), Y(m0) - Y(m1));
       g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(X(x) + s * 0.04, Y(m1), s * (bay - 0.08), Math.max(1, s * 0.03));
@@ -234,7 +234,7 @@ function tank(x: number, z: number, floor: number): BufferGeometry[] {
   const body = new CylinderGeometry(R, R, H, 24, 1, true).translate(x, y0 + H / 2, z);
   const dome = new SphereGeometry(R, 24, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1).translate(x, y0 + H, z);
   const bottom = new SphereGeometry(R, 24, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.25, 1).translate(x, y0, z);
-  const out = [body, dome, bottom].map((g) => shade(strip(g), [0.07, 0.08, 0.09], 0.4, 1));
+  const out = [body, dome, bottom].map((g) => shade(strip(g), [0.045, 0.05, 0.058], 0.4, 1));
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.6;
     out.push(shade(strip(new BoxGeometry(0.07, 0.4, 0.07).translate(x + Math.cos(a) * R * 0.78, floor + 0.2, z + Math.sin(a) * R * 0.78)), [0.07, 0.08, 0.08], 0.4, 1));
@@ -310,61 +310,48 @@ export function buildFactory(o: FactoryOptions): Factory {
   room.push(roofMat); solid.add(roofMat);
   const roof = mk(count(new PlaneGeometry(X1 - X0, Z1 - Z0)), roofMat, -6);
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, fl + WALL_H, (Z0 + Z1) / 2);
-  // the equipment tag: a muted plate by the discharge line's wall entry (wide screens only: cropped text never shows)
-  const sc = canvas(512, 192), sg = sc.getContext('2d')!;
-  sg.fillStyle = 'rgba(22,27,31,0.92)'; sg.fillRect(0, 0, 512, 192);
-  sg.strokeStyle = 'rgba(140,150,160,0.4)'; sg.lineWidth = 5; sg.strokeRect(10, 10, 492, 172);
-  sg.fillStyle = 'rgba(190,196,204,0.62)'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
-  sg.font = '700 96px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; sg.fillText('P-101', 256, 80);
-  sg.font = '600 24px "JetBrains Mono", "Courier New", monospace'; sg.fillStyle = 'rgba(150,160,170,0.52)'; sg.fillText('COOLING WATER', 256, 150);
-  const signMat = fogify(new MeshBasicMaterial({ map: tex(sc, o.anisotropy), transparent: true, depthWrite: false, opacity: 0 }));
-  room.push(signMat);
-  const sign = mk(count(new PlaneGeometry(0.62, 0.23)), signMat, -5.5);
-  sign.position.set(def.ports.discharge.at[0] - 0.6, 1.62, Z0 + 0.012);
-
   // ---- the plinth: cast concrete with a chamfered edge, and the grouted bed under the base ----
   const concrete = tex(paintConcrete(256, 118), o.anisotropy, true);
-  const pw = 2.26, pd = 1.0, bevel = 0.014, px = -0.15;
+  const pw = 1.95, pd = 0.74, bevel = 0.014, px = -0.05;
   const shape = new Shape(); shape.moveTo(-pw / 2, -pd / 2); shape.lineTo(pw / 2, -pd / 2); shape.lineTo(pw / 2, pd / 2); shape.lineTo(-pw / 2, pd / 2); shape.closePath();
   const plinthGeo = new ExtrudeGeometry(shape, { depth: PH - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, steps: 1 });
   plinthGeo.rotateX(-Math.PI / 2).translate(px, -PH + bevel, 0);
-  const plinthMat = fogify(new MeshStandardMaterial({ map: concrete, color: 0x4c5157, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.15 }));
+  const plinthMat = fogify(new MeshStandardMaterial({ map: concrete, color: 0x3d4247, roughness: 0.92, metalness: 0, transparent: true, envMapIntensity: 0.15 }));
   room.push(plinthMat); solid.add(plinthMat);
   mk(count(plinthGeo), plinthMat, -3);
   const groutC = paintConcrete(128, 150);
   { const g = groutC.getContext('2d')!; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 6; g.strokeRect(0, 0, 128, 128); }
   const groutTex = tex(groutC, o.anisotropy, true); groutTex.repeat.set(3, 1);
-  const groutMat = fogify(new MeshStandardMaterial({ map: groutTex, color: 0x7a8086, roughness: 0.85, metalness: 0, transparent: true, envMapIntensity: 0.2 }));
+  const groutMat = fogify(new MeshStandardMaterial({ map: groutTex, color: 0x61676d, roughness: 0.88, metalness: 0, transparent: true, envMapIntensity: 0.2 }));
   room.push(groutMat); solid.add(groutMat);
-  const grout = mk(count(new PlaneGeometry(2.0, 0.72)), groutMat, -2);
+  const grout = mk(count(new PlaneGeometry(1.8, 0.62)), groutMat, -2);
   grout.rotation.x = -Math.PI / 2; grout.position.set(-0.05, 0.0006, 0);
 
   // ---- the background: tank, props, one dark mass each, merged into one draw ----
-  const bg: BufferGeometry[] = [...tank(-5.0, Z0 + 0.8, fl)];
+  const bg: BufferGeometry[] = [...tank(-5.6, Z0 + 0.8, fl)];
   const geo = o.props, put = (name: string, x: number, y: number, z: number, yaw: number, k = 1) => {
     const g = geo?.[name]; if (!g) return;
     const c = place(g, x, y, z, yaw, k);
     if (!c.getAttribute('normal')) c.computeVertexNormals();
     bg.push(c.getAttribute('color') ? c : shade(c, [0.4, 0.4, 0.4]));
   };
-  put('storagecart', -6.4, fl, Z0 + 0.7, 0.12);
-  put('extinguisher', -3.6, fl, Z0 + 0.2, 0.1);
-  put('barrel1', 1.75, fl, Z0 + 0.5, 0);
-  put('barrel3', 2.4, fl, Z0 + 0.62, 0.5);
+  put('storagecart', -3.4, fl, Z0 + 0.7, 0.12);
+  put('barrel1', 2.45, fl, Z0 + 0.45, 0);
+  put('barrel3', 3.05, fl, Z0 + 0.6, 0.5);
   const bgMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.15, color: 0x66707a, envMapIntensity: 0.18, transparent: true }));
   room.push(bgMat); solid.add(bgMat);
   const bgMerged = merge(bg.map((g) => strip(g)));
   mk(count(bgMerged), bgMat, -5);
 
   // ---- the scale figure: the hangar's mannequin, 1.8 m, dark graphite ----
-  const figMat = fogify(new MeshStandardMaterial({ color: 0x1d2126, roughness: 0.9, metalness: 0, transparent: true }));
+  const figMat = fogify(new MeshStandardMaterial({ color: 0x2b3036, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.3 }));
   stand.push(figMat); solid.add(figMat);
   const bodyGeo = o.figure ? strip(o.figure.clone()) : strip(new BoxGeometry(0.4, 1.8, 0.22).translate(0, 0.9, 0));
-  const figX = -1.85, figZ = -0.75;
+  const figX = -1.5, figZ = 0.75;
   const fig = mk(count(bodyGeo), figMat, -2);
   standObjs.push(fig);
   fig.position.set(figX, fl, figZ);
-  fig.rotation.y = Math.atan2(-figX, -figZ) + 0.45;
+  fig.rotation.y = Math.atan2(-figX, -figZ) - 0.5;
   const blobC = canvas(64, 64), bg2 = blobC.getContext('2d')!;
   const bgr = bg2.createRadialGradient(32, 32, 0, 32, 32, 32);
   bgr.addColorStop(0, 'rgba(0,0,0,0.9)'); bgr.addColorStop(0.55, 'rgba(0,0,0,0.45)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -396,19 +383,25 @@ export function buildFactory(o: FactoryOptions): Factory {
     const t = v < 0.999;
     if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
   };
-  let lastR = 0, lastS = 0, figOn = true;
+  // The mannequin stays out of the Factory: beside the pump it crowds the headline and the parts list, behind it it reads as a shadow person.
+  // (The mesh is kept so a placement that works can switch it on through showFigure.)
+  let lastR = 0, lastS = 0, figOn = false;
+  // the plinth and its grout bed go darker while the pump comes apart (a bright slab would draw the eye from the parts)
+  const plinthBase = plinthMat.color.clone(), groutBase = groutMat.color.clone();
   const setOpacity = (r: number, s: number) => {
     lastR = r; lastS = s;
+    plinthMat.color.copy(plinthBase).multiplyScalar(0.3 + 0.7 * s); groutMat.color.copy(groutBase).multiplyScalar(0.3 + 0.7 * s);
     for (const m of room) fade(m, r);
+    fade(plinthMat, r * (0.3 + 0.7 * s)); fade(groutMat, r * (0.3 + 0.7 * s));
     for (const m of stand) fade(m, s);
-    for (const ch of group.children) ch.visible = standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : ch === sign ? figOn && r > 0.004 : r > 0.004;
+    for (const ch of group.children) ch.visible = standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : r > 0.004;
     fill.intensity = 0.42 * r;
   };
   setOpacity(0, 0);
 
   return {
     group, floorY: box.min.y, roomFloorY: floorY, setOpacity, triangles: tris,
-    showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
+    showFigure(_on) { setOpacity(lastR, lastS); }, // the figure stays off, see above
     setConfig(choices) { pipes.setConfig(choices); },
     bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: floorY + WALL_H },
     dispose() {
