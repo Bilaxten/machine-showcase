@@ -6,6 +6,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fogify } from './hangar-parts/fog';
 import { buildOutside } from './hangar-parts/outside';
+import { buildGround } from './hangar-parts/ground';
 import { figureGeometry, loadFigure } from './hangar-parts/figure';
 import { buildProps, loadProps, type PropGeos } from './hangar-parts/props';
 import { buildWing } from './hangar-parts/wing';
@@ -454,11 +455,20 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   for (const ob of [...outside.objects, ...props.objects]) group.add(ob);
   room.push(...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[]));
   const lightsMats = [...outside.lights, ...props.lights];
+  // static airport ground equipment (hangar-parts/ground.ts): outside on the apron and inside in four clusters, two steps
+  await pause();
+  const gb = buildGround({ mpu: metresPerUnit, coarse, doorX: DOOR.x, z0: Z0 });
+  gb.outside();
+  await pause();
+  gb.inside();
+  const ground = gb.finish();
+  for (const ob of ground.objects) group.add(ob);
+  room.push(...ground.solid, ...ground.shadows);
 
   const standSet = new Set<Object3D>(standObjs);
   // Lit surfaces with no alpha in their maps are drawn opaque once fully faded in: blending the full-screen floor and the
   // stand every frame cost the hangar ~10 % of the frame rate against the studio. They turn transparent again for a fade.
-  const solid = new Set<MeshStandardMaterial | MeshBasicMaterial>([figMat, floorMat, ...wing.solid, ...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[])]);
+  const solid = new Set<MeshStandardMaterial | MeshBasicMaterial>([figMat, floorMat, ...wing.solid, ...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[]), ...ground.solid]);
   const fade = (m: MeshStandardMaterial | MeshBasicMaterial, v: number) => {
     m.opacity = v;
     if (!solid.has(m)) return;
