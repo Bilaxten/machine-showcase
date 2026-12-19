@@ -137,6 +137,8 @@ async function boot() {
   const presence: number[] = beats.map(() => 0);
   fade = () => {
     const vh = innerHeight, rm = reducedMotion();
+    // the phone box is the same for every panel in this pass: worked out once here, not once per panel
+    const phoneBox = root.dataset.layout === 'bottom' && scene ? scene.box() : undefined;
     panels.forEach((sec, i) => {
       const panel = sec.firstElementChild as HTMLElement;
       let g: number;
@@ -149,7 +151,7 @@ async function boot() {
         const r = panel.getBoundingClientRect();
         o *= smooth(62, 132, r.top) * smooth(vh - 26, vh - 62, r.bottom);
         // phone: the text sits under the machine, so it is gone before its top reaches the machine's free area
-        if (root.dataset.layout === 'bottom' && scene) { const bx = scene.box(); if (bx.b > 0 && bx.b < vh) o *= smooth(bx.b - 4, bx.b + 28, r.top); }
+        if (phoneBox && phoneBox.b > 0 && phoneBox.b < vh) o *= smooth(phoneBox.b - 4, phoneBox.b + 28, r.top);
       }
       presence[i] = o;
       panel.style.opacity = o.toFixed(3);

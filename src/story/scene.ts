@@ -372,8 +372,9 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     },
     box() {
       let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
-      const v = new Vector3();
-      for (const p of fitPts) { v.copy(p).project(camera); const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+      // the window size is read once: a read per point can flush the layout every time (a phone spent about 400 ms a frame here)
+      const v = new Vector3(), w = innerWidth, h = innerHeight;
+      for (const p of fitPts) { v.copy(p).project(camera); const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
       return { l, r, t, b };
     },
     state: () => ({ explode: rig.explodeT, near }),
