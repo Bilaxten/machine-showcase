@@ -130,3 +130,29 @@ export function toolWall(): BufferGeometry {
   p.box(X - 0.015, 1.14, -1.27, 0.004, 0.34, 0.95, rgb(0x0a0c0f));
   return p.done();
 }
+
+/** A freestanding panel frame for the pegboard: two posts with feet and back braces, a top rail (the board itself is toolWall). */
+export function partition(): BufferGeometry {
+  const p = new Part(), Z = 1.95;
+  for (const s of [-1, 1]) {
+    p.box(-0.1, 1.4, s * Z, 0.1, 2.8, 0.12, GRAPH);
+    p.box(-0.1, 0.05, s * Z, 0.9, 0.1, 0.14, GRAPH);
+    p.bar([-0.1, 1.5, s * Z], [-0.95, 0.08, s * Z], 0.07, GRAPH);
+  }
+  p.box(-0.1, 2.78, 0, 0.12, 0.1, 2 * Z + 0.14, GRAPH);
+  p.box(-0.1, 0.9, 0, 0.1, 0.08, 2 * Z, GRAPH);
+  return p.done();
+}
+
+/** Two-shelf tool trolley with a push handle, a tool box and a can on the shelves. */
+export function toolCart(skin: RGB = RED): BufferGeometry {
+  const p = new Part();
+  for (const [y, h] of [[0.28, 0.04], [0.82, 0.05]] as const) p.box(0, y, 0, 0.55, h, 0.95, STEELM);
+  p.box(0.27, 0.87, 0, 0.02, 0.07, 0.95, STEELM); p.box(-0.27, 0.87, 0, 0.02, 0.07, 0.95, STEELM);
+  for (const x of [-0.24, 0.24]) for (const s of [-1, 1]) p.box(x, 0.45, s * 0.44, 0.04, 0.9, 0.04, GRAPH);
+  p.bar([-0.26, 0.85, -0.44], [-0.45, 1.05, -0.44], 0.035, STEELL); p.bar([-0.26, 0.85, 0.44], [-0.45, 1.05, 0.44], 0.035, STEELL); p.bar([-0.45, 1.05, -0.44], [-0.45, 1.05, 0.44], 0.035, STEELL);
+  p.box(0, 0.95, -0.15, 0.3, 0.14, 0.4, skin); p.box(0, 1.03, -0.15, 0.32, 0.02, 0.42, STEELM);
+  p.cyl(0.05, 0.93, 0.28, 0.06, 0.14, 'y', ORG, 8); p.box(0.0, 0.36, 0.1, 0.4, 0.1, 0.5, DARK);
+  for (const x of [-0.2, 0.2]) for (const s of [-1, 1]) p.wheel(x, 0.07, s * 0.44, 0.07, 0.04, STEELM, 8);
+  return p.done();
+}

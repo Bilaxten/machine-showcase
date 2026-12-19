@@ -461,6 +461,8 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   gb.outside();
   await pause();
   gb.inside();
+  await pause();
+  gb.inside2();
   const ground = gb.finish();
   for (const ob of ground.objects) group.add(ob);
   room.push(...ground.solid, ...ground.shadows);
