@@ -31,7 +31,8 @@ const FOOT = 0.018;                    // rubber feet under the baseplate
 const X_PUMP = 0.60;                   // impeller / volute centre
 const RIN = 0.108;                     // volute inner radius (impeller 0.100 + gap)
 const A0 = 0.034, A1 = 0.075;          // volute section semi-axis (radial) at the tongue and at the discharge
-const BW = 0.062;                      // volute section semi-axis (axial)
+const BW = 0.062;
+const VOL_A0 = 0.15;                    // spiral start angle (rad, from the top): the tongue tucks in under the discharge throat; the spiral ends at the top (2 pi)                      // volute section semi-axis (axial)
 const BASE_X0 = -0.86, BASE_X1 = 0.50; // baseplate frame length
 const BASE_END = 0.72;                 // end of the pump pad extension under the casing foot
 // motor frames: 4-pole IEC frames 132S / 132M / 160M (shaft height is kept by pads under the feet)
@@ -325,7 +326,7 @@ const volute = part('volute_casing');
   const nS = 72, nT = 28;
   const sec = (s, t) => {
     const A = A0 + (A1 - A0) * s;
-    const a = Math.PI / 2 + s * Math.PI * 2;            // the spiral ends (and starts) at the top, at the discharge
+    const a = VOL_A0 + s * (Math.PI * 2 - VOL_A0);       // starts just past the discharge (the tongue), grows round the impeller and ends at the top, inside the throat
     const rc = RIN + A;
     const ox = BW * Math.cos(t), oy = A * Math.sin(t);
     const rr = rc + oy;
@@ -334,7 +335,7 @@ const volute = part('volute_casing');
   add(volute, grid(nS, nT, (u, v) => sec(u, v * Math.PI * 2), { flip: true }), 'paint_blue');
   // end caps of the spiral (tongue and discharge section) so the open ends are closed
   for (const s of [0, 1]) {
-    const a = Math.PI / 2 + s * Math.PI * 2, A = A0 + (A1 - A0) * s, rc = RIN + A;
+    const a = VOL_A0 + s * (Math.PI * 2 - VOL_A0), A = A0 + (A1 - A0) * s, rc = RIN + A;
     const c = [X_PUMP, H + rc * Math.cos(a), rc * Math.sin(a)];
     const pos = [...c], idx = [];
     for (let j = 0; j < nT; j++) { pos.push(...sec(s, (j / nT) * Math.PI * 2)); idx.push(0, 1 + j, 1 + ((j + 1) % nT)); }
@@ -349,6 +350,8 @@ const volute = part('volute_casing');
   add(volute, rev([[0.730, 0.055], [0.730, 0.064], [0.734, 0.068], [0.752, 0.068], [0.756, 0.064], [0.756, 0.054]], { seg: 44 }), 'paint_blue');      // casting band on the nozzle
   // discharge nozzle (vertical, DN50 class), its collar and the bore
   const yTop = H + RIN + 2 * A1;
+  // discharge throat: a cast cylinder over the top of the spiral that swallows the large end of the spiral and the tongue's start, and narrows into the neck
+  add(volute, rev([[H + RIN + 0.004, 0.044], [H + RIN + 0.004, 0.054], [H + RIN + 0.009, 0.063], [H + RIN + 0.018, 0.068, 's'], [yTop - 0.085, 0.068, 's'], [yTop - 0.034, 0.047], [yTop - 0.034, 0.044], [H + RIN + 0.004, 0.044]], { axis: 'y', cx: X_PUMP, cy: 0, seg: 48 }), 'paint_blue');
   add(volute, rev([[yTop - 0.04, 0.034], [yTop - 0.04, 0.047], [0.598, 0.040], [0.598, 0.034], [yTop - 0.04, 0.034]], { axis: 'y', cx: X_PUMP, cy: 0, seg: 40 }), 'paint_blue');
   add(volute, rev([[yTop - 0.014, 0.047], [yTop - 0.014, 0.058], [yTop - 0.010, 0.062], [yTop + 0.010, 0.062], [yTop + 0.014, 0.058], [yTop + 0.014, 0.046]], { axis: 'y', cx: X_PUMP, seg: 40 }), 'paint_blue');
   // rim ring where the cover bolts on

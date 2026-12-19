@@ -32,8 +32,11 @@ const R_SUC = 0.04, R_DIS = 0.031;
 /** Ghost pipe stubs (defaults; product.json `flow.stubs` overrides): radius of the ghost pipe, suction length, discharge rise / elbow radius / run after the elbow (metres). */
 const R_PIPE = 0.052;
 const STUB_DEFAULT = { suction: 0.14, rise: 0.05, bend: 0.09, run: 0.04 };
-/** Where along the volute spiral (0..1) the discharge nozzle sits: the top, where the spiral section points straight up. */
-const S_DISCHARGE = 0.75;
+/** Where along the volute spiral (0..1) the discharge nozzle sits: the end of the spiral, at the top. */
+const S_DISCHARGE = 1;
+/** Start angle of the spiral (rad from the top), as VOL_A0 in the model script: the angle runs from it to 2 pi at the discharge. */
+const VOL_A0 = 0.15;
+const volAngle = (s: number) => VOL_A0 + s * (Math.PI * 2 - VOL_A0);
 /** Size of the reference flange in the model (diameter, metres), to measure the model's scale. */
 const FLANGE_D = 0.2;
 
@@ -289,7 +292,7 @@ export class WaterFlow implements FlowLayer {
     // the turn into the impeller: axial at the eye, radial at the impeller's rim; the water picks up the shaft's rotation
     const lxo = X_PASS + (rf - 0.5) * 0.03;
     const dEntry = 0.034;
-    const aExit = Math.PI / 2 + Math.PI * 2 * sE;
+    const aExit = volAngle(sE);
     // the swirl the water gains in the impeller: the way round from `phi` to the exit angle
     let sw = (aExit - phi) % (Math.PI * 2);
     if (sw < 0) sw += Math.PI * 2;
@@ -307,7 +310,7 @@ export class WaterFlow implements FlowLayer {
       const s = sE + (S_DISCHARGE - sE) * (i / n);
       const A = A0 + (A1 - A0) * s, rc = RIN + A;
       const blend = MathUtils.smoothstep(i / n * Math.abs(S_DISCHARGE - sE), 0, 0.09);
-      const a = Math.PI / 2 + Math.PI * 2 * s;
+      const a = volAngle(s);
       const rr = MathUtils.lerp(R_IMP, rc + ru * A * 0.6, blend);
       add(MathUtils.lerp(lxo, rv * BW * 0.6, blend), rr * Math.cos(a), rr * Math.sin(a), 0.55 + 0.45 * (i / n), 1.15 - 0.45 * (i / n));
     }
