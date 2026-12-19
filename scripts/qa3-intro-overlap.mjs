@@ -2,7 +2,7 @@
 import { chromium, firefox, webkit } from 'playwright';
 import { mkdirSync } from 'node:fs';
 const eng = { firefox, webkit }[process.env.BROWSER] ?? chromium;
-const b = await eng.launch(eng === chromium ? { args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
+const b = await eng.launch(eng === chromium ? { args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 const [url, dir, tag] = process.argv.slice(2); if (dir) mkdirSync(dir, { recursive: true });
 let bad = 0;
 for (const [w, h, mob] of [[390, 844, 1], [360, 740, 1], [768, 1024, 0], [820, 1180, 0], [1024, 1366, 0], [1180, 820, 0], [1440, 900, 0], [844, 390, 1]]) for (const lang of ['en', 'tr']) {

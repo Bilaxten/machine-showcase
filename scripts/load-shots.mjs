@@ -4,7 +4,7 @@ import { serveDist } from './serve.mjs';
 
 const [dir, tag] = process.argv.slice(2);
 const server = await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); // gpu-ok: same flags as every other browser script here
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] }); // gpu-ok: same flags as every other browser script here
 try {
   for (const [name, opts] of [['desktop1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['iphone13', { ...devices['iPhone 13'] }]]) {
     const ctx = await browser.newContext(opts);

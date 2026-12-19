@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 const base = process.argv[2] ?? 'http://localhost:5191/';
 const out = process.argv[3] ?? 'test-results/story';
 mkdirSync(out, { recursive: true });
-const GPU = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
+const GPU = [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'];
 
 const fps = (page, ms = 2500) => page.evaluate((ms) => new Promise((res) => {
   let n = 0; const t0 = performance.now();

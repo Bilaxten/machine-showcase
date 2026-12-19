@@ -116,6 +116,8 @@ export async function loadModel(product: Product, base: string, renderer: import
   let lite: ArrayBuffer | null = null;
   if (liteBuf) {
     await Promise.race([liteBuf, fullBuf.catch(() => new Promise<never>(() => undefined))]); // a failed full download never wins
+    // a cached full model is only some milliseconds behind the small file: give it that long, so a second visit starts on the real model
+    if (!fullIn) await Promise.race([fullBuf.catch(() => new Promise<never>(() => undefined)), new Promise((r) => setTimeout(r, 40))]);
     await Promise.resolve();
     if (!fullIn) lite = await liteBuf;
   }

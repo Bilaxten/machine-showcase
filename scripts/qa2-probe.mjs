@@ -4,7 +4,7 @@ import { serveDist } from './serve.mjs';
 import { firefoxApp } from './firefox-app.mjs';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const server = await serveDist();
-const b = process.env.BROWSER === 'chromium' ? await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }) : await firefox.launch({ headless: true, env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'pw-ff-home-')) }, executablePath: firefoxApp(firefox.executablePath()), firefoxUserPrefs: { 'webgl.force-enabled': true } });
+const b = process.env.BROWSER === 'chromium' ? await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] }) : await firefox.launch({ headless: true, env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), 'pw-ff-home-')) }, executablePath: firefoxApp(firefox.executablePath()), firefoxUserPrefs: { 'webgl.force-enabled': true } });
 try {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const af = await ctx.newPage();

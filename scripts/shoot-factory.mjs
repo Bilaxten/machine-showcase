@@ -12,7 +12,7 @@ if (!out) { console.error('usage: node scripts/shoot-factory.mjs <outDir> [sheet
 const only = onlyArg ? new Set(onlyArg.split(',')) : null;
 mkdirSync(out, { recursive: true });
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const VP = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   ipad: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true },

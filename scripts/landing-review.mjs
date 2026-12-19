@@ -9,7 +9,7 @@ const out = process.argv[2].replace(/\/?$/, '/');
 mkdirSync(out, { recursive: true });
 const VIEWS = [{ n: 'desktop-1440', w: 1440, h: 900, dpr: 1 }, { n: 'ipad-820', w: 820, h: 1180, dpr: 1, touch: true }, { n: 'phone-390', w: 390, h: 844, dpr: 2, touch: true, mobile: true }];
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const files = [];
 try {
   for (const [lang, views] of [['en', VIEWS], ['tr', [VIEWS[0], VIEWS[2]]]]) {

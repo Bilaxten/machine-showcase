@@ -6,7 +6,7 @@ import { serveDist } from './serve.mjs';
 const [out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const server = await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const runs = [
     ['desktop-1280', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }, 'en'],

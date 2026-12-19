@@ -8,7 +8,7 @@ import { serveDist } from './serve.mjs';
 const [out, label = 'shot', given] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const server = given ? { url: given, stop() {} } : await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   for (const [name, ctxOpts] of [
     ['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }],

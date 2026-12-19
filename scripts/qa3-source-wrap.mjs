@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-const b = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const out = process.argv[3];
 for (const [name, o] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['ipadL', { viewport: { width: 1180, height: 820 }, hasTouch: true }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) for (const lang of ['en', 'tr']) {
   const page = await (await b.newContext(o)).newPage();

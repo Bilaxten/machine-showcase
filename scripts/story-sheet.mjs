@@ -10,7 +10,7 @@ mkdirSync(`${out}/frames`, { recursive: true }); mkdirSync(`${out}/rows`, { recu
 const STOPS = [0, 0.14, 0.28, 0.43, 0.57, 0.71, 0.86, 1];
 const SIZES = [['1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['820', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }], ['1280', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }], ['1920', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }], ['390', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const errors = [];
 const frames = []; // { row, file }
 try {

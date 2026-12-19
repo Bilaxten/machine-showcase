@@ -23,7 +23,7 @@ const settle = (p, ms = 700) => p.waitForFunction(() => !window.__showcase.busy,
 
 const after = await serveDist();
 const before = beforeDist ? await serveOther(beforeDist) : null;
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   for (const [tag, srv] of [['before', before], ['after', after]]) {
     if (!srv) continue;

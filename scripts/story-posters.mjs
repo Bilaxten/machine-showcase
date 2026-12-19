@@ -9,7 +9,7 @@ import { serveDist } from './serve.mjs';
 const KINDS = [['desktop', { viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1 }, 78], ['portrait', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }, 78], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, 70]];
 const PRODUCTS = [['turbofan', 'story-'], ['pump-set', 'story-pump-set-']];
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   for (const [product, name] of PRODUCTS) for (const [kind, opts, q] of KINDS) {
     const ctx = await browser.newContext(opts);

@@ -14,7 +14,7 @@ mkdirSync(out, { recursive: true });
 const server = given ? null : await serveDist();
 const base = given || server.url;
 const VIEWS = [{ n: 'desktop', w: 1440, h: 900, dpr: 1 }, { n: 'phone', w: 390, h: 844, dpr: 2, touch: true, mobile: true }];
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const report = [];
 try {
   for (const v of VIEWS) {

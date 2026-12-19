@@ -30,7 +30,7 @@ const clickAny = async (p, sels) => {
 const problems = [];
 let browser;
 try {
-  browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+  browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
   for (const sz of SIZES) {
     for (const lang of LANGS) {
       const full = lang === 'en';

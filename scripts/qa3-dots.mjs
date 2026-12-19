@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const b = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const [W, H] of [[1440, 900], [1280, 720], [1920, 1080]]) {
   const page = await (await b.newContext({ viewport: { width: W, height: H } })).newPage();
   await page.goto(process.argv[2] + '#lang=en'); await page.waitForFunction(() => window.__showcase?.triangles > 0);

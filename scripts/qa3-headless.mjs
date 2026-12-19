@@ -3,7 +3,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { mkdirSync } from 'node:fs'; import { join } from 'node:path';
 const [base, out, tag = 'x'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
 const eng = { firefox, webkit }[process.env.BROWSER] ?? chromium;
-const b = await eng.launch(eng === chromium ? { args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
+const b = await eng.launch(eng === chromium ? { args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 const VP = { desktop: { viewport: { width: 1440, height: 900 } }, ipadP: { viewport: { width: 768, height: 1024 }, hasTouch: true, deviceScaleFactor: 2 }, ipadL: { viewport: { width: 1180, height: 820 }, hasTouch: true, deviceScaleFactor: 2 }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } };
 for (const [name, o] of Object.entries(VP)) {
   if (process.env.ONLY && process.env.ONLY !== name) continue;

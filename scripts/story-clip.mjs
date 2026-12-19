@@ -9,7 +9,7 @@ import { serveDist } from './serve.mjs';
 const out = process.argv[2] ?? 'test-results/story-clips';
 mkdirSync(out, { recursive: true });
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   for (const [name, w, h, dsf, mobile] of [['desktop', 1440, 900, 1, false], ['phone', 390, 844, 2, true]]) {
     const dir = mkdtempSync(`${tmpdir()}/story-${name}-`);

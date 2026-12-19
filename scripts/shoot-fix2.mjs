@@ -7,7 +7,7 @@ import { serveDist } from './serve.mjs';
 const [out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const server = await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ready = async (page, lang = 'en') => {
   await page.goto(`${server.url}#lang=${lang}`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 30000 });

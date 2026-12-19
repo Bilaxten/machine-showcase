@@ -9,7 +9,7 @@ import { serveDist } from './serve.mjs';
 const out = process.argv[2] ?? 'C:/Users/ugury/Documents/Projects/machine-showcase-assets/v2-research/flow';
 mkdirSync(out, { recursive: true });
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const ready = (p) => p.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 60000 });
 const shots = [];
 try {

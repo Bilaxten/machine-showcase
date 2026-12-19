@@ -6,7 +6,7 @@ import { serveDist } from './serve.mjs';
 const [out, onlyVp] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const server = await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const VPS = { desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, ipad: { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1, hasTouch: true }, phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } };
 const idle = (p, x = 900) => p.waitForFunction(() => !window.__showcase.busy, null, { timeout: 9000 }).catch(() => {}).then(() => p.waitForTimeout(x));
 const findings = [];

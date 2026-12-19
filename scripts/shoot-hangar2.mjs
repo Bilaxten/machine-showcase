@@ -8,7 +8,7 @@ import { serveDist } from './serve.mjs';
 const [out, tag, given] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const server = given ? { url: given, stop() {} } : await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ready = (page) => page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 30000 });
 const idle = (page, extra = 900) => page.waitForFunction(() => !window.__showcase.busy, null, { timeout: 20000 }).then(() => page.waitForTimeout(extra));
 const VP = [['desktop', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['ipad', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];

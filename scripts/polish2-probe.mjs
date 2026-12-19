@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { serveDist } from './serve.mjs';
 const server = await serveDist();
-const b = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ready = (p) => p.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
 const errs = [];
 for (const h of ['#hotspot=zzz', '#explode=abc&view=foo&tour=99&env=zzz&lang=xx&section=999&airflow=x', '#tour=0&hotspot=&explode=-50', '#explode=1e9&section=-3']) {

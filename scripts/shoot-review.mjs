@@ -12,7 +12,7 @@ const ready = (p) => p.waitForFunction(() => document.body.dataset.state === 're
 const settle = (p, ms = 900) => p.waitForFunction(() => !window.__showcase.busy, null, { timeout: 10000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 
 const after = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const log = [];
 try {
   for (const [tag, url] of [['before', live], ['after', after.url]]) {

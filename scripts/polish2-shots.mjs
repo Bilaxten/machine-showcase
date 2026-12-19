@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { serveDist } from './serve.mjs';
 
 const out = process.argv[2]; const only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3] : undefined; const nameRe = process.argv[4] ? new RegExp(process.argv[4]) : null; mkdirSync(out, { recursive: true });
-const GPU = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
+const GPU = [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'];
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 13; SM-A325F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
 const VP = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },

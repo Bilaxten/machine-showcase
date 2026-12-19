@@ -14,7 +14,7 @@ const check = (name, ok, detail = '') => { checks.push(ok); console.log(`${ok ? 
 const kind = process.env.SMOKE_BROWSER || 'chromium';
 const server = await serveDist();
 const launch = {
-  chromium: () => chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }),
+  chromium: () => chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }),
   firefox: () => firefox.launch({ headless: true }),
   webkit: () => webkit.launch({ headless: true }),
 }[kind];

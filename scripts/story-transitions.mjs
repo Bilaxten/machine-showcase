@@ -12,7 +12,7 @@ mkdirSync(`${out}/frames`, { recursive: true });
 const CHANGES = { turbofan: [['whole', 'casing'], ['together', 'air']], 'pump-set': [['whole', 'cut'], ['apart', 'water']] };
 const SIZES = [['1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['390', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
 const server = await serveDist();
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const errors = [];
 const strips = [];
 try {

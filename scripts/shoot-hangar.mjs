@@ -9,7 +9,7 @@ const [out, onlyArg, given] = process.argv.slice(2);
 const only = onlyArg ? new Set(onlyArg.split(',')) : null;
 mkdirSync(out, { recursive: true });
 const server = given ? { url: given, stop() {} } : await serveDist();
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const SUF = process.env.SUFFIX ?? '';
 const want = (n) => !only || only.has(n);
 const ready = (page) => page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 20000 });
