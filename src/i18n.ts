@@ -87,7 +87,7 @@ const uiCards = {
   tr: {
     cardPrev: 'Önceki bilgi noktası', cardNext: 'Sonraki bilgi noktası',
     ctaDefault: 'Teklif iste',
-    ctaDemo: 'Kendi ürününüzde bu düğme satış formunuzu ya da ekibinize e-posta penceresini açar.',
+    ctaDemo: 'Kendi ürününüzde bu düğme teklif formunuzu ya da satış ekibinize hazır bir e-posta taslağı açar.',
     copyLink: 'Bu görünümün linkini kopyala', copied: 'Kopyalandı', copyFailed: 'Link kopyalanamadı',
     specsTitle: 'Model verileri', specsHint: '3B modelde sayıldı', specSource: 'Kaynak: model sayfası',
     realTitle: 'Gerçek motor', realName: 'Rolls-Royce Trent XWB-84',

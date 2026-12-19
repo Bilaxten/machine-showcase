@@ -1063,7 +1063,7 @@
         "code": "m",
         "label": {
           "en": "Motor size",
-          "tr": "Motor boyutu"
+          "tr": "Motor gücü"
         },
         "default": "m2",
         "choices": [

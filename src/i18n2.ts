@@ -22,7 +22,7 @@ const t2 = {
   },
   tr: {
     quoteDefault: 'Teklif iste', quoteTitle: 'Teklif iste', quoteProduct: 'Ürün', quotePart: 'Parça', quoteLink: 'Görünüm linki', quoteWhole: 'Ürünün tamamı',
-    quoteDemo: 'Kendi ürününüzde bu düğme satış formunuzu ya da ekibinize e-posta penceresini şu bilgilerle dolu açar:',
+    quoteDemo: 'Kendi ürününüzde bu düğme, şu bilgilerle doldurulmuş teklif formunuzu ya da bir e-posta taslağı açar:',
     quoteSubject: 'Teklif isteği: {product}', quoteBodyHead: 'Merhaba, {product} için teklif almak istiyorum.', quotePartLine: 'Parça: {part}', quoteLinkLine: 'Baktığım görünüm: {link}',
     quoteClose: 'Kapat',
     seeInside: 'İçini gör', seeInsideTip: 'Gövdenin içini gösterir', viewSegLabel: 'Görünüm modu',
