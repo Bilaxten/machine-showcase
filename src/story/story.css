@@ -58,6 +58,8 @@ html[data-layout='side'] .beat[data-side='right'] { justify-content: flex-end; }
 .panel p { font-size: 18px; line-height: 1.55; color: var(--text-2); max-width: 38ch; margin-bottom: 12px; text-wrap: pretty; }
 .panel p.kick { font: 500 11.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 14px; }
 .parts { list-style: none; margin-top: 6px; }
+/* wide screens name the parts on the model itself (labels over the machine): the list stays for reading order and screen readers */
+html[data-layout='side'] .parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; white-space: nowrap; }
 .parts li { margin: 0 0 6px; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); color: var(--text); font-size: 17px; line-height: 1.35; }
 .panel p.hint { margin-top: 24px; font: 500 11.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); transition: opacity 0.4s var(--ease); }
 html[data-scrolled] .hint { opacity: 0; }
@@ -73,6 +75,7 @@ html[data-scrolled] .hint { opacity: 0; }
 #marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #marks .ld { stroke: var(--text-2); stroke-width: 1; opacity: 0.85; }
 #marks .dt { fill: var(--accent-text); stroke: rgba(27, 28, 31, 0.8); stroke-width: 1.5; }
+#marks .lb { fill: var(--text); font: 500 14px 'Inter', sans-serif; letter-spacing: 0.01em; paint-order: stroke; stroke: rgba(27, 28, 31, 0.8); stroke-width: 3px; }
 #marks .bd circle { fill: rgba(27, 28, 31, 0.72); stroke: var(--accent-text); stroke-width: 1.5; }
 #marks .bd text { fill: var(--text); font: 500 11px var(--mono); }
 

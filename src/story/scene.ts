@@ -1,4 +1,4 @@
-import { DirectionalLight, MathUtils, Vector3 } from 'three';
+import { DirectionalLight, DoubleSide, MathUtils, Mesh, MeshBasicMaterial, type Object3D, Raycaster, Vector2, Vector3 } from 'three';
 import { applyConfiguration } from '../app/configurator';
 import type { App } from '../app/context';
 import { createLod, swapToFull } from '../app/lod';
@@ -26,8 +26,12 @@ export interface SceneApi {
   setActive(on: boolean): void;
   /** A snapshot of the state for the QA scripts. */
   info(): Record<string, unknown>;
-  /** Where a part's middle is on screen now (CSS px), or null when the part is unknown. Valid after the first frame. */
-  project(partId: string): { x: number; y: number } | null;
+  /** Where a named part is on screen now (CSS px): a point on a surface of that part that is visible from the camera (found by ray once the scene holds still), or null. */
+  anchor(partId: string): { x: number; y: number } | null;
+  /** The part (id) a ray through the screen point (CSS px) hits first, solid parts only; null when nothing. */
+  pick(x: number, y: number): string | null;
+  /** Screen y (CSS px) of the top of the machine's silhouette now. */
+  top(): number;
   /** Explode amount now, and the beat the scene is nearest to. */
   state(): { explode: number; near: number };
   /** Forgets the frame-time samples (the QA scripts start a measurement with it). */
@@ -63,6 +67,8 @@ function locate(p: number, at: number[]): At {
   return { near: e < 0.5 ? i : i + 1, i, e };
 }
 
+/** The solid -> see-through change takes the middle of the move between two beats (a smooth ramp, so the ends rest on the solid and the ghost). */
+const dissolve = (e: number) => e;
 const DAMP = 6.5; // per second: the scene covers 95 % of a jump in about half a second
 const YAW_MAX = 26; // degrees a horizontal drag may turn the machine
 const dirOf = (az: number, el: number) => {
@@ -86,6 +92,34 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   rig.cameraAt = () => camera.position.clone();
   stage.addGroundShadow();
   // a cool rim light from behind: it only comes on while the machine is taken apart, so the separated parts read against the dark (its intensity is 0 otherwise)
+  // ---- one even dissolve of the casing ---------------------------------------------------------------------------------------
+  // The casing is several overlapping shells. While they fade (opacity under 0.98) they do not write depth, so three.js blends
+  // them in the order of their centres: the wrong shell lands on top and the nacelle breaks into slabs. A depth-only twin of each
+  // shell (no colour, drawn just before the shells) leaves the depth of the frontmost casing surface, so every pixel blends exactly
+  // one casing layer, at the same opacity as every other pixel: an even dissolve, in any order. Twins only exist while a shell fades.
+  const twinMat = new MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const twins: { shell: Mesh; twin: Mesh }[] = [];
+  const inScene = (o: Object3D) => { let p: Object3D | null = o; while (p?.parent) p = p.parent; return p === scene; };
+  const makeTwins = () => {
+    for (const t of twins) t.twin.removeFromParent();
+    twins.length = 0;
+    for (const m of rig.allMeshes) {
+      if (m.renderOrder !== Rig.ORDER_SHELL || !inScene(m)) continue;
+      const twin = new Mesh(m.geometry, twinMat);
+      twin.renderOrder = Rig.ORDER_SHELL - 0.5;
+      twin.raycast = () => undefined;
+      twin.visible = false;
+      m.add(twin);
+      twins.push({ shell: m, twin });
+    }
+  };
+  const syncTwins = () => {
+    for (const t of twins) {
+      const mat = (Array.isArray(t.shell.material) ? t.shell.material[0] : t.shell.material);
+      t.twin.visible = t.shell.visible && mat.opacity < 0.98;
+    }
+  };
+  makeTwins();
   const envBase = scene.environmentIntensity;
   const rim = new DirectionalLight(0xdce8ff, 0);
   const fill = new DirectionalLight(0xfff4e8, 0); // and a soft key from the camera's upper left, so the sides facing us are not lost either
@@ -96,12 +130,15 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   let at: number[] = beats.map((_, i) => i / Math.max(1, beats.length - 1));
   let free: Insets[] = beats.map(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
   // the camera is fitted live: the silhouette of the machine as it is right now, inside the free area between the two beats
+  const ray = new Raycaster();
+  const anchors = new Map<string, { obj: Object3D; local: Vector3; key: string }>();
   let fitX = NaN, fitPts: Vector3[] = [], fitC = new Vector3();
   let portrait = false;
   let target = 0, pe = 0, last = 0, raf = 0, busyUntil = 0, active = true, firstDone = false;
   let yaw = 0, drag: { id: number; x: number } | null = null;
   let lastShadowAt = -1, shadowDirty = true, renders = 0, frameNo = 0;
   const frameMs: number[] = [];
+  let viewKey = '', modeSeen: ViewMode | '' = '';
   let flowOn = false, flowWanted = false, litKey = '', near = 0, lastAt: At = { near: 0, i: 0, e: 0 };
   let layer: FlowLayer | undefined, layerLoad: Promise<void> | undefined;
   const water = product.flow?.kind === 'water';
@@ -116,6 +153,8 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     : import('../airflow').then(({ Airflow }) => new Airflow(product.airflow!, rig, renderer) as FlowLayer)
   ).then((made) => {
     layer = made;
+    // the flow is drawn under the casing shells (and their depth twins), so the lines inside the nacelle are not hidden by the depth the twins leave
+    layer.group.traverse((o) => { if (o.renderOrder >= 19) o.renderOrder = 2.1 + (o.renderOrder - 19) * 0.1; });
     scene.add(layer.group);
     layer.setMode(rig.viewMode);
     layer.setVisible(true);
@@ -147,11 +186,16 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     applyRegime(a);
     const nb = beats[a.near];
     near = a.near;
-    if (nb.view !== rig.viewMode) {
-      rig.setViewMode(nb.view, reducedMotion(), 0.55);
-      layer?.setMode(nb.view);
-      busyUntil = now + 1000;
+    // the view mode is not a timed fade: it is a mix of the two beats' views that follows the scroll, so every held state is one even dissolve
+    const k = A.view === B.view ? 1 : dissolve(a.e);
+    const vkey = `${A.view}>${B.view}@${k.toFixed(3)}`;
+    if (vkey !== viewKey) {
+      viewKey = vkey;
+      rig.setViewBlend(A.view, B.view, k);
+      syncTwins();
+      shadowDirty = true;
     }
+    if (nb.view !== modeSeen) { modeSeen = nb.view; layer?.setMode(nb.view); }
     const lit = nb.lit.join(',');
     if (lit !== litKey) { litKey = lit; rig.highlight(new Set(nb.lit), { ease: true }); busyUntil = now + 700; }
     flowWanted = nb.flow && hasFlow;
@@ -256,7 +300,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
 
   // ---- full model swap and first frame ---------------------------------------------------------------------------------------
   const stub = { lod, rig, product, stage, config, hotspots: { rebind() { /* no hotspots here */ } } } as unknown as App;
-  if (loaded.full) void swapToFull(stub, loaded.full).then(() => { layout(at, free, portrait); shadowDirty = true; busyUntil = performance.now() + 300; request(); });
+  if (loaded.full) void swapToFull(stub, loaded.full).then(() => { makeTwins(); anchors.clear(); viewKey = ''; layout(at, free, portrait); shadowDirty = true; busyUntil = performance.now() + 300; request(); });
   if (hasFlow) window.setTimeout(() => void ensureLayer(), 700);
 
   layout(at, free, portrait);
@@ -269,6 +313,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     layout,
     setActive(on) { active = on; if (on) { last = 0; request(); } },
     info: () => ({
+      shell: (() => { const o = twins.map((t) => (Array.isArray(t.shell.material) ? t.shell.material[0] : t.shell.material).opacity); return { alpha: o.length ? +(o.reduce((n, v) => n + v, 0) / o.length).toFixed(3) : 1, twins: twins.filter((t) => t.twin.visible).length, shells: o.length }; })(),
       pe, target, near, i: lastAt.i, e: lastAt.e, explode: rig.explodeT, view: rig.viewMode as ViewMode, flow: flowOn, lit: litKey, playing: rig.playing,
       regime: rig.regimeFan, heat: rig.regimeHeat, renders, active, lod: lod.state, yaw,
       shot: (() => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const p of rig.surfaceAt(rig.explodeT)) { const v = p.project(camera); const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight; l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py); } return { l: Math.round(l), r: Math.round(r), t: Math.round(t), b: Math.round(b), widthPct: +(100 * (r - l) / innerWidth).toFixed(1) }; })(),
@@ -276,10 +321,45 @@ export async function createScene(host: HTMLElement, product: Product, base: str
       fpsFrames: frameMs.length, avgMs: frameMs.length ? +(frameMs.reduce((s, v) => s + v, 0) / frameMs.length).toFixed(2) : 0,
       p95Ms: frameMs.length ? +[...frameMs].sort((x, y) => x - y)[Math.floor(frameMs.length * 0.95)].toFixed(2) : 0,
     }),
-    project(partId) {
+    anchor(partId) {
       if (!rig.parts.has(partId)) return null;
-      const v = rig.partBox(partId).getCenter(new Vector3()).project(camera);
+      let ent = anchors.get(partId);
+      const key = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}|${rig.explodeT.toFixed(2)}|${rig.viewMode}`;
+      if ((!ent || ent.key !== key) && Math.abs(pe - target) < 2e-3) {
+        // hold still: find a point of the part itself that the camera sees: the middle first, then a grid over its screen box
+        const box = rig.partBox(partId), c = box.getCenter(new Vector3());
+        let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+        const v = new Vector3();
+        for (let i = 0; i < 8; i++) {
+          v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+          x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+        }
+        const mid = c.clone().project(camera);
+        const pts: [number, number][] = [[mid.x, mid.y]];
+        for (let gy = 0; gy < 7; gy++) for (let gx = 0; gx < 7; gx++) pts.push([x0 + ((x1 - x0) * (gx + 0.5)) / 7, y0 + ((y1 - y0) * (gy + 0.5)) / 7]);
+        pts.sort((p, q) => Math.hypot(p[0] - mid.x, p[1] - mid.y) - Math.hypot(q[0] - mid.x, q[1] - mid.y));
+        let best: { obj: Object3D; local: Vector3 } | null = null;
+        for (const [px, py] of pts) {
+          ray.setFromCamera(new Vector2(px, py), camera);
+          const hit = ray.intersectObjects(rig.pickables(), false)[0];
+          if (hit && rig.partOf(hit.object)?.def.id === partId) { best = { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()) }; break; }
+        }
+        if (best) { ent = { ...best, key }; anchors.set(partId, ent); }
+      }
+      if (!ent) return null;
+      const v = ent.obj.localToWorld(ent.local.clone()).project(camera);
       return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
+    },
+    pick(x, y) {
+      ray.setFromCamera(new Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+      const hit = ray.intersectObjects(rig.pickables(), false)[0];
+      return hit ? rig.partOf(hit.object)?.def.id ?? null : null;
+    },
+    top() {
+      let t = 1e9;
+      const v = new Vector3();
+      for (const p of fitPts) { v.copy(p).project(camera); t = Math.min(t, (-v.y * 0.5 + 0.5) * innerHeight); }
+      return t;
     },
     state: () => ({ explode: rig.explodeT, near }),
     resetStats() { frameMs.length = 0; },

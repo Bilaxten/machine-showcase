@@ -163,11 +163,11 @@ async function boot() {
   const litAt = beats.findIndex((bt) => bt.lit.length > 0);
   const litIds = litAt >= 0 ? beats[litAt].lit : [];
   const marks = litIds.map((_, k) => {
-    const g = mk('g'), line = mk('line', { class: 'ld' }, g), dot = mk('circle', { class: 'dt', r: '3.5' }, g), badge = mk('g', { class: 'bd' }, g);
+    const g = mk('g'), line = mk('line', { class: 'ld' }, g), dot = mk('circle', { class: 'dt', r: '3.5' }, g), label = mk('text', { class: 'lb', 'dominant-baseline': 'middle' }, g), badge = mk('g', { class: 'bd' }, g);
     mk('circle', { r: '11' }, badge);
     const txt = mk('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, badge);
     txt.textContent = String(k + 1);
-    return { g, line, dot, badge };
+    return { g, line, dot, label, badge };
   });
   const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
   function drawMarks() {
@@ -177,24 +177,42 @@ async function boot() {
     // one after the other as the scroll advances; with reduced motion all at once, on the panel's own step
     const w = !st ? 0 : reducedMotion() ? (st.near === litAt ? 1 : 0) : presence[litAt] * smooth(0.5, 0.95, st.explode);
     const lis = panels[litAt]?.querySelectorAll<HTMLElement>('.parts li');
-    const side = beats[litAt].side;
+    const rs = marks.map((_, k) => clamp01((w - 0.12 - k * 0.22) / 0.3));
+    const pts = marks.map((_, k) => (rs[k] > 0 ? scene?.anchor(litIds[k]) ?? null : null));
+    const ok = pts.map((pt) => !!pt && pt.x >= 8 && pt.x <= innerWidth - 8 && pt.y >= 8 && pt.y <= innerHeight - 8);
+    // wide screens: a label row above the machine, a straight leader down from each label to its part. Labels run left to right; a label
+    // that would sit on the previous one drops one row lower (closer to the machine), so no leader ever crosses a label or another leader.
+    const rowOf: number[] = [], left: number[] = [], widths: number[] = [];
+    let rowsUsed = 0;
+    if (!bottom) {
+      let prevRight = -1e9, prevRow = -1;
+      marks.map((_, k) => k).filter((k) => ok[k]).sort((p, q) => pts[p]!.x - pts[q]!.x).forEach((k) => {
+        const name = lis?.[k]?.textContent ?? '';
+        const lb = marks[k].label as SVGTextElement;
+        if (lb.textContent !== name) lb.textContent = name;
+        widths[k] = lb.getComputedTextLength() || name.length * 7.5;
+        const x = pts[k]!.x;
+        const row = x < prevRight + 12 ? prevRow + 1 : 0;
+        rowOf[k] = row; left[k] = x;
+        prevRow = row; prevRight = x + 8 + widths[k];
+        rowsUsed = Math.max(rowsUsed, row + 1);
+      });
+    }
+    const rowGap = 26, rowTop = Math.max(84, (scene?.top() ?? 200) - 34 - rowGap * Math.max(0, rowsUsed - 1));
     marks.forEach((m, k) => {
-      const r = clamp01((w - 0.12 - k * 0.22) / 0.3);
-      const pt = r > 0 ? scene?.project(litIds[k]) : null;
-      const li = lis?.[k];
-      if (!pt || !li || pt.x < 8 || pt.x > innerWidth - 8 || pt.y < 8 || pt.y > innerHeight - 8) { m.g.setAttribute('display', 'none'); return; }
+      const r = rs[k], pt = pts[k];
+      if (!pt || !ok[k]) { m.g.setAttribute('display', 'none'); return; }
       m.g.removeAttribute('display');
-      const bd = m.badge as SVGGElement, line = m.line as SVGLineElement, dot = m.dot as SVGCircleElement;
+      const bd = m.badge as SVGGElement, line = m.line as SVGLineElement, dot = m.dot as SVGCircleElement, lb = m.label as SVGTextElement;
       bd.setAttribute('display', bottom ? 'inline' : 'none');
-      line.setAttribute('display', bottom ? 'none' : 'inline');
-      dot.setAttribute('display', bottom ? 'none' : 'inline');
+      for (const n of [line, dot, lb]) n.setAttribute('display', bottom ? 'none' : 'inline');
       if (bottom) { bd.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) scale(${(0.6 + 0.4 * r).toFixed(3)})`); bd.style.opacity = r.toFixed(3); return; }
-      const rect = li.getBoundingClientRect();
-      let x1 = rect.left - 8;
-      if (side < 0) { const rg = document.createRange(); rg.selectNodeContents(li); x1 = rg.getBoundingClientRect().right + 10; }
-      const y1 = rect.top + rect.height / 2, len = Math.hypot(pt.x - x1, pt.y - y1);
-      line.setAttribute('x1', x1.toFixed(1)); line.setAttribute('y1', y1.toFixed(1)); line.setAttribute('x2', pt.x.toFixed(1)); line.setAttribute('y2', pt.y.toFixed(1));
+      const y1 = rowTop + rowGap * (rowOf[k] ?? 0), len = Math.max(1, pt.y - y1);
+      const flip = pt.x + 8 + widths[k] > innerWidth - 16; // no room on the right: the label goes to the left of its leader
+      line.setAttribute('x1', pt.x.toFixed(1)); line.setAttribute('x2', pt.x.toFixed(1)); line.setAttribute('y1', y1.toFixed(1)); line.setAttribute('y2', pt.y.toFixed(1));
       line.style.strokeDasharray = `${(len * r).toFixed(1)} ${len.toFixed(1)}`;
+      lb.setAttribute('x', (pt.x + (flip ? -8 : 8)).toFixed(1)); lb.setAttribute('y', y1.toFixed(1)); lb.setAttribute('text-anchor', flip ? 'end' : 'start');
+      lb.style.opacity = smooth(0, 0.5, r).toFixed(3);
       dot.setAttribute('cx', pt.x.toFixed(1)); dot.setAttribute('cy', pt.y.toFixed(1));
       dot.style.opacity = smooth(0.8, 1, r).toFixed(3);
     });
@@ -250,6 +268,7 @@ async function boot() {
   window.__story = {
     info: () => ({ ...(scene?.info() ?? {}), progress, hosted, accepted, rejected, beats: beats.map((b: Beat) => b.id), positions, layout: root.dataset.layout, gl: document.body.dataset.gl ?? 'on' }),
     resetStats: () => scene?.resetStats(),
+    pick: (x, y) => scene?.pick(x, y) ?? null,
   };
 
   // ---- the 3D scene: after the text, so a page without WebGL (or a model that does not come) is a finished page ----------
@@ -272,6 +291,6 @@ async function boot() {
 
 let fade: () => void = () => undefined;
 
-declare global { interface Window { __story?: { info(): Record<string, unknown>; resetStats(): void } } }
+declare global { interface Window { __story?: { info(): Record<string, unknown>; resetStats(): void; pick(x: number, y: number): string | null } } }
 
 boot().catch((err) => { console.error(err); document.body.dataset.gl = 'off'; });

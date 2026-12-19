@@ -132,11 +132,35 @@ try {
     await page.waitForTimeout(500);
     const mk = await page.evaluate(() => [...document.querySelectorAll('#marks > g')].map((g) => ({ shown: g.getAttribute('display') !== 'none', line: g.querySelector('line').style.strokeDasharray })));
     check('apart: a leader from each named part to its part, drawn', mk.length === 3 && mk.every((m) => m.shown && m.line !== ''), JSON.stringify(mk));
+    {
+      const ends = await page.evaluate(() => [...document.querySelectorAll('#marks > g')].map((g) => { const d = g.querySelector('.dt'); return window.__story.pick(+d.getAttribute('cx'), +d.getAttribute('cy')); }));
+      check('each leader ends on a visible surface of the part it names (ray)', JSON.stringify(ends) === JSON.stringify(['fan', 'compressor_hp', 'turbine_lp']), JSON.stringify(ends));
+      const geo = await page.evaluate(() => [...document.querySelectorAll('#marks > g')].map((g) => { const l = g.querySelector('line'), t = g.querySelector('.lb').getBBox(); return { x: +l.getAttribute('x1'), y1: +l.getAttribute('y1'), y2: +l.getAttribute('y2'), l: t.x, r: t.x + t.width, t: t.y, b: t.y + t.height, mid: g.querySelector('.dt').getAttribute('cy') }; }));
+      let clean = geo.every((a) => a.x === +a.x && a.y2 > a.y1 && a.t >= 56);
+      for (const a of geo) for (const b of geo) if (a !== b) { if (a.x === b.x || (a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b)) clean = false; if (a.x > b.l && a.x < b.r && a.y1 + 4 > b.t && a.y1 - 4 < b.b + (b.y2 - b.y1)) clean = false; }
+      check('leaders are vertical from a label row above the machine; none crosses another leader or a label', clean, JSON.stringify(geo.map((g) => [Math.round(g.x), Math.round(g.y1), Math.round(g.y2)])));
+    }
     await go(page, at[0]);
     await page.waitForTimeout(300);
     check('whole: no leaders', (await page.evaluate(() => [...document.querySelectorAll('#marks > g')].every((g) => g.getAttribute('display') === 'none'))));
     const sh = await (async () => { await go(page, at[iApart]); return (await info(page)).shot; })();
     check('apart: the machine spans 55-66 % of the width and stays in the frame', sh.widthPct >= 55 && sh.widthPct <= 66 && sh.l >= 0 && sh.r <= 1440 && sh.t >= 0 && sh.b <= 900, JSON.stringify(sh));
+  }
+
+  // ======================= the solid -> ghost change is one even dissolve, at every scroll position =============================
+  {
+    const seq = [];
+    for (let k = 0; k <= 12; k++) {
+      const q = at[0] + ((at[1] - at[0]) * k) / 12;
+      await page.evaluate((v) => window.scrollTo({ top: v * (document.documentElement.scrollHeight - innerHeight), behavior: 'instant' }), q);
+      await settle(page, q);
+      seq.push((await info(page)).shell);
+    }
+    const alphas = seq.map((x) => x.alpha);
+    const mono = alphas.every((v, i) => i === 0 || v <= alphas[i - 1] + 1e-6);
+    const between = seq.filter((x) => x.alpha > 0.3 && x.alpha < 0.97);
+    check('whole -> casing: the casing opacity falls steadily with the scroll, through held in-between states', mono && alphas[0] === 1 && alphas[12] < 0.35 && between.length >= 3, alphas.join(' '));
+    check('while the casing is partly see-through every shell has a depth twin (one layer is blended, in any order)', between.every((x) => x.twins === x.shells) && seq[0].twins === 0, JSON.stringify(between.map((x) => x.twins)) + '/' + seq[0].shells);
   }
 
   // ======================= renders only when something changes ============================================================
@@ -186,6 +210,7 @@ try {
       check('phone: the machine stays fully in frame through every transition', bad.length === 0, bad.slice(0, 5).join(' '));
     }
     check('phone: numbered dots instead of leaders (pump: the impeller is 1)', await (async () => { await go(p, pi.positions[2]); await p.waitForTimeout(400); return p.evaluate(() => { const g = document.querySelector('#marks > g'); return g.getAttribute('display') !== 'none' && g.querySelector('.bd').getAttribute('display') === 'inline' && g.querySelector('line').getAttribute('display') === 'none' && !['none', 'normal'].includes(getComputedStyle(document.querySelector('.parts li'), '::before').content); }); })());
+    check('phone: a numbered dot sits on a visible surface of the impeller (ray)', await (async () => { await go(p, pi.positions[2]); await p.waitForTimeout(600); return p.evaluate(() => { const g = document.querySelector('#marks > g .bd'); const m = /translate\(([\d.]+) ([\d.]+)\)/.exec(g.getAttribute('transform') ?? ''); return !!m && window.__story.pick(+m[1], +m[2]) === 'impeller'; }); })());
     check('phone: no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await c.close();
   }

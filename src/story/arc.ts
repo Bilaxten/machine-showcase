@@ -37,7 +37,7 @@ export function arcOf(p: Product): Beat[] {
     return [
       b('whole', { az: -40, azP: -58, el: 13, side: -1 }),
       b('casing', { view: 'xray', az: -32, azP: -54, el: 14, side: 1 }),
-      b('apart', { explode: 1, az: -18, azP: -50, el: 12, fill: 1.02, fillP: 0.97, lit: ['fan', 'compressor_hp', 'turbine_lp'], side: -1 }),
+      b('apart', { view: 'xray', explode: 1, az: -18, azP: -50, el: 12, fill: 1.02, fillP: 0.97, lit: ['fan', 'compressor_hp', 'turbine_lp'], side: -1 }),
       b('together', { az: -6, azP: -46, el: 12, fill: 0.82, side: 1 }),
       b('air', { view: 'xray', flow: true, regime: 'takeoff', az: 8, azP: -42, el: 11, side: -1 }),
       b('end', { view: 'xray', flow: true, regime: 'takeoff', az: 22, azP: -38, el: 12, fill: 0.84, fillP: 0.9, side: 1 }),
