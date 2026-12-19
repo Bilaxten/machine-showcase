@@ -24,6 +24,10 @@ export function saveBytes(): boolean {
   return !!c && (c.saveData === true || /(^|-)2g$/.test(c.effectiveType ?? ''));
 }
 
+/** The background work starts at the first deliberate input, or after this long without one. */
+const IDLE_MS = 10000;
+const INPUTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+
 const done = new Set<string>();
 const afterCbs: (() => void)[] = [];
 let prefetchDone = false;
@@ -50,7 +54,7 @@ export async function loadPoster(id: string): Promise<string | undefined> {
 }
 
 /**
- * Background fetch of the other products, once the viewer is interactive and the browser is idle: each one's product.json, model and
+ * Background fetch of the other products, once the viewer is interactive, the visitor has acted (or the page has sat untouched for IDLE_MS) and the browser is idle: each one's product.json, model and
  * poster, fetched with the same URLs and cache mode the page's own start uses (`?v=<hash>`, 'force-cache'), so choosing it later finds
  * everything in the HTTP cache: no network on the switch, the poster is there at once. Nothing is decoded here (a glTF parse is
  * ~15 ms; the cost of a switch is booting the viewer, not the model bytes). Skipped on Data Saver and 2g, in an embed (it locks its
@@ -85,5 +89,16 @@ export function prefetchOthers(currentId: string, list: ProductListItem[]) {
   };
   const start = () => { if (document.hidden) { document.addEventListener('visibilitychange', start, { once: true }); return; } void run(); };
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-  window.setTimeout(() => (idle ? idle(start, { timeout: 4000 }) : start()), 1200);
+  // not at load: the first screen has the link to itself. The fetch starts when the visitor first acts (a tap, a key, the wheel), or when the page
+  // has stayed untouched for IDLE_MS (someone reading the page); then at the next idle moment, one file at a time
+  let armed = true;
+  const go = () => {
+    if (!armed) return;
+    armed = false;
+    for (const t of INPUTS) window.removeEventListener(t, go, true);
+    window.clearTimeout(timer);
+    window.setTimeout(() => (idle ? idle(start, { timeout: 4000 }) : start()), 1200); // not under the very first tap: the first interaction has the main thread to itself
+  };
+  const timer = window.setTimeout(go, IDLE_MS);
+  for (const t of INPUTS) window.addEventListener(t, go, { capture: true, passive: true });
 }

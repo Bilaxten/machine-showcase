@@ -66,7 +66,10 @@ async function boot() {
   loader.set(0.12);
   performance.mark('sc:product');
   const nameEl = $('loader-name');
-  nameEl.textContent = product.brand?.name ?? t(product.title, lang);
+  // index.html already painted this name from the product.json it fetched at the parse: re-setting the same text would replace the painted text node
+  // (a new paint of the page's largest text, hundreds of ms after the first one), so only a different name is written
+  const shown = product.brand?.name ?? t(product.title, lang);
+  if (nameEl.textContent !== shown) nameEl.textContent = shown;
   nameEl.classList.add('on');
 
   const stage = (() => {

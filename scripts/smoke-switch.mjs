@@ -41,13 +41,18 @@ try {
     await page.goto(`${server.url}#lang=en`);
     await page.waitForFunction(isReady, null, { timeout: 40000 });
     check('turbofan opens (default product)', (await page.evaluate(() => window.__showcase.productId)) === 'turbofan');
+    // the first screen has the link to itself: nothing of the other product moves before the visitor acts
+    await page.waitForTimeout(3000);
+    check('before any input the other product is not fetched (no request, nothing prefetched)', glbReqs.filter((u) => /pump-set/.test(u)).length === 0 && (await page.evaluate(() => window.__showcase.prefetched.length)) === 0, JSON.stringify(glbReqs));
     const t0 = Date.now();
+    await page.keyboard.press('Shift'); // the first deliberate input starts the background fetch
     await page.waitForFunction(() => window.__showcase.prefetched.includes('pump-set'), null, { timeout: 20000 }).catch(() => {});
-    check('after idle the other product is prefetched (data, model, poster)', (await page.evaluate(() => window.__showcase.prefetched)).includes('pump-set'), `${Date.now() - t0} ms after ready`);
+    check('after the first input and an idle moment the other product is prefetched (data, model, poster)', (await page.evaluate(() => window.__showcase.prefetched)).includes('pump-set'), `${Date.now() - t0} ms after the input`);
     check('its model was requested in the background', glbReqs.filter((u) => /pump-set/.test(u)).length >= 1, JSON.stringify(glbReqs.filter((u) => /pump-set/.test(u))));
     await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready(), null, { timeout: 30000 }).catch(() => {});
     const peerReady = await page.evaluate(() => !!document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready());
-    check('the other product is booted in a hidden peer (live model, paused)', peerReady);
+    check('the other product is booted in a hidden peer (live model, paused)', peerReady, `ready ${Date.now() - t0} ms after the first input`);
+    console.log(`     desktop: copy ready ${Date.now() - t0} ms after the first input`);
     const peerPaused = await page.evaluate(() => document.querySelector('iframe[name="sc-peer"]')?.contentDocument?.documentElement.dataset.peerIdle === '1');
     check('the hidden peer draws no frames', peerPaused);
 
@@ -114,6 +119,38 @@ try {
     check('soft switch pump in the Factory -> turbofan: the turbofan lands in its default (Studio, the Hangar is left), shown, the address has no env', tb.env === 'studio' && tb.vis === 0 && tb.idle === '0' && !tb.url.includes('env=') && !tb.url.includes('product='), JSON.stringify(tb));
     // the other way: Studio -> Hangar stays in the turbofan; a switch after that carries nothing wrong
     check('no console errors across the soft switches with environments', errors.length === 0, errors.join(' | ').slice(0, 300));
+    await ctx.close();
+  }
+
+  // ======================= no input at all: the page that sits untouched still gets its other product (after ~10 s) ==================================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
+    const page = await ctx.newPage();
+    await page.goto(`${server.url}#lang=en`);
+    await page.waitForFunction(isReady, null, { timeout: 40000 });
+    const t0 = Date.now();
+    await page.waitForTimeout(8000);
+    const early = await page.evaluate(() => window.__showcase.prefetched.length);
+    await page.waitForFunction(() => window.__showcase.prefetched.includes('pump-set'), null, { timeout: 20000 }).catch(() => {});
+    const got = await page.evaluate(() => window.__showcase.prefetched.includes('pump-set'));
+    check('left untouched, the page fetches the other product after about 10 s (not before 8 s)', early === 0 && got, `${Date.now() - t0} ms after ready`);
+    await ctx.close();
+  }
+
+  // ======================= phone profile: how soon after the first tap the copy is ready ======================================================================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-US' });
+    const page = await ctx.newPage();
+    await page.goto(`${server.url}#lang=en`);
+    await page.waitForFunction(isReady, null, { timeout: 40000 });
+    await page.waitForTimeout(1000);
+    const t0 = Date.now();
+    await page.touchscreen.tap(195, 300);
+    await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready(), null, { timeout: 40000 }).catch(() => {});
+    const ms = Date.now() - t0;
+    const ok = await page.evaluate(() => !!document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready());
+    console.log(`     phone: copy ready ${ms} ms after the first tap`);
+    check('phone: the hidden copy is ready within 20 s of the first tap', ok && ms < 20000, `${ms} ms`);
     await ctx.close();
   }
 

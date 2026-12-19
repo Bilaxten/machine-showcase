@@ -77,8 +77,16 @@
           /* the lite proxy (scripts/make-lite.mjs, ~120 kB): fetched first with high priority, the full model right beside it. On Data Saver and 2g the
              full model starts only once the lite one is in, so the first live model gets the whole link. */
           var cn = navigator.connection, slow = !!cn && (cn.saveData === true || /(^|-)2g$/.test(cn.effectiveType || ''));
-          function full() { return fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }).then(function (r) { return pull(ok(r, pm.m)); }); }
-          e.lite = pm.m && pm.l ? fetch(dir + pm.l + '?v=' + pm.lv, { cache: 'force-cache', priority: 'high' }).then(function (r) { return ok(r, pm.l).arrayBuffer(); }) : null;
+          /* The model bytes (about 1.4 MB with the lite proxy) start one frame after the first screen is painted (the name is its first largest-paint entry),
+             not at the parse: the first screen (poster, name, the page's own scripts and fonts) gets the link to itself, and a slow link shows the
+             poster sooner. The product.json above stays at the parse. */
+          var painted = new Promise(function (go) {
+            var done = false, fire = function () { if (!done) { done = true; requestAnimationFrame(function () { setTimeout(go, 0); }); } };
+            try { new PerformanceObserver(function (l, o) { o.disconnect(); fire(); }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch (x) { fire(); }
+            setTimeout(fire, 1200); /* a browser that reports no such entry, or a hidden tab: never wait longer than this */
+          });
+          function full() { return painted.then(function () { return fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }); }).then(function (r) { return pull(ok(r, pm.m)); }); }
+          e.lite = pm.m && pm.l ? painted.then(function () { return fetch(dir + pm.l + '?v=' + pm.lv, { cache: 'force-cache', priority: 'high' }); }).then(function (r) { return ok(r, pm.l).arrayBuffer(); }) : null;
           if (e.lite) e.lite.catch(function () {});
           e.glb = !pm.m ? Promise.resolve(null) : slow && e.lite ? e.lite.then(full, full) : full();
         } else {
