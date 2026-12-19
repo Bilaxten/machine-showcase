@@ -156,7 +156,7 @@ const ex = {
     eTools: 'Çubuktaki araçlar', eSize: 'Boyut (px)', eWidth: 'Genişlik', eHeight: 'Yükseklik',
     eCopy: 'Kopyala', eCopied: 'Kopyalandı', eCopyFailed: 'Kopyalanamadı: kodu seçip kopyalayın', eCredit: 'Model atıf satırı gömülü görünümde de kalır (CC BY 4.0).', eAllow: 'allow özniteliğini bırakın: fullscreen tam ekrana, xr-spatial-tracking çerçeve içinde AR\'ye izin verir.',
     eFrameTitle: '3B vitrin',
-    arBtn: "AR'da gör", arTitle: 'Bulunduğunuz yerde görün', arAbout: 'AR', tool_ar: "AR'da gör",
+    arBtn: "AR'da gör", arTitle: 'Kendi ortamınızda görün', arAbout: 'AR', tool_ar: "AR'da gör",
     arHint: 'Telefonu zemine doğrult ve yavaşça gezdir', arMove: 'Taşımak için dokun', arClose: "AR'ı kapat", arDenied: 'AR için kamera izni gerekli', arFailed: 'AR başlatılamadı',
     tool_explode: 'Ayır', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
     tool_engine: 'İtki ve kesit', tool_story: 'Hikâye', tool_dims: 'Ölçüler', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
