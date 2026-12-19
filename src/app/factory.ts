@@ -235,7 +235,11 @@ function tank(x: number, z: number, floor: number): BufferGeometry[] {
   return out;
 }
 
-export function buildFactory(o: FactoryOptions): Factory {
+/**
+ * Built in steps: `pause` is awaited between the heavy ones (each large canvas, each merged group), so the caller can give every step its
+ * own frame. In one piece the build held a frame for about 100 ms while the intro's model was turning (Firefox, Safari).
+ */
+export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>): Promise<Factory> {
   const { box, def, coarse } = o;
   const floorY = box.min.y - PH;
   const group = new Group();
@@ -257,6 +261,7 @@ export function buildFactory(o: FactoryOptions): Factory {
 
   // ---- floor ----
   const floorMap = tex(paintFloor(coarse ? 1024 : 2048, def, o.choices), o.anisotropy);
+  await pause();
   const rc = canvas(256, Math.round((256 * (Z1 - Z0)) / (X1 - X0))), rg = rc.getContext('2d')!;
   rg.fillStyle = 'rgb(150,150,150)'; rg.fillRect(0, 0, rc.width, rc.height);
   const rr = rng(23);
@@ -272,9 +277,12 @@ export function buildFactory(o: FactoryOptions): Factory {
   const floorM = mk(count(new PlaneGeometry(X1 - X0, Z1 - Z0)), floorMat, -4);
   floorM.rotation.x = -Math.PI / 2; floorM.position.set((X0 + X1) / 2, fl, (Z0 + Z1) / 2);
 
+  await pause();
   // ---- walls and ceiling ----
   const wallBack = tex(paintWall(coarse ? 1536 : 2560, true), o.anisotropy);
+  await pause();
   const wallPlain = tex(paintWall(coarse ? 1024 : 1536, false), o.anisotropy);
+  await pause();
   let ribs: Texture | null = null;
   if (!coarse) {
     const nc = canvas(32, 4), ng = nc.getContext('2d')!;
@@ -301,6 +309,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   room.push(roofMat); solid.add(roofMat);
   const roof = mk(count(new PlaneGeometry(X1 - X0, Z1 - Z0)), roofMat, -6);
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, fl + WALL_H, (Z0 + Z1) / 2);
+  await pause();
   // ---- the plinth: cast concrete with a chamfered edge, and the grouted bed under the base ----
   const concrete = tex(paintConcrete(256, 118), o.anisotropy, true);
   const pw = 1.95, pd = 0.74, bevel = 0.014, px = -0.05;
@@ -318,6 +327,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   const grout = mk(count(new PlaneGeometry(1.8, 0.62)), groutMat, -2);
   grout.rotation.x = -Math.PI / 2; grout.position.set(-0.05, 0.0006, 0);
 
+  await pause();
   // ---- the background: tank, props, one dark mass each, merged into one draw ----
   const bg: BufferGeometry[] = [...tank(-5.6, Z0 + 0.8, fl)];
   const geo = o.props, put = (name: string, x: number, y: number, z: number, yaw: number, k = 1) => {
@@ -334,6 +344,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   const bgMerged = merge(bg.map((g) => strip(g)));
   mk(count(bgMerged), bgMat, -5);
 
+  await pause();
   // ---- the scale figure: a plant worker in a hard hat (env/factory-worker.glb, built by scripts/bake-worker.mjs), 1.8 m ----
   const figMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.45 }));
   stand.push(figMat); solid.add(figMat);
@@ -354,6 +365,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   blob.rotation.x = -Math.PI / 2; blob.position.set(figX, fl + 0.003, figZ);
   standObjs.push(blob);
 
+  await pause();
   // ---- the pipework: meets the pump's own flanges ----
   const pipes = buildPipework({
     suction: def.ports.suction, discharge: def.ports.discharge, terminals: def.terminals, anchors: def.anchors, floorY: fl, wallZ: Z0, coarse,

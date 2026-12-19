@@ -168,7 +168,8 @@ export function installEnvironment(app: App): EnvironmentApi {
       if (urgent) { res(); return; }
       if (pressed > 0 || document.hidden) { window.setTimeout(go, 250); return; }
       const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-      if (ric) ric(() => res(), { timeout: 500 }); else window.setTimeout(res, 80);
+      // a frame first, then its idle time: two steps never land in the same frame
+      requestAnimationFrame(() => { if (ric) ric(() => res(), { timeout: 500 }); else window.setTimeout(res, 24); });
     };
     go();
   });
@@ -187,11 +188,11 @@ export function installEnvironment(app: App): EnvironmentApi {
     const [figure, props] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`)]);
     performance.mark('hangar:data');
     await breathe();
-    const h = m.buildFactory({
+    const h = await m.buildFactory({
       box: box0, def: factoryDef!.factory!, coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: stage.scene.environment, figure, props, fill,
       choices: { ...(app.config?.choices ?? {}) },
-    });
+    }, breathe);
     performance.mark('hangar:built');
     h.group.visible = false;
     stage.scene.add(h.group);
@@ -221,12 +222,12 @@ export function installEnvironment(app: App): EnvironmentApi {
     const [figure, props] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`)]);
     performance.mark('hangar:data');
     await breathe();
-    const h = m.buildHangar({
+    const h = await m.buildHangar({
       box: box0, standH: 0.65 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
       envMap: stage.scene.environment, figure, props, fill,
-    });
+    }, breathe);
     performance.mark('hangar:built');
     // in the scene but hidden: its programs are compiled against the real lights without a single frame drawing it
     h.group.visible = false;

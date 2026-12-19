@@ -23,6 +23,8 @@ const KEEP_SLACK = 12;
 const USER_TAIL_MS = 1200;
 /** OrbitControls damping per frame at 60 fps (a fraction of the remaining spin that carries on); the inertia after a drag. */
 const DAMPING_60 = 0.07;
+/** Speed of the intro's slow turn (OrbitControls units: 1 = one turn in 60 s). */
+const AUTO_TURN = 0.7;
 
 /**
  * A focus (hotspot, parts list, tour step, double-click, reset): ONE tween from the current pose to an authored pose.
@@ -230,7 +232,7 @@ export class Stage {
     // The trackpad two-finger scroll stays zoom: making it pan would fight the wheel.
     this.controls.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
     this.controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
-    this.controls.autoRotateSpeed = 0.7;
+    this.controls.autoRotateSpeed = 0;
     // One finger orbits, two fingers pinch-zoom and pan. Right/middle mouse pans.
     this.controls.addEventListener('start', () => { this.dragging = true; this.homeActive = false; this.focused = false; this.autoRotate = false; this.cancelCamera(); this.goalF = 1; this.goalShift.set(0, 0, 0); });
     this.controls.addEventListener('end', () => { this.dragging = false; if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS; });
@@ -245,7 +247,13 @@ export class Stage {
   }
 
   get autoRotate() { return this.controls.autoRotate; }
-  set autoRotate(on: boolean) { this.controls.autoRotate = on && !reducedMotion(); }
+  set autoRotate(on: boolean) {
+    const go = on && !reducedMotion();
+    if (go && !this.controls.autoRotate) this.turnT = 0;
+    this.controls.autoRotate = go;
+  }
+  /** Seconds since the slow turn of the intro began: it starts from rest (the still poster is fading out over it). */
+  private turnT = 0;
 
   // ---- size and insets ---------------------------------------------------------------------
 
@@ -861,7 +869,10 @@ export class Stage {
       if (!user) this.autoStep(dt);
       // damping per frame, rescaled to the frame time: the inertia after a drag lasts the same at 29 fps as at 60
       this.controls.dampingFactor = 1 - Math.pow(1 - DAMPING_60, Math.min(0.1, Math.max(0.004, dt)) * 60);
-      this.controls.update();
+      // the slow turn runs on time, not on frames (a 120 Hz screen turned twice as fast), and a late frame does not leap to catch up
+      const turn = Math.min(dt, 1 / 30);
+      if (this.controls.autoRotate) { this.turnT += turn; const k = Math.min(1, this.turnT / 1.4); this.controls.autoRotateSpeed = AUTO_TURN * k * k * (3 - 2 * k); }
+      this.controls.update(turn);
       if (user) { this.keepOut(dt); this.clampTarget(); }
       // the damping of a pan can outlast the user tail, also into a home or explode framing that starts meanwhile: every
       // camera but a part focus stays clamped (those framings aim inside the bounds, so for them the clamp is a no-op)

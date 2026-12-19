@@ -245,7 +245,11 @@ function paintFloor(w: number, h: number, pools: [number, number, number][]): HT
 
 // ---- the build -----------------------------------------------------------------------------------------------------------
 
-export function buildHangar(o: HangarOptions): Hangar {
+/**
+ * Built in steps: `pause` is awaited between the heavy ones (each large canvas, each merged group), so the caller can give every step its
+ * own frame. In one piece the build held a frame for about 100 ms while the intro's model was turning (Firefox, Safari).
+ */
+export async function buildHangar(o: HangarOptions, pause: () => Promise<void>): Promise<Hangar> {
   const { box, standH, mounts, metresPerUnit, coarse } = o;
   const centre = box.getCenter(new Vector3());
   const floorY = box.min.y - standH;
@@ -287,6 +291,7 @@ export function buildHangar(o: HangarOptions): Hangar {
   standObjs.push(wing.group);
   stand.push(...wing.materials);
 
+  await pause();
   // ---- the scale figure: a worker in a hard hat, 1.8 m (hangar-parts/figure.ts) ----
   const h = 1.8 / metresPerUnit;
   // the hangar's key is hotter than the factory's: the tint keeps the worker quieter than the engine
@@ -300,6 +305,7 @@ export function buildHangar(o: HangarOptions): Hangar {
   fig.position.set(figX, 0, figZ);
   fig.rotation.y = Math.atan2(-figX, -figZ) + 0.35;
 
+  await pause();
   // ---- contact shadows: the engine's own (a tight oval under the nacelle) and the wing's wide, faint one, with a little darkening round the figure's feet (fade with the wing) ----
   const AX = 34, AZ = 50, aoX = 6, aoZ = -24; // plane size and centre (units, hangar-local)
   const aoC = canvas(512, Math.round((512 * AZ) / AX)), ag = aoC.getContext('2d')!;
@@ -340,12 +346,14 @@ export function buildHangar(o: HangarOptions): Hangar {
   blob.rotation.x = -Math.PI / 2; blob.position.set(figX, 0.03, figZ);
   standObjs.push(blob);
 
+  await pause();
   // ---- floor ----
   const fw = coarse ? 1024 : 2048, fh = Math.round((fw * (Z1 - Z0)) / (X1 - X0));
   const pools: [number, number, number][] = [];
   const lampsX = [-30, -10, 10, 30], lampsZ = [-14, 4, 22, 40];
   for (const x of lampsX) for (const z of lampsZ) pools.push([x, z, Math.max(0.35, 1.25 - Math.hypot(x, z) / 34)]);
   const floorMap = tex(paintFloor(fw, fh, pools), o.anisotropy);
+  await pause();
   // roughness varies a little across the slab (0.28-0.42): worn and freshly coated patches
   const rc = canvas(256, Math.round((256 * (Z1 - Z0)) / (X1 - X0))), rg = rc.getContext('2d')!;
   rg.fillStyle = 'rgb(89,89,89)'; rg.fillRect(0, 0, rc.width, rc.height);
@@ -364,9 +372,12 @@ export function buildHangar(o: HangarOptions): Hangar {
   const floor = mk(new PlaneGeometry(X1 - X0, Z1 - Z0), floorMat, -4);
   floor.rotation.x = -Math.PI / 2; floor.position.set((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
 
+  await pause();
   // ---- walls and roof ----
   const wallBack = tex(paintWall(coarse ? 1536 : 2560, Math.round((coarse ? 1536 : 2560) * CEIL / (X1 - X0)), true), o.anisotropy);
+  await pause();
   const wallPlain = tex(paintWall(coarse ? 1024 : 1536, Math.round((coarse ? 1024 : 1536) * CEIL / (X1 - X0)), false), o.anisotropy);
+  await pause();
   // Corrugated cladding: a tiling normal map (desktop; lit by the scene's light and environment). Phones keep the unlit painted wall.
   let ribs: Texture | null = null;
   if (!coarse) {
@@ -406,6 +417,7 @@ export function buildHangar(o: HangarOptions): Hangar {
   const roof = mk(new PlaneGeometry(X1 - X0, Z1 - Z0), roofMat, -6);
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, CEIL, (Z0 + Z1) / 2);
 
+  await pause();
   // trusses spanning the hall every 13 units, with purlins across them
   const steelDark = fogify(std(0x161a20, 0.75, 0.3, []));
   room.push(steelDark);
@@ -431,8 +443,10 @@ export function buildHangar(o: HangarOptions): Hangar {
   }
   mk(merge(L), lampMat, -5);
 
+  await pause();
   // beyond the door, the gantry crane, furniture and light cones
   const outside = buildOutside({ coarse, doorX: DOOR.x, z0: Z0 });
+  await pause();
   const props = buildProps({
     geos: o.props ?? null, mpu: metresPerUnit, coarse, hall: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: CEIL }, yc,
     cones: [[-30, -14], [30, -14], [0, -18]],
