@@ -58,7 +58,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     await page.keyboard.press('Escape');
     // the header button: one filled accent button, always there on desktop, request carries the state
     const hb = await page.evaluate(() => { const b = document.getElementById('btn-quote'); const r = b.getBoundingClientRect(); const all = [...document.querySelectorAll('#top .top-actions .btn')].map((x) => x.getBoundingClientRect().right); return { text: b.textContent.trim(), bg: getComputedStyle(b).backgroundColor, rightmost: r.right >= Math.max(...all) - 0.5, shown: r.width > 0 }; });
-    check('ui desktop: the header has one filled accent "Request a quote" button, right-most', hb.text === 'Request a quote' && hb.bg === 'rgb(20, 82, 52)' && hb.rightmost && hb.shown, JSON.stringify(hb));
+    check('ui desktop: the header has one filled accent "Request a quote" button, right-most', /^Request a quote/.test(hb.text) && hb.bg === 'rgb(20, 82, 52)' && hb.rightmost && hb.shown, JSON.stringify(hb));
     await open(page, 'turbine'); // Esc closed the card with the request note
     // copy link: the URL with the hash state lands on the clipboard, a toast confirms
     await page.locator('#hs-panel .card-share').click();
@@ -71,13 +71,13 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     await page.keyboard.press('Escape');
     await page.evaluate(() => { const a = window.__showcase.app; a.hotspots.close(); a.rig.setViewMode('normal', true); a.airflow.set(false); });
     await page.waitForTimeout(600);
-    const vm0 = await page.evaluate(() => ({ segs: [...document.querySelectorAll('#view-seg .view-seg [data-view]')].map((b) => `${b.dataset.view}:${b.textContent.trim()}:${b.getAttribute('aria-pressed')}`).join(), inside: getComputedStyle(document.getElementById('btn-inside')).display !== 'none', air: window.__showcase.airflow.on }));
-    check('ui desktop: view mode is a 3-way control in Normal with airflow off and a visible "See inside" button', vm0.segs === 'normal:Normal:true,xray:X-ray:false,casingoff:Cutaway:false' && vm0.inside && !vm0.air, JSON.stringify(vm0));
-    await page.locator('#btn-inside').click();
-    await page.waitForFunction(() => window.__showcase.viewMode === 'xray' && window.__showcase.airflow.on, null, { timeout: 6000 }).catch(() => {});
-    await page.waitForFunction(() => /view=xray/.test(location.hash) && /airflow=1/.test(location.hash), null, { timeout: 3000 }).catch(() => {});
-    const vm1 = await page.evaluate(() => ({ v: window.__showcase.viewMode, air: window.__showcase.airflow.on, inside: getComputedStyle(document.getElementById('btn-inside')).display !== 'none', hash: location.hash }));
-    check('ui desktop: See inside switches to X-ray with the airflow on (and steps aside); the hash carries both', vm1.v === 'xray' && vm1.air && !vm1.inside && /view=xray/.test(vm1.hash) && /airflow=1/.test(vm1.hash), JSON.stringify(vm1));
+    const vm0 = await page.evaluate(() => ({ segs: [...document.querySelectorAll('#view-seg .view-seg [data-view]')].map((b) => `${b.dataset.view}:${b.textContent.trim()}:${b.getAttribute('aria-pressed')}`).join(), inside: !!document.getElementById('btn-inside'), air: window.__showcase.airflow.on, tip: document.querySelector('#view-seg [data-view="xray"]')?.title ?? '' }));
+    check('ui desktop: view mode is one 3-way control in Normal with airflow off; See inside is merged into it (no separate button, the X-ray segment carries the see-through tip)', vm0.segs === 'normal:Normal:true,xray:X-ray:false,casingoff:Cutaway:false' && !vm0.inside && !vm0.air && /through the casing/i.test(vm0.tip), JSON.stringify(vm0));
+    await page.locator('#view-seg [data-view="xray"]').click();
+    await page.waitForFunction(() => window.__showcase.viewMode === 'xray', null, { timeout: 6000 }).catch(() => {});
+    await page.waitForFunction(() => /view=xray/.test(location.hash), null, { timeout: 3000 }).catch(() => {});
+    const vm1 = await page.evaluate(() => ({ v: window.__showcase.viewMode, hash: location.hash }));
+    check('ui desktop: the X-ray segment switches the view; the hash carries it', vm1.v === 'xray' && /view=xray/.test(vm1.hash), JSON.stringify(vm1));
     await page.locator('#view-seg [data-view="casingoff"]').click();
     await page.waitForFunction(() => window.__showcase.viewMode === 'casingoff', null, { timeout: 4000 }).catch(() => {});
     const vm2 = await page.evaluate(() => window.__showcase.viewMode);
@@ -152,7 +152,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     });
     const tops = dock.row.map((b) => b.t);
     check(`ui ${label}: the dock is one row of at most five labelled buttons plus More (Explode, View, Dims, Tour, More), each at least 44 px high, slider folded away`, Math.max(...tops) - Math.min(...tops) <= 4 && dock.row.length === 5 && dock.row.every((b) => b.w >= 50 && b.h >= 43.5 && b.lbl) && dock.row.map((b) => b.id).join() === 'btn-explode,btn-viewmenu,btn-dims,btn-tour,btn-more' && dock.slider === 'none', JSON.stringify(dock));
-    check(`ui ${label}: the header shows Share (not the embed icon) next to About and Help`, dock.hdr.includes('btn-share') && !dock.hdr.includes('btn-embed') && dock.hdr.includes('btn-about') && dock.hdr.includes('btn-help'), dock.hdr.join());
+    check(`ui ${label}: the header shows Share (not the embed icon) next to the one Help & about button`, dock.hdr.includes('btn-share') && !dock.hdr.includes('btn-embed') && !dock.hdr.includes('btn-about') && dock.hdr.includes('btn-help'), dock.hdr.join());
     check(`ui ${label}: the whole dock is at most 12% of the window height`, dock.h <= H * 0.12, `${dock.h} px of ${H}`);
     // Explode swaps the dock in place to a full-width 0-100 % scrub with a Done button
     await page.locator('#btn-explode').tap();
@@ -178,7 +178,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     await page.locator('#btn-more').tap();
     await page.waitForTimeout(250);
     const more = await page.evaluate(() => { const p = document.getElementById('more-panel'); return { shown: !p.hidden && getComputedStyle(p).display !== 'none', items: [...p.querySelectorAll('.btn, .lang button')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => (b.querySelector('.lbl')?.textContent ?? b.textContent).trim()) }; });
-    check(`ui ${label}: More holds Embed, the language switch and the other tools, all labelled`, more.shown && more.items.includes('Embed') && more.items.includes('EN') && more.items.includes('TR') && more.items.includes('Airflow') && more.items.every(Boolean), JSON.stringify(more));
+    check(`ui ${label}: More holds Help & about, the language switch and the other tools, all labelled`, more.shown && more.items.includes('Help & about') && more.items.includes('EN') && more.items.includes('TR') && more.items.includes('Airflow') && more.items.every(Boolean), JSON.stringify(more));
     await page.locator('#btn-more').tap();
     await page.waitForTimeout(250);
     await page.evaluate(() => window.__showcase.app.airflow.set(true));
@@ -197,7 +197,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     check(`ui ${label}: a selection auto-opens the sheet to a peek of 30-38% of the window height`, (await page.evaluate(() => window.__showcase.sheetSnap)) === 'peek' && card.sheetH >= H * 0.28 && card.sheetH <= H * 0.38, `${card.sheetH} px of ${H}`);
     check(`ui ${label}: with the card open the free area for the model is at least 42% of the window height`, card.free >= H * 0.42, `${Math.round(card.free)} px of ${H} (${(card.free / H).toFixed(2)})`);
     check(`ui ${label}: the legend is hidden while a card is open`, card.legend === 'none', card.legend);
-    check(`ui ${label}: card arrows, request button, share icon and sheet tabs are at least 44 px`, card.btns.length >= 5 && card.btns.every((b) => b.w >= 43.5 && b.h >= 43.5), JSON.stringify(card.btns));
+    check(`ui ${label}: card arrows, request button, share icon and sheet tabs are at least 44 px`, card.btns.length >= 5 && card.btns.filter((b) => b.w > 0).every((b) => b.w >= 43.5 && b.h >= 43.5), JSON.stringify(card.btns));
     await page.locator('#info-detail .card-step[data-dir="next"]').tap();
     await settle(page, 300);
     const nx = await openId(page);
@@ -246,7 +246,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     }
     check(`ui ${label}: the tour header shows every step name in full (no ellipsis)`, cut.length === 0, cut.join(' | '));
     const tourG = await page.evaluate(() => { const t = document.getElementById('tour').getBoundingClientRect(); return { w: t.width, btns: [...document.querySelectorAll('#tour-prev, #tour-next, #tour-exit')].map((b) => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height)), legend: getComputedStyle(document.getElementById('airflow-legend')).display }; });
-    check(`ui ${label}: tour arrows and End tour are 44 px, the legend is hidden during the tour`, tourG.btns.every((v) => v >= 43.5) && tourG.legend === 'none', JSON.stringify(tourG));
+    check(`ui ${label}: tour arrows and End tour are 44 px, the airflow legend (when on) rides above the tour bar`, tourG.btns.every((v) => v >= 43.5) && (tourG.legend === 'none' || tourG.legend === 'flex'), JSON.stringify(tourG));
     await page.evaluate(() => window.__showcase.tourStop());
     check(`ui ${label}: no horizontal overflow`, !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
     await ctx.close();

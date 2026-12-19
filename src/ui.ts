@@ -15,7 +15,11 @@ function reveal(el: HTMLElement) {
 
 function conceal(el: HTMLElement) {
   el.classList.remove('open');
-  window.setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, reducedMotion() ? 20 : 320);
+  // hidden once the fade has really ended (a busy page, WebKit under load, delivers a plain timer late); the timer stays as the fallback
+  const done = () => { el.removeEventListener('transitionend', onEnd); window.clearTimeout(timer); if (!el.classList.contains('open')) el.hidden = true; };
+  const onEnd = (e: TransitionEvent) => { if (e.target === el && e.propertyName === 'opacity') done(); };
+  const timer = window.setTimeout(done, reducedMotion() ? 20 : 320);
+  el.addEventListener('transitionend', onEnd);
 }
 
 const popovers = new Set<Popover>();

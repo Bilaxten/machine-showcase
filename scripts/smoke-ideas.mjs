@@ -8,11 +8,14 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     const ctx = await newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage(); watch(page);
     // hold the model back, so "before the canvas" is a state the test can look at
-    await page.route('**/model.glb', async (route) => { await new Promise((r) => setTimeout(r, 1800)); await route.continue(); });
+    // the model is held until the check has looked at the still (a gate, not a timer: a slow machine cannot let it finish first)
+    let release; const gate = new Promise((r) => { release = r; });
+    await page.route('**/model.glb', async (route) => { await gate; await route.continue(); });
     await page.goto(`${url}#lang=en`);
-    await page.waitForFunction(() => { const i = document.querySelector('#loader .poster img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 6000 }).catch(() => {});
+    await page.waitForFunction(() => { const i = document.querySelector('#loader .poster img'); return i && i.complete && i.naturalWidth > 0 && getComputedStyle(i).opacity === '1'; }, null, { timeout: 8000 }).catch(() => {});
     const early = await S(page, () => { const i = document.querySelector('#loader .poster img'); const r = i?.getBoundingClientRect(); return { src: i?.dataset.still, w: i?.naturalWidth, vis: !!i && getComputedStyle(i).opacity === '1' && r.width >= innerWidth - 1 && r.height >= innerHeight - 1, state: document.body.dataset.state, live: !!window.__showcase, bar: !!document.querySelector('#loader #progress') }; });
     check('poster: the still (desktop) fills the loader and is visible before the canvas has drawn, with a progress bar', early.vis && early.src === 'desktop.webp' && early.state === 'loading' && !early.live && early.bar, JSON.stringify(early));
+    release();
     await ready(page); await page.waitForTimeout(900);
     const late = await S(page, () => ({ op: getComputedStyle(document.getElementById('loader')).opacity, none: getComputedStyle(document.getElementById('loader')).pointerEvents === 'none' }));
     check('poster: when the live canvas is ready the loader (poster) fades out and stops catching clicks', Number(late.op) < 0.05 && late.none, JSON.stringify(late));
@@ -24,11 +27,12 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
 
     const pick = async (opts, hash = '', q = '') => {
       const c = await newContext(opts); const p = await c.newPage(); watch(p);
-      await p.route('**/model.glb', async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
+      let release; const gate = new Promise((r2) => { release = r2; });
+      await p.route('**/model.glb', async (route) => { await gate; await route.continue(); });
       await p.goto(`${url}${q}${hash}`);
       await p.waitForTimeout(500);
       const r = await S(p, () => document.querySelector('#loader .poster img')?.dataset.still ?? null);
-      await c.close(); return r;
+      release(); await c.close(); return r;
     };
     const phone = await pick({ viewport: { width: 390, height: 844 } });
     const tab = await pick({ viewport: { width: 820, height: 1180 } });
@@ -47,16 +51,18 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     await page.locator('#btn-share').click();
     await page.waitForSelector('#share.open', { timeout: 2000 });
     const items = await S(page, () => ({ labels: [...document.querySelectorAll('#share .share-item:not([hidden]) .lbl')].map((e) => e.textContent), png: !!document.getElementById('btn-png'), native: !document.getElementById('share-native').hidden }));
-    check('share: one Share button in the header opens a popover with Copy link and Save PNG (no system sheet on a mouse device); the old Save PNG button is gone', items.labels.join('|') === 'Copy link to this view|Save PNG' && !items.png && !items.native, JSON.stringify(items));
+    check('share: one Share button in the header opens a popover with Copy link and Save PNG (no system sheet on a mouse device); the old Save PNG button is gone', items.labels.join('|') === 'Copy link to this view|Save PNG|Embed on your site' && !items.png && !items.native, JSON.stringify(items));
     await page.waitForFunction(() => document.querySelector('#share-qr path')?.getAttribute('d')?.length > 200, null, { timeout: 4000 }).catch(() => {});
     const qr = await S(page, () => { const c = document.getElementById('share-qr'); const r = c.getBoundingClientRect(); const vb = c.viewBox.baseVal.width; return { w: Math.round(r.width), h: Math.round(r.height), modules: vb, dLen: c.querySelector('path')?.getAttribute('d')?.length ?? 0, label: c.getAttribute('aria-label'), shown: document.querySelector('#share .share-qr').dataset.on, canvases: document.querySelectorAll('canvas').length }; });
     check('share: the QR code of the view link renders (square SVG with its modules, labelled; the page still has one canvas)', qr.w >= 100 && qr.w === qr.h && qr.modules >= 29 && qr.dLen > 200 && qr.shown === '1' && /QR/.test(qr.label) && qr.canvases === 1, JSON.stringify(qr));
+    // the popover is gone when its fade has ended: wait for that (up to 4 s), not a fixed guess a loaded machine can overrun
+    const gone = () => page.waitForFunction(() => document.getElementById('share').hidden, null, { timeout: 4000 }).catch(() => {});
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(500);
+    await gone();
     const closedEsc = await S(page, () => document.getElementById('share').hidden);
     await page.locator('#btn-share').click(); await page.waitForSelector('#share.open');
     await page.mouse.click(300, 500);
-    await page.waitForTimeout(500);
+    await gone();
     const closedOut = await S(page, () => document.getElementById('share').hidden);
     check('share: Esc closes the popover, and so does a press outside it', closedEsc && closedOut, JSON.stringify({ closedEsc, closedOut }));
     await page.evaluate(() => window.__showcase.hotspots.open('turbine', { instant: true })); await settle(page, 500);
@@ -79,7 +85,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     await mp.locator('#btn-share').tap(); await mp.waitForSelector('#share.open', { timeout: 2000 });
     await mp.waitForTimeout(500); // the popover scales in
     const ph = await S(mp, () => { const r = document.getElementById('share').getBoundingClientRect(); const items = [...document.querySelectorAll('#share .share-item:not([hidden])')].map((e) => ({ id: e.id, h: Math.round(e.getBoundingClientRect().height) })); return { inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, items }; });
-    check('share: on a phone the system share sheet is the first entry, every target is 44 px, the sheet stays in view', ph.inView && ph.items[0]?.id === 'share-native' && ph.items.length === 3 && ph.items.every((i) => i.h >= 44), JSON.stringify(ph));
+    check('share: on a phone the system share sheet is the first entry, every target is 44 px, the sheet stays in view', ph.inView && ph.items[0]?.id === 'share-native' && ph.items.length === 4 && ph.items.every((i) => i.h >= 44), JSON.stringify(ph));
     await mp.locator('#share-native').tap(); await mp.waitForTimeout(600);
     const shared = await S(mp, () => window.__shared);
     check('share: the system share sheet gets the view link', !!shared && /^https?:/.test(shared.url ?? ''), JSON.stringify(shared));

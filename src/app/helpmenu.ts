@@ -1,0 +1,24 @@
+import { tn } from '../i18n2';
+import type { App } from './context';
+
+/**
+ * One "Help & about" menu: the header's Help button opens the help popover (a bottom sheet on a phone), and About is its first item
+ * (it used to be a header button of its own). The button's text follows the language; the X closes the sheet; opening About closes the menu.
+ */
+export function installHelpMenu(app: App) {
+  const btn = app.el.btnHelp;
+  const label = btn.querySelector<HTMLElement>('.lbl')!;
+  const x = document.getElementById('help-x') as HTMLButtonElement | null;
+  const about = document.getElementById('btn-about') as HTMLButtonElement | null;
+  const paint = () => {
+    const s = tn('helpAbout', app.lang);
+    label.textContent = s;
+    btn.setAttribute('aria-label', s);
+    btn.title = `${s} (?)`;
+  };
+  x?.addEventListener('click', () => app.help.close(true));
+  // the About modal returns focus to whoever opened it: that is the Help & about button, not the item inside the closed menu
+  about?.addEventListener('click', () => { btn.focus({ preventScroll: true }); app.help.close(); }, true);
+  app.bus.on('lang', paint);
+  paint();
+}

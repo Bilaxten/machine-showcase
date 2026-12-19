@@ -88,7 +88,7 @@ export function installParts(app: App): PartsApi {
         toggle.dataset.title = t(title, lang);
         toggle.setAttribute('aria-label', `${tu('expand', lang)}: ${t(title, lang)}`);
         toggle.setAttribute('aria-expanded', 'false');
-        toggle.innerHTML = '<span class="box" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M6 12h12"/><path class="v" d="M12 6v12"/></svg></span>';
+        toggle.innerHTML = '<span class="box" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>';
         toggle.addEventListener('click', () => setExpanded(hs.id, !expanded.has(hs.id)));
         row.appendChild(toggle);
         const wrap = document.createElement('div');

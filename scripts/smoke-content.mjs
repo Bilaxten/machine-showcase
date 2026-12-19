@@ -37,6 +37,7 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     check('content: TR thrust reads 374,5 kN (84.200 lbf)', specTr.includes('374,5 kN (84.200 lbf)'), JSON.stringify(specTr));
     // About in Turkish: separators and the unit sn on every time
     await page.keyboard.press('Escape');
+    await page.click('#btn-help');
     await page.click('#btn-about');
     await page.waitForTimeout(900);
     const aboutTr = await page.evaluate(() => [...document.querySelectorAll('#about .kv > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]));
@@ -68,6 +69,7 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     await page.keyboard.press('Escape');
 
     // About: the figures come from the build and the page, the count per frame is explained
+    await page.click('#btn-help');
     await page.click('#btn-about');
     await page.waitForTimeout(900);
     const stats = JSON.parse(readFileSync(`${dist}build-stats.json`, 'utf8'));

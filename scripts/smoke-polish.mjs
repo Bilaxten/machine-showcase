@@ -77,7 +77,8 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     const ctx = await newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage(); watch(page);
     await page.goto(url); await ready(page); await page.locator('#btn-inspect').click(); await settle(page, 600);
-    await page.locator('#btn-embed').click();
+    await page.locator('#btn-share').click();
+    await page.locator('#share-embed').click();
     await page.waitForSelector('#embed-config .ecfg-code', { timeout: 6000 });
     const code = await page.inputValue('#embed-config .ecfg-code');
     const note = await page.locator('#embed-config .ecfg-note').innerText();

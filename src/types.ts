@@ -427,6 +427,8 @@ export interface ProductUi {
   /** The run toggle of the bar (part animation on / off). */
   play?: L;
   pause?: L;
+  /** Noun of the run toggle ("Spin: on", a pump "Run: on"). */
+  spin?: L;
   /** Title of the story chapter in the tour bar, and the invitation line (`{s}` = seconds). */
   storyTitle?: L;
   storyInvite?: L;

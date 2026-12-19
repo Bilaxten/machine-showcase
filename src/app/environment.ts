@@ -2,6 +2,7 @@ import { Group, HemisphereLight, MathUtils, Mesh, Texture, Vector3 } from 'three
 import type { Hangar } from './hangar';
 import type { Factory } from './factory';
 import { te, type EnvKey } from '../i18n';
+import { tn } from '../i18n2';
 import { isMobile } from '../ui';
 import { reducedMotion } from '../motion';
 import { t, type View } from '../types';
@@ -315,7 +316,7 @@ export function installEnvironment(app: App): EnvironmentApi {
   const TO: Record<EnvId, EnvKey> = { studio: 'envToStudio', hangar: 'envToHangar', factory: 'envToFactory' };
   const FULL: Record<EnvId, EnvKey> = { studio: 'envStudio', hangar: 'envHangar', factory: 'envFactory' };
   const KEYCAP = roomId === 'factory' ? 'F' : 'H';
-  const labelOf = (id: EnvId) => { if (isMobile()) return te(SHORT[id], app.lang); const d = defs.find((e) => e.id === id); return d ? t(d.label, app.lang) : te(FULL[id], app.lang); };
+  const labelOf = (id: EnvId) => { const d = defs.find((e) => e.id === id); const name = isMobile() ? te(SHORT[id], app.lang) : d ? t(d.label, app.lang) : te(FULL[id], app.lang); return `${tn('scene', app.lang)}: ${name}`; }; // the dock button names what it switches: "Scene: Studio"
   const seg = document.createElement('div');
   seg.id = 'env-seg'; seg.className = 'seg'; seg.setAttribute('role', 'group');
   const segBtns = order.map((id) => {

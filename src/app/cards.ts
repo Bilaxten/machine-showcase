@@ -1,5 +1,6 @@
 import { fmtValue } from '../format';
 import { tc, tx } from '../i18n';
+import { tn } from '../i18n2';
 import { t, type SpecDef } from '../types';
 import type { App } from './context';
 import { installDock, type DockApi } from './dock';
@@ -189,19 +190,58 @@ export function installCards(app: App): CardsApi {
     return wrap;
   };
 
+  /** Two key figures of the part (a phone shows them under the name instead of the licence line; src/ui3.css). */
+  const buildMetrics = (specs: SpecDef[]): HTMLElement | null => {
+    const lang = app.lang;
+    const pick = [...specs.filter((s) => s.group === 'real'), ...specs.filter((s) => s.group !== 'real')].slice(0, 2);
+    if (!pick.length) return null;
+    const box = document.createElement('dl');
+    box.className = 'card-metrics';
+    for (const s of pick) {
+      const d = document.createElement('div');
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = t(s.key, lang);
+      dd.textContent = `${fmtValue(s.value, lang)}${s.unit ? ` ${s.unit}` : ''}`;
+      d.append(dt, dd);
+      box.append(d);
+    }
+    return box;
+  };
+
+  // the sources and figures sit under one "Technical details" disclosure; it stays open (or shut) from card to card
+  let techOpen = false;
   const render = () => {
     const id = hotspots.openId;
     const lang = app.lang;
-    for (const card of cards) {
+    cards.forEach((card, ci) => {
       card.prev.setAttribute('aria-label', tc('cardPrev', lang));
       card.next.setAttribute('aria-label', tc('cardNext', lang));
       card.prev.title = `${tc('cardPrev', lang)} (←)`;
       card.next.title = `${tc('cardNext', lang)} (→)`;
-      if (!id) { card.extra.replaceChildren(); continue; }
+      if (!id) { card.extra.replaceChildren(); return; }
       const specs = specsOf(id);
-      // the actions come first (name, text, request), the model facts below them: a short sheet shows the request without scrolling
-      card.extra.replaceChildren(buildActions(), ...buildSpecs(specs));
-    }
+      // name, text and the request first; the figures and their sources are one step further
+      const nodes: HTMLElement[] = [buildActions()];
+      const blocks = buildSpecs(specs);
+      if (blocks.length) {
+        const metrics = buildMetrics(specs);
+        if (metrics) nodes.push(metrics);
+        const tech = document.createElement('div');
+        tech.className = 'card-tech'; tech.id = `tech-${ci}`; tech.hidden = !techOpen;
+        tech.append(...blocks);
+        const toggle = document.createElement('button');
+        toggle.type = 'button'; toggle.className = 'tech-toggle';
+        toggle.setAttribute('aria-expanded', String(techOpen)); toggle.setAttribute('aria-controls', tech.id);
+        toggle.innerHTML = '<span></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+        toggle.querySelector('span')!.textContent = tn('techDetails', lang);
+        toggle.addEventListener('click', () => {
+          techOpen = !techOpen;
+          for (const c of cards) { const tg = c.extra.querySelector<HTMLElement>('.tech-toggle'), tb = c.extra.querySelector<HTMLElement>('.card-tech'); tg?.setAttribute('aria-expanded', String(techOpen)); if (tb) tb.hidden = !techOpen; }
+        });
+        nodes.push(toggle, tech);
+      }
+      card.extra.replaceChildren(...nodes);
+    });
   };
   // ---- focus: a step re-targets the card (it fades, its text swaps, the tour bar changes state); the pressed key keeps the keyboard ----
   // The pressed button (or, when it just became disabled at the end of the tour, its neighbour) takes the focus back as soon as it can hold it.

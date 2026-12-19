@@ -9,8 +9,8 @@ const ui = {
     introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine manufacturers. Orbit the product, take it apart, see through it, follow the airflow, take a guided tour, or place it in your own space with AR.', sampleLabel: 'Sample product',
     tourPrev: 'Previous step', tourNext: 'Next step', tourExit: 'End', tourFinish: 'Finish', tourPaused: 'Tour paused', tourResume: 'Resume tour',
     tourLabel: 'Guided tour', collapse: 'Collapse', expand: 'Expand', sheet: 'Details',
-    hintTouch: 'Drag to rotate, two fingers to pan, pinch to zoom, double-tap a part to focus',
-    hint: 'Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom, double-click a part to focus',
+    hintTouch: 'Drag to rotate · Tap a pin',
+    hint: 'Drag to rotate · Click a pin',
     loadError: 'The model could not be loaded.', webglError: 'WebGL is not available in this browser.',
     failTitle: 'The 3D view could not start', webglHint: 'Try another browser, or switch on hardware acceleration in this browser\'s settings, then reload the page.', loadHint: 'Check your connection and reload the page.', reload: 'Reload', ctxLost: 'The graphics connection was interrupted.', ctxHint: 'This can happen when the device runs low on memory or the tab was in the background for a long time. Reload the page to continue.',
     helpTitle: 'Help', hMouse: 'Mouse', hTouch: 'Touch screen',
@@ -34,8 +34,8 @@ const ui = {
     introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin. Ürünü döndürün, parçalarına ayırın, içini görün, hava akışını izleyin, rehberli turla gezin ya da AR ile kendi mekânınıza yerleştirin.', sampleLabel: 'Örnek ürün',
     tourPrev: 'Önceki adım', tourNext: 'Sonraki adım', tourExit: 'Bitir', tourFinish: 'Bitir', tourPaused: 'Tur duraklatıldı', tourResume: 'Turu sürdür',
     tourLabel: 'Rehberli tur', collapse: 'Daralt', expand: 'Genişlet', sheet: 'Ayrıntılar',
-    hintTouch: 'Döndürmek için sürükleyin, kaydırmak için iki parmak kullanın, yakınlaştırmak için iki parmağınızı açın, odaklanmak için parçaya çift dokunun',
-    hint: 'Döndürmek için sürükleyin, kaydırmak için sağ tuşla sürükleyin ya da iki parmak kullanın, yakınlaştırmak için tekerleği çevirin ya da iki parmağınızı açın, odaklanmak için parçaya çift tıklayın',
+    hintTouch: 'Döndürmek için sürükleyin · Bir noktaya dokunun',
+    hint: 'Döndürmek için sürükleyin · Bir noktaya tıklayın',
     loadError: 'Model yüklenemedi.', webglError: 'Bu tarayıcıda WebGL kullanılamıyor.',
     failTitle: '3B görünüm başlatılamadı', webglHint: 'Başka bir tarayıcı deneyin ya da bu tarayıcının ayarlarından donanım hızlandırmayı açıp sayfayı yenileyin.', loadHint: 'Bağlantınızı kontrol edip sayfayı yenileyin.', reload: 'Yenile', ctxLost: 'Grafik bağlantısı kesildi.', ctxHint: 'Cihazın belleği azaldığında ya da sekme uzun süre arka planda kaldığında olabilir. Devam etmek için sayfayı yenileyin.',
     helpTitle: 'Yardım', hMouse: 'Fare', hTouch: 'Dokunmatik ekran',
@@ -112,7 +112,7 @@ const v2 = {
     storyInvite: 'Take the guided tour: how thrust is made in {s} seconds, then each part',
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
-    regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Engine controls', engineBtn: 'Engine',
+    regimeLabel: 'Regime', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Thrust and section controls', engineBtn: 'Thrust & section',
     dimsBtn: 'Dimensions', dimsOn: 'Dimensions on', dimsOff: 'Dimensions off',
   },
   tr: {
@@ -120,7 +120,7 @@ const v2 = {
     storyInvite: 'Rehberli tura çıkın: itki {s} saniyede nasıl üretilir, sonra her parça',
     storyPrev: 'Önceki adım', storyNext: 'Sonraki adım', storyPause: 'Hikâyeyi duraklat', storyPlay: 'Hikâyeyi sürdür', storyReplay: 'Yeniden izle', storyClose: 'Hikâyeyi kapat',
     storyStep: 'Adım',
-    regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'Motor kontrolleri', engineBtn: 'Motor',
+    regimeLabel: 'Rejim', sectionLabel: 'Kesit', sectionOff: 'Kapalı', engineControls: 'İtki ve kesit kontrolleri', engineBtn: 'İtki ve kesit',
     dimsBtn: 'Ölçüler', dimsOn: 'Ölçüler açık', dimsOff: 'Ölçüler kapalı',
   },
 } as const;
@@ -143,7 +143,7 @@ const ex = {
     arBtn: 'View in AR', arTitle: 'See it in your space', arAbout: 'AR', tool_ar: 'View in AR',
     arHint: 'Point at the floor and move slowly', arMove: 'Tap to move', arClose: 'Close AR', arDenied: 'AR needs camera permission', arFailed: 'AR could not start',
     tool_explode: 'Explode', tool_play: 'Play', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
-    tool_engine: 'Engine', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
+    tool_engine: 'Thrust & section', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
     shareLabel: 'Paylaş', shareVia: 'Şununla paylaş…', shareQr: 'Bu görünümün QR kodu', shareTitle: 'Bu görünümü paylaş',
@@ -159,7 +159,7 @@ const ex = {
     arBtn: "AR'da gör", arTitle: 'Bulunduğunuz yerde görün', arAbout: 'AR', tool_ar: "AR'da gör",
     arHint: 'Telefonu zemine doğrult ve yavaşça gezdir', arMove: 'Taşımak için dokun', arClose: "AR'ı kapat", arDenied: 'AR için kamera izni gerekli', arFailed: 'AR başlatılamadı',
     tool_explode: 'Ayır', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
-    tool_engine: 'Motor', tool_story: 'Hikâye', tool_dims: 'Ölçüler', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
+    tool_engine: 'İtki ve kesit', tool_story: 'Hikâye', tool_dims: 'Ölçüler', tool_png: 'PNG kaydet', tool_lang: 'Dil düğmesi', tool_about: 'Hakkında', tool_help: 'Yardım',
   },
 } as const;
 

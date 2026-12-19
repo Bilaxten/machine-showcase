@@ -30,6 +30,17 @@ export function installBridge(app: App) {
   // a portrait tablet cannot hold the parts list and the card beside the engine: the list folds while a card is open (as in the tour) and comes back
   const portraitTablet = matchMedia('(min-width: 721px) and (max-width: 1100px) and (orientation: portrait)');
   let foldedByCard = false;
+  // an upright tablet starts Inspect with the list folded (its header stays: one tap opens it), so the model has the width; once, then it is the visitor's choice
+  let startedFolded = false;
+  app.bus.on('mode', (m) => {
+    if (m !== 'free' || startedFolded || !portraitTablet.matches) return;
+    startedFolded = true;
+    const panel = app.el.partsPanel;
+    if (panel.classList.contains('collapsed')) return;
+    panel.classList.add('collapsed');
+    panel.querySelector('.collapse')?.setAttribute('aria-expanded', 'false');
+    app.framing.updateInsets();
+  });
   const foldList = (open: boolean) => {
     const panel = app.el.partsPanel;
     if (open && portraitTablet.matches && !panel.classList.contains('collapsed')) {

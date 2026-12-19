@@ -75,17 +75,15 @@ export function installFraming(app: App): FramingApi {
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
       if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
       bottom = Math.max(0, h - edge + 8, app.story.insetBottom());
-      // the Configure sheet of a phone rises over the bar: the model is framed above it
-      const cfg = document.getElementById('cfg-panel');
-      if (mobile && cfg?.classList.contains('open')) bottom = Math.max(bottom, cfg.offsetHeight + 8);
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }
     }
-    // the side panel starts under the header block (a wrapped title or credit line, a narrow tablet) and ends above the control bar; it scrolls inside
-    partsPanel.style.setProperty('--panel-top', mobile ? '' : `${Math.max(parseFloat(getComputedStyle(partsPanel).getPropertyValue('--panel-top-min')) || 112, Math.ceil(rect(header).bottom) + 12)}px`);
-    // the side panel ends above the control bar and scrolls inside (a short landscape phone leaves little room)
-    partsPanel.style.setProperty('--panel-max', mobile ? '' : `${Math.max(120, controls.offsetTop - 12 - partsPanel.offsetTop)}px`);
+    // the side panel starts under the header block (a wrapped title or credit line, a narrow tablet) and ends above the control bar; it scrolls inside.
+    // The Configure panel (same place, same width) takes the same two values.
+    const panelTop = mobile ? '' : `${Math.max(parseFloat(getComputedStyle(partsPanel).getPropertyValue('--panel-top-min')) || 112, Math.ceil(rect(header).bottom) + 12)}px`;
+    const panelMax = mobile ? '' : `${Math.max(120, controls.offsetTop - 12 - partsPanel.offsetTop)}px`;
+    for (const p of [partsPanel, document.getElementById('cfg-panel')]) { p?.style.setProperty('--panel-top', panelTop); p?.style.setProperty('--panel-max', panelMax); }
     stage.setInsets({ top, right, bottom, left });
   };
 

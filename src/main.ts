@@ -1,5 +1,6 @@
 import './style.css';
 import './ui2.css';
+import './ui3.css';
 import { Sphere } from 'three';
 import { applyI18n, langFrom, tu } from './i18n';
 import { Bus } from './app/bus';
@@ -12,6 +13,7 @@ import { applyConfiguration } from './app/configurator';
 import { installCards } from './app/cards';
 import { installConfigure } from './app/configure';
 import { installControls } from './app/controls';
+import { installHelpMenu } from './app/helpmenu';
 import { installCredit } from './app/credit';
 import { installDebug } from './app/debug';
 import { installEmbed, installEmbedEntry, parseEmbed, prepareEmbed } from './app/embed';
@@ -162,6 +164,7 @@ async function boot() {
   if (embed) installEmbed(embed); else installEmbedEntry(app);
   app.quote = installQuote(app); // last: the filled button is the right-most item of the header
   installCredit(app);
+  installHelpMenu(app);
   installSwitcher(app, await productList);
   performance.mark('sc:installed');
 

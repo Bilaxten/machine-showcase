@@ -6,10 +6,11 @@ import type { App } from './context';
 const SHARE_ICON = '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>';
 const LINK_ICON = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
 const PNG_ICON = '<rect x="3" y="6" width="18" height="13" rx="1"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8.5 6l1.2-2.5h4.6L15.5 6"/>';
+const EMBED_ICON = '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/>';
 const QR_PX = 136;
 
 /**
- * One Share action. Copy link, Save PNG and a QR code of the view link (for a trade-fair stand; not on phones) sit in one small popover that opens
+ * One Share action. Copy link, Save PNG, Embed (the embed configurator, a lazy chunk) and a QR code of the view link (for a trade-fair stand; not on phones) sit in one small popover that opens
  * from the header and the information card; on a phone it opens as a bottom sheet. On a touch device
  * with `navigator.share` the system share sheet is the first entry. The QR code is made by src/app/qr.ts, loaded on the first open.
  * An embed keeps its own bar tools and has no Share.
@@ -30,10 +31,10 @@ export function installShare(app: App) {
   const title = document.createElement('h2');
   const list = document.createElement('div');
   list.className = 'share-list';
-  const native = mk('share-native', SHARE_ICON), copy = mk('share-copy', LINK_ICON), png = mk('share-png', PNG_ICON);
+  const native = mk('share-native', SHARE_ICON), copy = mk('share-copy', LINK_ICON), png = mk('share-png', PNG_ICON), embed = mk('share-embed', EMBED_ICON, 'share-item share-embed');
   const touchShare = typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
   native.hidden = !touchShare;
-  list.append(native, copy, png);
+  list.append(native, copy, png, embed);
   // a phone cannot scan itself: the code is for desktop and large screens, and on a phone it is neither drawn nor loaded
   const phone = matchMedia('(max-width: 720px)');
   const qrBox = document.createElement('div');
@@ -52,7 +53,7 @@ export function installShare(app: App) {
   // the triggers: header (desktop, tablet), engine row and Info tab (phone), card
   const header = mk('btn-share', SHARE_ICON, 'btn tool');
   header.setAttribute('aria-haspopup', 'dialog'); header.setAttribute('aria-expanded', 'false'); header.setAttribute('aria-controls', 'share');
-  document.querySelector('.top-actions')?.insertBefore(header, document.getElementById('btn-embed'));
+  document.querySelector('.top-actions')?.insertBefore(header, document.getElementById('btn-help'));
   const pop = new Popover(el, header);
   pop.width = 264;
   header.dataset.popoverFor = 'share';
@@ -68,6 +69,7 @@ export function installShare(app: App) {
     copy.querySelector('.lbl')!.textContent = tc('copyLink', l);
     png.querySelector('.lbl')!.textContent = tx('snapLabel', l);
     png.title = `${tx('snapLabel', l)} (P)`;
+    embed.querySelector('.lbl')!.textContent = tn('embedShare', l);
     qr.setAttribute('aria-label', tx('shareQr', l));
   };
   paint();
