@@ -2,6 +2,7 @@ import {
   Box3, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, Material, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
+import { dressingFeet, dressingSteps } from './factory-parts/dressing';
 import { fogify } from './factory-parts/fog';
 import { buildPipework } from './factory-parts/pipework';
 import { figureGeometry, loadFigure } from './hangar-parts/figure';
@@ -168,6 +169,7 @@ function paintFloor(w: number, def: FactoryDef, choices: Record<string, string>)
   soft(def.ports.suction.at[0] + 0.29, 0, 0.3, 0.3, 0.55);
   soft(def.ports.discharge.at[0], Z0 * 0.52, 0.28, 0.28, 0.5);
   for (const t of Object.values(def.terminals)) soft(t[0], t[2] - 0.7, 0.24, 0.24, 0.3);
+  for (const f of dressingFeet) soft(f.x, f.z, f.rx, f.rz, f.a);
   void choices;
   // the keep-clear line round the pump, in worn yellow, and two walkway lines in front of it
   g.strokeStyle = 'rgba(176,134,30,0.52)'; g.lineWidth = Math.max(2, 0.07 * s);
@@ -329,20 +331,26 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
 
   await pause();
   // ---- the background: tank, props, one dark mass each, merged into one draw ----
-  const bg: BufferGeometry[] = [...tank(-5.6, Z0 + 0.8, fl)];
+  const bg: BufferGeometry[] = [...tank(7.2, Z0 + 0.8, fl)];
   const geo = o.props, put = (name: string, x: number, y: number, z: number, yaw: number, k = 1) => {
     const g = geo?.[name]; if (!g) return;
     const c = place(g, x, y, z, yaw, k);
     if (!c.getAttribute('normal')) c.computeVertexNormals();
     bg.push(c.getAttribute('color') ? c : shade(c, [0.4, 0.4, 0.4]));
   };
-  put('storagecart', -4.7, fl, Z0 + 0.7, 0.12);
-  put('barrel1', 2.45, fl, Z0 + 0.45, 0);
-  put('barrel3', 3.05, fl, Z0 + 0.6, 0.5);
+  put('storagecart', -7.3, fl, 0.6, Math.PI / 2);
   const bgMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.15, color: 0x66707a, envMapIntensity: 0.18, transparent: true }));
   room.push(bgMat); solid.add(bgMat);
   const bgMerged = merge(bg.map((g) => strip(g)));
   mk(count(bgMerged), bgMat, -5);
+
+  // ---- the dressing: standby bay, headers, switchgear, workbench and tools; one dark matte material, one draw per step ----
+  const dressMat = fogify(new MeshStandardMaterial({ vertexColors: true, color: 0xa4a9ae, roughness: 0.82, metalness: 0.1, envMapIntensity: 0.12, transparent: true }));
+  room.push(dressMat); solid.add(dressMat);
+  for (const step of dressingSteps({ floor: fl, wallZ: Z0, coarse })) {
+    await pause();
+    mk(count(merge(step())), dressMat, -5);
+  }
 
   await pause();
   // ---- the scale figure: a plant worker in a hard hat (env/factory-worker.glb, built by scripts/bake-worker.mjs), 1.8 m ----

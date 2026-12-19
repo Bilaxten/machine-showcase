@@ -168,7 +168,8 @@ try {
     check('factory: the header control shows Factory pressed, the hash says env=factory', (await S(() => document.querySelector('#env-seg button[data-env="factory"]').getAttribute('aria-pressed'))) === 'true' && (await S(() => location.hash)).includes('env=factory'), await S(() => location.hash));
     const tri = await S(() => { let n = 0; window.__showcase.stage.scene.getObjectByName('environment-factory').traverse((o) => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return Math.round(n); });
     console.log(`     factory room triangles drawn: ${tri}`);
-    check('factory: triangle budget (room + pipework + mannequin) stays in the hangar class (<= 40k)', tri > 3000 && tri <= 40000, String(tri));
+    // the cap went from 40k to 60k with the room's dressing (standby pump bay, headers, switchgear, bench and tools: ~16.6k triangles, 3 more draw calls)
+    check('factory: triangle budget (room + dressing + pipework + mannequin) stays under 60k', tri > 3000 && tri <= 60000, String(tri));
     const figH = await S(() => { const f = window.__showcase.stage.scene.getObjectByName('factory-figure'); if (!f) return null; const g = f.geometry; g.computeBoundingBox(); return { h: (g.boundingBox.max.y - g.boundingBox.min.y) * f.scale.y, feet: g.boundingBox.min.y, tris: (g.index ? g.index.count : g.attributes.position.count) / 3, vis: f.visible }; });
     check('factory: the scale figure is 1.8 m tall (bounding box), feet on the floor, <= 30k triangles, shown on desktop', !!figH && Math.abs(figH.h - 1.8) < 0.005 && Math.abs(figH.feet) < 0.005 && figH.tris <= 30000 && figH.vis, JSON.stringify(figH));
     // flange alignment: the mating flanges sit on the pump's own flanges, from the ports in product.json
