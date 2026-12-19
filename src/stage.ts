@@ -82,6 +82,8 @@ const sameInsets = (a: Insets, b: Insets) =>
 const from0 = (m: Move) => m.from as { target: Vector3; off: Vector3 };
 
 export class Stage {
+  /** Site root the studio HDRI is fetched from; a page that is not at the root (the scroll story) sets it. Default: the build base. */
+  static envBase?: string;
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera;
@@ -699,7 +701,7 @@ export class Stage {
       try {
         const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
         performance.mark('sc:env-chunk');
-        const tex = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/studio.hdr`);
+        const tex = await new HDRLoader().loadAsync(`${Stage.envBase ?? import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/studio.hdr`);
         // the loader asks for flipY, and uploading a typed array with UNPACK_FLIP_Y is deprecated (Firefox warns on it): turn the rows over once here instead
         const img = tex.image as { data: ArrayLike<number> & { length: number }; width: number; height: number };
         if (tex.flipY && img?.data && 'set' in img.data) {

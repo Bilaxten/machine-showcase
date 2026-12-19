@@ -342,3 +342,16 @@ A short bilingual (TR/EN) product page for machine manufacturers, served at `<ba
 - The numbers (about 1 MB, 1 to 2 s) are the measurements on the live site with the conditions in the small print; change them only after measuring again.
 - `scripts/landing-review.mjs <dir>` writes full-page shots at 1440, 820 and 390 plus a sheet; `scripts/smoke-landing.mjs` (part of `./t fast`) checks no console errors, no viewer/three.js request before the click, the mailto subject and the language toggle.
 - `scripts/publish-site.sh` sets the absolute og:url, og:image and canonical for both pages.
+
+## Scroll story (`story/`)
+
+A page that tells the product as you scroll: whole, then taken apart, then the air (turbofan) or the water (pump set). Served at `<base>story/` (`?product=turbofan|pump-set`, `?lang=tr`). The entry is `story/index.html` -> `src/story/main.ts`; the scene (`src/story/scene.ts`) reuses the app's Stage, loader, lite proxy, Rig and flow layers. The arc of each product is data in `src/story/arc.ts`; the panel text is read from `product.json` and the i18n tables, with a few short connecting lines in `src/story/text.ts` (EN and TR).
+
+- Native scrolling only: the scene reads the scroll progress and eases toward it (frame-rate independent damping). Nothing calls `preventDefault` on wheel or touch, the viewer's orbit controls are disposed, the canvas is `touch-action: pan-y`; a horizontal drag turns the machine up to 26 degrees and it springs back.
+- The scene renders only while something changes (easing, flow, drag) and not while the canvas is off screen or the tab is hidden.
+- `prefers-reduced-motion`: each panel is a still state (no easing, no flow animation). Without WebGL the poster and the text panels remain.
+- Size: story page JS up to the first frame is about 209 kB gzip; the main app's initial JS grew by about 0.8 kB (shared chunks).
+
+**Embedding.** An iframe with `?embed=1&mode=scroll` inside a tall section, plus a ~0.9 kB host script that posts the scroll progress. `storyEmbedSnippet({ url, product, lang, heightVh })` in `src/story/embedSnippet.ts` returns the HTML string (for the embed configurator to offer); `story/embed-demo.html` shows it working. The iframe accepts only `{ type: 'showroom-scroll', progress }` from its parent window with a finite number in [0, 1] and drops everything else (`src/story/messages.ts`).
+
+- `scripts/smoke-scroll.mjs` (in `./t fast`; `SMOKE_BROWSER=firefox|webkit` for the other engines) checks the above. `scripts/story-sheet.mjs <dir>` writes the contact sheet and `scripts/story-clip.mjs <dir>` records the scroll clips.

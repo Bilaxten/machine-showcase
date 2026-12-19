@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <title>Demo host page: the scroll story embedded</title>
+  <style>
+    /* A plain page standing in for a manufacturer's own site (its own fonts and colours, not the showroom's). */
+    body { margin: 0; font: 17px/1.6 Georgia, 'Times New Roman', serif; color: #222; background: #f4f2ee; }
+    header, .text { max-width: 640px; margin: 0 auto; padding: 32px 20px; }
+    header { padding-top: 48px; }
+    h1 { font-size: 34px; line-height: 1.15; margin: 0 0 12px; }
+    h2 { font-size: 22px; margin: 0 0 8px; }
+    p { margin: 0 0 14px; }
+    code { font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; background: #e6e2da; padding: 1px 5px; }
+    /* the tall section, and the sticky iframe inside it (this is the snippet) */
+    .tall { position: relative; height: 600vh; }
+    .tall iframe { position: sticky; top: 0; display: block; width: 100%; height: 100vh; border: 0; }
+    footer { max-width: 640px; margin: 0 auto; padding: 48px 20px 96px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Our turbofan, from whole to airflow</h1>
+    <p>This page stands in for a manufacturer's own site. Scroll down: the story below is one iframe. This page owns the scroll and tells the iframe how far it has come.</p>
+  </header>
+
+  <section class="tall" data-showroom-section aria-label="Scroll story">
+    <iframe data-showroom-scroll id="story" src="./?embed=1&amp;mode=scroll" title="3D story" loading="lazy" allow="fullscreen"></iframe>
+  </section>
+
+  <footer>
+    <h2>After the story</h2>
+    <p>The page goes on as usual. Add <code>&amp;lang=tr</code> or <code>&amp;product=pump-set</code> to the iframe address to change the language or the machine.</p>
+  </footer>
+
+  <script>
+    (function () {
+      var frames = document.querySelectorAll('iframe[data-showroom-scroll]'), raf = 0;
+      function send() {
+        raf = 0;
+        for (var i = 0; i < frames.length; i++) {
+          var f = frames[i], s = f.closest('[data-showroom-section]') || f.parentNode, r = s.getBoundingClientRect();
+          var span = r.height - f.offsetHeight, p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
+          try { f.contentWindow.postMessage({ type: 'showroom-scroll', progress: p }, new URL(f.src, location.href).origin); } catch (e) {}
+        }
+      }
+      function ask() { if (!raf) raf = requestAnimationFrame(send); }
+      addEventListener('scroll', ask, { passive: true });
+      addEventListener('resize', ask);
+      addEventListener('message', function (e) { if (e.data && e.data.type === 'showroom-ready') ask(); });
+      for (var i = 0; i < frames.length; i++) frames[i].addEventListener('load', ask);
+      ask();
+    })();
+  </script>
+</body>
+</html>

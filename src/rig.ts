@@ -609,6 +609,37 @@ export class Rig {
     else this.ghostTween = tween(seconds, apply, ease.inOutCubic);
   }
 
+  /**
+   * View mode `from` blended into `to` by `k` (0-1), no tween: the caller (the scroll story) owns the clock, so every k is a held state.
+   * Opacity and tint are the same mix refresh() reaches at the end of its fade; k = 0 and k = 1 are exactly the two modes.
+   */
+  setViewBlend(from: ViewMode, to: ViewMode, k: number) {
+    this.ghostTween?.cancel();
+    this.viewMode = k < 0.5 ? from : to;
+    let low = 1;
+    for (const mesh of this.fadeMeshes) {
+      const a0 = this.targetAlpha(mesh, from), a = a0 + (this.targetAlpha(mesh, to) - a0) * k;
+      this.alpha.set(mesh, a);
+      low = Math.min(low, a);
+      const shown = a * (this.loose.get(mesh) ?? 1) * (this.iso.get(mesh) ?? 1);
+      mesh.visible = shown > 0.004;
+      for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, shown);
+    }
+    for (const [m, look] of this.looks) {
+      const g0 = this.targetTint(m, from), g1 = this.targetTint(m, to);
+      const t0 = g0 ? 1 : 0, t1 = g1 ? 1 : 0, goal = g1 ?? g0;
+      if (goal) { look.tint.copy(goal.color); look.metalT = goal.metal; look.roughT = goal.rough; }
+      look.amt = t0 + (t1 - t0) * k;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const std = mat as MeshStandardMaterial;
+        std.color.copy(look.base).lerp(look.tint, look.amt);
+        std.metalness = look.metal + (look.metalT - look.metal) * look.amt;
+        std.roughness = look.rough + (look.roughT - look.rough) * look.amt;
+      }
+    }
+    this.ghostAlpha = low;
+  }
+
   /** `seconds`: length of the fade (default T.fade; the guided tour passes T.tourFade). */
   setViewMode(mode: ViewMode, instant = false, seconds: number = T.fade) {
     const changed = mode !== this.viewMode;
