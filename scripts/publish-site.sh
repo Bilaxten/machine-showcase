@@ -35,6 +35,9 @@ say "1. state"
 rev="$(git -C "$repo" rev-parse --short HEAD)"
 echo "ok    clean, $rev"
 
+# in-place sed that works with both GNU (Windows, Linux) and BSD (macOS) sed
+sedi() { sed -i.bak "$1" "$2" && rm -f "$2.bak"; }
+
 say "2. build for /$target/"
 out="$(mktemp -d)"
 wt=""
@@ -48,11 +51,11 @@ for page in index.html overview/index.html; do
   purl="$url"; [ "$page" = index.html ] || purl="${url}overview/"
   grep -q "\"/$target/assets/" "$out/$page" || die "$page does not use the /$target/ base"
   # Link previews need an absolute image URL.
-  sed -i "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"#" "$out/$page"
+  sedi "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"#" "$out/$page"
   grep -q "content=\"https://bilaxten.art/$target/og.png\"" "$out/$page" || die "$page: og:image was not made absolute"
-  sed -i "s#content=\"\./og-url\"#content=\"$purl\"#" "$out/$page"
+  sedi "s#content=\"\./og-url\"#content=\"$purl\"#" "$out/$page"
   grep -q "content=\"$purl\"" "$out/$page" || die "$page: og:url was not set"
-  sed -i "s#href=\"\./og-url\"#href=\"$purl\"#" "$out/$page"
+  sedi "s#href=\"\./og-url\"#href=\"$purl\"#" "$out/$page"
   grep -q "rel=\"canonical\" href=\"$purl\"" "$out/$page" || die "$page: canonical was not set"
 done
 echo "ok    built, $(find "$out" -type f | wc -l | tr -d ' ') files, $(du -sk "$out" | cut -f1) kB"
