@@ -145,7 +145,12 @@ async function boot() {
       // reduced motion: no fading with the scroll, every panel is plain text (the scene steps per panel)
       let o = rm && !hosted ? 1 : 1 - smooth(0.2, 0.5, g);
       // a panel is gone before it reaches the header (logo, language) or the credit line: text never overlaps them
-      if (!hosted && !rm) { const r = panel.getBoundingClientRect(); o *= smooth(62, 132, r.top) * smooth(vh - 26, vh - 62, r.bottom); }
+      if (!hosted && !rm) {
+        const r = panel.getBoundingClientRect();
+        o *= smooth(62, 132, r.top) * smooth(vh - 26, vh - 62, r.bottom);
+        // phone: the text sits under the machine, so it is gone before its top reaches the machine's free area
+        if (root.dataset.layout === 'bottom' && scene) { const bx = scene.box(); if (bx.b > 0 && bx.b < vh) o *= smooth(bx.b - 4, bx.b + 28, r.top); }
+      }
       presence[i] = o;
       panel.style.opacity = o.toFixed(3);
       if (hosted) { sec.style.visibility = o < 0.01 ? 'hidden' : 'visible'; sec.style.pointerEvents = o > 0.5 ? 'auto' : 'none'; }
@@ -175,9 +180,9 @@ async function boot() {
     const st = scene?.state();
     const bottom = root.dataset.layout === 'bottom';
     // one after the other as the scroll advances; with reduced motion all at once, on the panel's own step
-    const w = !st ? 0 : reducedMotion() ? (st.near === litAt ? 1 : 0) : presence[litAt] * smooth(0.5, 0.95, st.explode);
+    const w = !st ? 0 : reducedMotion() ? (st.near === litAt ? 1 : 0) : smooth(0.08, 0.35, presence[litAt]) * smooth(0.4, 0.8, st.explode);
     const lis = panels[litAt]?.querySelectorAll<HTMLElement>('.parts li');
-    const rs = marks.map((_, k) => clamp01((w - 0.12 - k * 0.22) / 0.3));
+    const rs = marks.map((_, k) => clamp01((w - k * 0.16) / 0.34)); // one by one, all drawn once the panel is a third in
     const pts = marks.map((_, k) => (rs[k] > 0 ? scene?.anchor(litIds[k]) ?? null : null));
     const ok = pts.map((pt) => !!pt && pt.x >= 8 && pt.x <= innerWidth - 8 && pt.y >= 8 && pt.y <= innerHeight - 8);
     // wide screens: a label row above the machine, a straight leader down from each label to its part. Labels run left to right; a label
@@ -198,7 +203,7 @@ async function boot() {
         rowsUsed = Math.max(rowsUsed, row + 1);
       });
     }
-    const rowGap = 26, rowTop = Math.max(84, (scene?.top() ?? 200) - 34 - rowGap * Math.max(0, rowsUsed - 1));
+    const rowGap = 26, rowTop = Math.max(84, (scene?.box().t ?? 200) - 34 - rowGap * Math.max(0, rowsUsed - 1));
     marks.forEach((m, k) => {
       const r = rs[k], pt = pts[k];
       if (!pt || !ok[k]) { m.g.setAttribute('display', 'none'); return; }
@@ -226,7 +231,7 @@ async function boot() {
     const top = embed ? 12 : 60;
     const free: Insets[] = beats.map((beat, i) => {
       const r = (panels[i].firstElementChild as HTMLElement).getBoundingClientRect();
-      if (bottom) return { top, left: 0, right: 0, bottom: Math.min(vh * 0.6, r.height + 112) };
+      if (bottom) return { top, left: 0, right: 0, bottom: Math.min(vh * 0.66, r.height + (i === 0 || i === beats.length - 1 || beat.id === 'apart' ? 96 : 96 + vh * 0.05) + 44) };
       const gut = parseFloat(getComputedStyle(panels[i]).paddingLeft) || 0;
       const span = Math.max(w * 0.34, Math.min(w * 0.46, r.width + gut + 8)); // the machine may use up to about two thirds of the width, no more
       return { top, bottom: 0, left: beat.side < 0 ? span : 0, right: beat.side > 0 ? span : 0 };

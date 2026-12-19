@@ -55,7 +55,7 @@
             img.alt = ''; img.decoding = 'async'; img.setAttribute('fetchpriority', 'high');
             img.onload = function () { img.className = 'in'; };
             img.onerror = function () { if (fig) fig.hidden = true; };
-            fetch(e.base + 'poster/' + pm.po + kind + '.webp?v=' + pm.pv, { cache: 'force-cache' }).then(function (x) { if (!x.ok) throw 0; return x.blob(); }).then(function (bl) { img.src = URL.createObjectURL(bl); }).catch(function () { if (fig) fig.hidden = true; })
+            fetch(e.base + 'poster/' + (pm.sp && kind !== 'embed' ? 'story-' + pm.po + kind + '.webp?v=' + pm.sp : pm.po + kind + '.webp?v=' + pm.pv), { cache: 'force-cache' }).then(function (x) { if (!x.ok) throw 0; return x.blob(); }).then(function (bl) { img.src = URL.createObjectURL(bl); }).catch(function () { if (fig) fig.hidden = true; })
           }
         }
       } catch (err) {}

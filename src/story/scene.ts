@@ -30,8 +30,8 @@ export interface SceneApi {
   anchor(partId: string): { x: number; y: number } | null;
   /** The part (id) a ray through the screen point (CSS px) hits first, solid parts only; null when nothing. */
   pick(x: number, y: number): string | null;
-  /** Screen y (CSS px) of the top of the machine's silhouette now. */
-  top(): number;
+  /** The machine's silhouette on screen now (CSS px), from the camera as it is this frame. */
+  box(): { l: number; r: number; t: number; b: number };
   /** Explode amount now, and the beat the scene is nearest to. */
   state(): { explode: number; near: number };
   /** Forgets the frame-time samples (the QA scripts start a measurement with it). */
@@ -131,7 +131,9 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   let free: Insets[] = beats.map(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
   // the camera is fitted live: the silhouette of the machine as it is right now, inside the free area between the two beats
   const ray = new Raycaster();
+  const anchorAt = new Map<string, number>();
   const anchors = new Map<string, { obj: Object3D; local: Vector3; key: string }>();
+  let firstBox: { l: number; r: number; t: number; b: number } | null = null;
   let fitX = NaN, fitPts: Vector3[] = [], fitC = new Vector3();
   let portrait = false;
   let target = 0, pe = 0, last = 0, raf = 0, busyUntil = 0, active = true, firstDone = false;
@@ -269,7 +271,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     if (shadowDirty || (rig.playing && frameNo % 3 === 0)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     renderer.render(scene, camera);
     renders++; frameNo++;
-    if (!firstDone) { firstDone = true; onFirstFrame(); }
+    if (!firstDone) { firstDone = true; firstBox = api.box(); onFirstFrame(); }
     const flowing = !rm && ((layer && (flowOn || (layer as unknown as { vis?: number }).vis! > 0.002)) || rig.playing);
     if (pe !== target || flowing || drag || yaw !== 0 || now < busyUntil || rig.regimeSettling) request(); else last = 0;
   };
@@ -308,7 +310,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   instantFirst();
   request();
 
-  return {
+  const api: SceneApi = {
     setProgress(p, instant) { target = MathUtils.clamp(p, 0, 1); if (instant) pe = target; request(); },
     layout,
     setActive(on) { active = on; if (on) { last = 0; request(); } },
@@ -316,6 +318,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
       shell: (() => { const o = twins.map((t) => (Array.isArray(t.shell.material) ? t.shell.material[0] : t.shell.material).opacity); return { alpha: o.length ? +(o.reduce((n, v) => n + v, 0) / o.length).toFixed(3) : 1, twins: twins.filter((t) => t.twin.visible).length, shells: o.length }; })(),
       pe, target, near, i: lastAt.i, e: lastAt.e, explode: rig.explodeT, view: rig.viewMode as ViewMode, flow: flowOn, lit: litKey, playing: rig.playing,
       regime: rig.regimeFan, heat: rig.regimeHeat, renders, active, lod: lod.state, yaw,
+      first: firstBox,
       shot: (() => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (const p of rig.surfaceAt(rig.explodeT)) { const v = p.project(camera); const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight; l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py); } return { l: Math.round(l), r: Math.round(r), t: Math.round(t), b: Math.round(b), widthPct: +(100 * (r - l) / innerWidth).toFixed(1) }; })(),
       camera: camera.position.toArray().map((v) => +v.toFixed(3)), layer: !!layer, programs: renderer.info.programs?.length ?? 0, triangles: renderer.info.render.triangles,
       fpsFrames: frameMs.length, avgMs: frameMs.length ? +(frameMs.reduce((s, v) => s + v, 0) / frameMs.length).toFixed(2) : 0,
@@ -325,7 +328,19 @@ export async function createScene(host: HTMLElement, product: Product, base: str
       if (!rig.parts.has(partId)) return null;
       let ent = anchors.get(partId);
       const key = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}|${rig.explodeT.toFixed(2)}|${rig.viewMode}`;
-      if ((!ent || ent.key !== key) && Math.abs(pe - target) < 2e-3) {
+      const nowMs = performance.now();
+      // found while the scene moves too (a visitor scrolls: the names must be there then); at most every 150 ms
+      let stale = !ent || ent.key !== key;
+      if (ent && !stale && rig.explodeT > 0.5 && nowMs - (anchorAt.get(partId) ?? 0) > 400) {
+        // the part moved, was swapped or got covered: a ray at the dot must still hit the part itself
+        const v0 = ent.obj.localToWorld(ent.local.clone()).project(camera);
+        ray.setFromCamera(new Vector2(v0.x, v0.y), camera);
+        const h0 = ray.intersectObjects(rig.pickables(), false)[0];
+        stale = !h0 || rig.partOf(h0.object)?.def.id !== partId;
+        if (!stale) anchorAt.set(partId, nowMs);
+      }
+      if (stale && rig.explodeT > 0.5 && nowMs - (anchorAt.get(partId) ?? 0) > 150) {
+        anchorAt.set(partId, nowMs);
         // hold still: find a point of the part itself that the camera sees: the middle first, then a grid over its screen box
         const box = rig.partBox(partId), c = box.getCenter(new Vector3());
         let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
@@ -355,13 +370,14 @@ export async function createScene(host: HTMLElement, product: Product, base: str
       const hit = ray.intersectObjects(rig.pickables(), false)[0];
       return hit ? rig.partOf(hit.object)?.def.id ?? null : null;
     },
-    top() {
-      let t = 1e9;
+    box() {
+      let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
       const v = new Vector3();
-      for (const p of fitPts) { v.copy(p).project(camera); t = Math.min(t, (-v.y * 0.5 + 0.5) * innerHeight); }
-      return t;
+      for (const p of fitPts) { v.copy(p).project(camera); const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+      return { l, r, t, b };
     },
     state: () => ({ explode: rig.explodeT, near }),
     resetStats() { frameMs.length = 0; },
   };
+  return api;
 }

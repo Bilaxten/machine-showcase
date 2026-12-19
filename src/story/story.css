@@ -52,6 +52,8 @@ html[data-layout='bottom'] .stage::after { opacity: 1; }
 .beats { position: relative; z-index: 2; margin-top: -100vh; pointer-events: none; }
 .beat { height: var(--beat); display: flex; align-items: center; padding: 0 var(--gut); }
 .beat:first-child, .beat:last-child { height: 100vh; }
+/* the taken-apart moment is the key one: it gets more road */
+.beat[data-beat='apart'] { height: calc(var(--beat) * 1.5); }
 html[data-layout='side'] .beat[data-side='right'] { justify-content: flex-end; }
 .panel { width: min(440px, 100%); pointer-events: auto; will-change: opacity; text-shadow: 0 1px 14px rgba(27, 28, 31, 0.7); }
 .panel h1, .panel h2 { font: 600 clamp(44px, 4.4vw, 64px)/0.98 var(--display); letter-spacing: 0.005em; text-wrap: balance; margin-bottom: 16px; }
@@ -88,6 +90,8 @@ html[data-scrolled] .hint { opacity: 0; }
 /* the panel rests 96 px above the foot of the screen (the middle beats are 10vh taller than the screen, so they get 5vh more), clear of the credit line */
 html[data-layout='bottom'] .beat { align-items: flex-end; justify-content: center; padding-bottom: calc(96px + 5vh + env(safe-area-inset-bottom)); }
 html[data-layout='bottom'] .beat:first-child, html[data-layout='bottom'] .beat:last-child { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* the taken-apart text holds its place above the foot while that long beat scrolls by (it never slides over the machine), and leaves at the end */
+html[data-layout='bottom'] .beat[data-beat='apart'] > * { position: sticky; bottom: calc(96px + env(safe-area-inset-bottom)); }
 html[data-layout='bottom'] .panel { width: min(560px, 100%); }
 html[data-layout='bottom'] .panel h1, html[data-layout='bottom'] .panel h2 { font-size: clamp(30px, 8vw, 44px); margin-bottom: 10px; }
 html[data-layout='bottom'] .panel p { font-size: 15px; margin-bottom: 8px; max-width: none; }

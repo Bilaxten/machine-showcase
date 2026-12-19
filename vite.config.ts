@@ -46,6 +46,9 @@ const speedManifest = (): Plugin => ({
         e.po = po;
         e.pv = createHash('sha1').update(Buffer.concat(posters.map((f) => readFileSync(f)))).digest('hex').slice(0, 8);
       }
+      // the scroll story's own posters (scripts/story-posters.mjs): the story's opening frame per aspect
+      const sp = ['desktop', 'portrait', 'phone'].map((k) => resolve(pub, 'poster', `story-${po}${k}.webp`)).filter(existsSync);
+      if (sp.length === 3) e.sp = createHash('sha1').update(Buffer.concat(sp.map((x) => readFileSync(x)))).digest('hex').slice(0, 8);
       products[id] = e;
     }
     return html.replace('%SC_MANIFEST%', JSON.stringify({ def: idx.default, ix: hash(resolve(pub, 'products/index.json')), products }));

@@ -33,6 +33,7 @@ const go = async (page, p) => {
   await page.waitForTimeout(250);
 };
 const ready = (page) => page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__story?.info().renders > 0, null, { timeout: 40000 });
+const innerWidthOf = (o) => o.viewport.width, innerHeightOf = (o) => o.viewport.height;
 const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 
 try {
@@ -213,6 +214,99 @@ try {
     check('phone: a numbered dot sits on a visible surface of the impeller (ray)', await (async () => { await go(p, pi.positions[2]); await p.waitForTimeout(600); return p.evaluate(() => { const g = document.querySelector('#marks > g .bd'); const m = /translate\(([\d.]+) ([\d.]+)\)/.exec(g.getAttribute('transform') ?? ''); return !!m && window.__story.pick(+m[1], +m[2]) === 'impeller'; }); })());
     check('phone: no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await c.close();
+  }
+
+  // ======================= names while scrolling, text off the machine on a phone, the poster = the live first frame ================
+  {
+    // a steady scroll (700 px/s on desktop; 350 px/s on the phone profile, where the headless GPU draws about 9 frames/s) through the taken-apart panel; per frame: is the panel readable, are the names / dots there, does any panel cover the machine
+    const steady = (page, litAt, from, to, speed = 0.7) => page.evaluate(async ([litAt, from, to, speed]) => {
+      const beats = [...document.querySelectorAll('.beats > .beat')], max = document.documentElement.scrollHeight - innerHeight;
+      const phone = document.documentElement.dataset.layout === 'bottom';
+      let readable = 0, shown = 0, frames = 0, covered = 0, y = from * max, last = performance.now();
+      scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => setTimeout(r, 900));
+      while (y < to * max) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = performance.now(); y += speed * (now - last); last = now;
+        scrollTo({ top: y, behavior: 'instant' });
+        await new Promise((r) => requestAnimationFrame(r));
+        frames++;
+        const op = +getComputedStyle(beats[litAt].firstElementChild).opacity;
+        if (op > 0.5) {
+          readable++;
+          const gs = [...document.querySelectorAll('#marks > g')];
+          const ok = gs.length > 0 && gs.every((g) => g.getAttribute('display') !== 'none' && (phone ? +g.querySelector('.bd').style.opacity > 0.5 : +g.querySelector('.lb').style.opacity > 0.5));
+          if (ok) shown++;
+        }
+        if (phone) {
+          const b = window.__story.info().shot;
+          for (const sec of beats) {
+            const el = sec.firstElementChild, o = +getComputedStyle(el).opacity;
+            if (o < 0.1) continue;
+            const r = el.getBoundingClientRect();
+            if (r.top < b.b - 2 && r.bottom > b.t + 2 && r.left < b.r && r.right > b.l) covered++;
+          }
+        }
+      }
+      return { frames, readable, shown, covered };
+    }, [litAt, from, to, speed]);
+    {
+      const iA = ids.indexOf('apart');
+      const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const dp = await c.newPage();
+      watch(dp, 'desktop-steady');
+      await dp.goto(`${server.url}story/`);
+      await ready(dp);
+      await dp.waitForTimeout(1500);
+      const dpos = (await info(dp)).positions;
+      const a = await steady(dp, iA, dpos[iA] - 0.1, dpos[iA] + 0.1);
+      await c.close();
+      check('desktop, scrolling: the names are up for at least 70 % of the time the taken-apart panel is readable', a.readable >= 3 && a.shown / a.readable >= 0.7, JSON.stringify(a));
+    }
+    for (const product of ['turbofan', 'pump-set']) {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      const p = await c.newPage();
+      watch(p, 'phone-' + product);
+      await p.goto(`${server.url}story/?product=${product}&lang=en`);
+      await ready(p);
+      await p.waitForTimeout(1500);
+      const pi = await info(p), iA = pi.beats.indexOf('apart');
+      const a = await steady(p, iA, pi.positions[iA] - 0.12, pi.positions[iA] + 0.12, 0.35), all = await steady(p, iA, 0.02, 0.98, 0.35);
+      check(`phone ${product}, scrolling: the numbered dots are up for at least 70 % of the time the taken-apart panel is readable`, a.readable >= 4 && a.shown / a.readable >= 0.7, JSON.stringify(a));
+      check(`phone ${product}: no visible panel overlaps the machine's screen box, at any point of a steady scroll`, a.covered + all.covered === 0, JSON.stringify({ near: a, all }));
+      await c.close();
+    }
+    // poster vs live first frame: the machine's box in both, as a share of the viewport
+    const sizes = [['1440', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }], ['820', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, hasTouch: true }], ['390', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
+    const boxOf = (pg, a, base) => pg.evaluate(async ([a, base]) => {
+      const load = (b64) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0); res({ d: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }); }; im.onerror = () => rej(new Error('decode')); im.src = 'data:image/png;base64,' + b64; });
+      const A = await load(a), B = await load(base);
+      let l = A.w, r = 0, t = A.h, b = 0;
+      for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const i = (y * A.w + x) * 4; if (Math.abs(A.d[i] - B.d[i]) + Math.abs(A.d[i + 1] - B.d[i + 1]) + Math.abs(A.d[i + 2] - B.d[i + 2]) > 70) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; } }
+      return { l: l / A.w, r: r / A.w, t: t / A.h, b: b / A.h };
+    }, [a, base]);
+    for (const product of ['turbofan', 'pump-set']) for (const [name, opts] of sizes) {
+      const c = await browser.newContext(opts);
+      const p = await c.newPage();
+      watch(p, `poster-${product}-${name}`);
+      await p.goto(`${server.url}story/?product=${product}&lang=en`);
+      await ready(p);
+      await p.waitForTimeout(2000);
+      await p.waitForFunction(() => { const i = document.querySelector('#poster img'); return !i || (i.complete && i.naturalWidth > 0); });
+      const iv = await info(p);
+      const cover = '.beats, .bar, .credit, #marks, .skip { visibility: hidden !important; }';
+      const shot = async (css) => { const h = await p.addStyleTag({ content: cover + css }); const buf = await p.screenshot(); await h.evaluate((n) => n.remove()); return buf.toString('base64'); };
+      const empty = await shot('.poster, #gl { visibility: hidden !important; }');
+      const live = await shot('.poster { visibility: hidden !important; }');
+      const post = await shot('#gl { visibility: hidden !important; } body .poster, body .poster img { opacity: 1 !important; transition: none !important; }');
+      const bl = await boxOf(p, live, empty), bp = await boxOf(p, post, empty);
+      const d = Math.max(...['l', 'r', 't', 'b'].map((k) => Math.abs(bl[k] - bp[k])));
+      check(`poster ${product} ${name}: the machine's box matches the live frame within 2 % of the viewport`, d <= 0.02, `live ${JSON.stringify(bl)} poster ${JSON.stringify(bp)} max diff ${(d * 100).toFixed(1)} %`);
+      const f = iv.first, sh = iv.shot;
+      const dd = f ? Math.max(Math.abs(f.l - sh.l) / innerWidthOf(opts), Math.abs(f.r - sh.r) / innerWidthOf(opts), Math.abs(f.t - sh.t) / innerHeightOf(opts), Math.abs(f.b - sh.b) / innerHeightOf(opts)) : 1;
+      check(`poster ${product} ${name}: the live first frame is where the settled view is (no jump after the model swap)`, dd <= 0.02, `first ${JSON.stringify(f)} settled ${JSON.stringify(sh)}`);
+      await c.close();
+    }
   }
 
   // ======================= reduced motion: stepped static states ============================================================
