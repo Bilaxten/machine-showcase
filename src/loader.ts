@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import { tuneMaterials } from './materials';
 import { buildPlaceholder } from './placeholder';
+import { roundShell } from './roundShell';
 import type { Product } from './types';
 
 export type Progress = (fraction: number) => void;
@@ -82,8 +83,8 @@ export async function loadModel(product: Product, base: string, renderer: import
   fullBuf.then(() => { fullIn = true; }, () => undefined);
   const liteBuf = own && early!.lite ? early!.lite.catch(() => null) : null;
 
-  /** Parses one GLB into a scene (shared by the proxy and the full model). */
-  const parse = async (buffer: ArrayBuffer): Promise<Group> => {
+  /** Parses one GLB into a scene (shared by the proxy and the full model); only the full model gets its shell rounded (`model.round`). */
+  const parse = async (buffer: ArrayBuffer, round = false): Promise<Group> => {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const json = glbExtensions(buffer);
@@ -102,6 +103,11 @@ export async function loadModel(product: Product, base: string, renderer: import
     }
     const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
     disposables.forEach((d) => d.dispose());
+    if (round && product.model.round?.length) {
+      performance.mark('sc:round-start');
+      roundShell(gltf.scene, product.model.round, window.matchMedia('(pointer: coarse)').matches ? 1 : 2); // one level on a phone: a quarter of the triangles
+      performance.mark('sc:round-end');
+    }
     tuneMaterials(gltf.scene);
     return gltf.scene as Group;
   };
@@ -120,12 +126,12 @@ export async function loadModel(product: Product, base: string, renderer: import
     const root = await parse(lite);
     performance.mark('sc:parse-end');
     onProgress(1);
-    const full = fullBuf.then((b) => parse(b)).catch((err) => { console.error(err); return null; });
+    const full = fullBuf.then((b) => parse(b, true)).catch((err) => { console.error(err); return null; });
     return { root, lite: true, full };
   }
   const buffer = await fullBuf.finally(() => window.clearInterval(poll));
   performance.mark('sc:parse-start');
-  const root = await parse(buffer);
+  const root = await parse(buffer, true);
   performance.mark('sc:parse-end');
   onProgress(1);
   return { root, lite: false };

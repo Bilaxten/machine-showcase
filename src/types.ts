@@ -369,7 +369,8 @@ export interface Product {
   brand?: { name: string };
   title: L;
   tagline: L;
-  model: { src?: string; procedural?: string };
+  /** `round`: names of the shell meshes to smooth when the full model has loaded (each triangle split in four, twice, along the curve the normals describe; src/roundShell.ts). */
+  model: { src?: string; procedural?: string; round?: string[] };
   /**
    * Model attribution. `text` is the free-form line (fallback); with `author` and `license` the viewer
    * header shows "Model by <author> · <licence>" as links and the About modal the full credit.

@@ -9,7 +9,8 @@
     "tr": "Yüksek bypass oranlı bir turbofanın içinde havayı izleyin: fandan geçer, çekirdeğin hem etrafından hem içinden akar ve egzoza ulaşır."
   },
   "model": {
-    "src": "model.glb"
+    "src": "model.glb",
+    "round": ["inlet_lip", "inlet_skin", "inlet_inner_barrel", "inlet_top_panel", "inlet_stripe", "fan_case_liner", "fan_cowl", "cowl_band_left", "cowl_band_right"]
   },
   "ar": {
     "sizes": [

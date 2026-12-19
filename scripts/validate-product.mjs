@@ -64,6 +64,12 @@ export function validateProduct(p, { dir } = {}) {
   text('title', p.title);
   text('tagline', p.tagline);
   if (!p.model || (!p.model.src && !p.model.procedural)) err('model', 'needs src or procedural');
+  if (p.model?.round !== undefined) {
+    const glb = dir && p.model.src && existsSync(join(dir, p.model.src)) ? glbJson(join(dir, p.model.src)) : null;
+    const nodeNames = new Set((glb?.nodes ?? []).map((n) => n.name));
+    if (!Array.isArray(p.model.round) || !p.model.round.every((s) => typeof s === 'string' && s.trim())) err('model.round', 'must be an array of non-empty node names');
+    else p.model.round.forEach((s, i) => { if (glb && !nodeNames.has(s)) err(`model.round[${i}]`, `node "${s}" not in the GLB`); });
+  }
 
   const parts = ids('parts', p.parts);
   const hotspots = ids('hotspots', p.hotspots);
