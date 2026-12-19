@@ -254,6 +254,8 @@ export class Stage {
   }
   /** Seconds since the slow turn of the intro began: it starts from rest (the still poster is fading out over it). */
   private turnT = 0;
+  /** The frame time the slow turn uses, smoothed. */
+  private turnDt = 1 / 60;
 
   // ---- size and insets ---------------------------------------------------------------------
 
@@ -869,8 +871,10 @@ export class Stage {
       if (!user) this.autoStep(dt);
       // damping per frame, rescaled to the frame time: the inertia after a drag lasts the same at 29 fps as at 60
       this.controls.dampingFactor = 1 - Math.pow(1 - DAMPING_60, Math.min(0.1, Math.max(0.004, dt)) * 60);
-      // the slow turn runs on time, not on frames (a 120 Hz screen turned twice as fast), and a late frame does not leap to catch up
-      const turn = Math.min(dt, 1 / 30);
+      // the slow turn runs on time, not on frames (a 120 Hz screen turned twice as fast); the frame time is smoothed, so one late frame is
+      // made up over the next ones instead of in a leap, and a steadily slow device still turns at the right speed
+      this.turnDt += (dt - this.turnDt) * 0.12;
+      const turn = this.turnDt;
       if (this.controls.autoRotate) { this.turnT += turn; const k = Math.min(1, this.turnT / 1.4); this.controls.autoRotateSpeed = AUTO_TURN * k * k * (3 - 2 * k); }
       this.controls.update(turn);
       if (user) { this.keepOut(dt); this.clampTarget(); }
