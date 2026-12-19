@@ -31,8 +31,8 @@ const FOOT = 0.018;                    // rubber feet under the baseplate
 const X_PUMP = 0.60;                   // impeller / volute centre
 const RIN = 0.108;                     // volute inner radius (impeller 0.100 + gap)
 const A0 = 0.034, A1 = 0.075;          // volute section semi-axis (radial) at the tongue and at the discharge
-const BW = 0.062;
-const VOL_A0 = 0.15;                    // spiral start angle (rad, from the top): the tongue tucks in under the discharge throat; the spiral ends at the top (2 pi)                      // volute section semi-axis (axial)
+const BW = 0.062, BW0 = 0.8, A1S = 0.072, RN = 0.046;
+const VOL_A0 = -0.5, VOL_TH = 1.15, VOL_MAG = 0.22;   // spiral start angle (rad from the top, buried in the outlet tube), where the outlet loft begins (rad before the top) and its Hermite tangent length
 const BASE_X0 = -0.86, BASE_X1 = 0.50; // baseplate frame length
 const BASE_END = 0.72;                 // end of the pump pad extension under the casing foot
 // motor frames: 4-pole IEC frames 132S / 132M / 160M (shaft height is kept by pads under the feet)
@@ -323,25 +323,52 @@ function deck(x0, x1, z0, z1, y0, t, holes = [], hr = 0.02) {
 // ---------------------------------------------------------------------------------------------------------
 const volute = part('volute_casing');
 {
-  const nS = 72, nT = 28;
-  const sec = (s, t) => {
-    const A = A0 + (A1 - A0) * s;
-    const a = VOL_A0 + s * (Math.PI * 2 - VOL_A0);       // starts just past the discharge (the tongue), grows round the impeller and ends at the top, inside the throat
-    const rc = RIN + A;
-    const ox = BW * Math.cos(t), oy = A * Math.sin(t);
-    const rr = rc + oy;
-    return [X_PUMP + ox, H + rr * Math.cos(a), rr * Math.sin(a)];
+  const nS = 64, nL = 16, nT = 28;
+  const yTop = H + RIN + 2 * A1;
+  // The spiral: from the tongue (a = VOL_A0, a small section that is buried in the side of the outlet tube) round the impeller to
+  // a = 2 pi - VOL_TH, its section growing A0 -> A1S and its width BW0 -> BW. From there the same tube is lofted into the neck: the centre
+  // line leaves the circle tangentially and turns up into the vertical centre-line neck (a cubic Hermite), the section changes smoothly
+  // from the volute's ellipse to the neck's circle (radius RN at the casting band). One surface, one grid, so the normals stay smooth.
+  const aT = Math.PI * 2 - VOL_TH, rcT = RIN + A1S;
+  const P0 = [rcT * Math.cos(aT), rcT * Math.sin(aT)], T0 = [-Math.sin(aT), Math.cos(aT)];
+  const P1 = [yTop - 0.034 - H, 0];
+  const mg = VOL_MAG;
+  const sm = (w) => w * w * (3 - 2 * w);
+  const lerp = (p, q, w) => p + (q - p) * w;
+  const loft = (w) => {                                      // centre line, tangent and section semi axes at w in 0..1
+    const h00 = 2 * w ** 3 - 3 * w ** 2 + 1, h10 = w ** 3 - 2 * w ** 2 + w, h01 = -2 * w ** 3 + 3 * w ** 2, h11 = w ** 3 - w ** 2;
+    const P = [0, 1].map((i) => h00 * P0[i] + h10 * mg * T0[i] + h01 * P1[i] + h11 * mg * [1, 0][i]);
+    const d = [0, 1].map((i) => (6 * w * w - 6 * w) * P0[i] + (3 * w * w - 4 * w + 1) * mg * T0[i] + (-6 * w * w + 6 * w) * P1[i] + (3 * w * w - 2 * w) * mg * [1, 0][i]);
+    const l = Math.hypot(...d);
+    const T = [d[0] / l, d[1] / l], e = sm(w);
+    return { P, N: [T[1], -T[0]], bx: lerp(BW, RN, e), bn: lerp(A1S, RN, e) };
   };
-  add(volute, grid(nS, nT, (u, v) => sec(u, v * Math.PI * 2), { flip: true }), 'paint_blue');
-  // end caps of the spiral (tongue and discharge section) so the open ends are closed
-  for (const s of [0, 1]) {
-    const a = VOL_A0 + s * (Math.PI * 2 - VOL_A0), A = A0 + (A1 - A0) * s, rc = RIN + A;
-    const c = [X_PUMP, H + rc * Math.cos(a), rc * Math.sin(a)];
-    const pos = [...c], idx = [];
-    for (let j = 0; j < nT; j++) { pos.push(...sec(s, (j / nT) * Math.PI * 2)); idx.push(0, 1 + j, 1 + ((j + 1) % nT)); }
+  const ring = (c, N, bx, bn, t) => [X_PUMP + bx * Math.cos(t), H + c[0] + bn * Math.sin(t) * N[0], c[1] + bn * Math.sin(t) * N[1]];
+  const secS = (s, t) => {
+    const A = lerp(A0, A1S, s), a = lerp(VOL_A0, aT, s), rc = RIN + A;
+    return ring([rc * Math.cos(a), rc * Math.sin(a)], [Math.cos(a), Math.sin(a)], BW * (BW0 + (1 - BW0) * s), A, t);
+  };
+  const sec = (u, t) => (u <= nS ? secS(u / nS, t) : (() => { const q = loft((u - nS) / nL); return ring(q.P, q.N, q.bx, q.bn, t); })());
+  add(volute, grid(nS + nL, nT, (u, v) => sec(Math.round(u * (nS + nL)), v * Math.PI * 2), { flip: true }), 'paint_blue');
+  // cap of the tongue end, hidden inside the outlet tube (cutwater)
+  {
+    const a = VOL_A0, rc = RIN + A0;
+    const pos = [X_PUMP, H + rc * Math.cos(a), rc * Math.sin(a)], idx = [];
+    for (let j = 0; j < nT; j++) { pos.push(...secS(0, (j / nT) * Math.PI * 2)); idx.push(0, 1 + j, 1 + ((j + 1) % nT)); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     add(volute, g, 'paint_blue');
+  }
+  if (process.env.VOL_CHECK) {                                // how far the tongue's start ring lies outside the outlet tube (metres, <= 0 = buried)
+    let worst = -1;
+    for (let j = 0; j < nT; j++) {
+      const p = secS(0, (j / nT) * Math.PI * 2); let best = 9;
+      for (let k = 0; k <= 400; k++) { const q = loft(k / 400); const dy = p[1] - H - q.P[0], dz = p[2] - q.P[1], dx = p[0] - X_PUMP; const tn = [-q.N[1], q.N[0]];
+        const along = dy * tn[0] + dz * tn[1], nn = dy * q.N[0] + dz * q.N[1]; if (Math.abs(along) > 0.01) continue; best = Math.min(best, Math.hypot(dx / q.bx, nn / q.bn) - 1); }
+      worst = Math.max(worst, best);
+    }
+    console.log('tongue ring outside tube by (ellipse units, <0 buried):', worst.toFixed(3));
+    for (const w of [0, 0.25, 0.5, 0.75, 1]) { const q = loft(w); console.log('loft', w, q.P.map((x) => x.toFixed(3)), q.bx.toFixed(3), q.bn.toFixed(3)); }
   }
   // front wall around the suction eye (faces +x) and the suction nozzle: a thick-walled tube with a real bore
   const xw = X_PUMP + BW + 0.002;
@@ -349,9 +376,6 @@ const volute = part('volute_casing');
   add(volute, rev([[xw - 0.006, 0.044], [xw - 0.006, 0.066], [0.738, 0.058], [0.80, 0.056], [0.80, 0.044], [xw - 0.006, 0.044]], { seg: 44 }), 'paint_blue');
   add(volute, rev([[0.730, 0.055], [0.730, 0.064], [0.734, 0.068], [0.752, 0.068], [0.756, 0.064], [0.756, 0.054]], { seg: 44 }), 'paint_blue');      // casting band on the nozzle
   // discharge nozzle (vertical, DN50 class), its collar and the bore
-  const yTop = H + RIN + 2 * A1;
-  // discharge throat: a cast cylinder over the top of the spiral that swallows the large end of the spiral and the tongue's start, and narrows into the neck
-  add(volute, rev([[H + RIN + 0.004, 0.044], [H + RIN + 0.004, 0.054], [H + RIN + 0.009, 0.063], [H + RIN + 0.018, 0.068, 's'], [yTop - 0.085, 0.068, 's'], [yTop - 0.034, 0.047], [yTop - 0.034, 0.044], [H + RIN + 0.004, 0.044]], { axis: 'y', cx: X_PUMP, cy: 0, seg: 48 }), 'paint_blue');
   add(volute, rev([[yTop - 0.04, 0.034], [yTop - 0.04, 0.047], [0.598, 0.040], [0.598, 0.034], [yTop - 0.04, 0.034]], { axis: 'y', cx: X_PUMP, cy: 0, seg: 40 }), 'paint_blue');
   add(volute, rev([[yTop - 0.014, 0.047], [yTop - 0.014, 0.058], [yTop - 0.010, 0.062], [yTop + 0.010, 0.062], [yTop + 0.014, 0.058], [yTop + 0.014, 0.046]], { axis: 'y', cx: X_PUMP, seg: 40 }), 'paint_blue');
   // rim ring where the cover bolts on

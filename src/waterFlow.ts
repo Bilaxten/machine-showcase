@@ -23,7 +23,7 @@ import type { FlowDef, ViewMode } from './types';
  */
 
 // ---- the pump, relative to the impeller centre (build-pump-set.mjs) -------------------------------------------------------------
-const RIN = 0.108, A0 = 0.034, A1 = 0.075, BW = 0.062;
+const RIN = 0.108, A0 = 0.034, A1 = 0.075, BW = 0.062, BW0 = 0.8, A1S = 0.072, RN = 0.046;
 /** Impeller outer radius, its passage centre along the shaft, and the eye. */
 const R_IMP = 0.1, X_PASS = -0.019;
 /** Suction flange face (x from the impeller centre), discharge flange face (y from the shaft), pipe radii at the flanges, and the stubs drawn beyond them. */
@@ -33,10 +33,22 @@ const R_SUC = 0.04, R_DIS = 0.031;
 const R_PIPE = 0.052;
 const STUB_DEFAULT = { suction: 0.14, rise: 0.05, bend: 0.09, run: 0.04 };
 /** Where along the volute spiral (0..1) the discharge nozzle sits: the end of the spiral, at the top. */
-const S_DISCHARGE = 1;
-/** Start angle of the spiral (rad from the top), as VOL_A0 in the model script: the angle runs from it to 2 pi at the discharge. */
-const VOL_A0 = 0.15;
-const volAngle = (s: number) => VOL_A0 + s * (Math.PI * 2 - VOL_A0);
+/** The spiral runs from VOL_A0 (the tongue, rad from the top) to aT = 2 pi - VOL_TH; from there the outlet is lofted into the neck (as in the model script). */
+const VOL_A0 = -0.5, VOL_TH = 1.15, VOL_MAG = 0.22;
+const A_T = Math.PI * 2 - VOL_TH;
+const volAngle = (s: number) => VOL_A0 + s * (A_T - VOL_A0);
+const NECK_Y = RIN + 2 * A1 - 0.034;
+const smooth3 = (w: number) => w * w * (3 - 2 * w);
+/** Centre line, normal and section semi axes of the outlet loft at w (0 at the end of the spiral, 1 at the neck). */
+function loftAt(w: number) {
+  const rc = RIN + A1S, p0 = [rc * Math.cos(A_T), rc * Math.sin(A_T)], t0 = [-Math.sin(A_T), Math.cos(A_T)], p1 = [NECK_Y, 0], t1 = [1, 0];
+  const h00 = 2 * w ** 3 - 3 * w ** 2 + 1, h10 = w ** 3 - 2 * w ** 2 + w, h01 = -2 * w ** 3 + 3 * w ** 2, h11 = w ** 3 - w ** 2;
+  const m = VOL_MAG;
+  const P = [0, 1].map((i) => h00 * p0[i] + h10 * m * t0[i] + h01 * p1[i] + h11 * m * t1[i]);
+  const d = [0, 1].map((i) => (6 * w * w - 6 * w) * p0[i] + (3 * w * w - 4 * w + 1) * m * t0[i] + (-6 * w * w + 6 * w) * p1[i] + (3 * w * w - 2 * w) * m * t1[i]);
+  const l = Math.hypot(d[0], d[1]), e = smooth3(w);
+  return { y: P[0], z: P[1], ny: d[1] / l, nz: -d[0] / l, bx: MathUtils.lerp(BW, RN, e), bn: MathUtils.lerp(A1S, RN, e) };
+}
 /** Size of the reference flange in the model (diameter, metres), to measure the model's scale. */
 const FLANGE_D = 0.2;
 
@@ -304,15 +316,19 @@ export class WaterFlow implements FlowLayer {
       const r = r0 + (R_IMP - r0) * (1 - Math.cos(b));
       cyl(lx, r, phi + sw * Math.pow(g, 1.25), 0.55 * g, 1.2 + 0.7 * g);
     }
-    // the volute: round the spiral from the impeller's exit angle to the discharge nozzle at the top
-    const n = Math.max(2, Math.ceil(Math.abs(S_DISCHARGE - sE) * 14));
+    // the volute: round the spiral from the impeller's exit angle to its end, then through the loft into the neck
+    const n = Math.max(2, Math.ceil((1 - sE) * 14));
     for (let i = 1; i <= n; i++) {
-      const s = sE + (S_DISCHARGE - sE) * (i / n);
-      const A = A0 + (A1 - A0) * s, rc = RIN + A;
-      const blend = MathUtils.smoothstep(i / n * Math.abs(S_DISCHARGE - sE), 0, 0.09);
+      const s = sE + (1 - sE) * (i / n);
+      const A = MathUtils.lerp(A0, A1S, s), rc = RIN + A;
+      const blend = MathUtils.smoothstep(i / n * (1 - sE), 0, 0.09);
       const a = volAngle(s);
       const rr = MathUtils.lerp(R_IMP, rc + ru * A * 0.6, blend);
-      add(MathUtils.lerp(lxo, rv * BW * 0.6, blend), rr * Math.cos(a), rr * Math.sin(a), 0.55 + 0.45 * (i / n), 1.15 - 0.45 * (i / n));
+      add(MathUtils.lerp(lxo, rv * BW * (BW0 + (1 - BW0) * s) * 0.6, blend), rr * Math.cos(a), rr * Math.sin(a), 0.55 + 0.45 * (i / n), 1.15 - 0.45 * (i / n));
+    }
+    for (const wl of [0.2, 0.4, 0.6, 0.8, 1]) {
+      const q = loftAt(wl);
+      add(rv * q.bx * 0.6, q.y + ru * q.bn * 0.6 * q.ny, q.z + ru * q.bn * 0.6 * q.nz, 1, 1);
     }
     // up through the nozzle (its cross-section position follows where the line left the volute, so the lines stay parallel) and out along the discharge stub
     const nx = rv * R_DIS * 0.72, nz = ru * R_DIS * 0.72;
