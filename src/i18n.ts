@@ -23,7 +23,7 @@ const ui = {
     tbd: 'to be measured', live: 'live',
     aboutModelFile: '{a} as served; {b} with brotli', aboutGeometry: '{tri} triangles, {mesh} meshes', aboutApprox: 'about', aboutSecond: 's',
     aboutDrawnNote: 'The per-frame count is higher than the model\'s own triangles: see-through casings, part outlines and the shadow pass draw some parts more than once.',
-    airflowLegend: 'Airflow colours', creditBy: 'Model by', creditSource: 'Source', creditLicense: 'Licence', creditChanges: 'Changes',
+    airflowLegend: 'Airflow colours', creditBy: 'Model by', creditSource: 'Source', creditLicense: 'Licence', creditChanges: 'Changes', creditScene: 'Scene figure',
     modelFallback: 'Model credit not provided.',
   },
   tr: {
@@ -48,7 +48,7 @@ const ui = {
     tbd: 'ölçülecek', live: 'canlı',
     aboutModelFile: 'Sunulduğu hâliyle {a}; brotli ile {b}', aboutGeometry: '{tri} üçgen, {mesh} parça (mesh)', aboutApprox: 'yaklaşık', aboutSecond: 'sn',
     aboutDrawnNote: 'Kare başına sayı, modelin kendi üçgen sayısından yüksektir: saydam gövdeler, parça dış hatları ve gölge geçişi bazı parçaları birden fazla kez çizer.',
-    airflowLegend: 'Hava akışı renkleri', creditBy: 'Model:', creditSource: 'Kaynak', creditLicense: 'Lisans', creditChanges: 'Değişiklikler',
+    airflowLegend: 'Hava akışı renkleri', creditBy: 'Model:', creditSource: 'Kaynak', creditLicense: 'Lisans', creditChanges: 'Değişiklikler', creditScene: 'Sahne figürü',
     modelFallback: 'Model için atıf bilgisi verilmedi.',
   },
 } as const;

@@ -141,6 +141,12 @@ export function installText(app: App): TextApi {
       if (c.author) credit.push([tu('creditBy', lang).replace(/:$/, ''), c.author]);
       if (c.license) credit.push([tu('creditLicense', lang), link(c.license.url, c.license.name)]);
       if (c.modified) credit.push([tu('creditChanges', lang), t(c.modified, lang)]);
+      if (c.environment) {
+        const e = c.environment, fig = document.createDocumentFragment();
+        fig.append(link(e.url, `"${e.title}"`), lang === 'tr' ? ` — ${e.author}, ` : ` by ${e.author}, `, link(e.license.url, e.license.name));
+        if (e.modified) fig.append(`. ${t(e.modified, lang)}.`);
+        credit.push([tu('creditScene', lang), fig]);
+      }
       if (product.ar) credit.push([tx('arAbout', lang), t(product.ar.note, lang)]);
       section(num(), tu('aboutCredits', lang), rows(credit));
     } else if (!c.environment) {
@@ -148,7 +154,7 @@ export function installText(app: App): TextApi {
       text.append(c.url ? link(c.url, t(c.text, lang)) : t(c.text, lang));
       section(num(), tu('aboutCredits', lang), text);
     }
-    if (c.environment) {
+    if (c.environment && !(c.title || c.author)) {
       const e = c.environment, line = p('');
       line.append(t(c.text, lang), ' · ', link(e.url, `"${e.title}"`), lang === 'tr' ? ` — ${e.author}, ` : ` by ${e.author}, `, link(e.license.url, e.license.name));
       if (e.modified) line.append(', ', t(e.modified, lang));

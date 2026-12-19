@@ -50,6 +50,14 @@
     "modified": {
       "en": "Assembled, regrouped, given new materials and optimized.",
       "tr": "Birleştirildi, yeniden gruplandı, malzemeleri yenilendi ve optimize edildi."
+    },
+    "environment": {
+      "env": "hangar",
+      "title": "Construction Worker",
+      "url": "https://sketchfab.com/3d-models/construction-worker-9075b0deb11b40bca7f5ce8a8e7b63cb",
+      "author": "katelaruine",
+      "license": { "name": "CC BY 4.0", "url": "http://creativecommons.org/licenses/by/4.0/" },
+      "modified": { "en": "Hangar scale figure: posed, recoloured, optimized", "tr": "Hangar ölçek figürü: pozlandırıldı, yeniden renklendirildi, optimize edildi" }
     }
   },
   "camera": {

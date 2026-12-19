@@ -218,7 +218,7 @@ export function installEnvironment(app: App): EnvironmentApi {
       { x: center.x - 0.12 * sz.x, radius: 0.97 * R }, { x: center.x + 0.2 * sz.x, radius: 0.85 * R },
     ];
     const base = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/`;
-    const [figure, props] = await Promise.all([m.loadFigure(`${base}hangar-figure.glb`), m.loadProps(`${base}hangar-props.glb`)]);
+    const [figure, props] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`)]);
     performance.mark('hangar:data');
     await breathe();
     const h = m.buildHangar({

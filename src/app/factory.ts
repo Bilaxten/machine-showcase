@@ -1,14 +1,15 @@
 import {
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, HemisphereLight, Material, Matrix4, Mesh, MeshBasicMaterial,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, Material, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import { fogify } from './factory-parts/fog';
 import { buildPipework } from './factory-parts/pipework';
+import { figureGeometry, loadFigure } from './hangar-parts/figure';
 import { loadProps, type PropGeos } from './hangar-parts/props';
 import { beam, canvas, merge, rng, shade, strip } from './hangar-parts/shared';
 import type { FactoryDef } from '../types';
 
-export { loadProps };
+export { loadFigure, loadProps };
 
 /**
  * Factory environment (lazy chunk, built in the background like the hangar; nothing of it is downloaded or kept before that): a quiet
@@ -16,7 +17,7 @@ export { loadProps };
  * line leaves through a long bend into the floor, its discharge line (flanged gate valve with handwheel, pressure gauge, one pipe
  * support) runs back to a block-and-steel-cladding wall under a high band of dim windows; a flexible conduit drops from the motor's
  * terminal box to a floor box. Far back, falling into the fog: a vertical tank, a storage cart, a drum, a fire extinguisher. A 1.8 m
- * mannequin (the hangar's) stands beside the pump for scale. Restraint above all: few objects, dark, the pump is the brightest thing.
+ * worker in a hard hat (the hangar's too) stands beside the pump for scale. Restraint above all: few objects, dark, the pump is the brightest thing.
  *
  * Everything is procedural (canvas textures, merged primitives, ~12 draw calls) except the four props of hangar-props.glb (Poly Haven,
  * CC0, already fetched for the hangar's file). Model units are metres; local y = 0 is the underside of the pump's rubber feet.
@@ -61,34 +62,6 @@ export interface Factory {
 const PH = 0.12;
 const X0 = -8, X1 = 8, Z0 = -3.2, Z1 = 9, CEIL = 3.6;
 const WALL_H = CEIL + PH;
-
-/** Loads the scale figure (a quantised, meshopt-packed, vertex-coloured worker: one mesh, floats out) with its own lazy file. */
-export async function loadFigure(url: string): Promise<BufferGeometry | null> {
-  try {
-    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js')]);
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-    gltf.scene.updateMatrixWorld(true);
-    let geo: BufferGeometry | null = null;
-    gltf.scene.traverse((ob) => {
-      const m = ob as Mesh; if (geo || !m.isMesh) return;
-      // the quantised attributes are normalised integers with the scale in the node: bake the node in and hand out plain floats
-      const src = m.geometry, g = new BufferGeometry();
-      for (const name of ['position', 'normal', 'color']) {
-        const a = src.getAttribute(name); if (!a) continue;
-        const f = new Float32Array(a.count * 3);
-        for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
-        g.setAttribute(name, new Float32BufferAttribute(f, 3));
-      }
-      if (src.index) g.setIndex(src.index.clone());
-      g.applyMatrix4(m.matrixWorld);
-      geo = g;
-    });
-    return geo;
-  } catch (err) {
-    console.warn('factory figure not available, using a box silhouette', err);
-    return null;
-  }
-}
 
 const tex = (c: HTMLCanvasElement, aniso: number, repeat = false) => {
   const t = new CanvasTexture(c);
@@ -364,10 +337,7 @@ export function buildFactory(o: FactoryOptions): Factory {
   // ---- the scale figure: a plant worker in a hard hat (env/factory-worker.glb, built by scripts/bake-worker.mjs), 1.8 m ----
   const figMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.45 }));
   stand.push(figMat); solid.add(figMat);
-  const bodyGeo = o.figure ? o.figure.clone() : (() => { const g = new BoxGeometry(0.4, 1.8, 0.22).translate(0, 0.9, 0); const n = g.getAttribute('position').count; g.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3).fill(0.12), 3)); return g; })();
-  // exactly 1.8 m, feet on y = 0 (from the geometry's own bounding box)
-  bodyGeo.computeBoundingBox();
-  { const bb = bodyGeo.boundingBox!, k = 1.8 / (bb.max.y - bb.min.y); bodyGeo.scale(k, k, k); bodyGeo.translate(0, -bb.min.y * k, 0); bodyGeo.computeBoundingBox(); }
+  const bodyGeo = figureGeometry(o.figure, 1.8);
   const figX = -2.8, figZ = -1.6;
   const fig = mk(count(bodyGeo), figMat, -2);
   fig.name = 'factory-figure';

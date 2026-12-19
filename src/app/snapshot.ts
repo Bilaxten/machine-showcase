@@ -27,9 +27,12 @@ export function installSnapshot(app: App): SnapshotApi {
   /** The model's credit as one line for the image: the licence (CC BY) wants the title, the author, the licence and a note of changes. */
   const creditLine = (): string => {
     const c = product.credit, lang = app.lang;
-    if (!(c.title && c.author)) return `${tx('snapModel', lang)}: ${t(c.text, lang)}`;
+    // the scene's own credit (the worker) belongs in the picture while that scene is up
+    const e = c.environment && app.environment?.current === c.environment.env ? c.environment : undefined;
+    const scene = e ? ` · "${e.title}"${lang === 'tr' ? `, ${e.author}` : ` by ${e.author}`} · ${e.license.name}${e.modified ? ` (${tx('snapModified', lang)})` : ''}` : '';
+    if (!(c.title && c.author)) return `${tx('snapModel', lang)}: ${t(c.text, lang)}${scene}`;
     const who = lang === 'tr' ? `"${c.title}", ${c.author}` : `"${c.title}" by ${c.author}`;
-    return `${tx('snapModel', lang)}: ${who}${c.license ? ` · ${c.license.name}` : ''}${c.modified ? ` (${tx('snapModified', lang)})` : ''}`;
+    return `${tx('snapModel', lang)}: ${who}${c.license ? ` · ${c.license.name}` : ''}${c.modified ? ` (${tx('snapModified', lang)})` : ''}${scene}`;
   };
 
   /** Draws the credit into the bottom-left corner, sized to the image and with a soft shadow so it reads on any background. */

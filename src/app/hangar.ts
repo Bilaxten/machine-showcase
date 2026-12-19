@@ -1,22 +1,23 @@
 import {
   HemisphereLight,
-  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, DoubleSide, ExtrudeGeometry, Group, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointsMaterial, Quaternion, RepeatWrapping, Shape, SRGBColorSpace, Texture, Vector2, Vector3,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, DoubleSide, Group, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fogify } from './hangar-parts/fog';
 import { buildOutside } from './hangar-parts/outside';
+import { figureGeometry, loadFigure } from './hangar-parts/figure';
 import { buildProps, loadProps, type PropGeos } from './hangar-parts/props';
 import { buildWing } from './hangar-parts/wing';
 
-export { loadProps };
+export { loadFigure, loadProps };
 
 /**
  * Hangar environment (lazy chunk: the code, its textures and its geometry are built when the visitor first picks Hangar; nothing of
  * it is downloaded or kept before that). One engine hanging under an aircraft wing (pylon, flap-track fairings) in a corner of a maintenance hangar: a polished
  * epoxy floor with painted bay lines and soft pools of light, a back wall with a large door opening onto dim daylight (and, very
- * faint, a parked aircraft nose), roof trusses and luminaires falling off into darkness, and a grey scale figure (1.8 m) standing
- * by the engine. Everything is procedural: canvas textures and merged primitives, 9 draw calls, no download.
+ * faint, a parked aircraft nose), roof trusses and luminaires falling off into darkness, and a worker in a hard hat (1.8 m) standing
+ * by the engine. Everything is procedural: canvas textures and merged primitives; only the worker and the background props are small files.
  *
  * All sizes are model units (the turbofan: fan case diameter 5.2 units = 3 m, so 1 unit is about 0.58 m).
  */
@@ -34,7 +35,7 @@ export interface HangarOptions {
   anisotropy: number;
   /** The scene's environment map (the floor mirrors it a little). */
   envMap: Texture | null;
-  /** The mannequin (metres, feet on the floor), from loadFigure; without it a flat silhouette stands in. */
+  /** The worker (metres, feet on the floor), from loadFigure; without it a plain box stands in. */
   figure?: BufferGeometry | null;
   /** The background props (loadProps); without them the room keeps its crane, tarped engine and light cones but no carts, barrels or lamps. */
   props?: PropGeos | null;
@@ -244,20 +245,6 @@ function paintFloor(w: number, h: number, pools: [number, number, number][]): HT
 
 // ---- the build -----------------------------------------------------------------------------------------------------------
 
-/** Fetches the mannequin GLB (a lazy file of the hangar: ~100 kB) and returns its geometry in metres, or null when it cannot be had. */
-export async function loadFigure(url: string): Promise<BufferGeometry | null> {
-  try {
-    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-    const gltf = await new GLTFLoader().loadAsync(url);
-    let geo: BufferGeometry | null = null;
-    gltf.scene.traverse((ob) => { const m = ob as Mesh; if (!geo && m.isMesh) geo = m.geometry; });
-    return geo;
-  } catch (err) {
-    console.warn('hangar figure not available, using a flat silhouette', err);
-    return null;
-  }
-}
-
 export function buildHangar(o: HangarOptions): Hangar {
   const { box, standH, mounts, metresPerUnit, coarse } = o;
   const centre = box.getCenter(new Vector3());
@@ -300,31 +287,15 @@ export function buildHangar(o: HangarOptions): Hangar {
   standObjs.push(wing.group);
   stand.push(...wing.materials);
 
-  // ---- the scale figure: one smooth human silhouette, 1.8 m, dark graphite, relaxed stance ----
+  // ---- the scale figure: a worker in a hard hat, 1.8 m (hangar-parts/figure.ts) ----
   const h = 1.8 / metresPerUnit;
-  const figMat = new MeshStandardMaterial({ color: 0x1d2126, roughness: 0.9, metalness: 0, transparent: true });
+  // the hangar's key is hotter than the factory's: the tint keeps the worker quieter than the engine
+  const figMat = new MeshStandardMaterial({ color: 0x8c8c8c, vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.45 });
   stand.push(figMat);
-  let bodyGeo: BufferGeometry;
-  if (o.figure) {
-    bodyGeo = strip(o.figure.clone());
-    bodyGeo.scale(1 / metresPerUnit, 1 / metresPerUnit, 1 / metresPerUnit);
-  } else {
-    // fallback (the GLB could not be fetched): a flat smooth silhouette
-    const half: [number, number][] = [
-      [0.0, 1.0], [0.046, 0.988], [0.063, 0.948], [0.055, 0.905], [0.032, 0.884], [0.034, 0.862], [0.1, 0.846], [0.17, 0.815],
-      [0.19, 0.74], [0.192, 0.66], [0.2, 0.58], [0.205, 0.5], [0.192, 0.462], [0.172, 0.475], [0.152, 0.56], [0.14, 0.65],
-      [0.118, 0.7], [0.108, 0.62], [0.118, 0.535], [0.124, 0.46], [0.122, 0.36], [0.112, 0.25], [0.098, 0.14], [0.09, 0.07], [0.115, 0.016],
-      [0.062, 0.014], [0.052, 0.07], [0.05, 0.2], [0.046, 0.33], [0.0, 0.43],
-    ];
-    const pts = [...half.map(([x, y]) => new Vector3(x, y, 0)), ...half.slice(1, -1).reverse().map(([x, y]) => new Vector3(-x, y, 0))];
-    const outline = new CatmullRomCurve3(pts, true, 'centripetal').getPoints(260).map((q) => new Vector2(q.x, q.y));
-    const body = new ExtrudeGeometry(new Shape(outline), { depth: 0.07, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.014, bevelSegments: 6, curveSegments: 1 });
-    body.translate(0, 0, -0.035);
-    body.scale(h, h, h);
-    bodyGeo = strip(body);
-  }
+  const bodyGeo = figureGeometry(o.figure, h);
   const figX = xb + 2.6, figZ = 3.5;
   const fig = mk(bodyGeo, figMat, -2, false);
+  fig.name = 'hangar-figure';
   standObjs.push(fig);
   fig.position.set(figX, 0, figZ);
   fig.rotation.y = Math.atan2(-figX, -figZ) + 0.35;
