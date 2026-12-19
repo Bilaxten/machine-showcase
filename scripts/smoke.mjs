@@ -21,6 +21,13 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 
+/** Runs one smoke part; a part that throws is recorded as a failure and the next part still runs, so one round gives the full list. */
+async function part(name, fn) {
+  try { await fn(); } catch (err) {
+    console.error(err);
+    check(`part "${name}" crashed: ${String(err?.message ?? err).split('\n')[0].slice(0, 160)}`, false);
+  }
+}
 /** Standard deviation of luminance over the canvas region: ~0 means a blank canvas. */
 const VIEWS = ['normal', 'xray', 'casingoff'];
 /** Picks a view mode in the 3-way control (on a phone: View button, segment, Done). */
@@ -993,10 +1000,10 @@ try {
   }
   }
   await desktop.close();
-  if (on('desktop') || on('story')) await (await import('./smoke-story.mjs')).smokeStory({ newContext, url: server.url, check, watch, ready, out });
-  if (on('desktop') || on('ideas')) await (await import('./smoke-ideas.mjs')).smokeIdeas({ newContext, url: server.url, check, watch, ready, settle });
-  if (on('fit')) await (await import('./smoke-fit.mjs')).smokeFit({ newContext, url: server.url, check, watch, ready, settle });
-  if (!WEBKIT && (on('desktop') || on('polish'))) await (await import('./smoke-polish.mjs')).smokePolish({ newContext, url: server.url, check, watch, ready, settle });
+  if (on('desktop') || on('story')) await part('story', async () => (await import('./smoke-story.mjs')).smokeStory({ newContext, url: server.url, check, watch, ready, out }));
+  if (on('desktop') || on('ideas')) await part('ideas', async () => (await import('./smoke-ideas.mjs')).smokeIdeas({ newContext, url: server.url, check, watch, ready, settle }));
+  if (on('fit')) await part('fit', async () => (await import('./smoke-fit.mjs')).smokeFit({ newContext, url: server.url, check, watch, ready, settle }));
+  if (!WEBKIT && (on('desktop') || on('polish'))) await part('polish', async () => (await import('./smoke-polish.mjs')).smokePolish({ newContext, url: server.url, check, watch, ready, settle }));
 
   // ================= mobile 390x844 =================
   if (on('mobile')) {
@@ -1128,14 +1135,14 @@ try {
   await mobile.close();
   }
 
-  if (!FIREFOX && !WEBKIT && on('ui')) await (await import('./smoke-ui.mjs')).smokeUi({ newContext, check, url: server.url, ready, settle, watch });
-  if (on('content')) await (await import('./smoke-content.mjs')).smokeContent({ newContext, url: server.url, check, watch, ready });
-  if (!FIREFOX && !WEBKIT && on('layout')) await (await import('./smoke-layout.mjs')).smokeLayout({ newContext, check, url: server.url, ready, settle, watch });
-  if (on('dims')) await (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready });
-  if (on('scene')) await (await import('./smoke-scene.mjs')).run({ browser, server, check, problems: { push: (t) => { if (!(FIREFOX && /^warning: /.test(t) && ffNotice(t.slice(9)))) problems.push(t); } } });
-  if (!FIREFOX && on('embed')) await (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready });
-  if (!FIREFOX && on('ar')) await (await import('./smoke-ar.mjs')).smokeAr({ newContext, url: server.url, check, watch, ready });
-  if (!FIREFOX && on('hangar')) await (await import('./smoke-hangar.mjs')).smokeHangar({ newContext, url: server.url, check, watch, ready });
+  if (!FIREFOX && !WEBKIT && on('ui')) await part('ui', async () => (await import('./smoke-ui.mjs')).smokeUi({ newContext, check, url: server.url, ready, settle, watch }));
+  if (on('content')) await part('content', async () => (await import('./smoke-content.mjs')).smokeContent({ newContext, url: server.url, check, watch, ready }));
+  if (!FIREFOX && !WEBKIT && on('layout')) await part('layout', async () => (await import('./smoke-layout.mjs')).smokeLayout({ newContext, check, url: server.url, ready, settle, watch }));
+  if (on('dims')) await part('dims', async () => (await import('./smoke-dims.mjs')).smokeDims({ newContext, url: server.url, check, watch, ready }));
+  if (on('scene')) await part('scene', async () => (await import('./smoke-scene.mjs')).run({ browser, server, check, problems: { push: (t) => { if (!(FIREFOX && /^warning: /.test(t) && ffNotice(t.slice(9)))) problems.push(t); } } }));
+  if (!FIREFOX && on('embed')) await part('embed', async () => (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready }));
+  if (!FIREFOX && on('ar')) await part('ar', async () => (await import('./smoke-ar.mjs')).smokeAr({ newContext, url: server.url, check, watch, ready }));
+  if (!FIREFOX && on('hangar')) await part('hangar', async () => (await import('./smoke-hangar.mjs')).smokeHangar({ newContext, url: server.url, check, watch, ready }));
   check('no console errors or warnings', problems.length === 0, problems.slice(0, 3).join(' | '));
 } catch (err) {
   console.error(err);

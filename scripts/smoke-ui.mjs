@@ -152,7 +152,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     });
     const tops = dock.row.map((b) => b.t);
     check(`ui ${label}: the dock is one row of at most five labelled buttons plus More (Explode, View, Dims, Tour, More), each at least 44 px high, slider folded away`, Math.max(...tops) - Math.min(...tops) <= 4 && dock.row.length === 5 && dock.row.every((b) => b.w >= 50 && b.h >= 43.5 && b.lbl) && dock.row.map((b) => b.id).join() === 'btn-explode,btn-viewmenu,btn-dims,btn-tour,btn-more' && dock.slider === 'none', JSON.stringify(dock));
-    check(`ui ${label}: the header shows Share (not the embed icon) next to the one Help & about button`, dock.hdr.includes('btn-share') && !dock.hdr.includes('btn-embed') && !dock.hdr.includes('btn-about') && dock.hdr.includes('btn-help'), dock.hdr.join());
+    check(`ui ${label}: the header shows Share and Quote (no embed icon, no About, no Help icon: Help & about lives in More)`, dock.hdr.includes('btn-share') && dock.hdr.includes('btn-quote') && !dock.hdr.includes('btn-embed') && !dock.hdr.includes('btn-about') && !dock.hdr.includes('btn-help'), dock.hdr.join());
     check(`ui ${label}: the whole dock is at most 12% of the window height`, dock.h <= H * 0.12, `${dock.h} px of ${H}`);
     // Explode swaps the dock in place to a full-width 0-100 % scrub with a Done button
     await page.locator('#btn-explode').tap();
@@ -228,10 +228,12 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     check(`ui ${label}: Share opens as a bottom sheet (full width, at the bottom, a close button) and shows no QR code`, shr.open && shr.bottomSheet && !shr.qrShown && shr.close, JSON.stringify(shr));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
-    await page.locator('#btn-help').tap();
+    await page.locator('#btn-more').tap();
+    await page.waitForTimeout(250);
+    await page.locator('#btn-help-more').tap();
     await page.waitForTimeout(400);
     const hp = await page.evaluate(() => { const vis = (s) => [...document.querySelectorAll(`#help ${s}`)].some((n) => n.getBoundingClientRect().width > 0); const first = [...document.querySelectorAll('#help [data-help]')].find((n) => n.getBoundingClientRect().width > 0); return { touch: vis('[data-help="touch"]'), mouse: vis('[data-help="mouse"]'), coarse: matchMedia('(pointer: coarse)').matches, first: first?.dataset.help }; });
-    check(`ui ${label}: Help shows the touch gestures first and hides the mouse-only rows on a touch screen`, hp.touch && !hp.mouse && hp.first === 'touch', JSON.stringify(hp));
+    check(`ui ${label}: Help & about, opened from More, shows the touch gestures first and hides the mouse-only rows on a touch screen`, hp.touch && !hp.mouse && hp.first === 'touch', JSON.stringify(hp));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     const edge = await page.evaluate(() => [...document.querySelectorAll('.hs-dot')].filter((d) => getComputedStyle(d).visibility !== 'hidden' && d.getBoundingClientRect().width > 0).map((d) => { const r = d.getBoundingClientRect(); return { n: d.textContent, l: Math.round(r.left), r: Math.round(innerWidth - r.right), t: Math.round(r.top) }; }).filter((d) => d.l < 4 || d.r < 4 || d.t < 4));

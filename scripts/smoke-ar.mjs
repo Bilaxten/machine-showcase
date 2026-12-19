@@ -99,9 +99,12 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       check('ar iPhone: a tap outside closes the choice', !(await popOpen(page)));
       await page.locator('#btn-ar').tap();
       await page.waitForTimeout(450);
-      await page.locator('#btn-help').tap();
+      // Help & about is an item of More on a phone (the header has no Help icon)
+      await page.locator('#btn-more').tap();
+      await page.waitForTimeout(250);
+      await page.locator('#btn-help-more').tap();
       await page.waitForTimeout(450);
-      check('ar iPhone: one popover at a time (opening Help closes the AR choice)', !(await popOpen(page)) && (await page.evaluate(() => document.getElementById('help').classList.contains('open'))));
+      check('ar iPhone: one popover at a time (opening Help from More closes the AR choice)', !(await popOpen(page)) && (await page.evaluate(() => document.getElementById('help').classList.contains('open'))));
       await page.keyboard.press('Escape');
       await page.evaluate(() => document.querySelector('#controls .lang button[data-lang="tr"]').click());
       await page.waitForTimeout(700);
@@ -178,10 +181,13 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
   {
     const { ctx, page } = await open({ ...phone, userAgent: UA.pixel }, '?embed=1&tools=explode,ar', false, 'yes');
     try {
+      // on a phone the dock keeps its five main buttons; the other tools (AR among them) are items of More, also in an embed
+      await page.locator('#btn-more').tap();
+      await page.waitForTimeout(250);
       const b = await btn(page);
       await page.locator('#btn-ar').tap();
       await page.waitForTimeout(450);
-      check('ar embed on Android: tools=ar puts the button in the bar and its choice opens', !!b && b.shown && b.in && !b.inHeader && (await popOpen(page)) && (await links(page)).every((x) => x.vis), JSON.stringify(b));
+      check('ar embed on Android: tools=ar puts the button in the More group of the bar and its choice opens', !!b && b.shown && b.in && !b.inHeader && (await popOpen(page)) && (await links(page)).every((x) => x.vis), JSON.stringify(b));
     } finally { await ctx.close(); }
   }
   {

@@ -102,8 +102,10 @@ try {
     check('soft switch turbofan in the Hangar -> pump set: the pump has no hangar, it opens in its own default (Studio), shown, no stale hash', hp.env === 'studio' && hp.vis === 0 && hp.idle === '0' && !hp.hash.includes('env='), JSON.stringify(hp));
     await page.evaluate(() => document.querySelector('iframe[name="sc-peer"]').contentWindow.__showcase.app.environment.set('factory', { instant: true }));
     await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]').contentWindow.__showcase.app.environment.roomVisibility > 0.99, null, { timeout: 15000 });
-    await page.waitForTimeout(400);
-    check('the pump in the Factory writes env=factory to the address bar (the top page)', (await page.evaluate(() => location.hash)).includes('env=factory') && (await page.evaluate(() => location.search)).includes('product=pump-set'), await page.evaluate(() => location.search + location.hash));
+    // the address is written by a debounced timer (150 ms url + 170 ms mirror), so wait for the condition instead of a fixed delay
+    const addrT0 = Date.now();
+    const addrOk = await page.waitForFunction(() => location.hash.includes('env=factory') && location.search.includes('product=pump-set'), null, { timeout: 5000 }).then(() => true, () => false);
+    check('the pump in the Factory writes env=factory to the address bar (the top page)', addrOk, `${await page.evaluate(() => location.search + location.hash)} after ${Date.now() - addrT0} ms`);
     const fr = page.frameLocator('iframe[name="sc-peer"]');
     await fr.locator('#btn-product').click();
     await fr.locator('.pmenu-item[data-product="turbofan"]').click();

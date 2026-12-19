@@ -42,7 +42,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     const { ctx, page, go } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const urls = [];
     let bytes = 0, after = false, extra = 0;
-    page.on('response', async (r) => { if (/favicon/.test(r.url())) return; /* the tab icon is re-requested on a history change: not the page's traffic */ try { const n = (await r.body()).length; if (after) extra += n; else if (/hangar/i.test(r.url())) bytes += n; urls.push(r.url()); } catch { /* aborted */ } });
+    page.on('response', async (r) => { if (r.frame() !== page.mainFrame()) return; /* the hidden second-product copy is its own document with its own preload: not this page's traffic */ if (/favicon/.test(r.url())) return; /* the tab icon is re-requested on a history change: not the page's traffic */ try { const n = (await r.body()).length; if (after) extra += n; else if (/hangar/i.test(r.url())) bytes += n; urls.push(r.url()); } catch { /* aborted */ } });
     try {
       await go(); // ready = the first live frame is up; go() adds 500 ms (the preload starts 1 s after it)
       const early = urls.filter((u) => /hangar/i.test(u));
@@ -201,7 +201,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     const { ctx, page, go } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     await ctx.route('**/env/hangar-props.glb', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
     const urls = [];
-    page.on('request', (r) => { if (/hangar/i.test(r.url())) urls.push(r.url()); });
+    page.on('request', (r) => { if (r.frame() === page.mainFrame() && /hangar/i.test(r.url())) urls.push(r.url()); });
     try {
       await go();
       await page.click('#btn-inspect');

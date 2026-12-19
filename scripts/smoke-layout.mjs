@@ -58,10 +58,10 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     const g = await page.evaluate(() => {
       const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
       const card = document.getElementById('hs-panel'), cp = r('#hs-panel .card-share'), cr = r('#hs-panel');
-      return { credit: r('#credit'), actions: r('.top-actions'), panel: r('#parts-panel'), card: cr, copy: cp, ctl: r('#controls'), h: innerHeight, scroll: card.scrollHeight > card.clientHeight };
+      return { credit: r('#credit'), actions: r('.top-actions'), panel: r('#parts-panel'), card: cr, copy: cp, ctl: r('#controls'), h: innerHeight, scroll: card.scrollHeight > card.clientHeight, mh: getComputedStyle(card).maxHeight, st: card.scrollTop };
     });
     check(`${tag}: the credit is a corner line clear of the header tools and the dock`, g.credit.t >= g.ctl.b - 2 || g.credit.l >= g.ctl.r - 1 || g.credit.r <= g.ctl.l + 1, JSON.stringify({ credit: g.credit, ctl: g.ctl }));
-    check(`${tag}: the open card fits above the dock and its copy-link button is in view (the card scrolls under it)`, g.card.b <= g.ctl.t && g.card.b <= g.h && !!g.copy && g.copy.b <= g.card.b + 0.5 && g.copy.t >= g.card.t, JSON.stringify({ card: g.card, copy: g.copy, ctl: g.ctl.t }));
+    check(`${tag}: the open card fits above the dock and its copy-link button is in view (the card scrolls under it)`, g.card.b <= g.ctl.t && g.card.b <= g.h && !!g.copy && g.copy.b <= g.card.b + 0.5 && g.copy.t >= g.card.t, JSON.stringify({ card: g.card, copy: g.copy, ctl: g.ctl.t, scroll: g.scroll, mh: g.mh, st: g.st }));
     await ctx.close();
   }
 
