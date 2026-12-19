@@ -19,7 +19,13 @@
 #btn-help .lbl { display: inline; }
 @media (max-width: 1179px) { #btn-help { width: 40px; padding: 0; } #btn-help .lbl { display: none; } }
 @media (max-width: 720px) { #btn-help, #btn-share { width: 44px; height: 44px; padding: 0; } }
+/* phone: the quote request replaces the Help icon in the header (Help & about is in More); the product count stays in the menu */
+@media (max-width: 720px) { html:not([data-embed='1']) #top #btn-help { display: none; } .product-switch .ps-count { display: none; } }
 #help .help-about { display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s3); margin: 0 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: none; color: var(--text); font-family: var(--label); font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+/* the header rules that turn "#btn-about" into an icon on a phone must not reach this row: it keeps its text */
+#help #btn-about.help-about { width: 100%; height: auto; }
+#help #btn-about.help-about .lbl { display: block; min-width: 0; overflow-wrap: normal; }
+#help #btn-about.help-about::after { display: none; }
 #help .help-about .ic { width: 18px; height: 18px; }
 #help .help-about .chev { color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { #help .help-about:hover { background: rgba(255, 255, 255, 0.07); } }
@@ -28,7 +34,7 @@
 
 /* ---------- title is the product dropdown ---------- */
 .product-switch { display: inline-flex; align-items: center; gap: var(--s2); height: auto; margin: 0; padding: 0; border: 0; background: none; font-family: var(--display); font-size: 30px; font-weight: 600; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1.05; text-align: left; color: var(--text); border-radius: var(--radius); max-width: 100%; cursor: pointer; }
-.product-switch .t-name { min-width: 0; overflow-wrap: anywhere; }
+.product-switch .t-name { min-width: 0; overflow-wrap: normal; word-break: normal; hyphens: manual; text-wrap: balance; }
 .product-switch .ic { flex: none; width: 22px; height: 22px; color: var(--text-2); }
 .product-switch .ps-count { flex: none; align-self: center; padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 999px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; color: var(--text-2); line-height: 1.3; }
 .product-switch[aria-expanded='true'] { background: none; border: 0; color: var(--text); }
@@ -128,6 +134,9 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 /* ---------- phone tour: the whole step fits; no tab bar, one-line title, the legend stays ---------- */
 @media (max-width: 720px) {
   body[data-mode='tour'] #sheet .tabs { display: none; }
+  /* ... and the head shrinks to the grip: no empty band above the step text (the dock offset follows --sheet-head) */
+  :root:has(body[data-mode='tour']) { --sheet-head: calc(24px + env(safe-area-inset-bottom)); }
+  body[data-mode='tour'] #sheet .sheet-head { height: var(--sheet-head); }
   body[data-mode='tour'] #tour-name::before { margin-left: var(--s2); }
   body[data-mode='tour'] .tour-step { flex-direction: row; align-items: baseline; gap: 0; min-width: 0; }
   body[data-mode='tour'] #tour-name { -webkit-line-clamp: 1; font-size: 14px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; min-width: 0; }
@@ -156,3 +165,43 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
   body[data-mode='tour'] .tour-step > :first-child { font-size: 10px; }
   .product-switch { font-size: 18px; }
 }
+
+/* ==========================================================================================================================
+   Round 2b: fit fixes found by looking at every frame (phone header, dock words, credit clear of the dock, configurator width)
+   ========================================================================================================================== */
+
+/* iPad dock: "Explode all" sits next to the slider's figure instead of floating mid-row */
+@media (min-width: 721px) and (max-width: 1179px) and (pointer: coarse) {
+  html:not([data-embed='1']) #controls #btn-explode { flex: none; min-width: 84px; }
+  html:not([data-embed='1']) #controls #btn-explode .lbl { min-width: 0; text-align: center; }
+}
+
+/* the Configure panel is wider than the Parts list: "5.5 kW" and the paint names keep their line, the request button has air */
+@media (min-width: 721px) {
+  #cfg-panel { width: 320px; }
+  .cfg-seg button { padding: 8px var(--s3); }
+  .cfg-pane .cfg-quote { height: auto; min-height: 44px; padding: 10px var(--s4); }
+}
+@media (max-width: 720px) {
+  .cfg-seg button { padding: 8px var(--s3); }
+  .cfg-pane .cfg-quote { height: auto; min-height: 46px; padding: 10px var(--s4); }
+}
+/* a long option name (baseplate) may wrap, but only between words */
+.cfg-seg button { overflow-wrap: normal; word-break: normal; }
+
+/* credit: the licence line of the scene and the figure are two separate pieces; they wrap between pieces, never inside one */
+.credit .cr-env { white-space: nowrap; }
+@media (max-width: 720px) { #info-pane .credit .cr-env { white-space: normal; } }
+
+/* round 2b, second pass */
+.product-switch .t-name { text-wrap: wrap; } /* the chevron stays next to the last word */
+@media (max-width: 720px) { #product-menu { top: 72px !important; } } /* below the header buttons, not over the quote button */
+@media (min-width: 721px) {
+  /* the Help menu scrolls inside itself above the dock instead of running over it; the stepped-down panel keeps clear of the dock too */
+  #help { max-height: calc(100dvh - 90px - var(--ctl-h) - var(--ctl-bottom) - 12px); }
+  body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { max-height: calc(var(--panel-max, 100dvh) - var(--pmenu-shift, 0px)); }
+}
+/* the narrowest phones: dock words one step smaller so "Görünüm" keeps all its letters */
+@media (max-width: 380px) { #controls .btn.tool .lbl { font-size: 11.5px; letter-spacing: 0; text-overflow: clip; } #controls .btn.tool { min-width: 0; } }
+/* More group: a long word pair ("Yardım ve hakkında") takes two lines instead of being cut */
+@media (max-width: 720px) { #more-panel .btn.tool .lbl { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; text-align: left; } #more-panel .btn.tool { padding-block: 4px; } }

@@ -88,7 +88,8 @@ try {
         await page.waitForTimeout(400);
       }
       // 6 About / Help menu
-      if (await clickAny(page, ['#btn-help'])) {
+      if (!(await page.locator('#btn-help').isVisible().catch(() => false)) && sz.w < 720 && await clickAny(page, ['#btn-more'])) { await page.waitForTimeout(400); await clickAny(page, ['#btn-help-more']); await page.waitForTimeout(600); await shot(page, '06-help-menu'); if (full && await clickAny(page, ['#btn-about'])) { await page.waitForTimeout(700); await shot(page, '06b-about'); } await page.keyboard.press('Escape'); await page.waitForTimeout(400); await clickAny(page, ['#btn-panel-done']); }
+      else if (await clickAny(page, ['#btn-help'])) {
         await page.waitForTimeout(600);
         await shot(page, '06-help-menu');
         await page.keyboard.press('Escape');

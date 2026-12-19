@@ -36,7 +36,11 @@ export function installText(app: App): TextApi {
     } else frag.append(t(c.text, lang));
     const e = c.environment;
     if (e && app.environment?.current === e.env) {
-      frag.append(' · ', link(e.url, `"${e.title}"`), lang === 'tr' ? ` — ${e.author} · ` : ` by ${e.author} · `, link(e.license.url, e.license.name));
+      // the scene credit is one piece: the line may wrap before it, never inside it
+      const env = document.createElement('span');
+      env.className = 'cr-env';
+      env.append(link(e.url, `"${e.title}"`), lang === 'tr' ? ` — ${e.author} · ` : ` by ${e.author} · `, link(e.license.url, e.license.name));
+      frag.append(' · ', env);
     }
     return frag;
   };

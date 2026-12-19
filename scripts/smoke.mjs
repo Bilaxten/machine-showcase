@@ -417,7 +417,9 @@ try {
       const first = d.findIndex((x) => Math.abs(x.e - d[0].e) > 1e-4), last = d.findLastIndex((x, i) => i && Math.abs(x.e - d[i - 1].e) > 1e-6);
       let flips = 0, sg = 0; for (let i = 1; i < d.length; i++) { const x = d[i].d - d[i - 1].d; if (Math.abs(x) < 1e-4) continue; const g = Math.sign(x); if (sg && g !== sg) flips++; sg = g; }
       const after = d.slice(last + 1).every((x) => Math.abs(x.d - d[last].d) < 1e-4);
-      return { startMs: first < 0 ? 9999 : d[first].t - ct, flips, after, h0: d[0].h, h1: d.at(-1).h };
+      // the start is counted in FRAMES from the first frame the press can show on (a slow frame on a busy machine is one frame, not 44 ms)
+      const press = d.findIndex((x) => x.t >= ct);
+      return { startFrames: first < 0 || press < 0 ? 9999 : first - press, startMs: first < 0 ? 9999 : Math.round(d[first].t - ct), flips, after, h0: d[0].h, h1: d.at(-1).h };
     };
     // a real mouse press at the button (Playwright's locator click holds frames for its actionability checks)
     const exBox = await page.locator('#btn-explode').boundingBox();
@@ -436,7 +438,7 @@ try {
     const xc = exJudge(await r2);
     await settle(page, 200);
     const zero = await S(page, () => window.__showcase.explode);
-    check('explode all / assemble start moving within 2 frames of the press, the camera follows in one direction and stops with the parts', xo.startMs < 40 && xc.startMs < 40 && xo.flips === 0 && xc.flips === 0 && xo.after && xc.after, JSON.stringify({ xo, xc }));
+    check('explode all / assemble start moving within 2 frames of the press, the camera follows in one direction and stops with the parts', xo.startFrames <= 2 && xc.startFrames <= 2 && xo.flips === 0 && xc.flips === 0 && xo.after && xc.after, JSON.stringify({ xo, xc }));
     check('after assembling the model is as large on screen as before the explode (within 2 %)', Math.abs(xc.h1 - xo.h0) / xo.h0 < 0.02, `${xo.h0.toFixed(0)} -> ${xo.h1.toFixed(0)} -> ${xc.h1.toFixed(0)} px`);
     check('explode button: beside the slider, plays 0 -> 100 % (label turns to Assemble) and back to 0', geo.sameRow && geo.right && mid.e > 0.02 && mid.e < 0.99 && mid.pressed === 'true' && /assemble/i.test(mid.label) && full > 0.99 && sl === 100 && zero < 0.01, JSON.stringify({ geo, mid, full, sl, zero }));
   }
@@ -993,6 +995,7 @@ try {
   await desktop.close();
   if (on('desktop') || on('story')) await (await import('./smoke-story.mjs')).smokeStory({ newContext, url: server.url, check, watch, ready, out });
   if (on('desktop') || on('ideas')) await (await import('./smoke-ideas.mjs')).smokeIdeas({ newContext, url: server.url, check, watch, ready, settle });
+  if (on('fit')) await (await import('./smoke-fit.mjs')).smokeFit({ newContext, url: server.url, check, watch, ready, settle });
   if (!WEBKIT && (on('desktop') || on('polish'))) await (await import('./smoke-polish.mjs')).smokePolish({ newContext, url: server.url, check, watch, ready, settle });
 
   // ================= mobile 390x844 =================

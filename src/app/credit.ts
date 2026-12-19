@@ -19,5 +19,18 @@ export function installCredit(app: App) {
   };
   mq.addEventListener('change', place);
   place();
-  void app;
+  // the corner line may take two rows (a tablet, or the factory's second credit): the dock rises so the two never overlap.
+  // --credit-room is the credit's height plus its 5 px offset and a 4 px gap; src/style.css lets --ctl-bottom grow to it.
+  const root = document.documentElement;
+  const room = () => {
+    const inCorner = !isEmbed && !mq.matches && credit.parentElement === document.body && getComputedStyle(credit).display !== 'none';
+    const now = inCorner ? `${Math.ceil(credit.getBoundingClientRect().height) + 9}px` : '';
+    if (root.style.getPropertyValue('--credit-room') === now) return;
+    if (now) root.style.setProperty('--credit-room', now); else root.style.removeProperty('--credit-room');
+    app.framing?.updateInsets();
+  };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(room).observe(credit);
+  window.addEventListener('resize', room);
+  app.bus.on('lang', () => requestAnimationFrame(room));
+  room();
 }

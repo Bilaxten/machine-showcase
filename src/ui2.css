@@ -304,7 +304,7 @@ html[data-embed='1'] #brand-name { display: none !important; }
 /* tablets in landscape (901-1179 px): the bar keeps its slider long enough by letting See inside shrink to its icon */
 @media (min-width: 901px) and (max-width: 1179px) { .explode-group { min-width: 230px; flex-basis: 230px; } #btn-inside .lbl { display: none; } }
 /* a short landscape phone: the dock rises a little so the corner credit line has its own row below it */
-@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { :root { --ctl-bottom: max(18px, env(safe-area-inset-bottom)); } }
+@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { :root { --ctl-bottom: max(18px, env(safe-area-inset-bottom), var(--credit-room, 0px)); } }
 
 /* ---------- product switcher: header chip with a short menu (desktop, tablet), a row in More (phone), chips on the intro ---------- */
 .brand-row { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
