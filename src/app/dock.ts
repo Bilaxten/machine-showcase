@@ -1,4 +1,4 @@
-import { tc, tx } from '../i18n';
+import { tc } from '../i18n';
 import { tn } from '../i18n2';
 import { t, type L } from '../types';
 import type { App } from './context';
@@ -113,29 +113,25 @@ export function installDock(app: App): DockApi {
 
   /** The secondary tools (they sit in the bar on desktop) and the language switch live in the More group on a phone. */
   const PRIMARY = new Set(['btn-viewmenu', 'btn-tour', 'btn-dims', 'btn-more']);
-  let embedMore: HTMLButtonElement | null = null;
-  const labelEmbed = () => {
-    const l = embedMore?.querySelector('.lbl'), src = document.querySelector('#btn-embed .lbl');
-    if (l && src) l.textContent = src.textContent;
-  };
+  // About and Help are one menu (the header's Help button on desktop); on a phone it is an item of More that opens the same menu as a sheet
+  const helpMore = mkBtn('btn-help-more', '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01"/>');
+  helpMore.setAttribute('aria-haspopup', 'dialog'); helpMore.dataset.popoverFor = 'help';
+  helpMore.style.order = '1000';
+  helpMore.hidden = isEmbed || !document.getElementById('help');
+  morePanel.append(helpMore);
   const syncMore = () => {
     const phone = mq.matches;
     for (const el of [...row.children, ...morePanel.children] as HTMLElement[]) {
-      if (!(el instanceof HTMLButtonElement) || el === embedMore || el.id === 'btn-more' || PRIMARY.has(el.id)) continue;
+      if (!(el instanceof HTMLButtonElement) || el === helpMore || el.id === 'btn-more' || PRIMARY.has(el.id)) continue;
       const to = phone ? morePanel : row;
       if (el.parentElement !== to) to.append(el);
     }
     const langTo = phone ? morePanel : rowEl;
     if (langEl.parentElement !== langTo) langTo.append(langEl);
-    if (phone && !isEmbed && !embedMore && document.getElementById('btn-embed')) {
-      embedMore = mkBtn('btn-embed-more', '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/>');
-      embedMore.addEventListener('click', () => { document.getElementById('btn-embed')?.click(); setPanel(''); });
-      morePanel.append(embedMore);
-    }
-    if (embedMore) { embedMore.hidden = !phone; labelEmbed(); }
     btnMore.hidden = !phone;
   };
   new MutationObserver(syncMore).observe(row, { childList: true });
+  helpMore.addEventListener('click', () => { setPanel(''); app.help.toggleFrom(helpMore); });
 
   const setPanel = (p: Panel) => {
     if (!mq.matches) p = '';
@@ -172,16 +168,17 @@ export function installDock(app: App): DockApi {
     btnMore.setAttribute('aria-label', tn('moreLabel', lang));
     btnDone.textContent = tn('done', lang);
     morePanel.setAttribute('aria-label', tn('moreLabel', lang));
-    if (embedMore) { const s = tx('embedBtn', lang); embedMore.querySelector('.lbl')!.textContent = s; embedMore.setAttribute('aria-label', s); }
+    { const s = tn('helpAbout', lang); helpMore.querySelector('.lbl')!.textContent = s; helpMore.setAttribute('aria-label', s); }
   };
   paintPhone();
-  app.bus.on('lang', () => { paintPhone(); labelEmbed(); });
+  app.bus.on('lang', paintPhone);
   // a tour or a selection takes the dock's attention: panels fold
-  app.bus.on('mode', (m) => { if (m === 'tour') setPanel(''); });
+  app.bus.on('mode', (m) => { if (m === 'tour') setPanel(''); place(); });
 
   // phone: the airflow legend lives in the bar (framing counts it); desktop: back to a floating label under the header
   const place = () => {
-    if (mq.matches) controls.prepend(legend);
+    // a phone's tour hides the bar, so the legend steps out of it and rides above the tour bar (src/ui3.css)
+    if (mq.matches && document.body.dataset.mode !== 'tour') controls.prepend(legend);
     else document.body.insertBefore(legend, controls);
     syncMore();
     setPanel(panelOf());

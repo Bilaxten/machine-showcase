@@ -1047,8 +1047,8 @@
   },
   "cta": {
     "label": {
-      "en": "Request technical info",
-      "tr": "Teknik bilgi iste"
+      "en": "Request a quote",
+      "tr": "Teklif iste"
     },
     "href": "#request-info"
   },
@@ -1380,6 +1380,10 @@
     "pause": {
       "en": "Stop",
       "tr": "Durdur"
+    },
+    "spin": {
+      "en": "Run",
+      "tr": "Çalışma"
     },
     "storyTitle": {
       "en": "How the pump moves water",

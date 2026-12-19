@@ -31,7 +31,7 @@ export interface QuoteApi {
 }
 
 /**
- * "Request a quote": one filled button in the header (desktop, tablet), in the sheet and in the information card, all with the same
+ * "Request a quote": one filled button in the header (desktop, tablet and phone: the short word there), in the configurator and in the information card, all with the same
  * label and flow. The channel is the one product.json `cta.href` names (a mailto: address, a web form, or the `#` demo target);
  * the request is only pre-filled with the view link, the selected part and the product name. There is no backend: a mailto: opens
  * the visitor's mail program, a web form gets the three values as query parameters, and the demo target shows what would be sent.
@@ -91,7 +91,7 @@ export function installQuote(app: App): QuoteApi {
   const head = document.createElement('button');
   head.type = 'button'; head.id = 'btn-quote'; head.className = 'btn cta fill quote-btn';
   head.setAttribute('aria-haspopup', 'dialog'); head.setAttribute('aria-expanded', 'false'); head.setAttribute('aria-controls', 'quote');
-  head.innerHTML = '<span class="lbl"></span>';
+  head.innerHTML = '<span class="lbl"><span class="l-long"></span><span class="l-short"></span></span>'; // a phone shows the short word ("Quote")
   document.querySelector('.top-actions')?.append(head);
   const pop = new Popover(el, head);
   pop.width = 340;
@@ -137,7 +137,10 @@ export function installQuote(app: App): QuoteApi {
 
   const paint = () => {
     const text = label();
-    for (const b of [head, sheetBtn]) { b.querySelector('.lbl')!.textContent = text; b.setAttribute('aria-label', text); }
+    head.querySelector('.l-long')!.textContent = text;
+    head.querySelector('.l-short')!.textContent = text === tc('ctaDefault', app.lang) ? tn('quoteShort', app.lang) : text;
+    head.setAttribute('aria-label', text);
+    sheetBtn.querySelector('.lbl')!.textContent = text; sheetBtn.setAttribute('aria-label', text);
     el.setAttribute('aria-label', text);
     if (el.classList.contains('open')) void fillPreview();
   };

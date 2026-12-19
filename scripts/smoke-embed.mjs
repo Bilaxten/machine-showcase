@@ -80,7 +80,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
     try {
       const st = await page.evaluate(() => ({ embed: document.documentElement.dataset.embed, lang: document.documentElement.lang, view: window.__showcase.viewMode }));
       check('embed: #embed=1 in the hash works (lang, view)', st.embed === '1' && st.lang === 'tr' && st.view === 'xray', JSON.stringify(st));
-      check('embed: tools=about,help,lang shows About, Help and the language switch', (await visible(page, '#btn-about')) && (await visible(page, '#btn-help')) && (await page.evaluate(() => { const l = document.querySelector('#controls .lang'); return !!l && !l.hasAttribute('data-embed-off'); })));
+      check('embed: tools=about,help,lang shows About, Help and the language switch', (await visible(page, '#btn-help')) && (await page.locator('#help #btn-about').count()) === 1 && (await page.evaluate(() => { const l = document.querySelector('#controls .lang'); return !!l && !l.hasAttribute('data-embed-off'); })));
     } finally { await ctx.close(); }
   }
   {
@@ -150,8 +150,9 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(page);
       await page.click('#btn-inspect');
       await page.waitForTimeout(1500);
-      check('configurator: an Embed button sits in the header', await visible(page, '#btn-embed'));
-      await page.click('#btn-embed');
+      await page.click('#btn-share');
+      check('configurator: Embed is an item of the Share popover (no header button of its own)', (await visible(page, '#share-embed')) && !(await page.locator('#btn-embed').count()));
+      await page.click('#share-embed');
       await page.waitForSelector('#embed-config.open');
       const code = () => page.inputValue('#embed-config .ecfg-code');
       const first = await code();
@@ -190,9 +191,10 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       // TR strings
       await page.click('#controls .lang button[data-lang="tr"]');
       await page.waitForTimeout(900);
-      await page.click('#btn-embed');
+      await page.click('#btn-share');
+      await page.click('#share-embed');
       await page.waitForSelector('#embed-config.open');
-      check('configurator: Turkish strings (button, title, Copy)', (await page.textContent('#btn-embed .lbl')) === 'Göm' && (await page.textContent('#ecfg-title')) === 'Bu vitrini sitenize gömün' && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
+      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#share-embed .lbl')) === 'Sitenize göm' && (await page.textContent('#ecfg-title')) === 'Bu vitrini sitenize gömün' && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
       await page.keyboard.press('Escape');
       await page.click('#btn-share');
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#share-png')]);
@@ -206,11 +208,11 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(mp);
       await mp.tap('#btn-inspect');
       await mp.waitForTimeout(1200);
-      const where = await mp.evaluate(() => ({ share: document.getElementById('btn-share').parentElement.className, shareShown: getComputedStyle(document.getElementById('btn-share')).display !== 'none', embHeader: getComputedStyle(document.getElementById('btn-embed')).display, over: document.documentElement.scrollWidth > innerWidth }));
-      check('phone: Share is the header icon (Embed moves into More), the bar keeps its five buttons, no overflow', where.share === 'top-actions' && where.shareShown && where.embHeader === 'none' && !where.over, JSON.stringify(where));
-      await mp.tap('#btn-more');
+      const where = await mp.evaluate(() => ({ share: document.getElementById('btn-share').parentElement.className, shareShown: getComputedStyle(document.getElementById('btn-share')).display !== 'none', embHeader: document.getElementById('btn-embed') ? 'present' : 'none', over: document.documentElement.scrollWidth > innerWidth }));
+      check('phone: Share is the header icon (Embed is an item of its sheet), the bar keeps its five buttons, no overflow', where.share === 'top-actions' && where.shareShown && where.embHeader === 'none' && !where.over, JSON.stringify(where));
+      await mp.tap('#btn-share');
       await mp.waitForTimeout(300);
-      await mp.tap('#btn-embed-more');
+      await mp.tap('#share-embed');
       await mp.waitForSelector('#embed-config.open');
       const o = await mp.evaluate(() => { const c = document.querySelector('#embed-config .modal-card'); const st = document.querySelector('#embed-config .ecfg-stage').getBoundingClientRect(), sc = document.querySelector('#embed-config .ecfg-scaler').getBoundingClientRect(); return { x: c.scrollWidth > c.clientWidth + 1, inside: sc.left >= st.left && sc.right <= st.right + 0.5 }; });
       check('phone: the configurator fits the screen without sideways scrolling, the preview fits its box', !o.x && o.inside, JSON.stringify(o));

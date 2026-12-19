@@ -11,8 +11,8 @@ export function installModes(app: App): ModesApi {
   // the usage line has done its job once the visitor has dragged or zoomed: it fades, and stays away on later visits (localStorage)
   const HINT_KEY = 'showroom.hint.done';
   const hintDone = () => { try { return localStorage.getItem(HINT_KEY) === '1'; } catch { return false; } };
-  const learned = () => { try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode: the 7 s timer still applies */ } hideHint(); };
-  const showHint = () => { if (hintDone()) { hideHint(); return; } body.dataset.hint = 'on'; clearTimeout(hintTimer); hintTimer = window.setTimeout(hideHint, 7000); };
+  const learned = () => { try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode: the 3 s timer still applies */ } hideHint(); };
+  const showHint = () => { if (hintDone()) { hideHint(); return; } body.dataset.hint = 'on'; clearTimeout(hintTimer); hintTimer = window.setTimeout(hideHint, 3000); };
   {
     const cv = stage.renderer.domElement;
     let from: { x: number; y: number } | null = null;

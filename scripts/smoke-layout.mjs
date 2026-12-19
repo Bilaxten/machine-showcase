@@ -116,6 +116,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     watch(page);
     await go(page, '#lang=tr');
     await free(page);
+    await page.locator('#btn-help').click();
     await page.locator('#btn-about').click();
     await page.waitForTimeout(900);
     const txt = await page.evaluate(() => document.getElementById('about-body').innerText);

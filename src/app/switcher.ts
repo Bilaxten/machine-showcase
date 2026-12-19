@@ -21,8 +21,8 @@ const CHEVRON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d=
 
 /**
  * Product switcher. One control in three places, all fed by the same list:
- *  - desktop and tablet: a small "1 / 2" button next to the title in the header that opens a short menu of the products;
- *  - phone: a Product row (one segment per product) at the top of More;
+ *  - every size: the product title in the header is the dropdown ("HIGH-BYPASS TURBOFAN v" with a small 1/2 badge) that opens a short menu
+ *    of the products; while it is open the Parts panel steps down so the menu never covers it;
  *  - intro: a line under the sample product's name that says there are two, with a chip per product.
  * The address carries the product (`?product=<id>`, the default product leaves it out, so old links keep working). A switch is a
  * fast reload of the page: the language and the view mode go along in the hash, the configuration, the open card and the explode
@@ -77,20 +77,19 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
     return b;
   };
 
-  // ---- header (desktop, tablet) ------------------------------------------------------------------------------------------
+  // ---- header: the title itself is the dropdown ------------------------------------------------------------------------------
   const title = $('title');
-  const row = document.createElement('div');
-  row.className = 'brand-row';
-  title.replaceWith(row);
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'btn-product'; btn.className = 'product-switch';
   btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'product-menu');
-  btn.innerHTML = `<span class="ps-count tabular"></span>${CHEVRON}`;
-  row.append(title, btn);
+  btn.innerHTML = `<span class="t-name"></span>${CHEVRON}<span class="ps-count tabular"></span>`;
+  title.replaceChildren(btn);
+  title.classList.add('has-switch');
 
   const menu = document.createElement('div');
   menu.id = 'product-menu'; menu.className = 'popover pmenu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
   const menuTitle = document.createElement('h2');
+  menuTitle.setAttribute('aria-hidden', 'true');
   menu.append(menuTitle);
   list.forEach((item, i) => {
     const b = mkItem(item, 'pmenu-item', 'menuitemradio');
@@ -103,19 +102,24 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   const pop = new Popover(menu, btn);
   pop.width = 300;
   btn.dataset.popoverFor = 'product-menu';
+  // the Parts panel (left, under the title) steps down by what the menu covers; the focus goes to the product on show, arrows move it
+  const popOpen = pop.open.bind(pop), popClose = pop.close.bind(pop);
+  pop.open = () => {
+    popOpen();
+    const panel = document.querySelector<HTMLElement>('#parts-panel');
+    const cover = btn.getBoundingClientRect().bottom + 10 + menu.offsetHeight - (panel?.offsetTop ?? 0) + 8;
+    document.documentElement.style.setProperty('--pmenu-shift', `${Math.max(0, Math.round(cover))}px`);
+    document.body.dataset.pmenu = 'open';
+    requestAnimationFrame(() => (itemEls.find((e) => e.id === app.product.id)?.el ?? itemEls[0].el).focus({ preventScroll: true }));
+  };
+  pop.close = (returnFocus = false) => { if (pop.isOpen) { popClose(returnFocus); delete document.body.dataset.pmenu; } };
+  menu.addEventListener('keydown', (e) => {
+    const keys = itemEls.map((x) => x.el);
+    const at = keys.indexOf(document.activeElement as HTMLButtonElement);
+    const to = e.key === 'ArrowDown' ? keys[(at + 1) % keys.length] : e.key === 'ArrowUp' ? keys[(at + keys.length - 1) % keys.length] : e.key === 'Home' ? keys[0] : e.key === 'End' ? keys[keys.length - 1] : null;
+    if (to) { e.preventDefault(); to.focus(); }
+  });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop.isOpen && !e.defaultPrevented) pop.close(true); });
-
-  // ---- phone: a Product row in More ----------------------------------------------------------------------------------------
-  const more = document.getElementById('more-panel');
-  const phoneRow = document.createElement('div');
-  phoneRow.className = 'more-product'; phoneRow.setAttribute('role', 'group');
-  const phoneLabel = document.createElement('span');
-  phoneLabel.className = 'more-product-label';
-  const phoneSeg = document.createElement('div');
-  phoneSeg.className = 'seg';
-  phoneRow.append(phoneLabel, phoneSeg);
-  const phoneBtns = list.map((item) => { const b = mkItem(item, ''); b.setAttribute('aria-pressed', 'false'); phoneSeg.append(b); return b; });
-  more?.prepend(phoneRow);
 
   // ---- intro: "2 sample products" and a chip each ------------------------------------------------------------------------------
   const intro = document.createElement('div');
@@ -131,7 +135,8 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   const paint = () => {
     const lang = app.lang;
     const label = tn('switchProduct', lang);
-    btn.querySelector('.ps-count')!.textContent = tn('tourStepOf', lang, { n: here + 1, total: list.length });
+    btn.querySelector('.t-name')!.textContent = t(list[here].title, lang);
+    btn.querySelector('.ps-count')!.textContent = `${here + 1}/${list.length}`;
     btn.setAttribute('aria-label', `${label}: ${t(list[here].title, lang)} (${here + 1}/${list.length})`);
     btn.title = label;
     menuTitle.textContent = label;
@@ -140,13 +145,11 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
       el.querySelector('.pm-name')!.textContent = t(item.title, lang);
       el.setAttribute('aria-checked', String(id === app.product.id));
     }
-    phoneLabel.textContent = tn('switchLabel', lang);
-    phoneRow.setAttribute('aria-label', label);
     introLabel.textContent = tn('sampleProducts', lang, { n: list.length });
     intro.setAttribute('aria-label', label);
     list.forEach((item, i) => {
       const on = item.id === app.product.id;
-      for (const b of [phoneBtns[i], introBtns[i]]) { b.textContent = t(item.short, lang); b.setAttribute('aria-pressed', String(on)); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); b.title = t(item.title, lang); }
+      for (const b of [introBtns[i]]) { b.textContent = t(item.short, lang); b.setAttribute('aria-pressed', String(on)); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); b.title = t(item.title, lang); }
     });
   };
   paint();

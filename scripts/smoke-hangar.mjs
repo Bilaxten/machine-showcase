@@ -268,7 +268,8 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     try {
       await d.go();
       await d.page.click('#btn-inspect');
-      await d.page.click('#btn-embed');
+      await d.page.click('#btn-share');
+      await d.page.click('#share-embed');
       await d.page.waitForSelector('#embed-config:not([hidden]) [data-f=env] .seg button[data-v=hangar]', { timeout: 6000 });
       const labels = await E(d.page, () => [...document.querySelectorAll('#embed-config [data-f=env] .seg button')].map((b) => b.textContent).join('|'));
       await d.page.click('#embed-config [data-f=env] .seg button[data-v=hangar]');

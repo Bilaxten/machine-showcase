@@ -13,6 +13,8 @@ export class Sheet {
   snap: Snap = 'closed';
   moving = false;
   tab = 'parts';
+  /** Snap a tab opens at when it was not showing (the Configure tab shows all of its content: 'full'); other tabs open at the peek. */
+  tabSnap: Record<string, Snap> = {};
   onChange?: () => void;
   /** A tab is being shown; `fresh` = the sheet was closed or showed another tab until now. */
   onShow?: (tab: string, fresh: boolean) => void;
@@ -34,8 +36,9 @@ export class Sheet {
         else this.show(b.dataset.tab!);
       });
       b.addEventListener('keydown', (e) => {
-        const i = tabs.indexOf(b);
-        const to = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : e.key === 'ArrowLeft' ? tabs[(i + tabs.length - 1) % tabs.length] : null;
+        const shown = tabs.filter((x) => !x.hidden); // a tab a product does not have (Configure) is skipped
+        const i = shown.indexOf(b);
+        const to = e.key === 'ArrowRight' ? shown[(i + 1) % shown.length] : e.key === 'ArrowLeft' ? shown[(i + shown.length - 1) % shown.length] : null;
         if (to) { e.preventDefault(); to.focus(); this.show(to.dataset.tab!); }
       });
     });
@@ -66,7 +69,7 @@ export class Sheet {
     });
     this.onShow?.(tab, fresh);
     // without a snap: an open sheet keeps its height, a closed one opens to the peek
-    this.setOpen(true, snap ?? (this.open ? this.snap : 'peek'));
+    this.setOpen(true, snap ?? (fresh ? this.tabSnap[tab] : undefined) ?? (this.open ? this.snap : 'peek'));
     this.onChange?.();
   }
 

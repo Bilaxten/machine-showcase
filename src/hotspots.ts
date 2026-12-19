@@ -188,13 +188,19 @@ export class Hotspots {
 
   private fillInfo(s: Spot) {
     const index = `${pad2(s.n)} / ${pad2(this.product.hotspots.length)}`;
-    this.infoTitle.textContent = t(s.def.title, this.lang);
+    this.infoTitle.textContent = this.titleOf(s);
     this.infoBody.textContent = t(s.def.body, this.lang);
     this.infoIndex.textContent = index;
   }
 
+  /** The card's name: the category's, or the sub-part the camera is framed on (a sub-item of the parts list). */
+  private titleOf(s: Spot): string {
+    const sub = this.frameId ? this.product.parts.find((p) => p.id === this.frameId) : undefined;
+    return sub ? t(sub.name, this.lang) : t(s.def.title, this.lang);
+  }
+
   private fill(s: Spot) {
-    const title = t(s.def.title, this.lang), body = t(s.def.body, this.lang);
+    const title = this.titleOf(s), body = t(s.def.body, this.lang);
     const index = `${pad2(s.n)} / ${pad2(this.product.hotspots.length)}`;
     this.panelTitle.textContent = this.infoTitle.textContent = title;
     this.panelBody.textContent = this.infoBody.textContent = body;
@@ -259,6 +265,7 @@ export class Hotspots {
     const fading = this.panel.classList.contains('open') && !instant;
     this.hidePanel();
     this.openSpot = spot;
+    this.frameId = opts.frame ?? null; // before the card is filled: a sub-part names the card
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
     const sel = new Set(opts.frame ? [opts.frame] : opts.highlight ?? [spot.def.part]);
     this.rig.highlight(sel);
@@ -269,7 +276,6 @@ export class Hotspots {
     } else this.fill(spot);
     this.measurePanel();
     this.reserveRight = mobileQuery.matches ? 0 : this.panelW + this.dockMargin() + 16;
-    this.frameId = opts.frame ?? null;
     const view = opts.frame ? undefined : opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
     if (view !== undefined) this.rig.setViewMode(view, instant, opts.viewFade);
     this.onChange?.(id);

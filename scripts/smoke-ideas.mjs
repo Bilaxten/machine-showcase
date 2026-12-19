@@ -47,7 +47,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     await page.locator('#btn-share').click();
     await page.waitForSelector('#share.open', { timeout: 2000 });
     const items = await S(page, () => ({ labels: [...document.querySelectorAll('#share .share-item:not([hidden]) .lbl')].map((e) => e.textContent), png: !!document.getElementById('btn-png'), native: !document.getElementById('share-native').hidden }));
-    check('share: one Share button in the header opens a popover with Copy link and Save PNG (no system sheet on a mouse device); the old Save PNG button is gone', items.labels.join('|') === 'Copy link to this view|Save PNG' && !items.png && !items.native, JSON.stringify(items));
+    check('share: one Share button in the header opens a popover with Copy link and Save PNG (no system sheet on a mouse device); the old Save PNG button is gone', items.labels.join('|') === 'Copy link to this view|Save PNG|Embed on your site' && !items.png && !items.native, JSON.stringify(items));
     await page.waitForFunction(() => document.querySelector('#share-qr path')?.getAttribute('d')?.length > 200, null, { timeout: 4000 }).catch(() => {});
     const qr = await S(page, () => { const c = document.getElementById('share-qr'); const r = c.getBoundingClientRect(); const vb = c.viewBox.baseVal.width; return { w: Math.round(r.width), h: Math.round(r.height), modules: vb, dLen: c.querySelector('path')?.getAttribute('d')?.length ?? 0, label: c.getAttribute('aria-label'), shown: document.querySelector('#share .share-qr').dataset.on, canvases: document.querySelectorAll('canvas').length }; });
     check('share: the QR code of the view link renders (square SVG with its modules, labelled; the page still has one canvas)', qr.w >= 100 && qr.w === qr.h && qr.modules >= 29 && qr.dLen > 200 && qr.shown === '1' && /QR/.test(qr.label) && qr.canvases === 1, JSON.stringify(qr));
@@ -79,7 +79,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     await mp.locator('#btn-share').tap(); await mp.waitForSelector('#share.open', { timeout: 2000 });
     await mp.waitForTimeout(500); // the popover scales in
     const ph = await S(mp, () => { const r = document.getElementById('share').getBoundingClientRect(); const items = [...document.querySelectorAll('#share .share-item:not([hidden])')].map((e) => ({ id: e.id, h: Math.round(e.getBoundingClientRect().height) })); return { inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, items }; });
-    check('share: on a phone the system share sheet is the first entry, every target is 44 px, the sheet stays in view', ph.inView && ph.items[0]?.id === 'share-native' && ph.items.length === 3 && ph.items.every((i) => i.h >= 44), JSON.stringify(ph));
+    check('share: on a phone the system share sheet is the first entry, every target is 44 px, the sheet stays in view', ph.inView && ph.items[0]?.id === 'share-native' && ph.items.length === 4 && ph.items.every((i) => i.h >= 44), JSON.stringify(ph));
     await mp.locator('#share-native').tap(); await mp.waitForTimeout(600);
     const shared = await S(mp, () => window.__shared);
     check('share: the system share sheet gets the view link', !!shared && /^https?:/.test(shared.url ?? ''), JSON.stringify(shared));

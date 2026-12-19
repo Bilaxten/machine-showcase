@@ -1,4 +1,3 @@
-import { tx } from '../i18n';
 import { isViewMode, type Lang, type ViewMode } from '../types';
 import type { App } from './context';
 
@@ -92,7 +91,7 @@ export function prepareEmbed(cfg: EmbedConfig): void {
 
 /** Dock and header elements of each tool (the ids the modules gave them). */
 const ELEMENTS: Record<EmbedTool, string[]> = {
-  explode: ['btn-explode', '.explode-group .slider'], play: ['btn-motion'], view: ['view-seg', 'btn-viewmenu', 'btn-inside'], airflow: ['btn-airflow'], reset: ['btn-reset'],
+  explode: ['btn-explode', '.explode-group .slider'], play: ['btn-motion'], view: ['view-seg', 'btn-viewmenu'], airflow: ['btn-airflow'], reset: ['btn-reset'],
   tour: ['btn-tour'], env: ['btn-env'], engine: ['btn-engine'], story: ['btn-story'], dims: ['btn-dims', '#dims', '#dims-caption'], png: ['btn-png'], ar: ['btn-ar'], lang: ['#controls .lang'],
   about: ['btn-about'], help: ['btn-help'],
 };
@@ -102,7 +101,7 @@ const KEYS: Record<string, EmbedTool> = { e: 'explode', v: 'view', a: 'airflow',
 /** After the modules are installed: hides the tools the address did not ask for (the story autostart is in main.ts, after the first frame). */
 export function installEmbed(cfg: EmbedConfig): void {
   for (const tool of EMBED_TOOLS) {
-    if (cfg.tools.has(tool)) continue;
+    if (cfg.tools.has(tool) || (tool === 'help' && cfg.tools.has('about'))) continue; // About lives in the Help & about menu
     for (const sel of ELEMENTS[tool]) document.querySelector(sel.startsWith('#') || sel.startsWith('.') ? sel : `#${sel}`)?.setAttribute('data-embed-off', '');
   }
   window.addEventListener('keydown', (e) => {
@@ -112,16 +111,13 @@ export function installEmbed(cfg: EmbedConfig): void {
   }, true);
 }
 
-/** The header entry of the configurator ("Embed" / "Göm"): the dialog itself is a lazy chunk. */
+/** The entry of the embed configurator is the "Embed on your site" item of the Share popover (src/app/share.ts); the dialog itself is a lazy chunk. */
 export function installEmbedEntry(app: App): void {
-  const btn = document.createElement('button');
-  btn.type = 'button'; btn.id = 'btn-embed'; btn.className = 'btn tool';
-  btn.setAttribute('aria-haspopup', 'dialog');
-  btn.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg><span class="lbl"></span>';
-  const paint = () => { const s = tx('embedBtn', app.lang); btn.querySelector('.lbl')!.textContent = s; btn.title = s; btn.setAttribute('aria-label', s); };
-  paint();
-  app.bus.on('lang', paint);
+  const item = document.getElementById('share-embed');
+  if (!item) return;
   let cfg: Promise<typeof import('./embedConfig')> | undefined;
-  btn.addEventListener('click', () => { void (cfg ??= import('./embedConfig')).then((m) => m.openConfigurator(app, btn)); });
-  document.querySelector('.top-actions')?.insertBefore(btn, document.getElementById('btn-about'));
+  item.addEventListener('click', () => {
+    app.share?.close();
+    void (cfg ??= import('./embedConfig')).then((m) => m.openConfigurator(app, document.getElementById('btn-share') ?? item));
+  });
 }

@@ -274,7 +274,7 @@ export function validateProduct(p, { dir } = {}) {
 
   // product-specific wording (src/types.ts ProductUi): every entry is a { en, tr } text
   if (p.ui !== undefined) {
-    const KEYS = ['engineBtn', 'engineControls', 'play', 'pause', 'storyTitle', 'storyInvite', 'introLine', 'seeInsideTip', 'aboutWhat'];
+    const KEYS = ['engineBtn', 'engineControls', 'play', 'pause', 'storyTitle', 'storyInvite', 'introLine', 'seeInsideTip', 'aboutWhat', 'spin'];
     for (const [k, v] of Object.entries(p.ui)) { if (!KEYS.includes(k)) err(`ui.${k}`, `unknown label (${KEYS.join(', ')})`); else text(`ui.${k}`, v); }
   }
 

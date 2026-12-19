@@ -231,6 +231,8 @@ try {
     /^WEBGL_debug_renderer_info is deprecated in Firefox and will be removed\. Please use RENDERER\.$/,
     // Playwright's own Firefox driver (chrome://juggler), not the page
     /^Layout was forced before the page was fully loaded\./,
+    // a font preload a page without running text never uses (same as the WebKit note in watch())
+    /^The resource at .* preloaded with link preload was not used within a few seconds\./,
   ];
   const ffNotice = (t) => FF_NOTICES.some((r) => r.test(t.replace(/^\[JavaScript Warning: "(.*?)"(?: \{.*\})?\]$/, '$1')));
   const watch = (page) => {
@@ -355,10 +357,10 @@ try {
   check('credit: "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0 as one small corner line outside the title block, title and licence linked', !cr.top && cr.corner && crOne && cr.text === '"Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0' && cr.links.length === 2 && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
   check('the credit footer under the controls bar is gone', !cr.inFooter);
   check('no specifications panel, tab or strings', (await page.locator('#specs-panel, #spec-list, #tab-specs').count()) === 0 && !/specifications|spec-list|specsTab/i.test(await page.evaluate(() => document.body.innerHTML)));
-  check('Help sits in the header next to About, not in the controls bar', await page.locator('#top #btn-help').count() === 1 && await page.locator('#top #btn-about').count() === 1 && (await page.locator('#controls #btn-help').count()) === 0);
+  check('Help & about is one header button (About is the menu\'s first item, no header About), not in the controls bar', await page.locator('#top #btn-help').count() === 1 && await page.locator('#top #btn-about').count() === 0 && await page.locator('#help #btn-about').count() === 1 && (await page.locator('#controls #btn-help').count()) === 0);
   check('controls: a hairline separates the Tour button from EN/TR', await S(page, () => { const l = getComputedStyle(document.querySelector('#controls .lang')), b = getComputedStyle(document.querySelector('#controls .buttons')); return l.borderLeftWidth === '1px' && l.borderLeftStyle === 'solid' && l.borderLeftColor === b.borderLeftColor; }));
   check('controls: one three-way view control (Normal, X-ray, Cutaway), no separate x-ray or casing buttons', await page.locator('#view-seg [data-view]').count() === 3 && (await page.locator('#btn-ghost, #btn-casing').count()) === 0);
-  check('one Tour button; play/pause is plain', /^Guided tour$/.test((await page.locator('#btn-tour .l-long').textContent()).trim()) && (await page.locator('#btn-motion').textContent()).trim() === 'Play');
+  check('one Tour button; play/pause is plain', /^Guided tour$/.test((await page.locator('#btn-tour .l-long').textContent()).trim()) && /^Spin: (on|off)$/.test((await page.locator('#btn-motion').textContent()).trim()));
   const fonts = await S(page, () => Promise.all([document.fonts.load('600 20px "Barlow Condensed"', 'ğşıİçö'), document.fonts.load('500 12px "JetBrains Mono"', 'ğşıİçö')]).then(() => ({ d: document.fonts.check('600 20px "Barlow Condensed"', 'ABC'), m: document.fonts.check('500 12px "JetBrains Mono"', 'ABC'), tr: document.fonts.check('600 20px "Barlow Condensed"', 'ğşıİçö') && document.fonts.check('500 12px "JetBrains Mono"', 'ğşıİçö') })));
   check('bundled display and mono faces load (Turkish glyphs included)', fonts.d && fonts.m && fonts.tr, JSON.stringify(fonts));
 
@@ -716,7 +718,7 @@ try {
   await page.screenshot({ path: `${out}desktop-6-about.png` });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
-  check('Esc closes About and focus returns', await page.locator('#about.open').count() === 0 && (await S(page, () => document.activeElement?.id)) === 'btn-about');
+  check('Esc closes About and focus returns to Help & about (the menu About lives in)', await page.locator('#about.open').count() === 0 && (await S(page, () => document.activeElement?.id)) === 'btn-help');
 
   // collapsible panels
   await page.mouse.move(720, 700);
@@ -753,6 +755,7 @@ try {
   check('TR parts list: every sub-item has a Turkish name, six categories', subTexts.length === 15 && subTexts.every((x) => x.length > 2) && (await page.locator('#part-list .cat').count()) === 6, subTexts.join(' | '));
   check('TR UI spells turbofan, never türbofan', !/türbofan/i.test(await page.evaluate(() => document.body.innerText + document.title)));
   check('TR switches language', (await S(page, () => document.documentElement.lang)) === 'tr' && (await page.locator('#title').textContent()).toLowerCase().includes('turbofan') && (await page.locator('#view-seg [data-view="normal"]').textContent()).includes('Normal'));
+  await page.locator('#btn-help').click();
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
   check('About is translated', (await page.locator('#about-body h3').first().textContent()).includes('Bu nedir'));
@@ -809,7 +812,7 @@ try {
   await settle(tp);
   await tp.keyboard.press('ArrowLeft');
   await settle(tp);
-  check('Play/Pause is untouched while touring (plain play)', ['Play', 'Pause'].includes((await tp.locator('#btn-motion').textContent()).trim()));
+  check('Play/Pause is untouched while touring (plain play)', /^Spin: (on|off)$/.test((await tp.locator('#btn-motion').textContent()).trim()));
   check('arrow left goes back to the combustor step, 4 of 6', (await tourText(tp)) === '4 of 6' && (await S(tp, () => window.__showcase.openHotspot)) === 'combustor');
   await tp.screenshot({ path: `${out}desktop-2a-tour-combustor.png` });
   await tp.waitForTimeout(4000);
@@ -1056,7 +1059,7 @@ try {
   await mp.waitForTimeout(500);
   await langClicks(mp, true, 'mobile');
   // bottom sheet: open with a tab, drag closed, flick open, flick closed
-  check('mobile sheet has Parts and Info tabs only (no Specs)', (await mp.locator('.tabs [role="tab"]').count()) === 2);
+  check('mobile sheet has Parts and Info tabs only (no Specs; Configure shows only for a configurable product)', (await mp.locator('.tabs [role="tab"]:visible').count()) === 2);
   await mp.locator('#tab-info').tap();
   await mp.waitForTimeout(700);
   check('tab opens the sheet', await S(mp, () => window.__showcase.sheetOpen) && (await mp.locator('#info-default').isVisible()));

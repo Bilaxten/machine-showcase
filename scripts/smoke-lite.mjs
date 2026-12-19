@@ -15,6 +15,8 @@ const server = await speedServer({ dir: process.env.DIST_DIR || 'dist', cache: '
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const NET = { offline: false, latency: 120, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 }; // 1.6 Mbit/s: lite ~1 s, full ~6 s
 const TEXT = /detail|details|detay|loading|yükleniyor|yukleniyor|please wait|lütfen bekle/i;
+const CARD_WORDS = /technical details|teknik ayrıntılar/gi; // the part card's own disclosure is not a loading note
+const clean = (t) => t.replace(CARD_WORDS, '');
 
 // a frame recorder from the first script on: lod state, shader programs, triangles and camera at every frame
 const RECORD = () => {
@@ -51,7 +53,7 @@ try {
   await readyLite(page);
   const first = await page.evaluate(() => ({ lod: window.__showcase.lod, text: document.body.innerText, loaderHidden: document.getElementById('loader').hidden || getComputedStyle(document.getElementById('loader')).display === 'none', parts: window.__showcase.rig.parts.size, tri: window.__showcase.rig.allMeshes.reduce((n, m) => n + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0), verts: window.__showcase.rig.parts.get('fan').meshes[0].geometry.attributes.position.count }));
   check('the lite proxy is the first live model on a throttled link', first.lod === 'lite' && first.parts === 18, `lod ${first.lod}, ${first.parts} parts, ${Math.round(first.tri)} triangles`);
-  check('no loading / detail text in the page while the proxy is shown', !TEXT.test(first.text), JSON.stringify(first.text.match(TEXT)));
+  check('no loading / detail text in the page while the proxy is shown', !TEXT.test(clean(first.text)), JSON.stringify(first.text.match(TEXT)));
 
   // Inspect on the lite model: explode, X-ray and a part card work at once
   await page.locator('#btn-inspect').click();
@@ -76,7 +78,7 @@ try {
   check('the real model is in: more geometry, same parts', after.verts > first.verts * 2 && after.parts === 18, `fan vertices ${first.verts} -> ${after.verts}`);
   check('X-ray, the open part card and the explode amount carried across the swap', after.view === 'xray' && after.open === early.open && Math.abs(after.explode - early.explode) < 0.02 && Math.abs(after.ghost - early.ghost) < 0.05, JSON.stringify({ early, after: { view: after.view, open: after.open, explode: after.explode, ghost: after.ghost } }));
   check('hotspots are there after the swap (no ghost parts left: one mesh set)', after.hot > 0 && after.meshes === 53, `${after.hot} hotspots, ${after.meshes} meshes`);
-  check('no loading / detail text after the swap', !TEXT.test(after.text));
+  check('no loading / detail text after the swap', !TEXT.test(clean(after.text)));
   const rec = await page.evaluate(() => window.__rec);
   const swapAt = rec.findIndex((r) => r.lod === 'full');
   const before = rec.slice(Math.max(0, swapAt - 3), swapAt), post = rec.slice(swapAt, swapAt + 4);
