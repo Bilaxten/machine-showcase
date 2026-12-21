@@ -229,6 +229,18 @@ html[data-embed='1'] #story-invite { display: none !important; }
   html[data-dock='phone']:not([data-embed='1']) #top .quote-btn .l-long { display: none; }
 }
 
+/* ---------- large screens: the labelled dock and header grow with the window like the rest (src/style.css, 2000 px and up) ---------- */
+@media (min-width: 2000px) {
+  html[data-dock='desk']:not([data-embed='1']) #controls { width: min(1760px, calc(100vw - 96px)); padding: var(--s4) var(--s5); }
+  html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool { height: 50px; padding: 0 var(--s4); font-size: 16px; }
+  html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool .ic { width: 24px; height: 24px; }
+  html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool .lbl, html[data-dock='desk']:not([data-embed='1']) .slider-label, html[data-dock='desk']:not([data-embed='1']) #explode-out { font-size: 16px; }
+  html[data-dock='desk']:not([data-embed='1']) .view-seg button { height: 46px; font-size: 16px; }
+  html[data-dock='desk']:not([data-embed='1']) #more-panel { width: 300px; }
+  html[data-dock='desk']:not([data-embed='1']) #more-panel .btn.tool { height: 52px; }
+  html:not([data-embed='1']) #top .btn.tool { height: 50px; font-size: 16px; padding: 0 var(--s4); }
+}
+
 /* ---------- reduced motion keeps what it had: the new pieces only fade ---------- */
 @media (prefers-reduced-motion: reduce) {
   .intro-body > .intro-products, .intro-body > .intro-actions { transition-duration: 0.01s !important; }
