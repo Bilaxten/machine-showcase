@@ -46,6 +46,9 @@
   .product-switch { font-size: 20px; gap: 6px; }
   .product-switch .ic { width: 18px; height: 18px; }
   .product-switch .ps-count { padding: 1px 6px; font-size: 10.5px; }
+  /* the name is about 21 px high: an invisible band above and below brings the tap area to 44 px or more, sideways it stays on the name */
+  .product-switch { position: relative; }
+  .product-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 46px; translate: 0 -50%; }
   #more-panel .more-product { display: none; }
 }
 /* while the menu is open the Parts / Configure panel steps down so the two never overlap */
@@ -74,9 +77,9 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 .cfg-pane .cfg-foot { margin-top: var(--s4); }
 @media (max-width: 720px) {
   #sheet[data-tab='cfg'] #cfg-panel { display: flex; }
-  #sheet[data-tab='cfg'] .sheet-body { height: auto; max-height: calc(68dvh - var(--sheet-head)); overflow: auto; }
+  #sheet[data-tab='cfg'] .sheet-body { height: auto; max-height: calc(68dvh - var(--sheet-head-full)); overflow: auto; }
   #cfg-panel { height: auto; overflow: visible; mask-image: none; }
-  .cfg-inner { padding: var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); }
+  .cfg-inner { padding: var(--s3) var(--s4) calc(var(--s4) + var(--safe-b)); }
   .cfg-pane .cfg-detail { display: block; }
   .cfg-pane .cfg-body { gap: var(--s3); }
   .cfg-pane .cfg-quote { height: 46px; }
@@ -135,12 +138,12 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 @media (max-width: 720px) {
   body[data-mode='tour'] #sheet .tabs { display: none; }
   /* ... and the head shrinks to the grip: no empty band above the step text (the dock offset follows --sheet-head) */
-  :root:has(body[data-mode='tour']) { --sheet-head: calc(24px + env(safe-area-inset-bottom)); }
+  :root:has(body[data-mode='tour']) { --sheet-head: calc(24px + var(--safe-b)); }
   body[data-mode='tour'] #sheet .sheet-head { height: var(--sheet-head); }
   body[data-mode='tour'] #tour-name::before { margin-left: var(--s2); }
   body[data-mode='tour'] .tour-step { flex-direction: row; align-items: baseline; gap: 0; min-width: 0; }
   body[data-mode='tour'] #tour-name { -webkit-line-clamp: 1; font-size: 14px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; min-width: 0; }
-  body[data-mode='tour'] #airflow-legend:not([hidden]) { display: flex; position: fixed; left: 0; right: 0; bottom: calc(var(--ctl-bottom) + var(--tour-h, 66px) + 6px); z-index: 12; pointer-events: none; }
+  body[data-mode='tour'] #airflow-legend:not([hidden]) { display: flex; position: fixed; left: 0; right: 0; top: auto; bottom: calc(var(--ctl-bottom) + var(--tour-h, 66px) + var(--sheet-lift, 0px) + 6px); z-index: 12; pointer-events: none; transition: bottom var(--sheet-dur) var(--sheet-ease); }
 }
 
 /* ---------- touch: every new control is at least 44 px ---------- */

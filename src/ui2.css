@@ -175,7 +175,7 @@ html[data-embed='1'] #brand-name { display: none !important; }
   .share-qr { display: none !important; }
   :is(.popover.share, .popover.cfg) {
     left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 70dvh; border-radius: 14px 14px 0 0; border-width: 1px 0 0;
-    padding: calc(var(--s4) + 6px) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); transform-origin: 50% 100% !important; scale: 1; opacity: 1; translate: 0 100%; visibility: hidden;
+    padding: calc(var(--s4) + 6px) var(--s4) calc(var(--s4) + var(--safe-b)); transform-origin: 50% 100% !important; scale: 1; opacity: 1; translate: 0 100%; visibility: hidden;
     transition: translate var(--sheet-dur) var(--sheet-ease), visibility 0s linear var(--sheet-dur);
     z-index: 35;
   }
@@ -197,7 +197,7 @@ html[data-embed='1'] #brand-name { display: none !important; }
 /* ---------- phone: the sheet has three rests; the peek shows name, two lines and the request ---------- */
 @media (max-width: 720px) {
   :root { --ctl-h: 74px; }
-  .sheet-body { height: clamp(260px, calc(68dvh - var(--sheet-head)), 640px); }
+  .sheet-body { height: clamp(260px, calc(68dvh - var(--sheet-head-full)), 640px); }
   .sheet-handle { position: absolute; left: 0; right: 0; top: 0; height: 22px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: grab; z-index: 2; touch-action: none; }
   .sheet-grip { position: static; width: 40px; height: 4px; margin: 0; border-radius: 2px; background: var(--line-strong); }
   .sheet-handle:focus-visible { outline-offset: -3px; }
@@ -213,7 +213,7 @@ html[data-embed='1'] #brand-name { display: none !important; }
   #sheet[data-snap='peek'] #info-detail p#info-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   #sheet[data-snap='peek'] #info-detail .card-specs { display: none; }
   #sheet[data-snap='peek'] #info-pane, #sheet[data-snap='peek'] #parts-panel { mask-image: none; }
-  #info-pane { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
+  #info-pane { padding-bottom: calc(var(--s4) + var(--safe-b)); }
   #info-default { display: grid; gap: var(--s3); }
   #info-default #info-tagline { font-size: 14px; }
   #info-default .btn { height: 46px; }
@@ -304,7 +304,7 @@ html[data-embed='1'] #brand-name { display: none !important; }
 /* tablets in landscape (901-1179 px): the bar keeps its slider long enough by letting See inside shrink to its icon */
 @media (min-width: 901px) and (max-width: 1179px) { .explode-group { min-width: 230px; flex-basis: 230px; } #btn-inside .lbl { display: none; } }
 /* a short landscape phone: the dock rises a little so the corner credit line has its own row below it */
-@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { :root { --ctl-bottom: max(18px, env(safe-area-inset-bottom), var(--credit-room, 0px)); } }
+@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { :root { --ctl-bottom: max(18px, var(--safe-b), var(--credit-room, 0px)); } }
 
 /* ---------- product switcher: header chip with a short menu (desktop, tablet), a row in More (phone), chips on the intro ---------- */
 .brand-row { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
