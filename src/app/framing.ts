@@ -1,5 +1,5 @@
 import { boxCorners, screenRect } from '../stage';
-import { isMobile } from '../ui';
+import { isMobile, isPhoneDock } from '../ui';
 import type { App, FramingApi, Rect } from './context';
 import { modeOf } from './dom';
 
@@ -62,7 +62,7 @@ export function installFraming(app: App): FramingApi {
       // layout positions, not the animated ones (offsetTop ignores transform and translate: the bar sliding in after
       // Inspect must not change the framing the glide planned); on phones the bar rides on the sheet while it moves
       const at = (el: HTMLElement) => el.offsetTop - sheet.lift;
-      let edge = mobile && mode === 'tour' ? Infinity : at(controls);
+      let edge = (mobile || isPhoneDock()) && mode === 'tour' ? Infinity : at(controls); // phones, also held sideways: the dock steps aside for the tour card
       if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
       bottom = Math.max(0, h - edge + 8);
       if (!mobile && mode === 'free') {

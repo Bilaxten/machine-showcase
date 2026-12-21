@@ -139,6 +139,8 @@ html[data-dock='desk']:not([data-embed='1']) #more-panel .btn.tool::after { left
   bottom: calc(var(--ctl-bottom) + var(--ctl-h) + 52px);
 }
 #story-invite .invite-text { flex: 1 1 auto; min-width: 0; text-wrap: pretty; }
+/* tablets and small laptops: the card sits in the free area to the right of the parts panel, never under it */
+@media (min-width: 721px) and (max-width: 1279px) { #story-invite { left: 288px; right: 16px; max-width: calc(100vw - 304px); } }
 #story-invite .invite-go { flex: none; height: 40px; padding: 0 var(--s4); font-size: 14px; }
 #story-invite .invite-x { flex: none; width: 40px; height: 40px; }
 @media (max-width: 720px) {
@@ -245,3 +247,16 @@ html[data-embed='1'] #story-invite { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .intro-body > .intro-products, .intro-body > .intro-actions { transition-duration: 0.01s !important; }
 }
+
+/* the one-line usage hint wraps (balanced) rather than running off a narrow screen, e.g. in Turkish at 390 px */
+@media (max-width: 720px) { #hint { white-space: normal; text-wrap: balance; font-size: 12px; padding-inline: var(--s5); } }
+
+/* a phone held sideways: during the tour the dock steps aside and the tour card takes the bottom, as on an upright phone, so the model keeps the room (src/app/framing.ts frames to match) */
+@media (min-width: 721px) and (pointer: coarse) and (max-height: 500px) {
+  body[data-mode='tour'] #controls { opacity: 0; visibility: hidden; pointer-events: none; }
+  body[data-mode='tour'] #tour { bottom: var(--ctl-bottom); }
+  body[data-mode='tour'] #airflow-legend { display: none; }
+}
+
+/* a window with little height: the share popover keeps its three actions and drops the QR code, so nothing is cut off at the bottom */
+@media (max-height: 500px) { .share-qr { display: none !important; } }
