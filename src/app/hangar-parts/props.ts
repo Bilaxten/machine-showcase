@@ -124,7 +124,7 @@ export function buildProps(o: PropsOptions): Props {
   if (solid.length) {
     const g = merge(solid.map((s) => strip(s.getAttribute('color') ? s : shade(s, [0.4, 0.4, 0.4]))));
     tris = g.index ? g.index.count / 3 : g.getAttribute('position').count / 3;
-    const m = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05, color: 0x5a6068, envMapIntensity: 0.2, transparent: true }));
+    const m = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05, color: 0xc4c8cc, envMapIntensity: 0.6, transparent: true }));
     materials.push(m);
     const mesh = new Mesh(g, m); mesh.renderOrder = -5; mesh.frustumCulled = false; objects.push(mesh);
   }
@@ -136,7 +136,7 @@ export function buildProps(o: PropsOptions): Props {
     const top = hall.ceil - 4.4, bot = 0.6, h = top - bot;
     const g = new CylinderGeometry(0.9, 13, h, coarse ? 14 : 20, 1, true); g.translate(x, bot + h / 2, z);
     const n = g.getAttribute('position').count, c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const t = (g.getAttribute('position').getY(i) - bot) / h; const k = 0.008 + 0.034 * t * t; c[i * 3] = 0.62 * k; c[i * 3 + 1] = 0.74 * k; c[i * 3 + 2] = 1.0 * k; }
+    for (let i = 0; i < n; i++) { const t = (g.getAttribute('position').getY(i) - bot) / h; const k = 0.004 + 0.018 * t * t; c[i * 3] = 0.62 * k; c[i * 3 + 1] = 0.74 * k; c[i * 3 + 2] = 1.0 * k; }
     g.setAttribute('color', new Float32BufferAttribute(c, 3));
     cg.push(g);
   }

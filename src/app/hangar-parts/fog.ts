@@ -9,8 +9,8 @@ import { Vector3 } from 'three';
  */
 export const hangarFog = {
   /** Display-space colour (the fog is mixed after tone mapping). */
-  colour: new Vector3(0.045, 0.06, 0.092),
-  density: { value: 0.0095 },
+  colour: new Vector3(0.125, 0.135, 0.15),
+  density: { value: 0.0085 },
 };
 const colourU = { value: hangarFog.colour };
 

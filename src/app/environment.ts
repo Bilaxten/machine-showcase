@@ -3,6 +3,7 @@ import type { Hangar } from './hangar';
 import type { Factory } from './factory';
 import { te, type EnvKey } from '../i18n';
 import { tn } from '../i18n2';
+import { lightRoom } from '../studioEnv';
 import { isMobile } from '../ui';
 import { reducedMotion } from '../motion';
 import { t, type View } from '../types';
@@ -63,10 +64,10 @@ export interface EnvironmentApi {
 /** Wide 3/4 shot in the hangar: low and ahead of the inlet, so the floor, the stand, the scale figure and the door read behind the engine. */
 export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0.1, 0] };
 
-/** Per room: how far the exposure and the image-based light give way, and how strongly the contact shadow stays (the factory's pump stands on a plinth: its shadow is the main grounding). */
+/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how strongly the contact shadow stays (the factory's pump stands on a plinth: its shadow is the main grounding). */
 const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; explodedGround: number }> = {
-  hangar: { exposure: 0.08, env: 0.15, ground: 0.65, explodedGround: 0.5 },
-  factory: { exposure: 0.05, env: 0.12, ground: 0.12, explodedGround: 0.25 },
+  hangar: { exposure: 0, env: 0.06, ground: 0.86, explodedGround: 0.5 },
+  factory: { exposure: -0.08, env: -0.32, ground: 0.12, explodedGround: 0.25 },
 };
 /** Upright screens (the fitted home view): how much further out the factory's camera stands, so the discharge riser is not cut by the top edge. */
 const FACTORY_WIDEN = 1.0;
@@ -76,7 +77,7 @@ export const factoryWide: View = { position: [1.36, 0.78, 2.3], target: [0.0, 0.
 /** The hangar room eases in faster (95% at 0.25 s, 97% at 0.29 s at 60 fps; a long frame moves it by no more than 30%): once it is ready the switch must feel immediate. */
 const HANGAR_FADE_RATE = 12;
 /** Wing opacity seen from above its plane: it never hides the engine from a camera that looks down on it. */
-const ABOVE_OPACITY = 0.16;
+const ABOVE_OPACITY = 0.1;
 
 /** Studio / room environments: a toggle control, the hash, the bus event. The room (the turbofan's hangar, the pump set's factory) is a lazy chunk, preloaded in the background. */
 export function installEnvironment(app: App): EnvironmentApi {
@@ -199,12 +200,12 @@ export function installEnvironment(app: App): EnvironmentApi {
     const m = await import('./factory');
     performance.mark('hangar:fetched');
     const base = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/`;
-    const [figure, props] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`)]);
+    const [figure, props, standby] = await Promise.all([m.loadFigure(`${base}factory-worker.glb`), m.loadProps(`${base}hangar-props.glb`), m.loadStandby(`${base.slice(0, -4)}products/${product.id}/model-lite.glb`)]);
     performance.mark('hangar:data');
     await breathe();
     const h = await m.buildFactory({
       box: box0, def: factoryDef!.factory!, coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
-      anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: stage.scene.environment, figure, props, fill,
+      anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: roomEnv(), figure, props, standby, fill,
       choices: { ...(app.config?.choices ?? {}) }, paint,
     }, breathe);
     paint.dispose(); // the textures are here: the worker is not needed any more
@@ -246,7 +247,7 @@ export function installEnvironment(app: App): EnvironmentApi {
       box: box0, standH: 0.65 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
-      envMap: stage.scene.environment, figure, props, fill, paint,
+      envMap: roomEnv(), figure, props, fill, paint,
     }, breathe);
     paint.dispose(); // the textures are here: the worker is not needed any more
     performance.mark('hangar:built');
@@ -289,6 +290,13 @@ export function installEnvironment(app: App): EnvironmentApi {
   };
 
   const resolveWaiting = () => { while (waiting.length) waiting.pop()!(); };
+  /** What the metal mirrors in the room: its own lamps instead of the studio's soft boxes (src/studioEnv.ts). */
+  let roomTarget: ReturnType<typeof lightRoom> | null = null;
+  let roomLight: Texture | null = null;
+  const roomEnv = (): Texture => { roomTarget ??= lightRoom(stage.renderer, roomId ?? 'hangar'); return (roomLight = roomTarget.texture); };
+  // a lost graphics context takes the picture inside the light map with it: draw it again into the same target, every material keeps its texture
+  stage.renderer.domElement.addEventListener('webglcontextrestored', () => { if (roomTarget) roomTarget = lightRoom(stage.renderer, roomId ?? 'hangar', roomTarget); });
+  const studioLight = stage.scene.environment;
   const step = (dt: number) => {
     // the room stays in every view mode and when exploded; what hangs on the product (the hangar's wing and pylon, the factory's pipework), the figure and the contact shadows give way
     const hGoal = hangar ? hTarget : 0;
@@ -299,9 +307,10 @@ export function installEnvironment(app: App): EnvironmentApi {
     if (Math.abs(hGoal - hVis) < 0.004) hVis = hGoal;
     sVis += (sGoal - sVis) * kh;
     // a camera above the wing's plane sees it as a ghost: it never hides the engine from an orbit that goes over the top
-    const above = MathUtils.smoothstep(stage.camera.position.y - center.y, 1.45 * R, 3.2 * R);
+    const above = MathUtils.smoothstep(stage.camera.position.y - center.y, 1.2 * R, 1.75 * R);
     if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
     // one lighting for the product and the room: a little less light on the metal while the room is up (the hangar's inlet wall blows out otherwise; the factory stays calm and dark)
+    if (roomLight) stage.scene.environment = hVis > 0.5 ? roomLight : studioLight; // both maps have one size: no material recompiles
     stage.renderer.toneMappingExposure = 1 - look.exposure * hVis;
     stage.scene.environmentIntensity = 1 - look.env * hVis;
     if (hangar && hasFactory) syncFlow(hangar as Factory, hGoal, kh);

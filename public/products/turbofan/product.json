@@ -1584,6 +1584,7 @@
     },
     {
       "id": "hangar",
+      "metresPerUnit": 0.761,
       "label": { "en": "Hangar", "tr": "Hangar" },
       "poses": {
         "hangarWide": { "position": [-15.4, 1.3, 17.2], "target": [0.8, -0.1, 0] }

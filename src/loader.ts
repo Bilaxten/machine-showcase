@@ -83,6 +83,9 @@ export async function loadModel(product: Product, base: string, renderer: import
   fullBuf.then(() => { fullIn = true; }, () => undefined);
   const liteBuf = own && early!.lite ? early!.lite.catch(() => null) : null;
 
+  // surfaces, extra geometry and cut faces of the full model: fetched beside it, a failure leaves the plain model
+  const look = import('./look/index').catch(() => null);
+
   /** Parses one GLB into a scene (shared by the proxy and the full model); only the full model gets its shell rounded (`model.round`). */
   const parse = async (buffer: ArrayBuffer, round = false): Promise<Group> => {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
@@ -103,12 +106,13 @@ export async function loadModel(product: Product, base: string, renderer: import
     }
     const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
     disposables.forEach((d) => d.dispose());
-    if (round && product.model.round?.length) {
+    const styled = round && (await look)?.applyLook(gltf.scene as Group);
+    if (round && !styled && product.model.round?.length) {
       performance.mark('sc:round-start');
       roundShell(gltf.scene, product.model.round, window.matchMedia('(pointer: coarse)').matches ? 1 : 2); // one level on a phone: a quarter of the triangles
       performance.mark('sc:round-end');
     }
-    tuneMaterials(gltf.scene);
+    if (!styled) tuneMaterials(gltf.scene);
     return gltf.scene as Group;
   };
 

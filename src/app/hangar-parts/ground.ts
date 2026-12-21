@@ -3,8 +3,9 @@ import {
 } from 'three';
 import { fogify } from './fog';
 import { canvas, merge } from './shared';
-import { rgb, tris, type RGB } from './ground-kit';
+import { Part, rgb, tris, type RGB } from './ground-kit';
 import { COL, NARROW, WIDE, airliner, beltLoader, chock, dockStand, dolly, engineStand, fuelTruck, gpu, stairsTruck, towBar, tractor, trafficCone, tug } from './ground-vehicles';
+import { doorLeaf, doorTrack, extinguisher, hoseCoil, tube } from './fittings';
 import { partition, rollerCabinet, toolBox, toolCart, toolWall, workbench } from './ground-tools';
 
 /**
@@ -21,7 +22,7 @@ export interface Ground {
   shadows: MeshBasicMaterial[];
   triangles: number;
 }
-export interface GroundOptions { mpu: number; coarse: boolean; doorX: number; z0: number }
+export interface GroundOptions { mpu: number; coarse: boolean; doorX: number; doorW: number; doorH: number; z0: number }
 
 const quat = new Quaternion(), up = new Vector3(0, 1, 0);
 
@@ -73,7 +74,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
   const { mpu, coarse } = o, S = 1 / mpu;
   const out = new Layout(S, -0.05, 0.38), inn = new Layout(S, 0);
   const objects: Object3D[] = [];
-  const solid = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, color: 0x62676f, envMapIntensity: 0.1, transparent: true, side: DoubleSide }));
+  const solid = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, color: 0xc4c8cc, envMapIntensity: 0.5, transparent: true, side: DoubleSide }));
   const shadow = fogify(new MeshBasicMaterial({ map: blobTexture(), vertexColors: true, transparent: true, depthWrite: false }));
   const mesh = (g: BufferGeometry | null, m: MeshStandardMaterial | MeshBasicMaterial, order: number) => {
     if (!g) return; const me = new Mesh(g, m); me.renderOrder = order; me.frustumCulled = false; objects.push(me);
@@ -82,7 +83,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
 
   const outside = () => {
     // beyond the door (the apron is 80 units deep): the wedge the default camera sees through the opening gets the far aircraft
-    const spec = (s: typeof NARROW) => airliner(s, coarse ? 10 : 12);
+    const spec = (s: typeof NARROW) => airliner(s, coarse ? 16 : 32);
     const narrow = spec(NARROW);
     const plane = (g: BufferGeometry, x: number, z: number, yaw: number, l: number, sp: number) => { out.put(g, x, z, yaw, [l * 0.9, 5.6, 0.5]); out.blob(x, z, yaw, 8, sp * 0.8, 0.2, 4, 0); };
     plane(narrow, X + 72, Z0 - 70, Math.PI, 37, 34);
@@ -91,7 +92,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
     // ground vehicles in a loose group left of the door's centre, out of the default camera's wedge
     out.put(stairsTruck(true, COL.YEL), X - 8, Z0 - 12, 1.75, [8, 2.8]);
     out.put(fuelTruck(), X - 2, Z0 - 24, 0.12, [8.8, 2.6]);
-    out.put(tug(), X - 22, Z0 - 9, 0.5, [4.4, 2.3]);
+    out.put(tug(), X - 27, Z0 - 27, 0.5, [4.8, 2.5]);
     if (!coarse) out.put(beltLoader(), X - 18, Z0 - 24, 2.7, [4.6, 2.6]);
   };
 
@@ -111,7 +112,17 @@ export function buildGround(o: GroundOptions): GroundBuild {
   const inside = () => {
     // A, back wall right of the door: power unit; the stairs unit stands along the right wall
     inn.put(stairsTruck(true, rgb(0x838890)), 57, 10, Math.PI / 2, [8, 2.8]);
-    inn.put(gpu(), 20, -21.5, 0.22, [3.2, 1.5]);
+    inn.put(gpu(), 20, -17.5, 0.22, [3.2, 1.5]);
+    // the sliding door: leaves pushed to both sides on three tracks, a step of each one standing in the opening
+    const dw = o.doorW * mpu, dh = o.doorH * mpu, leaf = doorLeaf(6.6, dh);
+    inn.put(doorTrack(dw, dh), X, Z0, 0);
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) inn.put(leaf, X + s * (o.doorW / 2 + (6.6 / 2 - 0.5 - k * 0.75) * S), Z0 + (0.12 + k * 0.32) * S, 0);
+    // ground power: a black cable from the unit along the floor to the engine bay; a work platform, an air hose and an extinguisher beside the bay
+    inn.put(tube(new Part(), [[18.2, 0.5, -17.1], [17.2, 0.06, -16.6], [14.5, 0.05, -15.2], [12.2, 0.05, -12.4], [13.4, 0.05, -9.2], [11.2, 0.05, -6.6], [7.6, 0.05, -6.9], [5.2, 0.05, -5.2]].map(([x, y, z]) => [x * mpu, y * mpu, z * mpu]), 0.032, rgb(0x0e0f11), 120).done(), 0, 0, 0);
+    inn.put(dockStand(), 19.5, -11.5, -0.35, [4.4, 2.4], 0, 1, 1.2);
+    inn.put(hoseCoil(rgb(0x9a5a18)), 11.2, -4.2, 0.6, [1.4, 1.4, 0.3]);
+    inn.put(extinguisher(), 25.5, -5.5, -0.9, [0.6, 0.7, 0.6]);
+    inn.put(engineStand(), -3, -15.5, 0.3, [6, 2.0], 0, 0.9, 1.1);
     // the default view's tool corner, right of the worker: a freestanding pegboard wall turned to the camera
     corner(33.5, -11, -2.5, 1.4, 1.5, rgb(0x7a3430));
   };
@@ -122,7 +133,6 @@ export function buildGround(o: GroundOptions): GroundBuild {
     if (!coarse) inn.put(dolly(), -56, 19.4, -Math.PI / 2 - 0.05, [3.0, 2.0]);
     if (!coarse) inn.put(towBar(), -47, 44, 0.4, [3.6, 1.6, 0.4, 1.7]);
     // D, back wall left of the door: engine stand, a bench with pegboard and a roller cabinet, a tool box
-    inn.put(engineStand(), -47, -17, 0.06, [6, 2.0]);
     inn.put(workbench(), -57.5, -25.3, -Math.PI / 2, [1.0, 3.0, 0.5]);
     if (!coarse) inn.put(toolWall(), -57.5, -25.97, -Math.PI / 2, undefined, 1.25);
     inn.put(rollerCabinet(rgb(0x3a3e44), 6), -52.0, -24.9, -Math.PI / 2, [0.7, 1.0, 0.5]);
@@ -130,7 +140,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
   };
   const inside2 = () => {
     // seen from behind the engine: a second tool corner to the left-front, a docking stand with cabinet and trolley to the right-front
-    corner(-12, 24, 0.83, 1.25, 1.3, rgb(0x7a3430));
+    corner(-59, 4, 0, 1.25, 1.3, rgb(0x7a3430));
     inn.put(dockStand(), 21, 22, 0.4, [4.4, 2.4], 0, 1.15, 1.15);
     inn.put(rollerCabinet(rgb(0x3a3e44), 6), 13.5, 24.5, 0.4 + Math.PI, [0.7, 1.0, 0.5], 0, 1.2, 1.2);
     inn.put(toolCart(rgb(0x7a3430)), 15.5, 15.5, 0.9, [0.6, 1.0, 0.5], 0, 1.2, 1.2);

@@ -76,14 +76,19 @@
         "tr": "Emiş flanşı"
       },
       "category": 2,
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.3
+      },
       "explode": {
         "axis": [
           1,
           0,
           0
         ],
-        "distance": 0.85,
-        "order": 7
+        "distance": 0.64,
+        "order": 6
       }
     },
     {
@@ -117,14 +122,19 @@
         "tr": "Basma flanşı"
       },
       "category": 2,
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.3
+      },
       "explode": {
         "axis": [
-          0.9701,
-          0.2425,
+          1,
+          0,
           0
         ],
-        "distance": 0.66,
-        "order": 7
+        "distance": 0.64,
+        "order": 6
       },
       "view": {
         "position": [
@@ -982,7 +992,7 @@
         ],
         "b": [
           0.804,
-          0.638,
+          0.624,
           0
         ],
         "offset": [
@@ -991,11 +1001,11 @@
           0
         ],
         "value": {
-          "n": 0.638,
+          "n": 0.624,
           "dp": 3,
           "unit": "m",
           "alt": {
-            "n": 25.1,
+            "n": 24.6,
             "dp": 1,
             "unit": "in"
           }
@@ -1204,7 +1214,7 @@
               "en": "blue",
               "tr": "mavi"
             },
-            "color": "#143a5e",
+            "color": "#13487f",
             "variant": "finish-blue"
           },
           {
@@ -1218,7 +1228,7 @@
               "en": "green",
               "tr": "yeşil"
             },
-            "color": "#1f4a3a",
+            "color": "#1c6b4b",
             "variant": "finish-green"
           },
           {
@@ -1232,7 +1242,7 @@
               "en": "grey",
               "tr": "gri"
             },
-            "color": "#232930",
+            "color": "#78828a",
             "variant": "finish-grey"
           }
         ]
@@ -1355,15 +1365,15 @@
       "label": { "en": "Factory", "tr": "Fabrika" },
       "metresPerUnit": 1,
       "poses": {
-        "factoryWide": { "position": [1.36, 0.78, 2.3], "target": [0.0, 0.5, -0.1] }
+        "factoryWide": { "position": [1.72, 0.92, 2.5], "target": [0.12, 0.52, -0.1] }
       },
       "factory": {
         "ports": {
-          "suction": { "at": [0.806, 0.3, 0], "dir": [1, 0, 0], "flangeR": 0.1, "flangeT": 0.024, "pipeR": 0.05, "boltCircle": 0.08, "bolts": 8, "boltPhase": 0 },
-          "discharge": { "at": [0.6, 0.626, 0], "dir": [0, 1, 0], "flangeR": 0.082, "flangeT": 0.022, "pipeR": 0.04, "boltCircle": 0.063, "bolts": 4, "boltPhase": 0.7854 }
+          "suction": { "at": [0.804, 0.3, 0], "dir": [1, 0, 0], "flangeR": 0.1, "flangeT": 0.024, "pipeR": 0.05, "boltCircle": 0.08, "bolts": 8, "boltPhase": 0.3927 },
+          "discharge": { "at": [0.6, 0.624, 0], "dir": [0, 1, 0], "flangeR": 0.082, "flangeT": 0.022, "pipeR": 0.04, "boltCircle": 0.0625, "bolts": 4, "boltPhase": 0.7854 }
         },
-        "terminals": { "m1": [-0.236, 0.483, -0.07], "m2": [-0.266, 0.483, -0.07], "m3": [-0.308, 0.514, -0.07] },
-        "anchors": { "x": [-0.8, -0.16, 0.3, 0.68], "z": 0.235 }
+        "terminals": { "m1": [-0.236, 0.466, -0.092], "m2": [-0.266, 0.466, -0.092], "m3": [-0.308, 0.494, -0.092] },
+        "anchors": { "x": [-0.8, -0.16, 0.3, 0.695], "z": 0.172 }
       }
     }
   ],

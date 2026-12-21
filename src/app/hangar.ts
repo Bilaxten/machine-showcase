@@ -5,14 +5,15 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fogify } from './hangar-parts/fog';
+import { glossFloor } from './hangar-parts/gloss';
 import { buildOutside } from './hangar-parts/outside';
 import { buildGround } from './hangar-parts/ground';
-import { figureGeometry, loadFigure } from './hangar-parts/figure';
+import { bootShadow, clothShade, figureGeometry, loadFigure } from './hangar-parts/figure';
 import { buildProps, loadProps, type PropGeos } from './hangar-parts/props';
 import { buildWing } from './hangar-parts/wing';
 import type { RoomPaint } from './room-paint/client';
 import { paintJob, type Job } from './room-paint/run';
-import { AX, AZ, CEIL, DOOR, LAMPS_X, LAMPS_Z, X0, X1, Z0, Z1, aoX, aoZ } from './room-paint/hangar-paint';
+import { AX, AZ, CEIL, DOOR, LAMP_Y, LAMPS_X, LAMPS_Z, X0, X1, Z0, Z1, aoX, aoZ } from './room-paint/hangar-paint';
 
 export { loadFigure, loadProps };
 
@@ -157,7 +158,8 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   // ---- the scale figure: a worker in a hard hat, 1.8 m (hangar-parts/figure.ts) ----
   const h = 1.8 / metresPerUnit;
   // the hangar's key is hotter than the factory's: the tint keeps the worker quieter than the engine
-  const figMat = new MeshStandardMaterial({ color: 0x8c8c8c, vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.45 });
+  const figMat = new MeshStandardMaterial({ color: 0xf0f0f0, vertexColors: true, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.45 });
+  clothShade(figMat, metresPerUnit);
   stand.push(figMat);
   const bodyGeo = figureGeometry(o.figure, h);
   const figX = xb + 2.6, figZ = 3.5;
@@ -175,14 +177,10 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   const ao = mk(new PlaneGeometry(AX, AZ), aoMat, -3);
   ao.rotation.x = -Math.PI / 2; ao.position.set(aoX, 0.03, aoZ);
   standObjs.push(ao);
-  const blobC = canvas(64, 64), bg = blobC.getContext('2d', { willReadFrequently: true })!;
-  const bgr = bg.createRadialGradient(32, 32, 0, 32, 32, 32);
-  bgr.addColorStop(0, 'rgba(0,0,0,0.95)'); bgr.addColorStop(0.55, 'rgba(0,0,0,0.5)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
-  bg.fillStyle = bgr; bg.fillRect(0, 0, 64, 64);
-  const blobMat = new MeshBasicMaterial({ map: new CanvasTexture(blobC), transparent: true, depthWrite: false });
+  const blobMat = new MeshBasicMaterial({ map: bootShadow(), transparent: true, depthWrite: false });
   stand.push(blobMat);
-  const blob = mk(new PlaneGeometry(0.75 * h, 0.75 * h), blobMat, -3);
-  blob.rotation.x = -Math.PI / 2; blob.position.set(figX, 0.03, figZ);
+  const blob = mk(new PlaneGeometry(1.2 / metresPerUnit, 1.2 / metresPerUnit), blobMat, -3);
+  blob.rotation.set(-Math.PI / 2, 0, fig.rotation.y); blob.position.set(figX, 0.03, figZ);
   standObjs.push(blob);
 
   await pause();
@@ -192,9 +190,14 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   await pause();
   // roughness varies a little across the slab (0.28-0.42): worn and freshly coated patches
   const rough = await paint.texture('rough');
-  const floorMat = new MeshStandardMaterial({ map: floorMap, roughnessMap: rough, color: 0x9aa0a8, roughness: 1, metalness: 0.05, transparent: true, depthWrite: false });
+  const floorMat = new MeshStandardMaterial({ map: floorMap, roughnessMap: rough, color: 0xc6cbd2, roughness: 0.8, metalness: 0, transparent: true, depthWrite: false });
   fogify(floorMat);
-  if (o.envMap) { floorMat.envMap = o.envMap; floorMat.envMapIntensity = 0.1; }
+  const mirrored = { value: 0 }, manOn = { value: 0 };
+  glossFloor(floorMat, {
+    y: floorY + LAMP_Y, half: [3.6, 0.42], x0: LAMPS_X[0] + centre.x, dx: LAMPS_X[1] - LAMPS_X[0], nx: LAMPS_X.length, rows: LAMPS_Z.slice(0, 2).map((z) => z + centre.z), colour: [7, 6.6, 6], fade: 60,
+    body: { at: centre.clone().setX(centre.x - (box.max.x - box.min.x) * 0.09), half: (box.max.x - box.min.x) * 0.4, radius: R * 0.98, shade: [0.85, 0.83, 0.79] }, man: { at: new Vector2(figX + centre.x, figZ + centre.z), unit: 1 / metresPerUnit }, sheen: [0.10, 0.115, 0.14], bodyOn: mirrored, manOn,
+  });
+  if (o.envMap) { floorMat.envMap = o.envMap; floorMat.envMapIntensity = 0.3; }
   room.push(floorMat);
   const floor = mk(new PlaneGeometry(X1 - X0, Z1 - Z0), floorMat, -4);
   floor.rotation.x = -Math.PI / 2; floor.position.set((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
@@ -217,7 +220,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   }
   const wallMat = (map: Texture) => {
     const m = fogify(ribs
-      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.45, 0.45), roughness: 0.75, metalness: 0.15, color: 0x16181c, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, envMapIntensity: 0.04, transparent: true, depthWrite: false, side: DoubleSide })
+      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.45, 0.45), roughness: 0.75, metalness: 0.15, color: 0x3a3f46, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.52, envMapIntensity: 0.12, transparent: true, depthWrite: false, side: DoubleSide })
       : new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide }));
     room.push(m); return m;
   };
@@ -239,14 +242,14 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   mkWall(Z1 - Z0, X0, (Z0 + Z1) / 2, Math.PI / 2);
   mkWall(Z1 - Z0, X1, (Z0 + Z1) / 2, -Math.PI / 2);
   mkWall(X1 - X0, (X0 + X1) / 2, Z1, Math.PI);
-  const roofMat = new MeshBasicMaterial({ color: 0x07080a, transparent: true, depthWrite: false, side: DoubleSide });
+  const roofMat = fogify(new MeshBasicMaterial({ color: 0x20262d, transparent: true, depthWrite: false, side: DoubleSide }));
   room.push(roofMat);
   const roof = mk(new PlaneGeometry(X1 - X0, Z1 - Z0), roofMat, -6);
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, CEIL, (Z0 + Z1) / 2);
 
   await pause();
   // trusses spanning the hall every 13 units, with purlins across them
-  const steelDark = fogify(std(0x161a20, 0.75, 0.3, []));
+  const steelDark = fogify(std(0x58626e, 0.75, 0.3, []));
   room.push(steelDark);
   const T: BufferGeometry[] = [];
   const nP = 24, yT = CEIL - 0.2, yB = CEIL - 3.2;
@@ -261,14 +264,21 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   for (let x = X0; x <= X1; x += (X1 - X0) / nP) T.push(beam(new Vector3(x, yT + 0.3, Z0), new Vector3(x, yT + 0.3, Z1), 0.3));
   mk(merge(T), steelDark, -5);
   // luminaires: long, low, hung from the trusses
-  const lampMat = new MeshBasicMaterial({ color: 0xdfe6f0, transparent: true, toneMapped: true });
+  const lampMat = new MeshBasicMaterial({ color: 0xfff4e2, transparent: true, toneMapped: true });
+  lampMat.color.multiplyScalar(5);
+  const lampBody = fogify(std(0x4a5058, 0.6, 0.4, []));
+  room.push(lampBody);
   room.push(lampMat);
-  const L: BufferGeometry[] = [];
+  const L: BufferGeometry[] = [], LB: BufferGeometry[] = [];
   for (const x of lampsX) for (const z of lampsZ) {
-    L.push(place(new BoxGeometry(7, 0.22, 0.7), [x, CEIL - 4.6, z]));
-    L.push(beam(new Vector3(x - 2.6, CEIL - 3.2, z), new Vector3(x - 2.6, CEIL - 4.5, z), 0.06), beam(new Vector3(x + 2.6, CEIL - 3.2, z), new Vector3(x + 2.6, CEIL - 4.5, z), 0.06));
+    L.push(place(new BoxGeometry(7.2, 0.1, 0.84), [x, LAMP_Y, z]));
+    LB.push(place(new BoxGeometry(7.5, 0.34, 1.05), [x, LAMP_Y + 0.23, z]));
+    LB.push(beam(new Vector3(x - 2.6, CEIL - 3.2, z), new Vector3(x - 2.6, LAMP_Y + 0.3, z), 0.06), beam(new Vector3(x + 2.6, CEIL - 3.2, z), new Vector3(x + 2.6, LAMP_Y + 0.3, z), 0.06));
   }
+  // high-bay lamps under the trusses, over the parts of the hall the strip lamps leave out
+  for (const x of [-48, -28, -8, 12, 32, 52]) for (const z of [-14, 12, 38]) { L.push(place(new BoxGeometry(1.7, 0.08, 1.7), [x, CEIL - 3.75, z])); LB.push(place(new BoxGeometry(2, 0.4, 2), [x, CEIL - 3.5, z])); }
   mk(merge(L), lampMat, -5);
+  mk(merge(LB), lampBody, -5);
 
   await pause();
   // the wing and its pylon: the engine hangs from them
@@ -276,7 +286,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   await gap();
   const pylonMap = await paint.texture('pylon', { srgb: true });
   await gap();
-  const wing = buildWing({ R, yc, topUnits, skin: skinMap, pylon: pylonMap });
+  const wing = buildWing({ R, yc, coarse, exit: xb, topUnits, skin: skinMap, pylon: pylonMap });
   group.add(wing.group);
   standObjs.push(wing.group);
   stand.push(...wing.materials);
@@ -297,7 +307,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   const lightsMats = [...outside.lights, ...props.lights];
   // static airport ground equipment (hangar-parts/ground.ts): outside on the apron and inside in four clusters, four steps
   await pause();
-  const gb = buildGround({ mpu: metresPerUnit, coarse, doorX: DOOR.x, z0: Z0 });
+  const gb = buildGround({ mpu: metresPerUnit, coarse, doorX: DOOR.x, doorW: DOOR.w, doorH: DOOR.h, z0: Z0 });
   gb.outside();
   await pause();
   gb.inside();
@@ -324,11 +334,11 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   const setOpacity = (r: number, s: number, wk = lastW) => {
     lastR = r; lastS = s; lastW = wk;
     for (const m of room) fade(m, r);
-    lampMat.opacity = r * 0.45;
+    lampMat.opacity = r; mirrored.value = s; manOn.value = figOn ? s : 0;
     outside.apply(r, performance.now() / 1000); props.apply(r);
     for (const m of stand) fade(m, wingMats.has(m) ? s * wk : s);
-    for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 && (ch !== fig || figOn) : ch === sign ? figOn && r > 0.004 : r > 0.004;
-    fill.intensity = 0.5 * r;
+    for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : ch === sign ? figOn && r > 0.004 : r > 0.004;
+    fill.intensity = 0.95 * r; fill.color.set(0xc4c8cc); fill.groundColor.set(0x45474a);
   };
   let figOn = true;
   setOpacity(0, 0);

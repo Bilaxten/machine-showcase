@@ -4,6 +4,16 @@ import { fastRaycast } from './blockRaycast';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
 
+/** Hooks of the lazy look chunk (src/look), all optional: without it the rig draws the model as the file has it. */
+export const lookHook: {
+  /** Adds a surface shader to a material whose `userData.look` names one, on top of the rig's own changes. */
+  patch?: (sh: Parameters<Material['onBeforeCompile']>[0], kind: string, mesh: Mesh) => void;
+  /** Colour of a mesh's flat cut face, null = none. */
+  cap?: (m: Mesh, part: string, spool?: string) => string | null;
+  /** Every frame: explode amount, section amount, opacity of the outer shell. */
+  tick?: (explode: number, section: number, shell: number) => void;
+} = {};
+
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 interface Mover {
@@ -229,7 +239,7 @@ export class Rig {
       if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
       if (def.tint || def.spool === 'lp' || def.spool === 'hp') {
         const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
-        this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
+        if (std.color) this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
       }
       // Fadeable meshes are transparent-capable from the start, so no fade ever changes their shader.
       if (this.fadeMeshes.has(m)) {
@@ -333,6 +343,7 @@ export class Rig {
     for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
       const u = { value: 1 }, l = { value: 0 };
       list.push(u); lifts.push(l);
+      const kind = mat.userData.look as string | undefined;
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uDim = u;
         sh.uniforms.uLift = l;
@@ -346,8 +357,9 @@ export class Rig {
         sh.fragmentShader = sh.fragmentShader
           .replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nuniform vec4 uCut;\nuniform float uCapOn;\nuniform vec3 uHeat;\nvarying vec3 vCutPos;\nvoid main() {\n\tif (dot(vCutPos, uCut.xyz) > uCut.w) discard;\n\tif (uCapOn > 0.5 && !gl_FrontFacing) discard;')
           .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
+        if (kind) lookHook.patch?.(sh, kind, m);
       };
-      mat.customProgramCacheKey = () => 'dim3';
+      mat.customProgramCacheKey = () => `dim3${kind ?? ''}`;
     }
     this.dimOf.set(m, list);
     this.liftOf.set(m, lifts);
@@ -540,6 +552,7 @@ export class Rig {
     this.stepIsolation(dt);
     this.stepRegime(dt);
     this.updateCaps();
+    lookHook.tick?.(this.explodeT, this.sectionT, this.ghostMeshes.length ? this.alpha.get(this.ghostMeshes[0]) ?? 1 : 1);
     if (!this.playing || this.anims.length === 0) return;
     dt *= this.timeScale * this.regimeFan;
     for (const a of this.anims) {
@@ -744,10 +757,19 @@ export class Rig {
     for (const m of this.allMeshes) this.addCap(m);
   }
 
+  private capTones = new Map<string, ShaderMaterial>();
   private addCap(m: Mesh) {
     if (!this.capMat) return;
+    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool) : undefined;
+    if (tone === null) return;
+    let mat = this.capMat;
+    if (tone) {
+      mat = this.capTones.get(tone) ?? this.capMat.clone();
+      mat.uniforms.uCut = this.cut; mat.uniforms.uColor.value = new Color(tone); mat.uniforms.uLine.value = new Color(tone).lerp(new Color('#fff'), 0.25);
+      this.capTones.set(tone, mat);
+    }
     if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
-    const cap = new Mesh(m.geometry, this.capMat);
+    const cap = new Mesh(m.geometry, mat);
     cap.name = 'cap';
     cap.raycast = () => {};
     cap.frustumCulled = m.frustumCulled;
