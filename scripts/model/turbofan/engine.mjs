@@ -106,11 +106,11 @@ export function buildEngine(quality = 'full') {
     return { x, cx, r0: r(x), r1: r(x + cx), a1: -(xi + camber / 2), a2: -(xi - camber / 2), t: c * lerp(0.085, 0.026, Math.pow(s, 0.75)), th: 2.6 * Math.sin(Math.PI * s) - 1.2 * s };
   };
   const PLAT = [[-3.5, 0.516], [-3.2, 0.556], [-2.94, 0.612], [-2.72, 0.646]];
-  const [fb, fe] = blade(Array.from({ length: st(20, 8) + 1 }, (_, k) => fanS(k / st(20, 8))), { n: 22, nc: st(12, 6), edge: st(2, 1) });
+  const [fb, fe] = blade(Array.from({ length: st(20, 8) + 1 }, (_, k) => fanS(k / st(20, 8))), { n: 22, nc: st(12, 6), edge: st(2, 1), sheath: 0.03 });
   put('fan_blades', 'fan', fb); put('fan_edges', 'fanEdge', fe);
   shell('fan_hub', 'drumDark', PLAT.slice(0, 3), 0.018, 96, 'lp');
-  disc('fan_disc', 'drum', -3.24, [[0.52, 0.17], [0.47, 0.18], [0.43, 0.13], [0.36, 0.07], [0.29, 0.075], [0.255, 0.12], [0.19, 0.12]], 72, 'lp');
-  shell('fan_disc', 'drum', spline([[-3.13, 0.4], [-3.0, 0.355], [-2.86, 0.235], [-2.74, 0.168], [-2.62, 0.15], [-2.44, 0.15]], st(4, 1)), 0.022, 64, 'lp');
+  disc('fan_disc', 'drum', -3.24, [[0.52, 0.16], [0.478, 0.165], [0.44, 0.1], [0.38, 0.045], [0.3, 0.05], [0.262, 0.1], [0.2, 0.1]], 72, 'lp');
+  shell('fan_disc', 'drum', spline([[-3.2, 0.385], [-3.05, 0.36], [-2.86, 0.235], [-2.74, 0.168], [-2.62, 0.15], [-2.44, 0.15]], st(4, 1)), 0.022, 64, 'lp');
   if (full) put('fan_hub_balls', 'shaft', ringOf(turned([[-0.028, 0], [-0.028, 0.015], [0.028, 0.015], [0.028, 0]], polar(-2.56, 0.166, 0), new Vector3(1, 0, 0), 10), 20));
   else put('fan_hub_balls', 'shaft', ringOf(turned([[-0.028, 0.013], [0.028, 0.013]], polar(-2.56, 0.166, 0), new Vector3(1, 0, 0), 4), 20));
 
@@ -121,8 +121,8 @@ export function buildEngine(quality = 'full') {
   put('fan_frame', 'frame', lathe([[...rev(SPL_IN), ...NOSE.slice(1), ...SPL_OUT.slice(1), [-1.75, 0.9], [-1.745, 0.79]]], seg(112)));
   wallCut('shell', [...rev(SPL_IN), ...NOSE.slice(1), ...SPL_OUT.slice(1), [-1.75, 0.9], [-1.745, 0.79]], 0.016);
   shell('fan_frame', 'frame', few(HUB, -2.7, -2.24, st(8, 5)), 0.016, 72, 'shell');
-  shell('fan_frame', 'frame', [[-2.24, 2.004], [-1.78, 2.012]], 0.014, 160, 'shell');
-  put('outlet_guide_vanes', 'ogv', blade(Array.from({ length: st(6, 3) + 1 }, (_, k) => { const s = k / st(6, 3); const x = lerp(-2.45, -2.2, s) - 0.03 * Math.sin(Math.PI * s), cx = lerp(0.36, 0.38, s); return { x, cx, r0: lerp(rAt(SPL_OUT, x) - 0.01, 1.994, s), r1: lerp(rAt(SPL_OUT, x + cx) - 0.01, 2.0, s), a1: lerp(42, 32, s), a2: lerp(-4, -2, s), t: 0.034, th: 0 }; }), { n: 36, nc: st(6, 3), cap: false, phase: 5 * RAD }));
+  shell('fan_case_ring', 'caseRing', [[-2.24, 2.004], [-2.238, 2.004], [-1.782, 2.012], [-1.78, 2.012]], 0.014, 160, 'shell');
+  put('outlet_guide_vanes', 'ogv', blade(Array.from({ length: st(6, 3) + 1 }, (_, k) => { const s = k / st(6, 3); const x = lerp(-2.45, -2.2, s) - 0.03 * Math.sin(Math.PI * s), cx = lerp(0.36, 0.38, s); return { x, cx, r0: lerp(rAt(SPL_OUT, x) - 0.002, 1.994, s), r1: lerp(rAt(SPL_OUT, x + cx) - 0.002, 2.0, s), a1: lerp(42, 32, s), a2: lerp(-4, -2, s), t: 0.034, th: 0 }; }), { n: 36, nc: st(6, 3), cap: false, phase: 5 * RAD }));
   put('inlet_vanes', 'blades', row({ n: 46, x0: -2.52, x1: -2.4, hub, tip, a1: [26, 20], a2: [2, 2], ns: st(3, 1), nc: st(4, 2), cap: false }));
 
   part('bearings');
@@ -144,10 +144,10 @@ export function buildEngine(quality = 'full') {
   const IP = Array.from({ length: 8 }, (_, k) => { const x = -2.185 + 0.1675 * k, w = 0.09 - 0.0045 * k; return { x, x1: x + w, s0: x + w + 0.014, s1: x + 0.1675 - 0.014, n: [34, 40, 46, 52, 58, 62, 66, 70][k] }; });
   IP.forEach((s, k) => {
     rotorC('ip_blades', 'blades', 1, s.n, s.x, s.x1);
-    disc('ip_drum', 'drumIp', (s.x + s.x1) / 2, rotorDisc(hub(s.x) - 0.008, 0.042, k < 5 ? 0.245 : 0.225, 0.008, 0.024), 52, 'ip');
+    disc('ip_drum', 'drumIp', (s.x + s.x1) / 2, rotorDisc(hub(s.x) - 0.008, 0.042, [0.245, 0.245, 0.245, 0.245, 0.245, 0.3, 0.345, 0.33][k], 0.008, 0.024), 52, 'ip');
   });
   shell('ip_drum', 'drumIp', few(HUB, -2.19, -0.862, st(10, 6)).map(([x, r]) => [x, r - 0.006]), 0.013, 72, 'ip');
-  shell('ip_drum', 'drumIp', spline([[-1.26, 0.37], [-1.18, 0.29], [-1.08, 0.205], [-0.96, 0.178]], st(3, 1)), 0.014, 64, 'ip');
+  shell('ip_drum', 'drumIp', spline([[-1.312, 0.42], [-1.22, 0.325], [-1.1, 0.215], [-0.97, 0.18]], st(3, 1)), 0.014, 64, 'ip');
   shell('ip_shaft', 'shaftIp', [[-1.04, 0.182], [-0.98, 0.182], [-0.978, 0.172], [1.3, 0.172], [1.302, 0.182], [1.4, 0.182]], 0.02, 64, 'ip');
 
   // ---- high-pressure compressor: 6 stages, turns the other way ----------------------------------------------------------------------------
@@ -235,7 +235,7 @@ export function buildEngine(quality = 'full') {
   shell('lp_turbine_drum', 'drumLp', spline([[2.245, 0.68], [2.215, 0.5], [2.14, 0.33], [2.02, 0.19], [1.9, 0.148], [1.7, 0.146]], st(3, 1)).reverse(), 0.018, 72, 'lp');
 
   part('turbine_case');
-  const TURB = spline([[1.075, 0.93], [1.25, 0.935], [1.42, 0.955], [1.6, 0.995], [1.8, 1.058], [2.1, 1.165], [2.35, 1.236], [2.64, 1.283]], st(3, 2)), turbR = (x) => rAt(TURB, x);
+  const TURB = spline([[1.045, 0.93], [1.25, 0.935], [1.42, 0.955], [1.6, 0.995], [1.8, 1.058], [2.1, 1.165], [2.35, 1.236], [2.64, 1.283]], st(3, 2)), turbR = (x) => rAt(TURB, x);
   shell('turbine_casing', 'shellCase', TURB, 0.022, 112, 'core');
   vaneT('turbine_vanes', 'turbine', -1, 40, 1.03, 1.105, 0); vaneT('turbine_vanes', 'turbine', 1, 30, 1.216, 1.318); vaneT('turbine_vanes', 'turbine', 1, 52, 1.422, 1.506);
   vaneT('turbine_vanes', 'turbine', 1, 48, 1.62, 1.765);
@@ -247,7 +247,7 @@ export function buildEngine(quality = 'full') {
     put('cooling_rings', 'pipe', lathe([Array.from({ length: st(7, 5) }, (_, k) => { const a = (-k / (st(7, 5) - 1)) * 2 * Math.PI; return [x + rad * Math.cos(a), r + rad * Math.sin(a)]; })], seg(96)));
   }
   for (const a of [48, 138, 228, 318]) put('cooling_rings', 'pipe', pipe([[1.2, 0.99, a - 6], [1.3, 1.04, a - 4], [1.5, 1.07, a], [1.75, 1.115, a], [2.1, 1.215, a], [2.4, 1.3, a], [2.54, 1.31, a]], 0.02, st(20, 7), st(8, 5)));
-  if (full) put('turbine_flanges', 'steel', studs(1.34, 0.93, 12, 0.028, 0.045, 12, 0.3), studs(1.5, 0.96, 12, 0.02, 0.045, 12, 0.6), ringOf(arcBox(1.12, 1.58, 0.93, 0.965, -0.6, 0.6), 10));
+  if (full) put('turbine_flanges', 'steel', studs(1.34, 0.93, 12, 0.028, 0.045, 12, 0.3), studs(1.5, 0.96, 12, 0.02, 0.045, 12, 0.6), ringOf(arcBox(1.12, 1.3, 0.925, 0.956, -0.9, 0.9), 10));
 
   // ---- low-pressure shaft, exhaust --------------------------------------------------------------------------------------------------------------
   part('shafts');
@@ -273,7 +273,7 @@ export function buildEngine(quality = 'full') {
     for (const u of full ? clamps : []) { const [at, d] = pipeAt(pts, u), w = rad * 1.55; clips.push(turned([[-0.013, rad * 0.9], [-0.013, w], [0.013, w], [0.013, rad * 0.9]], at, d, 6)); }
     if (full) for (const u of [0.02, 0.98]) { const [at, d] = pipeAt(pts, u); put('fittings', 'brass', turned([[-0.02, rad * 0.9], [-0.02, rad * 1.75], [0.02, rad * 1.75], [0.02, rad * 0.9]], at, d, 6)); }
   };
-  const BUNDLES = [[12, 4], [34, 3], [58, 5], [92, 3], [118, 4], [236, 4], [262, 3], [292, 5], [322, 3], [345, 3]];
+  const BUNDLES = [[12, 4], [34, 3], [58, 5], [92, 3], [122, 4], [152, 3], [176, 3], [262, 3], [292, 5], [322, 3], [345, 3]];
   for (const [a0, n] of BUNDLES) {
     const jog = (rnd() - 0.5) * 16, xs = lerp(-1.72, -1.6, rnd()), xe = lerp(0.12, 0.27, rnd()), xj = lerp(-1.05, -0.7, rnd()), mat = rnd();
     for (let k = 0; k < n; k++) {
@@ -285,9 +285,9 @@ export function buildEngine(quality = 'full') {
   for (const [x0, a0, a1, rad] of [[-0.98, 20, 112, 0.012], [-0.94, 250, 340, 0.0135], [-0.22, 40, 150, 0.0105], [-0.12, 215, 330, 0.0105]]) // lines that run round the casing
     tube('pipe_runs', 'pipe', Array.from({ length: 9 }, (_, k) => [x0 + 0.02 * Math.sin(k), over(x0) + 0.05, lerp(a0, a1, k / 8)]), rad, 32, [0.2, 0.5, 0.8]);
   // gearbox under the casing: a curved case, units on both faces, the drive from the intermediate casing
-  const GX0 = -1.5, GX1 = -1.3, g = (x) => 0.93;
-  put('gearbox', 'gearbox', arcBox(GX0, GX1, 0.905, 1.06, 142, 218, st(20, 8)), arcBox(GX0 - 0.014, GX0 + 0.014, 0.892, 1.074, 140.5, 219.5, st(20, 8)), arcBox(GX1 - 0.014, GX1 + 0.014, 0.892, 1.074, 140.5, 219.5, st(20, 8)));
-  const unit = (a, r, d, prof, mat = 'gearbox') => put(mat === 'gearbox' ? 'gearbox' : 'gearbox_units', mat, turned(prof, polar(d > 0 ? GX1 + 0.012 : GX0 - 0.012, r, a), new Vector3(d, 0, 0), st(20, 9)));
+  const GX0 = -1.5, GX1 = -1.3, GA = 226; // on the far side of the section plane, so the cutaway never slices it
+  put('gearbox', 'gearbox', arcBox(GX0, GX1, 0.905, 1.06, GA - 38, GA + 38, st(20, 8)), arcBox(GX0 - 0.014, GX0 + 0.014, 0.892, 1.074, GA - 39.5, GA + 39.5, st(20, 8)), arcBox(GX1 - 0.014, GX1 + 0.014, 0.892, 1.074, GA - 39.5, GA + 39.5, st(20, 8)));
+  const unit = (a, r, d, prof, mat = 'gearbox') => put(mat === 'gearbox' ? 'gearbox' : 'gearbox_units', mat, turned(prof, polar(d > 0 ? GX1 + 0.012 : GX0 - 0.012, r, a + GA - 180), new Vector3(d, 0, 0), st(20, 9)));
   unit(152, 0.99, 1, [[0, 0.085], [0.03, 0.085], [0.03, 0.07], [0.2, 0.07], [0.2, 0.076], [0.225, 0.076], [0.25, 0.05], [0.25, 0]], 'steel');
   unit(169, 0.99, 1, [[0, 0.07], [0.025, 0.07], [0.025, 0.05], [0.13, 0.05], [0.15, 0.035], [0.2, 0.035], [0.2, 0]], 'gearbox');
   unit(187, 0.99, 1, [[0, 0.095], [0.035, 0.095], [0.035, 0.082], [0.12, 0.082], [0.125, 0.088], [0.14, 0.088], [0.145, 0.082], [0.27, 0.082], [0.3, 0.055], [0.3, 0]], 'steel');
@@ -295,9 +295,9 @@ export function buildEngine(quality = 'full') {
   unit(158, 0.99, -1, [[0, 0.06], [0.02, 0.06], [0.02, 0.045], [0.1, 0.045], [0.12, 0.02], [0.12, 0]], 'steel');
   unit(180, 0.985, -1, [[0, 0.055], [0.06, 0.055], [0.06, 0.04], [0.09, 0.04], [0.09, 0]], 'gearbox');
   unit(203, 0.99, -1, [[0, 0.07], [0.02, 0.07], [0.02, 0.055], [0.12, 0.055], [0.15, 0.03], [0.15, 0]], 'steel');
-  { const a = polar(-0.7, 0.6, 180), b = polar(-1.32, 0.97, 180), d = b.clone().sub(a), l = d.length(); put('gearbox', 'gearbox', turned([[0, 0.05], [0.03, 0.05], [0.04, 0.026], [l - 0.04, 0.026], [l, 0.04]], a, d, st(16, 8))); }
-  if (full) put('gearbox', 'gearbox', [147, 163, 178, 196, 213].flatMap((a) => [GX0 + 0.05, GX1 - 0.05].map((x) => turned([[0, 0.02], [0.02, 0.02], [0.02, 0.012], [0.035, 0.012], [0.035, 0]], polar(x, 1.055, a), polar(0, 1, a), 10))));
-  for (const [a, x1, r1, rad, m] of [[150, -0.86, 0.66, 0.012, 'pipe'], [164, -0.5, 0.62, 0.015, 'pipe'], [174, -0.2, 0.56, 0.0105, 'copper'], [191, -0.32, 0.57, 0.015, 'pipe'], [200, -0.8, 0.65, 0.011, 'copper'], [212, 0.05, 0.54, 0.012, 'pipe']])
+  { const a = polar(-0.7, 0.6, GA - 30), b = polar(-1.32, 0.97, GA - 30), d = b.clone().sub(a), l = d.length(); put('gearbox', 'gearbox', turned([[0, 0.05], [0.03, 0.05], [0.04, 0.026], [l - 0.04, 0.026], [l, 0.04]], a, d, st(16, 8))); }
+  if (full) put('gearbox', 'gearbox', [193, 209, 224, 242, 259].flatMap((a) => [GX0 + 0.05, GX1 - 0.05].map((x) => turned([[0, 0.02], [0.02, 0.02], [0.02, 0.012], [0.035, 0.012], [0.035, 0]], polar(x, 1.055, a), polar(0, 1, a), 10))));
+  for (const [a, x1, r1, rad, m] of [[196, -0.86, 0.66, 0.012, 'pipe'], [204, -0.5, 0.62, 0.015, 'pipe'], [214, -0.2, 0.56, 0.0105, 'copper'], [231, -0.32, 0.57, 0.015, 'pipe'], [240, -0.8, 0.65, 0.011, 'copper'], [252, 0.05, 0.54, 0.012, 'pipe']])
     tube(m === 'pipe' ? 'pipe_runs' : 'pipe_copper', m, [[-1.33, 0.9, a], [-1.24, 0.87, a], [-1.1, 0.8, a + 2], [x1 - 0.16, r1 + 0.07, a - 3], [x1 - 0.04, r1 + 0.03, a - 4], [x1, caseR(x1) + 0.01, a - 4]], rad, 26, [0.3, 0.75]);
   // boxes: actuators and an electronic unit, on brackets
   for (const [x0, x1, a0, a1] of [[-1.14, -0.98, 72, 86], [-1.2, -1.02, 272, 283]]) put('gearbox', 'gearbox', arcBox(x0, x1, over(x0) + 0.02, over(x0) + 0.085, a0, a1, 2));

@@ -213,8 +213,8 @@ export class Stage {
     key.shadow.mapSize.set(weak ? 1024 : 2048, weak ? 1024 : 2048);
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.03;
-    key.shadow.radius = 9;
-    key.shadow.blurSamples = 12;
+    key.shadow.radius = 18;
+    key.shadow.blurSamples = weak ? 12 : 20;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = VSMShadowMap;
     renderer.shadowMap.autoUpdate = false; // refreshed on a schedule (render): the spinning fan does not need 60 shadow passes a second

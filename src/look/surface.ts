@@ -46,7 +46,7 @@ float lkVis(vec3 D, float ro) { // share of the reflection that leaves the duct
   float front = lkW.x < -2.85 ? smoothstep(s, -s, xh + 5.15) : 0.0, rear = lkW.x > -2.75 ? smoothstep(-s, s, xh - 2.5) : 0.0;
   float v = max(front, (0.05 + 0.4 * smoothstep(-1.5, 1.8, lkW.x)) * rear), dm = min(xh + 5.3, 2.7 - xh);
   lkWall = (0.12 + 1.5 * smoothstep(1.2, -1.9, lkW.y + t * D.y)) * (0.25 + 1.1 / (1.0 + 0.45 * dm * dm));
-  v = max(v, uEnv.y * smoothstep(-0.25, 0.35, D.z));
+  v = max(v, uEnv.y * smoothstep(-0.6, 0.2, D.z));
   return mix(1.0, v, uEnv.x); }
 float lkOpen(vec3 N) { // the same for the diffuse light
   if (uEnv.x < 0.01) return 1.0;
@@ -54,15 +54,15 @@ float lkOpen(vec3 N) { // the same for the diffuse light
   if (lkW.x < -5.28 || lkW.x > 2.55 || r2 > 4.5) return 1.0;
   float d = lkW.x < -2.85 ? lkW.x + 5.28 : 2.55 - lkW.x, f = lkW.x < -2.85 ? -N.x : N.x;
   float v = mix(1.0 - d / sqrt(d * d + 13.0), 4.0 / (4.0 + d * d), clamp(f, 0.0, 1.0));
-  v = max(v, uEnv.y * (0.45 + 0.4 * N.z));
-  return mix(1.0, 0.07 + 0.93 * v, uEnv.x); }
+  v = max(v, uEnv.y * (0.75 + 0.25 * N.z));
+  return mix(1.0, 0.20 + 0.80 * v, uEnv.x); }
 `;
 
 /** Each surface edits: c colour, ro roughness, me metalness, h height (model units), lkBr/lkAn brush direction and strength, lkAo occlusion. */
 const KINDS: Record<string, string> = {
   cowl: /* glsl */`
     float xr = P.x + 0.045 * P.y * (1.0 - smoothstep(-4.8, -3.7, P.x));
-    if (!lkFr) { c = vec3(0.115, 0.150, 0.125) * (0.8 + 0.4 * lkNoise(P * 3.0)); ro = 0.65; me = 0.0; float rib = lkLine(mod(P.x + 0.2, 0.42) - 0.21, 0.02, px); c *= 1.0 + 1.2 * rib; }
+    if (!lkFr) { c = vec3(0.115, 0.150, 0.125) * (0.8 + 0.4 * lkNoise(P * 3.0)); ro = 0.65; me = 0.0; float rib = lkLine(mod(P.x + 0.2, 0.42) - 0.21, 0.02, px) * step(0.97, uShell); c *= 1.0 + 1.2 * rib; }
     else {
       float side = P.z >= 0.0 ? 1.0 : -1.0, A = atan(abs(P.z), P.y), v = R * A; // 0 at the top, pi at the keel, both sides alike
       float keel = R * 3.14159 - v, j = 0.0, fine = 0.0;
@@ -79,13 +79,12 @@ const KINDS: Record<string, string> = {
       float f1 = length(vec2(abs(P.x + 3.02) - 0.045, mod(v, 0.085) - 0.0425)), f2 = length(vec2(abs(P.x + 1.42) - 0.05, mod(v, 0.085) - 0.0425));
       float f3 = length(vec2(xr + 4.755, mod(v, 0.07) - 0.035));
       float dots = lkLine(min(min(f1, f2), f3), 0.0065, px);
-      // small stencils: a red hoist line and grey text blocks
+      // a red dashed line where the fan turns, with its end marks
       float red = lkLine(P.x + 2.42, 0.0085, px) * step(1.42, A) * step(A, 1.80) * step(0.35, fract(v * 9.0));
       red = max(red, lkLine(P.x + 2.42 + 0.05 * sign(A - 1.6), 0.02, px) * lkLine(abs(v - R * 1.61) - 0.19 * R, 0.006, px));
-      vec2 tq = vec2(P.x + 2.14, v - R * 1.80); float txt = step(abs(tq.x), 0.10) * lkLine(mod(tq.y, 0.036) - 0.018, 0.0065, px) * step(abs(tq.y), 0.055) * step(0.3, lkHash(vec3(floor(tq.x * 85.0), floor(tq.y / 0.036), 3.0)));
       float streak = lkNoise(vec3(P.x * 0.7, v * 9.0, side)) * lkNoise(vec3(P.x * 2.0, v * 2.0, 4.0));
       c *= 1.0 - 0.09 * streak - 0.05 * smoothstep(1.2, 2.5, P.x);
-      c = mix(c, vec3(0.42, 0.035, 0.03), red * 0.85); c = mix(c, vec3(0.10, 0.11, 0.12), txt * 0.7);
+      c = mix(c, vec3(0.42, 0.035, 0.03), red * 0.85);
       c *= 1.0 - 0.80 * j - 0.55 * fine * (1.0 - j) - 0.30 * dots;
       ro = mix(0.23 + 0.10 * streak, 0.6, j);
       float edge = smoothstep(2.47, 2.475, P.x); me = edge; c = mix(c, vec3(0.62, 0.62, 0.62), edge); ro = mix(ro, 0.3, edge); // bare trailing edge
@@ -98,7 +97,7 @@ const KINDS: Record<string, string> = {
     c *= 0.85 + 0.3 * lkNoise(P * 3.0); c *= 1.0 - 0.35 * lkLine(mod(atan(P.z, P.y) * 2.3, 0.6) - 0.3, 0.012, px);`,
   liner: /* glsl */`
     float A = atan(P.z, P.y), v = A * 2.0;
-    float strip = smoothstep(-3.402, -3.398, P.x) * (1.0 - smoothstep(-2.992, -2.988, P.x)), fwd = 1.0 - smoothstep(-3.625, -3.62, P.x);
+    float strip = smoothstep(-3.392, -3.388, P.x) * (1.0 - smoothstep(-3.012, -3.008, P.x)), fwd = 1.0 - smoothstep(-3.625, -3.62, P.x);
     #ifndef LK_LOW
       float perf = max(fwd, smoothstep(-1.70, -1.69, P.x) * (1.0 - smoothstep(1.5, 1.6, P.x)));
       vec2 g = vec2(P.x, v) / 0.034; g.x += 0.5 * mod(floor(g.y), 2.0);
@@ -107,8 +106,8 @@ const KINDS: Record<string, string> = {
     #endif
     float A3 = abs(sin(A * 1.5 + 0.7)) * 1.3; float j = max(lkLine(A3, 0.004, px) * fwd, max(lkLine(P.x + 3.62, 0.005, px), lkLine(P.x + 1.42, 0.008, px)));
     c *= 1.0 - 0.6 * j;
-    c = mix(c, vec3(0.115, 0.085, 0.072), strip); ro = mix(ro, 0.92, strip); me *= 1.0 - strip; // abradable: matt, even, no grain
-    float ring = lkLine(P.x + 3.425, 0.012, px); c = mix(c, vec3(0.55, 0.53, 0.46), ring); ro = mix(ro, 0.5, ring);`,
+    c = mix(c, vec3(0.098, 0.082, 0.074), strip); ro = mix(ro, 0.92, strip); me *= 1.0 - strip; // abradable: matt, even, no grain
+    float ring = lkLine(P.x + 3.41, 0.011, px); c = mix(c, vec3(0.55, 0.53, 0.46), ring); ro = mix(ro, 0.5, ring);`,
   spin: /* glsl */`
     ro = 0.27; c *= 1.0 - 0.6 * lkLine(P.x + 3.62, 0.004, px);`,
   fan: /* glsl */`
@@ -118,13 +117,13 @@ const KINDS: Record<string, string> = {
   plug: /* glsl */`
     float n = lkNoise(vec3(P.x * 5.0, atan(P.z, P.y) * 1.2, 1.0)) - 0.5, m = lkNoise(vec3(P.x * 70.0, 0.0, R)) * smoothstep(0.02, 0.004, px);
     float t = uM.x > 0.5 ? smoothstep(2.9, 3.55, P.x) * 0.50 + 0.52 - 0.10 * smoothstep(4.6, 5.4, P.x) : 0.40 + 0.34 * smoothstep(3.25, 3.86, P.x) - 0.12 * smoothstep(3.1, 2.9, P.x);
-    c = lkHeat(clamp(t + 0.16 * n, 0.0, 1.0)); ro = 0.30 + 0.07 * m + 0.08 * n; if (!lkFr) { c = vec3(0.16, 0.15, 0.14); ro = 0.55; } lkBr = vec3(0.0, -lkW.z, lkW.y) / max(R, 0.02); lkAn = 0.45;
+    c = lkHeat(clamp(t + 0.16 * n, 0.0, 1.0)); if (uM.x > 0.5) c = mix(c, vec3(0.22, 0.225, 0.25), 0.35); ro = 0.30 + 0.07 * m + 0.08 * n; if (!lkFr) { c = vec3(0.16, 0.15, 0.14); ro = 0.55; } lkBr = vec3(0.0, -lkW.z, lkW.y) / max(R, 0.02); lkAn = 0.45;
     float j = uM.x > 0.5 ? max(lkLine(P.x - 3.62, 0.004, px), lkLine(P.x - 4.62, 0.004, px)) : max(lkLine(P.x - 3.12, 0.004, px), lkLine(P.x - 3.78, 0.003, px));
     c *= 1.0 - 0.6 * j;`,
   // uM: x turning marks, y/z radii between which a blade row goes from dark root to lit tip, w heat colours (1 casing by x, 2 light straw)
   metal: /* glsl */`
     float m = lkNoise(vec3(P.x * 95.0, R * 40.0, 0.0)) * smoothstep(0.018, 0.003, px), n = lkNoise(P * 4.0);
-    if (uM.x > 0.0) { ro += uM.x * 0.16 * (m - 0.4); c *= 1.0 - uM.x * 0.16 * m; lkBr = vec3(0.0, -lkW.z, lkW.y) / max(R, 0.02); lkAn = 0.6 * uM.x; if (!lkFr) { c *= 0.55; ro = 0.5; } }
+    if (uM.x > 0.0) { ro += uM.x * 0.16 * (m - 0.4); c *= 1.0 - uM.x * 0.16 * m; lkBr = vec3(0.0, -lkW.z, lkW.y) / max(R, 0.02); lkAn = 0.6 * uM.x; if (!lkFr) { c *= 0.75; ro = 0.45; } }
     if (uM.w > 1.5) c *= mix(vec3(1.0), vec3(1.06, 0.93, 0.70), 0.35 + 0.5 * n);
     else if (uM.w > 0.5 && lkFr) { float t = 0.30 * smoothstep(0.3, 1.1, P.x) + 0.18 * smoothstep(1.3, 1.7, P.x) * (1.0 - smoothstep(1.95, 2.0, P.x)) + 0.28 * smoothstep(2.3, 2.9, P.x) + 0.18 * (n - 0.5) + 0.08 * (lkNoise(vec3(P.x * 14.0, 0.0, 2.0)) - 0.5); c *= lkHeat(clamp(t, 0.0, 1.0)) / 0.56; ro += 0.10 * (n - 0.5); }
     if (uM.z > 0.0) lkAo = mix(0.16, 1.0, smoothstep(uM.y, uM.z, R));`,
@@ -167,12 +166,13 @@ export function patchSurface(sh: Parameters<Material['onBeforeCompile']>[0], kin
       ${body}
       diffuseColor.rgb = c; roughnessFactor = clamp(ro, 0.05, 1.0); metalnessFactor = clamp(me, 0.0, 1.0); }`)
     .replace('#include <lights_fragment_maps>', `
+    lkAo = mix(lkAo, 1.0, 0.55 * uEnv.y);
     vec3 lkBv = normalize((viewMatrix * vec4(lkBr, 0.0)).xyz), lkBend = geometryNormal;
     if (lkAn > 0.0) { vec3 an = cross(cross(lkBv, geometryViewDir), lkBv); lkBend = normalize(mix(geometryNormal, normalize(an + geometryNormal * 0.001), lkAn * 0.55 * (1.0 - material.roughness * 0.5))); }
     ${maps}
     { vec3 D = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
       float vs = lkVis(D, material.roughness), vd = lkOpen(lkN);
-      radiance = radiance * vs + (1.0 - vs) * vec3(0.115, 0.120, 0.130) * mix(lkWall, 0.8, 0.5 * uEnv.y);
+      radiance = radiance * vs + (1.0 - vs) * mix(vec3(0.19, 0.195, 0.21) * (0.35 + lkWall), vec3(0.42, 0.42, 0.43), uEnv.y);
       iblIrradiance *= vd; }`)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
     reflectedLight.indirectDiffuse *= lkAo; reflectedLight.indirectSpecular *= mix(lkAo, 1.0, 0.15); reflectedLight.directSpecular *= lkAo * mix(1.0, lkOpen(lkN), 0.9); reflectedLight.directDiffuse *= lkAo * mix(1.0, lkOpen(lkN), 0.9);`);

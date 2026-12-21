@@ -21,6 +21,7 @@ export const ENVS: Record<EnvName, EnvDef> = {
       { at: [-7.4, 1.0, 3.4], size: [1.5, 6.2], col: 0xf3f6ff, k: 4.6 },         // upright strip for the inlet lip
       { at: [-7.6, 2.2, -4.2], size: [2.6, 4.6], col: 0xffe9cf, k: 2.6 },
       { at: [0.5, -0.9, 9.5], size: [13, 0.7], col: 0xcfe0ff, k: 1.7 },          // low, thin line along the side
+      { at: [-3.0, -4.6, 5.0], size: [13, 4.2], col: 0xb9c2d0, k: 0.75 },        // the lit floor in front: keeps the underside of a polished lip from going black
       { at: [8.4, 2.6, -2.6], size: [2.2, 4.8], col: 0xe4edff, k: 3.0 },
     ],
   },

@@ -19,7 +19,7 @@ export function engineDocument(quality = 'full') {
     if (!MATERIALS[name]) throw new Error(`no material ${name}`);
     m = doc.createMaterial(name).setBaseColorFactor([...d.c, 1]).setRoughnessFactor(d.r).setMetallicFactor(d.me ?? 1).setDoubleSided(!!d.both || lite);
     m.setExtras({ final: true, ...(!lite && d.look ? { look: d.look, m: d.m ?? [0, 0, 0, 0] } : {}) }); // `final`: src/materials.ts leaves the numbers alone
-    if (d.coat && !lite) m.setExtension('KHR_materials_clearcoat', coat.createClearcoat().setClearcoatFactor(d.coat).setClearcoatRoughnessFactor(0.07));
+    if (d.coat && !lite) m.setExtension('KHR_materials_clearcoat', coat.createClearcoat().setClearcoatFactor(d.coat).setClearcoatRoughnessFactor(0.14));
     made.set(name, m);
     return m;
   };

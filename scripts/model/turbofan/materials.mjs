@@ -15,16 +15,17 @@ const grey = (k) => [k, k, k];
 const caseHeat = (p) => heat(0.30 * smooth(0.3, 1.1, p[0]) + 0.18 * smooth(1.3, 1.7, p[0]) * (1 - smooth(1.95, 2.0, p[0])) + 0.28 * smooth(2.3, 2.9, p[0]));
 
 export const MATERIALS = {
-  cowl: { c: [0.52, 0.512, 0.492], r: 0.26, me: 0, coat: 0.55, both: true, look: 'cowl' },
-  lip: { c: [0.86, 0.855, 0.84], r: 0.15, both: true, look: 'lip' },
+  cowl: { c: [0.52, 0.512, 0.492], r: 0.26, me: 0, coat: 0.5, both: true, look: 'cowl' },
+  lip: { c: [0.80, 0.795, 0.78], r: 0.19, both: true, look: 'lip' },
   liner: { c: [0.23, 0.24, 0.255], r: 0.62, me: 0.15, both: true, look: 'liner' },
   bulk: { c: [0.13, 0.165, 0.14], r: 0.6, me: 0, both: true, look: 'bulk' },
   bolt: { c: [0.62, 0.60, 0.57], r: 0.3 },
   spin: { c: [0.020, 0.021, 0.024], r: 0.28, me: 0, both: true, look: 'spin' },
   white: { c: [0.80, 0.77, 0.69], r: 0.45, me: 0 },
-  fan: { c: [0.42, 0.415, 0.42], r: 0.34, both: true, look: 'fan', lite: { bake: root(0.48, 1.15, 0.3) } },
+  fan: { c: [0.46, 0.455, 0.455], r: 0.34, both: true, look: 'fan', lite: { bake: root(0.48, 1.15, 0.3) } },
   fanEdge: { c: [0.80, 0.80, 0.79], r: 0.17, both: true, look: 'metal', m: [0, 0.45, 0.9, 0] },
   frame: { c: [0.17, 0.175, 0.185], r: 0.45, both: true, look: 'metal', m: [0.4, 0, 0, 0] },
+  caseRing: { c: [0.36, 0.365, 0.375], r: 0.48, both: true, look: 'metal', m: [0.4, 0, 0, 0] },
   ogv: { c: [0.27, 0.285, 0.31], r: 0.4, both: true, look: 'metal', m: [0, 0.6, 1.5, 0] },
   steel: { c: [0.55, 0.55, 0.555], r: 0.3, look: 'metal', m: [0.7, 0, 0, 0] },
   steelDark: { c: [0.27, 0.275, 0.29], r: 0.4, both: true, look: 'metal', m: [0.4, 0, 0, 0] },
@@ -49,5 +50,5 @@ export const MATERIALS = {
   clip: { c: [0.16, 0.045, 0.025], r: 0.55, me: 0 },
   gearbox: { c: [0.40, 0.40, 0.385], r: 0.46, both: true, look: 'metal', m: [0, 0, 0, 0] },
   nozzle: { c: [0.5, 0.45, 0.4], r: 0.32, both: true, look: 'plug', m: [0, 0, 0, 0], lite: { c: [1, 1, 1], bake: (p, n) => heat(0.40 + 0.34 * smooth(3.25, 3.86, p[0]) - 0.12 * smooth(3.1, 2.9, p[0])) } },
-  plug: { c: [0.2, 0.2, 0.3], r: 0.32, both: true, look: 'plug', m: [1, 0, 0, 0], lite: { c: [1, 1, 1], bake: (p) => heat(smooth(2.9, 3.55, p[0]) * 0.5 + 0.52 - 0.1 * smooth(4.6, 5.4, p[0])) } },
+  plug: { c: [0.2, 0.2, 0.3], r: 0.32, both: true, look: 'plug', m: [1, 0, 0, 0], lite: { c: [1, 1, 1], bake: (p) => mix(heat(smooth(2.9, 3.55, p[0]) * 0.5 + 0.52 - 0.1 * smooth(4.6, 5.4, p[0])), [0.22, 0.225, 0.25], 0.35) } },
 };

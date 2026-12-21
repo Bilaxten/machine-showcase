@@ -94,11 +94,12 @@ export function normals(g) {
 /**
  * One blade as a closed thin airfoil through span stations (hub first). A station: { x, cx } axial start and length, { r0, r1 } radius at the
  * leading and trailing edge, { a1, a2 } metal angles in degrees (positive = the blade runs towards growing angle going aft), { t } largest
- * thickness, { th } angular offset in degrees. `nc` steps along each side; `edge` > 0 splits the first steps off as the leading-edge sheath.
+ * thickness, { th } angular offset in degrees. `nc` steps along each side; `edge` > 0 splits that many steps off as the leading-edge sheath,
+ * `sheath` of the chord wide.
  * Returns [blade] or [blade, sheath].
  */
-export function blade(stations, { n = 1, nc = 3, edge = 0, cap = true, phase = 0 } = {}) {
-  const U = Array.from({ length: nc + 1 }, (_, k) => 0.5 - 0.5 * Math.cos((Math.PI * k) / nc)), grid = [];
+export function blade(stations, { n = 1, nc = 3, edge = 0, sheath = 0, cap = true, phase = 0 } = {}) {
+  const U = Array.from({ length: nc + 1 }, (_, k) => (edge && k <= edge ? sheath * (k / edge) ** 2 : edge ? sheath + (1 - sheath) * (0.5 - 0.5 * Math.cos(Math.PI * (0.12 + 0.88 * (k - edge) / (nc - edge))) - 0.0351) / 0.9649 : 0.5 - 0.5 * Math.cos((Math.PI * k) / nc))), grid = [];
   for (const s of stations) {
     const y = [0]; // mean line across the flow, from its angle
     const ang = (u) => lerp(s.a1, s.a2, u * u * (3 - 2 * u) * 0.5 + u * 0.5) * RAD, sub = 6;
@@ -178,8 +179,13 @@ export function flat(g) {
 /** A box bent round the axis: x0-x1, r0-r1, angle a0-a1 in degrees, `seg` steps along the arc. */
 export function arcBox(x0, x1, r0, r1, a0, a1, seg = 1) {
   const g = geo(), c = [[x0, r1], [x1, r1], [x1, r0], [x0, r0]], P = (q, k) => { const v = polar(c[q][0], c[q][1], lerp(a0, a1, k / seg)); return [v.x, v.y, v.z]; };
-  const face = (a, b, d, e) => { const at = g.p.length / 3; g.p.push(...a, ...b, ...d, ...e); g.i.push(at, at + 1, at + 2, at, at + 2, at + 3); };
-  for (let k = 0; k < seg; k++) for (let q = 0; q < 4; q++) face(P(q, k), P(q, k + 1), P((q + 1) % 4, k + 1), P((q + 1) % 4, k));
+  const mid = polar((x0 + x1) / 2, (r0 + r1) / 2, (a0 + a1) / 2);
+  const face = (a, b, d, e, c = mid) => { // corners in any order; the face is turned to look away from the middle of its step
+    const u = b.map((v, q) => v - a[q]), v = d.map((w, q) => w - a[q]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const out = [c.x, c.y, c.z].reduce((s, w, q) => s + ((a[q] + d[q]) / 2 - w) * n[q], 0) >= 0, at = g.p.length / 3;
+    g.p.push(...a, ...b, ...d, ...e); g.i.push(...(out ? [at, at + 1, at + 2, at, at + 2, at + 3] : [at, at + 2, at + 1, at, at + 3, at + 2]));
+  };
+  for (let k = 0; k < seg; k++) for (let q = 0; q < 4; q++) face(P(q, k), P(q, k + 1), P((q + 1) % 4, k + 1), P((q + 1) % 4, k), polar((x0 + x1) / 2, (r0 + r1) / 2, lerp(a0, a1, (k + 0.5) / seg)));
   face(P(3, 0), P(0, 0), P(1, 0), P(2, 0)); face(P(0, seg), P(3, seg), P(2, seg), P(1, seg));
   return normals(g);
 }
