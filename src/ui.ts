@@ -53,6 +53,7 @@ export class Popover {
   private cur: HTMLElement;
   constructor(readonly el: HTMLElement, readonly trigger: HTMLElement) {
     this.cur = trigger;
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
     popovers.add(this);
     addLayer(4, () => this.isOpen, () => this.close(true));
     trigger.addEventListener('click', () => this.toggle());
@@ -62,7 +63,7 @@ export class Popover {
     el.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
       const items = this.items();
-      if (!items.length || (e.shiftKey ? document.activeElement !== items[0] : document.activeElement !== items[items.length - 1])) return;
+      if (items.length && (e.shiftKey ? document.activeElement !== items[0] : document.activeElement !== items[items.length - 1])) return;
       e.preventDefault();
       this.close(true);
     });
@@ -92,7 +93,7 @@ export class Popover {
     this.place();
     reveal(this.el);
     this.cur.setAttribute('aria-expanded', 'true');
-    this.items()[0]?.focus({ preventScroll: true }); // a dialog takes the keyboard in
+    (this.items()[0] ?? this.el).focus({ preventScroll: true }); // a dialog takes the keyboard in
   }
 
   close(returnFocus = false) {

@@ -122,8 +122,11 @@ export function installQuote(app: App): QuoteApi {
     el.dataset.part = r.partId ?? '';
   };
 
+  let lastClick = 0;
   const activate = (from: HTMLElement) => {
     if (href.startsWith('#')) {
+      if (performance.now() - lastClick < 500) return; // the second click of a double-click: the first one is opening it
+      lastClick = performance.now();
       void fillPreview().then(() => pop.toggleFrom(from));
       return;
     }
