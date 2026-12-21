@@ -190,7 +190,7 @@ export class Stage {
   private envTarget: WebGLCubeRenderTarget | null = null;
 
   constructor(container: HTMLElement, product: Product) {
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
     // DPR cap: 2 on desktop, 1.25 on touch devices and weak machines (4 cores or fewer, little memory):
     // fill-rate is the first thing to break there, and the extra pixels are barely visible on a small screen.
     const weak = isCoarse() || (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;

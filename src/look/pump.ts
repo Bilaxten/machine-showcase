@@ -1,4 +1,7 @@
-import { Color, Data3DTexture, LinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGFormat, RepeatWrapping, UnsignedByteType, Vector3, type Object3D, type Texture } from 'three';
+import { Color, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGBAFormat, RGFormat, RepeatWrapping, UnsignedByteType, Vector3, type MeshPhysicalMaterial, type Object3D, type Vector4 } from 'three';
+import { lookHook } from '../rig';
+import { CUT } from './cut';
+import { addToSection, setCutUniform, stepSection } from './section';
 import { addSurface, EXTRA, uniforms } from './surface';
 
 /**
@@ -46,79 +49,119 @@ function occupancy(meshes: Mesh[]) {
   vol.uVol.value = tex; vol.uV0.value.copy(lo); vol.uV1.value.set(nx, ny, nz).multiplyScalar(CELL);
 }
 
-const HEAD = 'uniform highp sampler3D uVol; uniform vec3 uV0; uniform vec3 uV1;';
+/** Fine grain (paint skin, sand-cast skin): a small tiling normal map made here, laid on along the main axis of the surface. */
+function grain(N = 128): DataTexture {
+  const h = new Float32Array(N * N);
+  let seed = 11;
+  const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const [p, w] of [[16, 0.3], [32, 0.4], [64, 0.35]]) {
+    const g = Float32Array.from({ length: p * p }, r), sm = (t: number) => t * t * (3 - 2 * t);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x / N) * p, fy = (y / N) * p, ix = Math.floor(fx), iy = Math.floor(fy), tx = sm(fx - ix), ty = sm(fy - iy), at = (a: number, b: number) => g[(b % p) * p + (a % p)];
+      h[y * N + x] += w * ((at(ix, iy) * (1 - tx) + at(ix + 1, iy) * tx) * (1 - ty) + (at(ix, iy + 1) * (1 - tx) + at(ix + 1, iy + 1) * tx) * ty);
+    }
+  }
+  const out = new Uint8Array(N * N * 4), v = (x: number, y: number) => h[((y + N) % N) * N + ((x + N) % N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = (y * N + x) * 4;
+    out[k] = 127.5 + 420 * (v(x - 1, y) - v(x + 1, y)); out[k + 1] = 127.5 + 420 * (v(x, y - 1) - v(x, y + 1)); out[k + 2] = 255 * v(x, y); out[k + 3] = 255;
+  }
+  const t = new DataTexture(out, N, N, RGBAFormat);
+  t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+const HEAD = `uniform highp sampler3D uVol; uniform vec3 uV0; uniform vec3 uV1; uniform sampler2D uGrain;
+vec3 pgr(vec3 P, vec3 N, float s, float k, out float h) { vec3 a = abs(N); vec2 q = a.x > a.y && a.x > a.z ? P.yz : a.y > a.z ? P.xz : P.xy; vec4 t = texture2D(uGrain, q * s); h = t.b;
+  vec2 d = (t.rg - 0.5) * k; return a.x > a.y && a.x > a.z ? vec3(0.0, d) : a.y > a.z ? vec3(d.x, 0.0, d.y) : vec3(d, 0.0); }`;
 const CORNER = /* glsl */`
     vec2 oc = texture(uVol, (P + lkN * 0.020 - uV0) / uV1).rg, od = texture(uVol, (P + lkN * 0.055 - uV0) / uV1).rg;
-    float corner = smoothstep(0.30, 0.95, oc.r) * uEnv.z, room = smoothstep(0.10, 0.62, od.g) * uEnv.z;
-    float n1 = lkNoise(P * 38.0), bend = length(fwidth(lkN)) / max(px, 1e-6);
-    lkAo = (1.0 - 0.60 * corner) * (1.0 - 0.32 * room);`;
-const DIRT = /* glsl */`
-    float up = smoothstep(0.3, 1.0, lkN.y);
-    float dirt = clamp(corner * (0.55 + 0.9 * n1) + 0.10 * up * n1, 0.0, 1.0);`;
-const paint = (chip: number) => /* glsl */`${CORNER}${DIRT}
-    float wear = smoothstep(90.0, 260.0, bend) * smoothstep(0.42, 0.72, n1 * 0.6 + 0.4 * lkHash(floor(P * 420.0))) * (1.0 - corner) * ${chip.toFixed(2)} * smoothstep(0.004, 0.0012, px);
-    c *= (0.90 + 0.20 * n1) * ${chip > 0.8 ? '1.75' : '1.6'};
-    c = mix(c, vec3(0.030, 0.026, 0.020), dirt * 0.62); ro = mix(ro, 0.75, dirt * 0.8) + 0.10 * (n1 - 0.5);
-    c = mix(c, vec3(0.34, 0.35, 0.36), wear * 0.75); me = mix(me, 0.8, wear);`;
+    float corner = smoothstep(0.34, 0.95, oc.r) * uEnv.z, room = smoothstep(0.12, 0.66, od.g) * uEnv.z;
+    float n1 = lkNoise(P * 38.0);
+    lkAo = (1.0 - 0.50 * corner) * (1.0 - 0.30 * room);`;
+/** Bends the shading normal by the grain: s repeats per metre, k strength. */
+const GRAIN = (s: number, k: number) => /* glsl */`
+    float gh; { vec3 gv = pgr(P, lkN, ${s.toFixed(1)}, ${k.toFixed(3)}, gh); normal = normalize(normal + (viewMatrix * vec4(gv, 0.0)).xyz); }`;
+/** Paint: a full colour with a clear sheen, a little lighter where the film thins over an edge, dust only deep in the corners. */
+const paint = (s: number, k: number, ro: number) => /* glsl */`${CORNER}${GRAIN(s, k)}
+    float bend = length(fwidth(lkN)) / max(px, 1e-6);
+    float edge = smoothstep(60.0, 240.0, bend) * (1.0 - corner) * smoothstep(0.004, 0.0012, px);
+    c *= 0.95 + 0.10 * n1; c = mix(c, c * 1.5 + 0.02, 0.5 * edge);
+    ro = ${ro.toFixed(2)} + 0.05 * (gh - 0.5);
+    float dust = corner * (0.35 + 0.65 * n1) * uEnv.w; c = mix(c, c * 0.45 + vec3(0.010, 0.009, 0.007), 0.55 * dust); ro = mix(ro, 0.6, 0.7 * dust);`;
 
 /** uM: x,y = axis position (y,z) of the shaft for turning rings on faces along x; z,w = axis (x,z) for faces that look up. */
 const SURF: Record<string, string> = {
-  pcast: paint(0.9), psheet: paint(0.6),
-  piron: `${CORNER}${DIRT} c *= 0.75 + 0.5 * lkNoise(P * 240.0) * smoothstep(0.004, 0.0015, px); c = mix(c, vec3(0.028, 0.024, 0.019), dirt * 0.6);
-    float wear = smoothstep(90.0, 260.0, bend) * n1 * (1.0 - corner); c = mix(c, vec3(0.42), wear * 0.5); me = mix(me, 0.9, wear * 0.6); ro -= 0.15 * wear;`,
+  pcast: paint(13.0, 0.055, 0.38), psheet: paint(5.0, 0.012, 0.33), pbase: paint(6.0, 0.05, 0.56),
+  piron: `${CORNER}${GRAIN(10, 0.22)} c *= 0.85 + 0.3 * gh; ro += 0.1 * (gh - 0.5);`,
   pmach: /* glsl */`${CORNER}
     vec3 an = abs(lkN); vec2 q = an.y > 0.8 ? P.xz - uM.zw : P.yz - uM.xy; float rr = length(q);
     float face = max(smoothstep(0.90, 0.97, an.x), smoothstep(0.90, 0.97, an.y));
     float ring = lkNoise(vec3((face > 0.5 ? rr : P.x) * 1500.0, 2.0, 5.0)) * smoothstep(0.0016, 0.0004, px), wide = lkNoise(vec3((face > 0.5 ? rr : P.x) * 260.0, 7.0, 1.0)) * smoothstep(0.006, 0.0015, px);
-    c *= 0.80 + 0.22 * ring + 0.16 * wide; ro += 0.16 * (ring - 0.5) + 0.08 * (n1 - 0.5);
+    c *= 0.90 + 0.12 * ring + 0.08 * wide; ro += 0.14 * (ring - 0.5) + 0.06 * (n1 - 0.5);
     vec2 tq = vec2(-q.y, q.x) / max(rr, 1e-4); lkBr = an.y > 0.8 ? vec3(tq.x, 0.0, tq.y) : vec3(0.0, tq); lkAn = 0.75;
-    c = mix(c, vec3(0.05, 0.042, 0.033), corner * (0.35 + 0.5 * n1)); ro = mix(ro, 0.6, corner * 0.6);`,
-  pbolt: `${CORNER} c *= 0.92 + 0.2 * n1; lkAo = mix(lkAo, 1.0, 0.45); c = mix(c, vec3(0.10, 0.085, 0.065), corner * 0.35); ro += 0.12 * (n1 - 0.5);`,
-  pplain: `${CORNER}${DIRT} c = mix(c, c * 0.35 + vec3(0.008, 0.007, 0.006), dirt * 0.7);`,
+    c *= 1.0 - 0.35 * corner * n1; lkAo = mix(lkAo, 1.0, 0.3);`,
+  pbolt: `${CORNER} c *= 0.92 + 0.16 * n1; lkAo = mix(lkAo, 1.0, 0.5); ro += 0.12 * (n1 - 0.5);`,
+  pplain: `${CORNER}`,
 };
 
-const SET: Record<string, { k: string; c?: [number, number, number]; r?: number; me?: number; rep?: number; ns?: number }> = {
-  paint_base: { k: 'pcast', c: [0.036, 0.039, 0.044], r: 0.46, rep: 5, ns: 0.05 },
-  cast_iron: { k: 'piron', c: [0.16, 0.163, 0.168], r: 0.52, me: 0.55, rep: 5, ns: 0.16 },
-  steel_machined: { k: 'pmach', c: [0.62, 0.625, 0.63], r: 0.27, me: 1 },
-  steel_zinc: { k: 'pbolt', c: [0.46, 0.47, 0.46], r: 0.4, me: 0.95 },
-  fastener: { k: 'pbolt', c: [0.55, 0.545, 0.51], r: 0.3, me: 1 },
-  bronze: { k: 'pmach', c: [0.72, 0.42, 0.17], r: 0.28, me: 1 },
-  rubber: { k: 'pplain', c: [0.014, 0.014, 0.015], r: 0.75 },
+const SET: Record<string, { k: string; c?: [number, number, number]; r?: number; me?: number }> = {
+  paint_base: { k: 'pbase' },
+  cast_iron: { k: 'piron', c: [0.20, 0.205, 0.21], r: 0.5, me: 0.6 },
+  steel_machined: { k: 'pmach', c: [0.68, 0.685, 0.69], r: 0.24, me: 1 },
+  rotor_steel: { k: 'pmach', c: [0.68, 0.685, 0.69], r: 0.24, me: 1 },
+  steel_zinc: { k: 'pbolt', c: [0.60, 0.61, 0.59], r: 0.36, me: 1 },
+  fastener: { k: 'pbolt', c: [0.66, 0.655, 0.62], r: 0.28, me: 1 },
+  bronze: { k: 'pmach', c: [0.80, 0.49, 0.20], r: 0.26, me: 1 },
+  rubber: { k: 'pplain', c: [0.016, 0.016, 0.017], r: 0.7 },
   plastic_black: { k: 'pplain' },
-  guard_yellow: { k: 'psheet', c: [0.40, 0.155, 0.006], r: 0.42 },
-  guard_mesh: { k: 'psheet', c: [0.40, 0.155, 0.006], r: 0.42 },
+  mark: { k: 'pplain' },
+  guard_yellow: { k: 'psheet', c: [0.56, 0.235, 0.006] },
+  guard_mesh: { k: 'psheet', c: [0.56, 0.235, 0.006] },
 };
+
+/** Cut faces: castings and frames brick red, the turning group blue, bronze stays bronze, bolts and bearings grey (the engine's colours). */
+const TURNS = /^(shaft|impeller|coupling|coupling_hub_pump)$/;
+function tone(mat: string, part: string): [string, string, number] | null {
+  if (/^(guard_|nameplate|mark)/.test(mat)) return null;
+  if (mat === 'bronze') return ['bronze', CUT.hp, 2];
+  if (mat === 'rubber' || mat === 'plastic_black') return ['soft', '#2f3238', 4];
+  if (mat === 'fastener' || (mat === 'steel_zinc' && !TURNS.test(part))) return ['bolt', CUT.fixed, 5];
+  if (mat === 'rotor_steel' || TURNS.test(part)) return ['turn', CUT.lp, 3];
+  if (mat === 'cast_iron' && part === 'motor') return ['core', CUT.core, 1];
+  return ['cast', CUT.shell, 0];
+}
 
 export function pumpLook(root: Object3D): void {
   root.updateMatrixWorld(true);
   for (const [k, g] of Object.entries(SURF)) { addSurface(k, g); EXTRA[k] = HEAD; }
-  Object.assign(uniforms, vol);
-  const meshes: Mesh[] = [], mats = new Map<MeshStandardMaterial, string>();
+  Object.assign(uniforms, vol, { uGrain: { value: grain() } });
+  const meshes: Mesh[] = [], mats = new Set<MeshStandardMaterial>();
   root.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;
     m.userData.space = new Matrix4().copy(m.matrixWorld);
     let top: Object3D = m; while (top.parent && top.parent !== root) top = top.parent;
     if (!/__(m1|m3|b2)$/.test(`${top.name}`)) meshes.push(m); // the parts of the default configuration
-    mats.set(m.material as MeshStandardMaterial, top.name);
+    mats.add(m.material as MeshStandardMaterial);
   });
   occupancy(meshes);
   const mid = (n: string) => { const o = root.getObjectByName(n), p = new Vector3(), lo = new Vector3(1e9, 1e9, 1e9), hi = new Vector3(-1e9, -1e9, -1e9); o?.traverse((x) => { const m = x as Mesh; if (!m.isMesh) return; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; for (const v of [b.min, b.max]) { p.copy(v).applyMatrix4(m.matrixWorld); lo.min(p); hi.max(p); } }); return lo.add(hi).multiplyScalar(0.5); };
-  const s = mid('shaft'), d = mid('discharge_flange'), reps = new Map<string, Texture>();
-  const bump = (t: Texture, rep: number) => { const k = `${t.uuid}${rep}`; let x = reps.get(k); if (!x) { x = t.clone(); x.wrapS = x.wrapT = RepeatWrapping; x.repeat.copy(t.repeat).multiplyScalar(rep); x.needsUpdate = true; reps.set(k, x); } return x; };
-  for (const mat of mats.keys()) {
-    const set = SET[mat.name], cast = /^paint_.*_cast$/.test(mat.name), sheet = !cast && /^paint_(blue|green|grey)$/.test(mat.name);
-    const kind = set?.k ?? (cast ? 'pcast' : sheet ? 'psheet' : '');
+  const s = mid('shaft'), d = mid('discharge_flange');
+  for (const mat of mats) {
+    const cast = /^paint_.*_cast$/.test(mat.name), sheet = !cast && /^paint_(blue|green|grey)$/.test(mat.name);
+    const set = SET[mat.name], kind = set?.k ?? (cast ? 'pcast' : sheet ? 'psheet' : '');
     if (!kind) continue;
     if (set?.c) mat.color = new Color(...set.c);
     if (set?.r) mat.roughness = set.r;
     if (set?.me !== undefined) mat.metalness = set.me;
-    if (cast) mat.roughness = 0.42;
-    if (sheet) mat.roughness = 0.34;
-    const rep = set?.rep ?? (cast ? 4 : 1), ns = set?.ns ?? (cast ? 0.075 : sheet ? 0.008 : 0);
-    if (mat.normalMap && ns) { mat.normalMap = bump(mat.normalMap, rep); mat.normalScale.set(ns, ns); }
-    if (mat.roughnessMap && rep > 1) mat.roughnessMap = bump(mat.roughnessMap, rep);
+    const coat = mat as MeshPhysicalMaterial;
+    if (coat.isMeshPhysicalMaterial && /^paint/.test(mat.name)) { const base = mat.name === 'paint_base'; coat.clearcoat = base ? 0.04 : cast ? 0.32 : 0.2; coat.clearcoatRoughness = cast ? 0.2 : 0.22; coat.specularIntensity = base ? 0.45 : cast ? 0.8 : 0.6; }
     mat.userData = { ...mat.userData, look: kind, m: [s.y, s.z, d.x, d.z] };
   }
+  // cut faces: own hook instead of the rig's back-face caps, because the pump's castings overlap
+  const patch = lookHook.patch, tick = lookHook.tick;
+  lookHook.patch = (sh, kind, m) => { setCutUniform(sh.uniforms.uCut as { value: Vector4 }); patch?.(sh, kind, m); };
+  lookHook.cap = (m, part) => { const x = tone((m.material as MeshStandardMaterial).name, part); if (x) addToSection(m, x[0], x[1], x[2]); return null; };
+  lookHook.tick = (explode, section, shell) => { tick?.(explode, section, shell); uniforms.uEnv.value.z *= 1 - 0.4 * section; stepSection(section); };
 }

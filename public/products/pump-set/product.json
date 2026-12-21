@@ -76,14 +76,19 @@
         "tr": "Emiş flanşı"
       },
       "category": 2,
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.3
+      },
       "explode": {
         "axis": [
           1,
           0,
           0
         ],
-        "distance": 0.85,
-        "order": 7
+        "distance": 0.64,
+        "order": 6
       }
     },
     {
@@ -117,14 +122,19 @@
         "tr": "Basma flanşı"
       },
       "category": 2,
+      "ghost": true,
+      "casing": true,
+      "fade": {
+        "xray": 0.3
+      },
       "explode": {
         "axis": [
-          0.9701,
-          0.2425,
+          1,
+          0,
           0
         ],
-        "distance": 0.66,
-        "order": 7
+        "distance": 0.64,
+        "order": 6
       },
       "view": {
         "position": [
@@ -979,7 +989,7 @@
         ],
         "b": [
           0.804,
-          0.638,
+          0.624,
           0
         ],
         "offset": [
@@ -988,11 +998,11 @@
           0
         ],
         "value": {
-          "n": 0.638,
+          "n": 0.624,
           "dp": 3,
           "unit": "m",
           "alt": {
-            "n": 25.1,
+            "n": 24.6,
             "dp": 1,
             "unit": "in"
           }
@@ -1201,7 +1211,7 @@
               "en": "blue",
               "tr": "mavi"
             },
-            "color": "#143a5e",
+            "color": "#13487f",
             "variant": "finish-blue"
           },
           {
@@ -1215,7 +1225,7 @@
               "en": "green",
               "tr": "yeşil"
             },
-            "color": "#1f4a3a",
+            "color": "#1c6b4b",
             "variant": "finish-green"
           },
           {
@@ -1229,7 +1239,7 @@
               "en": "grey",
               "tr": "gri"
             },
-            "color": "#232930",
+            "color": "#4b555e",
             "variant": "finish-grey"
           }
         ]

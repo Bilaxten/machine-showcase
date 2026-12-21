@@ -11,8 +11,8 @@
 // baseplate type); the paint finish is KHR_materials_variants (paint_blue / paint_green / paint_grey).
 //
 // Look: PBR materials (clear-coated semi-gloss paint, cast iron, machined steel, bronze, rubber), chamfered edges everywhere
-// (cbox / revolve profiles keep crisp normals so highlights catch), three small generated textures (a tileable bump map for paint
-// and cast iron, an alpha-tested perforation for the coupling guard, a generic nameplate), no image files on disk.
+// (cbox / revolve profiles keep crisp normals so highlights catch). Every piece is a closed solid with its real wall thickness, so a
+// section shows castings as walls (the viewer counts surfaces through the cut plane: src/look/section.ts). Two small generated textures (an alpha-tested perforation for the coupling guard, a generic nameplate), no image files on disk.
 import { ColorUtils, Document, NodeIO } from '@gltf-transform/core';
 import { KHRMaterialsVariants, KHRMaterialsClearcoat, KHRMaterialsSpecular, ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as THREE from 'three';
@@ -27,7 +27,6 @@ if (!out) { console.error('usage: node scripts/model/build-pump-set.mjs <raw-out
 // ---- dimensions (metres) -------------------------------------------------------------------------------
 export const H = 0.30;                 // shaft centre height above the floor
 const RAIL_TOP = 0.14;                 // top of the baseplate rails / motor pads
-const FOOT = 0.018;                    // rubber feet under the baseplate
 const X_PUMP = 0.60;                   // impeller / volute centre
 const RIN = 0.108;                     // volute inner radius (impeller 0.100 + gap)
 const A0 = 0.034, A1 = 0.075;          // volute section semi-axis (radial) at the tongue and at the discharge
@@ -47,33 +46,6 @@ const MOTOR_DE = -0.085;               // drive-end face of the motor body
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const png = (buf, w, h, ch) => sharp(buf, { raw: { width: w, height: h, channels: ch } }).png({ compressionLevel: 9 }).toBuffer();
 
-/**
- * Tileable surface maps from one height field (value-noise octaves plus fine grain): a tangent-space normal map (orange peel on
- * paint, a fine sand-cast skin on cast iron) and a metallic-roughness map whose green channel varies the roughness a little.
- */
-async function surfaceMaps(N = 256) {
-  const r = rng(11);
-  const oct = [[16, 0.22], [32, 0.4], [64, 0.45], [128, 0.3]].map(([p, w]) => ({ p, w, g: Float32Array.from({ length: p * p }, r) }));
-  const sm = (t) => t * t * (3 - 2 * t);
-  const sample = (o, x, y) => {
-    const fx = (x / N) * o.p, fy = (y / N) * o.p, ix = Math.floor(fx), iy = Math.floor(fy), tx = sm(fx - ix), ty = sm(fy - iy), p = o.p;
-    const g = (a, b) => o.g[(((b % p) + p) % p) * p + (((a % p) + p) % p)];
-    return (g(ix, iy) * (1 - tx) + g(ix + 1, iy) * tx) * (1 - ty) + (g(ix, iy + 1) * (1 - tx) + g(ix + 1, iy + 1) * tx) * ty;
-  };
-  const h = new Float32Array(N * N);
-  let lo = 1e9, hi = -1e9;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; for (const o of oct) v += o.w * sample(o, x, y); v += r() * 0.1; h[y * N + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  const at = (x, y) => h[((y + N) % N) * N + ((x + N) % N)];
-  const nb = Buffer.alloc(N * N * 3), mb = Buffer.alloc(N * N * 3);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = (at(x + 1, y) - at(x - 1, y)) * 2.2, dy = (at(x, y + 1) - at(x, y - 1)) * 2.2;
-    const l = Math.hypot(dx, dy, 1), i = (y * N + x) * 3;
-    nb[i] = Math.round((-dx / l * 0.5 + 0.5) * 255); nb[i + 1] = Math.round((dy / l * 0.5 + 0.5) * 255); nb[i + 2] = Math.round((1 / l * 0.5 + 0.5) * 255);
-    mb[i] = 255; mb[i + 1] = Math.round(222 + ((h[y * N + x] - lo) / (hi - lo)) * 33); mb[i + 2] = 255;   // roughness x 0.87..1.0
-  }
-  return { normal: await png(nb, N, N, 3), mr: await png(mb, N, N, 3) };
-}
-
 /** Alpha mask of a 60-degree staggered perforation (one pitch wide, sqrt(3) pitches tall, tiles). About 40 % open. */
 async function perforation(P = 128) {
   const W = P, Hh = Math.round(P * Math.sqrt(3)), rad = 0.332 * P;
@@ -90,45 +62,42 @@ async function perforation(P = 128) {
   return png(buf, W, Hh, 4);
 }
 
-/** A generic motor nameplate: brushed steel, an engraved frame and rows of etched marks. No text, no brand. */
-async function nameplate(W = 256, Hh = 160) {
-  const r = rng(5), buf = Buffer.alloc(W * Hh * 3);
-  const streak = Float32Array.from({ length: Hh }, () => r());
-  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const v = 196 + streak[y] * 24 + r() * 8; const i = (y * W + x) * 3; buf[i] = v; buf[i + 1] = v + 2; buf[i + 2] = v + 5; }
-  const ink = (x0, y0, x1, y1, v = 58) => { for (let y = Math.max(0, y0); y < Math.min(Hh, y1); y++) for (let x = Math.max(0, x0); x < Math.min(W, x1); x++) { const i = (y * W + x) * 3; buf[i] = buf[i + 1] = buf[i + 2] = v; } };
-  ink(8, 8, W - 8, 11); ink(8, Hh - 11, W - 8, Hh - 8); ink(8, 8, 11, Hh - 8); ink(W - 11, 8, W - 8, Hh - 8);   // frame
-  ink(22, 22, 110, 34); ink(122, 22, 168, 30);                                                                  // heading marks
-  for (let row = 0; row < 6; row++) {
-    const y = 48 + row * 17; let x = 22;
-    for (let k = 0; k < 7; k++) { const w = 8 + Math.floor(r() * 24); ink(x, y, x + w, y + 7, 66); x += w + 6; }
-    ink(150, y, 150 + 30 + Math.floor(r() * 50), y + 7, 66); ink(14, y + 12, W - 14, y + 13, 150);              // a faint rule under each row
-  }
-  for (const cx of [22, W - 30]) for (let y = Hh - 34; y < Hh - 20; y++) for (let x = cx; x < cx + 14; x++) if (Math.hypot(x - cx - 7, y - (Hh - 27)) < 6.5) { const i = (y * W + x) * 3; buf[i] = buf[i + 1] = buf[i + 2] = 80; }
-  return png(buf, W, Hh, 3);
+/** A generic rating plate: brushed metal, a dark header, field names with blank values, four rivets. No maker, no figures. */
+async function nameplate(W = 384, Hh = 240) {
+  const r = rng(5), rows = [['TYPE', ''], ['No.', 'YEAR'], ['kW', 'min-1'], ['V', 'Hz'], ['IP', 'kg']];
+  const cell = (x, y, w, t) => `<text x="${x}" y="${y + 21}" font-size="17">${t}</text><rect x="${x + 58}" y="${y}" width="${w - 58}" height="28" fill="none" stroke="#2a2f36" stroke-width="1.6"/>` + (t ? Array.from({ length: 3 }, (_, k) => `<rect x="${x + 66 + k * 24}" y="${y + 9}" width="${10 + Math.floor(r() * 11)}" height="10" fill="#3a4048"/>`).slice(0, w > 200 ? 3 : 2).join('') : '');
+  const lines = Array.from({ length: Hh }, (_, y) => `<rect y="${y}" width="${W}" height="1" fill="#fff" opacity="${(r() * 0.16).toFixed(3)}"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#1c2026"><rect width="${W}" height="${Hh}" fill="#c9ccce"/>${lines}
+    <rect x="7" y="7" width="${W - 14}" height="${Hh - 14}" rx="9" fill="none" stroke="#2a2f36" stroke-width="3"/><rect x="30" y="16" width="${W - 60}" height="26" fill="#17375e"/>
+    ${rows.map(([a, b], i) => (b ? cell(30, 52 + i * 35, 158, a) + cell(200, 52 + i * 35, 154, b) : cell(30, 52 + i * 35, 324, a))).join('')}
+    ${[[17, 17], [W - 17, 17], [17, Hh - 17], [W - 17, Hh - 17]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6.5" fill="#8d9194" stroke="#33383f" stroke-width="1.6"/>`).join('')}</svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
 // ---- materials -----------------------------------------------------------------------------------------
-// k: bump = tileable bump map (scale), cc = clear coat, uv = box-projected UVs are generated for this material
+// cc = clear coat. The fine grain of paint and castings is added by the viewer (src/look/pump.ts), so the file carries no UVs for it.
 const MATS = {
   // paint: the motor is satin, the cast parts (volute, bracket) a little duller; the finish option recolours both (names share the prefix)
-  paint_blue: { c: '#143a5e', m: 0, r: 0.4, cc: 0.2, bump: 0.05, uv: true },
-  paint_blue_cast: { c: '#143a5e', m: 0, r: 0.52, cc: 0.1, bump: 0.09, uv: true },
-  paint_green: { c: '#1f4a3a', m: 0, r: 0.4, cc: 0.2, bump: 0.05, uv: true },
-  paint_green_cast: { c: '#1f4a3a', m: 0, r: 0.52, cc: 0.1, bump: 0.09, uv: true },
-  paint_grey: { c: '#232930', m: 0.05, r: 0.42, cc: 0.2, bump: 0.05, uv: true },
-  paint_grey_cast: { c: '#232930', m: 0.05, r: 0.5, cc: 0.1, bump: 0.09, uv: true },
-  paint_base: { c: '#121619', m: 0, r: 0.9, spec: 0.15, bump: 0.08, uv: true },          // baseplate: fixed anthracite epoxy in every finish
-  steel_machined: { c: '#9ea6ae', m: 0.9, r: 0.38 },
-  cast_iron: { c: '#3c4046', m: 0.2, r: 0.62, bump: 0.18, uv: true },
-  steel_zinc: { c: '#858c94', m: 0.7, r: 0.55 },
-  bronze: { c: '#b9873b', m: 1, r: 0.32 },
+  paint_blue: { c: '#13487f', m: 0, r: 0.4, cc: 0.2 },
+  paint_blue_cast: { c: '#13487f', m: 0, r: 0.52, cc: 0.1 },
+  paint_green: { c: '#1c6b4b', m: 0, r: 0.4, cc: 0.2 },
+  paint_green_cast: { c: '#1c6b4b', m: 0, r: 0.52, cc: 0.1 },
+  paint_grey: { c: '#4b555e', m: 0.05, r: 0.42, cc: 0.2 },
+  paint_grey_cast: { c: '#4b555e', m: 0.05, r: 0.5, cc: 0.1 },
+  paint_base: { c: '#474d53', m: 0, r: 0.5, cc: 0.1 },          // baseplate: fixed anthracite epoxy in every finish
+  steel_machined: { c: '#c4c7ca', m: 0.95, r: 0.3 },
+  rotor_steel: { c: '#c3c6c9', m: 0.95, r: 0.31 },                                         // the turning steel inside the motor (blue in the section)
+  cast_iron: { c: '#5c6066', m: 0.2, r: 0.62 },
+  steel_zinc: { c: '#b4b7b4', m: 0.9, r: 0.42 },
+  bronze: { c: '#cf9a55', m: 1, r: 0.32 },
   rubber: { c: '#17181a', m: 0, r: 0.85 },
-  fastener: { c: '#a0a8b0', m: 0.9, r: 0.35 },
+  fastener: { c: '#c0c0ba', m: 0.95, r: 0.34 },
   plastic_black: { c: '#1d1f22', m: 0, r: 0.5 },
-  guard_yellow: { c: '#90560a', m: 0, r: 0.7, spec: 0, double: true },
-  guard_mesh: { c: '#90560a', m: 0, r: 0.7, spec: 0, double: true, perf: true },
+  guard_yellow: { c: '#c98a10', m: 0, r: 0.5, double: true },
+  guard_mesh: { c: '#c98a10', m: 0, r: 0.5, double: true, perf: true },
   guard_inner: { c: '#0f1113', m: 0, r: 0.7, double: true, perf: true },
-  nameplate: { c: '#ffffff', m: 0.85, r: 0.38, plate: true },
+  mark: { c: '#e4e2da', m: 0, r: 0.5 },                                                    // raised arrow, painted white
+  nameplate: { c: '#ffffff', m: 0.35, r: 0.42, plate: true },
 };
 
 // ---- geometry helpers ----------------------------------------------------------------------------------
@@ -143,9 +112,9 @@ const cylY = (y0, y1, r0, r1 = r0, { x = 0, z = 0, seg = 32 } = {}) =>
  * Surface of revolution from [axial, radius] points, with crisp edges: every profile segment keeps its own normal (a
  * chamfer or a flange face stays a flat band), a point marked `'s'` as a third entry is shaded smooth across its two segments.
  * Walk the outline with the material on the right (low axial, up, high axial, down) so the normals point out; the winding is
- * fixed from the normals anyway. axis 'x' (centre cy, cz), 'y' (cx, cz) or 'z' (cx, cy).
+ * fixed from the normals anyway. `arc` = [a0, a1] turns only that part (0 = up, for axis 'x') and closes both ends. axis 'x' (centre cy, cz), 'y' (cx, cz) or 'z' (cx, cy).
  */
-function rev(pts, { axis = 'x', cx = 0, cy = H, cz = 0, seg = 48, flat = false } = {}) {
+function rev(pts, { axis = 'x', cx = 0, cy = H, cz = 0, seg = 48, flat = false, arc = null } = {}) {
   const P = [], Nn = [];
   const sn = pts.slice(0, -1).map((p, i) => { const q = pts[i + 1], dx = q[0] - p[0], dr = q[1] - p[1], l = Math.hypot(dx, dr) || 1; return [-dr / l, dx / l, l]; });
   const norm = (i, k) => {
@@ -158,7 +127,7 @@ function rev(pts, { axis = 'x', cx = 0, cy = H, cz = 0, seg = 48, flat = false }
     if (sn[k][2] < 1e-7) continue;
     const a = pts[k], b = pts[k + 1], na = norm(k, k), nb = norm(k + 1, k);
     for (let j = 0; j < seg; j++) {
-      const t0 = (j / seg) * Math.PI * 2, t1 = ((j + 1) / seg) * Math.PI * 2;
+      const [ta, tb] = arc ?? [0, Math.PI * 2], t0 = ta + (j / seg) * (tb - ta), t1 = ta + ((j + 1) / seg) * (tb - ta);
       const c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
       const V = [[a, na, c0, s0], [b, nb, c0, s0], [a, na, c1, s1], [b, nb, c1, s1]].map(([p, n, c, s]) => ({ p: map(p[0], p[1] * c, p[1] * s), n: nmap(n[0], n[1] * c, n[1] * s) }));
       for (const tri of [[0, 1, 2], [2, 1, 3]]) {
@@ -169,6 +138,18 @@ function rev(pts, { axis = 'x', cx = 0, cy = H, cz = 0, seg = 48, flat = false }
         const nn = [A.n[0] + B.n[0] + C.n[0], A.n[1] + B.n[1] + C.n[1], A.n[2] + B.n[2] + C.n[2]];
         const ord = cr[0] * nn[0] + cr[1] * nn[1] + cr[2] * nn[2] >= 0 ? [A, B, C] : [A, C, B];
         for (const v of ord) { P.push(...v.p); Nn.push(...v.n); }
+      }
+    }
+  }
+  if (arc) {
+    const poly = pts.slice(0, -1).map((q) => new THREE.Vector2(q[0], q[1]));
+    for (const [t, d] of [[arc[0], -1], [arc[1], 1]]) {
+      const n = nmap(0, -Math.sin(t) * d, Math.cos(t) * d);
+      for (const f of THREE.ShapeUtils.triangulateShape(poly, [])) {
+        const v = f.map((i) => map(poly[i].x, poly[i].y * Math.cos(t), poly[i].y * Math.sin(t)));
+        const [a, b, c] = v, e = [0, 1, 2].map((k) => b[k] - a[k]), h = [0, 1, 2].map((k) => c[k] - a[k]);
+        const dot = (e[1] * h[2] - e[2] * h[1]) * n[0] + (e[2] * h[0] - e[0] * h[2]) * n[1] + (e[0] * h[1] - e[1] * h[0]) * n[2];
+        for (const q of dot >= 0 ? v : [a, c, b]) { P.push(...q); Nn.push(...n); }
       }
     }
   }
@@ -218,6 +199,43 @@ const boltY = (x, y0, z, { r = 0.008, len = 0.012, dir = 1 } = {}) => [
   disc(Math.min(y0, y0 + dir * 0.002), Math.max(y0, y0 + dir * 0.002), r * 1.5, { ch: 0.0005, axis: 'y', cx: x, cz: z, seg: 14 }),
 ];
 const flatList = (l) => l.flat();
+/** Plate from a polygon in the (z, y) plane, extruded along X from x0 to x1; `side` the same in the (x, y) plane, extruded along Z. */
+const prismX = (poly, x0, x1, c = 0.002, k = 1) => { const g = side(poly.map(([z, y]) => [-z, y]), 0, x1 - x0, c, k); g.rotateY(Math.PI / 2); g.translate(x0, 0, 0); return g; };
+function side(poly, z0, z1, c = 0.002, k = 1) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, y))), { depth: z1 - z0 - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelOffset: -c, bevelSegments: k });
+  g.translate(0, 0, z0 + c);
+  return g;
+}
+/**
+ * Pipe flange with real bolt holes: a chamfered disc from a0 to a1 along 'x' or 'y', bore and rim shaded round.
+ * The holes straddle the centre lines (first hole half a pitch from the top), as pipe flanges are drilled.
+ */
+function flange(a0, a1, R, bore, n, circle, hr, { axis = 'x', cx = X_PUMP } = {}) {
+  const c = 0.002, ringPts = (r, k, x = 0, y = 0) => Array.from({ length: k }, (_, i) => new THREE.Vector2(x + r * Math.cos((i / k) * Math.PI * 2), y + r * Math.sin((i / k) * Math.PI * 2)));
+  const s = new THREE.Shape(ringPts(R, 72));
+  const holes = [[0, 0, bore, 48], ...Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2; return [circle * Math.cos(a), circle * Math.sin(a), hr, 14]; })];
+  for (const [x, y, r, k] of holes) s.holes.push(new THREE.Path(ringPts(r, k, x, y).reverse()));
+  const g = new THREE.ExtrudeGeometry(s, { depth: a1 - a0 - 2 * c, bevelEnabled: true, bevelThickness: c, bevelSize: c, bevelOffset: -c, bevelSegments: 1 });
+  const p = g.attributes.position, q = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) if (Math.abs(q.getZ(i)) < 0.9) {        // round shading on the rim, the bore and the holes
+    const x = p.getX(i), y = p.getY(i), nz = q.getZ(i);
+    let best = [0, 0, R], d = Math.abs(Math.hypot(x, y) - R);
+    for (const h of holes) { const e = Math.abs(Math.hypot(x - h[0], y - h[1]) - h[2]); if (e < d) { d = e; best = h; } }
+    const u = x - best[0], v = y - best[1], l = Math.hypot(u, v) || 1, sg = Math.sign(u * q.getX(i) + v * q.getY(i)) || 1, k = Math.sqrt(1 - nz * nz) * sg;
+    q.setXYZ(i, (u / l) * k, (v / l) * k, nz);
+  }
+  g.translate(0, 0, c);
+  if (axis === 'x') { g.rotateY(Math.PI / 2); g.translate(a0, H, 0); } else { g.rotateX(-Math.PI / 2); g.translate(cx, a0, 0); }
+  return g;
+}
+/** Weld bead between two points: a rippled quarter-round, sunk into the corner. */
+function bead(a, b, r = 0.0042) {
+  const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), L = D.length(), n = Math.max(3, Math.round(L / 0.011));
+  D.normalize();
+  const U = Math.abs(D.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), V = D.clone().cross(U).normalize();
+  const g = grid(n, 6, (u, v) => { const k = Math.round(u * n), rr = k === 0 || k === n ? 0 : r * (k % 2 ? 1.1 : 0.86), t = v * Math.PI * 2; return A.clone().addScaledVector(D, u * L).addScaledVector(U, rr * Math.cos(t)).addScaledVector(V, rr * Math.sin(t)).toArray(); }, { flip: true });
+  return g;
+}
 
 // ---- model assembly ------------------------------------------------------------------------------------
 const doc = new Document();
@@ -229,10 +247,7 @@ const variantsExt = doc.createExtension(KHRMaterialsVariants);
 const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
 const specularExt = doc.createExtension(KHRMaterialsSpecular);
 const hexColor = (c) => ColorUtils.hexToFactor(parseInt(c.slice(1), 16), [0, 0, 0, 1]);
-const maps = await surfaceMaps();
 const tex = {
-  bump: doc.createTexture('bump').setImage(maps.normal).setMimeType('image/png'),
-  mr: doc.createTexture('roughness').setImage(maps.mr).setMimeType('image/png'),
   perf: doc.createTexture('perforation').setImage(await perforation()).setMimeType('image/png'),
   plate: doc.createTexture('nameplate').setImage(await nameplate()).setMimeType('image/png'),
 };
@@ -241,13 +256,12 @@ for (const [name, d] of Object.entries(MATS)) {
   const m = doc.createMaterial(name).setBaseColorFactor(hexColor(d.c)).setMetallicFactor(d.m).setRoughnessFactor(d.r).setDoubleSided(!!d.double);
   if (d.cc) m.setExtension('KHR_materials_clearcoat', clearcoatExt.createClearcoat().setClearcoatFactor(d.cc).setClearcoatRoughnessFactor(0.22));
   if (d.spec !== undefined) m.setExtension('KHR_materials_specular', specularExt.createSpecular().setSpecularFactor(d.spec));
-  if (d.bump) { m.setNormalTexture(tex.bump).setNormalScale(d.bump).setMetallicRoughnessTexture(tex.mr); }
   if (d.perf) { m.setBaseColorTexture(tex.perf).setAlphaMode('MASK').setAlphaCutoff(0.35); }
   if (d.plate) m.setBaseColorTexture(tex.plate);
   mats[name] = m;
 }
 const PAINTS = [['paint_blue', 'paint_green', 'paint_grey'], ['paint_blue_cast', 'paint_green_cast', 'paint_grey_cast']];
-const CAST_PARTS = new Set(['volute_casing', 'bearing_bracket']);
+const CAST_PARTS = new Set(['volute_casing', 'bearing_bracket', 'suction_flange', 'discharge_flange', 'casing_cover']);
 const BASE_PARTS = /^base_frame/;
 const variants = Object.fromEntries(['finish-blue', 'finish-green', 'finish-grey'].map((n) => [n, variantsExt.createVariant(n)]));
 
@@ -262,23 +276,6 @@ function clean(g, keepUv = false) {
   if (!o.attributes.normal) o.computeVertexNormals();
   return o;
 }
-/** Box-projected UVs (the dominant axis of each triangle), 0.2 m per texture repeat: the bump map tiles without a visible seam. */
-function boxUv(g, tile = 0.2) {
-  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i += 3) {
-    const a = new THREE.Vector3().fromBufferAttribute(p, i), b = new THREE.Vector3().fromBufferAttribute(p, i + 1), c = new THREE.Vector3().fromBufferAttribute(p, i + 2);
-    const n = b.clone().sub(a).cross(c.clone().sub(a));
-    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
-    for (let k = 0; k < 3; k++) {
-      const v = [a, b, c][k];
-      const [u, w] = ax >= ay && ax >= az ? [v.z, v.y] : ay >= az ? [v.x, v.z] : [v.x, v.y];
-      uv[(i + k) * 2] = u / tile; uv[(i + k) * 2 + 1] = w / tile;
-    }
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
-
 /** Indexed grid surface from f(u, v) -> [x, y, z]; v wraps around when `wrap` (so the normals stay smooth). */
 function grid(nu, nv, f, { wrap = true, flip = false } = {}) {
   const pos = [], idx = [];
@@ -349,16 +346,22 @@ const volute = part('volute_casing');
     return ring([rc * Math.cos(a), rc * Math.sin(a)], [Math.cos(a), Math.sin(a)], BW * (BW0 + (1 - BW0) * s), A, t);
   };
   const sec = (u, t) => (u <= nS ? secS(u / nS, t) : (() => { const q = loft((u - nS) / nL); return ring(q.P, q.N, q.bx, q.bn, t); })());
-  add(volute, grid(nS + nL, nT, (u, v) => sec(Math.round(u * (nS + nL)), v * Math.PI * 2), { flip: true }), 'paint_blue');
-  // cap of the tongue end, hidden inside the outlet tube (cutwater)
-  {
-    const a = VOL_A0, rc = RIN + A0;
-    const pos = [X_PUMP, H + rc * Math.cos(a), rc * Math.sin(a)], idx = [];
-    for (let j = 0; j < nT; j++) { pos.push(...secS(0, (j / nT) * Math.PI * 2)); idx.push(0, 1 + j, 1 + ((j + 1) % nT)); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    add(volute, g, 'paint_blue');
-  }
+  // The casting is a wall of WALL thickness: outer skin and water passage, open towards the impeller along the spiral. The slot spans the
+  // impeller's outlet (x 0.55 to 0.62) and closes where the outlet leaves the circle. Four skins and two ends make one closed solid.
+  const WALL = 0.008, Q = Math.PI / 180, n = nS + nL;
+  const slot = (i) => { const k = i <= nS ? 1 : Math.max(0, 1 - (i - nS) / 5); return [(270 - 65 * k) * Q, (270 + 19 * k) * Q]; };
+  const secI = (u, t) => {                                       // the same section, WALL further in
+    const c = sec(u, 0), d = sec(u, Math.PI / 2), m = [0, 1, 2].map((k) => (sec(u, Math.PI)[k] + c[k]) / 2), o = sec(u, t);
+    const bx = Math.abs(c[0] - m[0]), bn = Math.hypot(d[1] - m[1], d[2] - m[2]), kx = (bx - WALL) / bx, kn = (bn - WALL) / bn;
+    return [m[0] + (o[0] - m[0]) * kx, m[1] + (o[1] - m[1]) * kn, m[2] + (o[2] - m[2]) * kn];
+  };
+  const tOf = (i, v) => { const [a, b] = slot(i); return b + v * (a + Math.PI * 2 - b); };
+  add(volute, [
+    grid(n, nT, (u, v) => { const i = Math.round(u * n); return sec(i, tOf(i, v)); }, { flip: true, wrap: false }),
+    grid(n, nT, (u, v) => { const i = Math.round(u * n); return secI(i, tOf(i, v)); }, { wrap: false }),
+    ...[0, 1].map((e) => grid(n, 1, (u, v) => { const i = Math.round(u * n); return (v < 0.5 ? sec : secI)(i, tOf(i, e)); }, { wrap: false, flip: e === 1 })),
+    ...[0, n].map((i) => grid(1, nT, (u, v) => (u < 0.5 ? sec : secI)(i, tOf(i, v)), { wrap: false, flip: i !== 0 })),
+  ], 'paint_blue');
   if (process.env.VOL_CHECK) {                                // how far the tongue's start ring lies outside the outlet tube (metres, <= 0 = buried)
     let worst = -1;
     for (let j = 0; j < nT; j++) {
@@ -370,49 +373,71 @@ const volute = part('volute_casing');
     console.log('tongue ring outside tube by (ellipse units, <0 buried):', worst.toFixed(3));
     for (const w of [0, 0.25, 0.5, 0.75, 1]) { const q = loft(w); console.log('loft', w, q.P.map((x) => x.toFixed(3)), q.bx.toFixed(3), q.bn.toFixed(3)); }
   }
-  // front wall around the suction eye (faces +x) and the suction nozzle: a thick-walled tube with a real bore
-  const xw = X_PUMP + BW + 0.002;
-  add(volute, rev([[xw - 0.030, RIN + 0.068, 's'], [xw - 0.014, RIN + 0.044, 's'], [xw - 0.004, RIN + 0.02, 's'], [xw, 0.095, 's'], [xw, 0.046]], { seg: 64 }), 'paint_blue');   // cast cove where the spiral meets the wall
-  add(volute, rev([[xw - 0.006, 0.044], [xw - 0.006, 0.066], [0.738, 0.058], [0.80, 0.056], [0.80, 0.044], [xw - 0.006, 0.044]], { seg: 44 }), 'paint_blue');
-  add(volute, rev([[0.730, 0.055], [0.730, 0.064], [0.734, 0.068], [0.752, 0.068], [0.756, 0.064], [0.756, 0.054]], { seg: 44 }), 'paint_blue');      // casting band on the nozzle
-  // discharge nozzle (vertical, DN50 class), its collar and the bore
-  add(volute, rev([[yTop - 0.04, 0.034], [yTop - 0.04, 0.047], [0.598, 0.040], [0.598, 0.034], [yTop - 0.04, 0.034]], { axis: 'y', cx: X_PUMP, cy: 0, seg: 40 }), 'paint_blue');
-  add(volute, rev([[yTop - 0.014, 0.047], [yTop - 0.014, 0.058], [yTop - 0.010, 0.062], [yTop + 0.010, 0.062], [yTop + 0.014, 0.058], [yTop + 0.014, 0.046]], { axis: 'y', cx: X_PUMP, seg: 40 }), 'paint_blue');
-  // rim ring where the cover bolts on
-  const xr = X_PUMP - BW - 0.004;
-  add(volute, rev([[xr, RIN + 0.04], [xr, RIN + 0.066], [xr + 0.004, RIN + 0.07], [xr + 0.014, RIN + 0.07], [xr + 0.018, RIN + 0.066], [xr + 0.018, RIN + 0.04]], { seg: 64 }), 'paint_blue');
-  // drain boss with a hex drain plug at the bottom
-  const yb = H - RIN - 2 * A1 + 0.006;
-  add(volute, rev([[yb - 0.022, 0.0], [yb - 0.022, 0.017], [yb, 0.02], [yb + 0.01, 0.0]], { axis: 'y', cx: X_PUMP, cy: 0, seg: 24 }), 'paint_blue');
-  add(volute, hex(yb - 0.034, yb - 0.022, 0.011, { axis: 'y', cx: X_PUMP }), 'steel_zinc');
-  // foot: a cast pedestal under the spiral, bolted to a machined pad on the baseplate extension (pad top y = 0.046)
-  add(volute, [cbox(0.552, 0.648, 0.062, 0.1, -0.07, 0.07, 0.006), cbox(0.52, 0.68, 0.046, 0.062, -0.14, 0.14, 0.004)], 'paint_blue');
-  add(volute, flatList(ringOf(4, (a, i) => boltY(0.545 + (i % 2) * 0.11, 0.062, (i < 2 ? -1 : 1) * 0.11, { r: 0.009, len: 0.014 }), Math.PI / 4)), 'fastener');
+  // front wall round the suction eye with the seat of the wear ring, and the suction nozzle (DN80), a thick-walled tube with a real bore
+  add(volute, rev([[0.6505, 0.050], [0.6505, 0.0575], [0.632, 0.0575], [0.622, 0.066], [0.624, 0.118], [0.648, 0.130], [0.646, 0.148], [0.651, 0.150], [0.660, 0.128, 's'], [0.664, 0.095, 's'], [0.664, 0.050], [0.6505, 0.050]], { seg: 72 }), 'paint_blue');
+  add(volute, rev([[0.6505, 0.043], [0.6505, 0.060], [0.660, 0.074], [0.668, 0.067, 's'], [0.690, 0.060, 's'], [0.738, 0.0555, 's'], [0.7785, 0.055], [0.7785, 0.043], [0.6505, 0.043]], { seg: 56 }), 'paint_blue');
+  add(volute, rev([[0.632, 0.0482], [0.632, 0.0574], [0.650, 0.0574], [0.650, 0.0482], [0.632, 0.0482]], { seg: 48 }), 'bronze');                       // replaceable wear ring
+  // discharge nozzle (DN50, vertical)
+  add(volute, rev([[yTop - 0.042, 0.0375], [yTop - 0.042, 0.0452], [yTop - 0.034, 0.0463, 's'], [0.560, 0.0463, 's'], [0.5985, 0.0455], [0.5985, 0.034], [yTop - 0.042, 0.0375]], { axis: 'y', cx: X_PUMP, seg: 48 }), 'paint_blue');
+  // rim where the bracket bolts on (the cover sits clamped between the two)
+  add(volute, rev([[0.534, 0.1275], [0.534, 0.180], [0.536, 0.182], [0.550, 0.182], [0.553, 0.179], [0.556, 0.174], [0.556, 0.1275], [0.534, 0.1275]], { seg: 72 }), 'paint_blue');
+  // drain plug at the lowest point of the spiral, on the open side
+  const yd = H - 0.168;
+  add(volute, rev([[0.640, 0], [0.640, 0.019], [0.664, 0.017], [0.667, 0.014], [0.667, 0]], { cy: yd, seg: 24 }), 'paint_blue');
+  add(volute, [hex(0.667, 0.679, 0.011, { cy: yd }), disc(0.667, 0.6685, 0.0135, { cy: yd, ch: 0.0004, seg: 18 })], 'steel_zinc');
+  // two cast feet: a web that follows the spiral (its top lies inside the wall), stiffened, on two soles
+  const outerR = (a) => { const s = (a - VOL_A0) / (aT - VOL_A0); return RIN + 2 * lerp(A0, A1S, s) - 0.003; };
+  const under = (a0, a1, k = 14) => Array.from({ length: k + 1 }, (_, i) => { const a = Math.PI + a0 + (i / k) * (a1 - a0), r = outerR(a); return [r * Math.sin(a), H + r * Math.cos(a)]; });
+  for (const s of [-1, 1]) {
+    const top = under(-s * 0.16, -s * 0.72);
+    add(volute, prismX([[s * 0.128, 0.052], [s * 0.052, 0.052], ...top], 0.588, 0.612, 0.0025), 'paint_blue');
+    add(volute, cbox(0.535, 0.665, 0.046, 0.060, Math.min(s * 0.046, s * 0.14), Math.max(s * 0.046, s * 0.14), 0.004), 'paint_blue');
+    const ar = Math.PI - s * 0.43, yr = H - Math.sqrt((outerR(ar) - 0.004) ** 2 - 0.088 ** 2);
+    add(volute, side([[0.552, 0.056], [0.648, 0.056], [0.626, yr], [0.574, yr]], s * 0.088 - 0.006, s * 0.088 + 0.006, 0.002), 'paint_blue');
+    add(volute, flatList([0.553, 0.647].map((x) => boltY(x, 0.060, s * 0.116, { r: 0.0105, len: 0.013 }))), 'fastener');
+  }
+  // the crotch between the beginning of the spiral and the outlet is filled with metal: a thick web with a hollow, rounded edge, so the
+  // outlet grows out of the casing instead of standing behind it
+  {
+    const P0c = [0.040, 0.556], P1c = [0.146, 0.412], C = [0.050, 0.462], edge = Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t; return [0, 1].map((k) => u * u * P0c[k] + 2 * u * t * C[k] + t * t * P1c[k]); });
+    const poly = [...edge, [0.110, 0.400], [0.060, 0.440], [0.030, 0.470], [0.030, 0.556]];
+    add(volute, prismX(poly, X_PUMP - 0.026, X_PUMP + 0.026, 0.014, 4), 'paint_blue');
+  }
   // gauge tapping on the discharge nozzle
-  add(volute, [rev([[0.04, 0.0], [0.04, 0.0125], [0.05, 0.0125], [0.05, 0.0]], { axis: 'z', cx: X_PUMP, cy: 0.525, seg: 16 })], 'paint_blue');
-  add(volute, [hex(0.05, 0.059, 0.0095, { axis: 'z', cx: X_PUMP, cy: 0.525 }), disc(0.059, 0.062, 0.006, { axis: 'z', cx: X_PUMP, cy: 0.525, ch: 0.001, seg: 10 })], 'fastener');
+  add(volute, [rev([[0.036, 0.0], [0.036, 0.0135], [0.053, 0.0125], [0.055, 0.011], [0.055, 0.0]], { axis: 'z', cx: X_PUMP, cy: 0.546, seg: 20 })], 'paint_blue');
+  add(volute, [hex(0.055, 0.065, 0.0098, { axis: 'z', cx: X_PUMP, cy: 0.546 })], 'steel_zinc');
+  // rotation arrow, raised on the front wall and painted white: the shaft turns this way (+x rotation, from the top towards +z)
+  {
+    const pts = [], a0 = 0.12, a1 = 1.18, rI = 0.1005, rO = 0.1095, rm = (rI + rO) / 2, k = 16;
+    const P = (r, a) => [r * Math.sin(a), H + r * Math.cos(a)];
+    for (let i = 0; i <= k; i++) pts.push(P(rO, a0 + (i / k) * (a1 - a0)));
+    pts.push(P(rm + 0.0115, a1), P(rm, a1 + 0.22), P(rm - 0.0115, a1));
+    for (let i = k; i >= 0; i--) pts.push(P(rI, a0 + (i / k) * (a1 - a0)));
+    add(volute, prismX(pts, 0.6600, 0.6652, 0.0006), 'mark');
+  }
 }
 
+// The flanges are cast on: they move with the casing. Raised faces and bolt circles of DN80 and DN50, PN16. The bolts wait in their holes:
+// heads seated on the back, ends flush with the face.
 const suctionFlange = part('suction_flange');
 {
-  const x0 = 0.80, t = 0.024;
-  add(suctionFlange, disc(x0 - t - 0.003, x0 - t, 0.093, { ch: 0.0004, hole: 0.067, seg: 56 }), 'rubber');                       // gasket behind the flange
-  add(suctionFlange, disc(x0 - t, x0, 0.100, { ch: 0.004, hole: 0.044, seg: 64 }), 'cast_iron');
-  add(suctionFlange, disc(x0, x0 + 0.004, 0.083, { ch: 0.0008, hole: 0.044, seg: 64 }), 'steel_machined');            // machined raised face
-  add(suctionFlange, rev([[x0 + 0.0041, 0.062], [x0 + 0.0041, 0.064], [x0 + 0.0046, 0.064], [x0 + 0.0046, 0.062]], { seg: 64 }), 'steel_zinc');   // gasket groove
-  const studs = ringOf(8, (a) => { const [y, z] = polar(0.080, a); return cylX(x0 - t - 0.012, x0 + 0.014, 0.0065, 0.0065, { y, z, seg: 10 }); });
-  add(suctionFlange, studs, 'fastener');
-  add(suctionFlange, flatList(ringOf(8, (a) => boltX(x0 - t, -1, 0.080, a, { len: 0.012, r: 0.0095 }))).concat(flatList(ringOf(8, (a) => boltX(x0 + 0.004, 1, 0.080, a, { len: 0.012, r: 0.0095 })))), 'fastener');
+  const x0 = 0.801, t = 0.0225;
+  add(suctionFlange, rev([[0.748, 0.0553], [0.748, 0.0560], [0.764, 0.0590, 's'], [0.774, 0.066, 's'], [0.779, 0.074], [0.782, 0.074], [0.782, 0.0553], [0.748, 0.0553]], { seg: 56 }), 'paint_blue');
+  add(suctionFlange, flange(x0 - t, x0, 0.100, 0.043, 8, 0.080, 0.0092), 'paint_blue');
+  add(suctionFlange, disc(x0 - 0.0005, x0 + 0.003, 0.069, { ch: 0.0006, hole: 0.0432, seg: 64 }), 'steel_machined');            // machined raised face
+  const at = ringOf(8, (a) => a, Math.PI / 8);
+  add(suctionFlange, at.map((a) => { const [y, z] = polar(0.080, a); return disc(x0 - t - 0.001, x0 + 0.0005, 0.0079, { cy: y, cz: z, ch: 0.001, seg: 14 }); }), 'fastener');
+  add(suctionFlange, flatList(at.map((a) => boltX(x0 - t, -1, 0.080, a, { len: 0.0125, r: 0.0135 }))), 'fastener');
 }
 const dischargeFlange = part('discharge_flange');
 {
-  const y1 = 0.62, t = 0.022;
-  add(dischargeFlange, disc(y1 - t - 0.003, y1 - t, 0.075, { ch: 0.0004, hole: 0.05, axis: 'y', cx: X_PUMP, seg: 48 }), 'rubber');
-  add(dischargeFlange, disc(y1 - t, y1, 0.082, { ch: 0.004, hole: 0.034, axis: 'y', cx: X_PUMP, seg: 56 }), 'cast_iron');
-  add(dischargeFlange, disc(y1, y1 + 0.004, 0.066, { ch: 0.0008, hole: 0.034, axis: 'y', cx: X_PUMP, seg: 48 }), 'steel_machined');
-  const ang = (a) => [X_PUMP + 0.063 * Math.cos(a), 0.063 * Math.sin(a)];
-  add(dischargeFlange, ringOf(4, (a) => { const [x, z] = ang(a); return cylY(y1 - t - 0.012, y1 + 0.016, 0.0062, 0.0062, { x, z, seg: 10 }); }, Math.PI / 4), 'fastener');
-  add(dischargeFlange, flatList(ringOf(4, (a) => { const [x, z] = ang(a); return boltY(x, y1 + 0.004, z, { r: 0.0085, len: 0.014 }); }, Math.PI / 4)).concat(flatList(ringOf(4, (a) => { const [x, z] = ang(a); return boltY(x, y1 - t, z, { r: 0.0085, len: 0.012, dir: -1 }); }, Math.PI / 4))), 'fastener');
+  const y1 = 0.6205, t = 0.0215, ax = { axis: 'y', cx: X_PUMP };
+  add(dischargeFlange, rev([[0.570, 0.0456], [0.570, 0.0466], [0.586, 0.0495, 's'], [0.595, 0.056, 's'], [0.5995, 0.063], [0.602, 0.063], [0.602, 0.0456], [0.570, 0.0456]], { ...ax, seg: 48 }), 'paint_blue');
+  add(dischargeFlange, flange(y1 - t, y1, 0.0825, 0.034, 4, 0.0625, 0.0092, { axis: 'y' }), 'paint_blue');
+  add(dischargeFlange, disc(y1 - 0.0005, y1 + 0.0035, 0.051, { ch: 0.0006, hole: 0.0342, ...ax, seg: 52 }), 'steel_machined');
+  const at = ringOf(4, (a) => [X_PUMP + 0.0625 * Math.cos(a), 0.0625 * Math.sin(a)], Math.PI / 4);
+  add(dischargeFlange, at.map(([x, z]) => disc(y1 - t - 0.001, y1 + 0.0005, 0.0079, { axis: 'y', cx: x, cz: z, ch: 0.001, seg: 14 })), 'fastener');
+  add(dischargeFlange, flatList(at.map(([x, z]) => boltY(x, y1 - t, z, { r: 0.0135, len: 0.0125, dir: -1 }))), 'fastener');
 }
 
 const impeller = part('impeller', [X_PUMP - 0.012, H, 0]);
@@ -447,17 +472,13 @@ const impeller = part('impeller', [X_PUMP - 0.012, H, 0]);
 
 const cover = part('casing_cover');
 {
-  const x1 = X_PUMP - BW - 0.004;
-  const rr = RIN + 0.07 + 0.012;
-  // a thin flange plate with a raised hub (stuffing box side), the machined seal seat and the bolt-hole ring face the casing
-  add(cover, rev([[x1 - 0.030, 0.062], [x1 - 0.030, 0.086], [x1 - 0.014, 0.100, 's'], [x1 - 0.008, rr - 0.004], [x1 - 0.005, rr], [x1 + 0.007, rr], [x1 + 0.010, rr - 0.004], [x1 + 0.010, 0.100], [x1 - 0.030, 0.062]], { seg: 64 }), 'cast_iron');
-  add(cover, rev([[x1 - 0.074, 0.050], [x1 - 0.074, 0.056], [x1 - 0.070, 0.060], [x1 - 0.034, 0.060], [x1 - 0.030, 0.056], [x1 - 0.030, 0.050], [x1 - 0.074, 0.050]], { seg: 36 }), 'cast_iron');   // seal housing
-  add(cover, disc(x1 - 0.090, x1 - 0.074, 0.062, { ch: 0.003, hole: 0.034, seg: 40 }), 'steel_machined');                                      // gland plate
-  add(cover, flatList([0.4, 0.4 + Math.PI].map((a) => boltX(x1 - 0.090, -1, 0.050, a, { r: 0.0075, len: 0.012 }))), 'fastener');             // gland nuts
-  add(cover, flatList(ringOf(12, (a) => boltX(x1 - 0.008, -1, rr - 0.014, a, { r: 0.0105, len: 0.015 }))), 'fastener');                         // cover bolt circle
-  add(cover, disc(x1 + 0.010, x1 + 0.013, 0.104, { ch: 0.0006, hole: 0.07, seg: 56 }), 'steel_machined');                                      // seal seat
-  add(cover, ringOf(12, (a) => { const [y, z] = polar(rr - 0.014, a); return disc(x1 + 0.010, x1 + 0.0112, 0.0075, { cy: y, cz: z, ch: 0.0004, seg: 12 }); }), 'plastic_black');   // bolt holes
-  add(cover, disc(x1 + 0.0098, x1 + 0.0104, rr - 0.001, { ch: 0.0002, hole: rr - 0.006, seg: 64 }), 'plastic_black');                          // joint line
+  // a dished cover, held between the casing rim and the bracket: flange, spigot into the casing, stuffing box with its gland
+  add(cover, rev([[0.470, 0.046], [0.470, 0.058], [0.473, 0.061], [0.498, 0.061, 's'], [0.511, 0.068, 's'], [0.516, 0.084], [0.516, 0.150], [0.5335, 0.150], [0.5335, 0.127], [0.541, 0.126], [0.541, 0.038], [0.528, 0.038], [0.528, 0.046], [0.470, 0.046]], { seg: 64 }), 'paint_blue');
+  add(cover, ringOf(4, (a) => around(side([[0.474, H + 0.056], [0.517, H + 0.056], [0.517, H + 0.112], [0.508, H + 0.104]], -0.004, 0.004, 0.0015), a), Math.PI / 4), 'paint_blue');   // ribs behind it
+  add(cover, disc(0.5405, 0.5422, 0.118, { ch: 0.0005, hole: 0.0385, seg: 56 }), 'steel_machined');                       // turned face behind the impeller
+  add(cover, disc(0.5336, 0.5341, 0.1495, { ch: 0.0002, hole: 0.1275, seg: 48 }), 'rubber');                               // gasket
+  add(cover, rev([[0.457, 0.0365], [0.457, 0.060], [0.460, 0.063], [0.4695, 0.063], [0.4695, 0.0365], [0.457, 0.0365]], { seg: 44 }), 'steel_machined');   // gland
+  add(cover, flatList(ringOf(4, (a) => { const [y, z] = polar(0.0535, a); return [...boltX(0.457, -1, 0.0535, a, { r: 0.0078, len: 0.009 }), cylX(0.440, 0.452, 0.0042, 0.0042, { y, z, seg: 10 })]; })), 'fastener');
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -465,30 +486,52 @@ const cover = part('casing_cover');
 // ---------------------------------------------------------------------------------------------------------
 const bracket = part('bearing_bracket');
 {
-  const xc = X_PUMP - BW - 0.004 - 0.072;      // where the seal housing ends (0.466)
-  add(bracket, rev([[0.31, 0.074], [0.31, 0.080, 's'], [0.40, 0.092, 's'], [xc, 0.100], [xc, 0.074], [0.31, 0.074]], { seg: 44 }), 'paint_blue');   // lantern
-  add(bracket, rev([[0.20, 0.0], [0.20, 0.078], [0.204, 0.082], [0.306, 0.082], [0.31, 0.078], [0.31, 0.0]], { seg: 40 }), 'paint_blue');              // bearing housing
-  add(bracket, rev([[0.19, 0.0], [0.19, 0.080], [0.194, 0.084], [0.206, 0.084], [0.206, 0.0]], { seg: 40 }), 'cast_iron');                              // end cap
-  add(bracket, flatList(ringOf(4, (a) => boltX(0.19, -1, 0.07, a + Math.PI / 4, { r: 0.0065, len: 0.008 }))), 'fastener');
-  add(bracket, flatList(ringOf(6, (a) => boltX(xc, 1, 0.088, a, { r: 0.0085, len: 0.012 }), 0.2)), 'fastener');                                      // lantern flange bolts
-  // grease nipple on a pad, and an oil level sight glass
-  add(bracket, cbox(0.20, 0.275, H + 0.078, H + 0.092, -0.022, 0.022, 0.003), 'cast_iron');
-  add(bracket, [hex(H + 0.092, H + 0.100, 0.0055, { axis: 'y', cx: 0.255 }), rev([[H + 0.100, 0.0], [H + 0.100, 0.0035], [H + 0.108, 0.0035], [H + 0.108, 0.0]], { axis: 'y', cx: 0.255, seg: 10 })], 'steel_machined');
-  add(bracket, [disc(0.079, 0.085, 0.0185, { axis: 'z', cx: 0.26, cy: H - 0.012, ch: 0.002, seg: 24, hole: 0.0125 })], 'steel_machined');
-  add(bracket, [disc(0.080, 0.086, 0.0125, { axis: 'z', cx: 0.26, cy: H - 0.012, ch: 0.002, seg: 24 })], 'plastic_black');          // oil sight glass
-  add(bracket, [rev([[H + 0.092, 0.0], [H + 0.092, 0.011], [H + 0.104, 0.011], [H + 0.104, 0.0]], { axis: 'y', cx: 0.215, seg: 14 }), disc(H + 0.104, H + 0.112, 0.0085, { axis: 'y', cx: 0.215, ch: 0.003, seg: 14 })], 'plastic_black');   // breather
-  // support foot under the bracket, bolted to the baseplate
-  add(bracket, [cbox(0.30, 0.44, RAIL_TOP, H - 0.05, -0.07, 0.07, 0.005), cbox(0.285, 0.455, RAIL_TOP, RAIL_TOP + 0.014, -0.10, 0.10, 0.004)], 'paint_blue');
-  add(bracket, flatList([[0.30, -0.085], [0.44, -0.085], [0.30, 0.085], [0.44, 0.085]].map(([x, z]) => boltY(x < 0.4 ? 0.298 : 0.442, RAIL_TOP + 0.014, z, { r: 0.0085, len: 0.012 }))), 'fastener');
-  // ribs from the foot to the lantern
-  add(bracket, [cbox(0.34, 0.40, H - 0.08, H - 0.02, -0.075, -0.063, 0.003), cbox(0.34, 0.40, H - 0.08, H - 0.02, 0.063, 0.075, 0.003)], 'paint_blue');
+  // the lantern: a bolting flange on the casing, two arms (above and below) and a collar on the bearing housing; the two side windows show
+  // the gland and the turning shaft
+  add(bracket, rev([[0.508, 0.136], [0.508, 0.178], [0.512, 0.182], [0.5325, 0.182], [0.5325, 0.1505], [0.5155, 0.1505], [0.5155, 0.136], [0.508, 0.136]], { seg: 72 }), 'paint_blue');
+  const arm = [[0.312, 0.070], [0.312, 0.083], [0.345, 0.089, 's'], [0.400, 0.106, 's'], [0.455, 0.128, 's'], [0.511, 0.151], [0.511, 0.138], [0.455, 0.115, 's'], [0.400, 0.093, 's'], [0.345, 0.077, 's'], [0.312, 0.070]];
+  for (const c of [0, Math.PI]) {
+    add(bracket, rev(arm, { seg: 18, arc: [c - 0.66, c + 0.66] }), 'paint_blue');
+    for (const e of [-0.66, 0.66]) add(bracket, rev(arm.map(([x, r, k]) => [x, r + (r > 0.0 && [0.083, 0.089, 0.106, 0.128, 0.151].includes(r) ? 0.0025 : -0.0015), k]), { seg: 2, arc: [c + e - 0.035, c + e + 0.035] }), 'paint_blue');   // thickened window edges
+  }
+  add(bracket, flatList(ringOf(8, (a) => boltX(0.508, -1, 0.1665, a, { r: 0.0112, len: 0.0105 }), Math.PI / 8)), 'fastener');          // casing bolts, seated on the flange
+  add(bracket, ringOf(8, (a) => { const [y, z] = polar(0.1665, a); return disc(0.556, 0.5595, 0.006, { cy: y, cz: z, ch: 0.001, seg: 12 }); }, Math.PI / 8), 'fastener');   // their ends
+  // bearing housing with raised bands over both bearings, bearing covers, two bearings
+  add(bracket, rev([[0.204, 0.062], [0.204, 0.083], [0.207, 0.086], [0.230, 0.086], [0.237, 0.081, 's'], [0.285, 0.081, 's'], [0.292, 0.086], [0.316, 0.086], [0.320, 0.084], [0.320, 0.062], [0.204, 0.062]], { seg: 56 }), 'paint_blue');
+  add(bracket, rev([[0.184, 0.0275], [0.184, 0.058], [0.188, 0.062], [0.195, 0.064], [0.195, 0.082], [0.197, 0.084], [0.2035, 0.084], [0.2035, 0.0275], [0.184, 0.0275]], { seg: 52 }), 'paint_blue');
+  add(bracket, rev([[0.3165, 0.0275], [0.3165, 0.080], [0.330, 0.080], [0.334, 0.076], [0.334, 0.034], [0.340, 0.032], [0.340, 0.0275], [0.3165, 0.0275]], { seg: 48 }), 'paint_blue');
+  add(bracket, flatList(ringOf(4, (a) => boltX(0.195, -1, 0.0735, a, { r: 0.0068, len: 0.008 }), Math.PI / 4)), 'fastener');
+  add(bracket, [0.209, 0.290].map((x) => rev([[x, 0.053], [x, 0.0618], [x + 0.022, 0.0618], [x + 0.022, 0.053], [x + 0.016, 0.0505], [x + 0.006, 0.0505], [x, 0.053]], { seg: 40 })), 'steel_machined');   // outer races
+  // grease nipples, one for each bearing (the only lubrication system)
+  for (const x of [0.2185, 0.304]) {
+    add(bracket, cylY(H + 0.080, H + 0.091, 0.0095, 0.0085, { x, seg: 18 }), 'paint_blue');
+    add(bracket, [hex(H + 0.091, H + 0.097, 0.0062, { axis: 'y', cx: x }), rev([[H + 0.097, 0], [H + 0.097, 0.0034], [H + 0.102, 0.0026], [H + 0.105, 0.0036], [H + 0.108, 0.0026], [H + 0.108, 0]], { axis: 'y', cx: x, seg: 12 })], 'steel_zinc');
+  }
+  // name plate on a cast pad (etched marks, no maker's name)
+  add(bracket, cbox(0.216, 0.307, H - 0.0275, H + 0.0275, 0.068, 0.0885, 0.003), 'paint_blue');
+  add(bracket, cbox(0.2205, 0.3025, H - 0.0235, H + 0.0235, 0.088, 0.0895, 0.0004), 'steel_zinc');
+  add(bracket, rot(new THREE.PlaneGeometry(0.080, 0.045), (g) => g.translate(0.2615, H, 0.0897)), 'nameplate', true);
+  // support foot at the drive end: a plate that meets the housing, a gusset and a sole on the baseplate
+  const arcTop = Array.from({ length: 13 }, (_, i) => { const a = Math.PI - 0.95 + (i / 12) * 1.9; return [0.072 * Math.sin(a), H + 0.072 * Math.cos(a)]; });
+  add(bracket, prismX([[-0.078, RAIL_TOP + 0.006], [-0.066, 0.215], ...arcTop.reverse(), [0.066, 0.215], [0.078, RAIL_TOP + 0.006]], 0.250, 0.264, 0.003), 'paint_blue');
+  add(bracket, side([[0.262, RAIL_TOP + 0.006], [0.298, RAIL_TOP + 0.006], [0.272, 0.226], [0.262, 0.226]], -0.005, 0.005, 0.002), 'paint_blue');
+  add(bracket, cbox(0.228, 0.304, RAIL_TOP, RAIL_TOP + 0.012, -0.098, 0.098, 0.003), 'paint_blue');
+  add(bracket, flatList([-1, 1].map((z) => boltY(0.284, RAIL_TOP + 0.012, z * 0.062, { r: 0.0105, len: 0.012 }))), 'fastener');
 }
 
 const shaft = part('shaft', [0.36, H, 0]);
 {
-  add(shaft, rev([[0.105, 0], [0.105, 0.017], [0.108, 0.020], [0.20, 0.020], [0.20, 0.026], [0.50, 0.026], [0.50, 0.030], [0.555, 0.030], [0.555, 0.022], [0.57, 0.022], [0.57, 0]], { seg: 32 }), 'steel_machined');
+  add(shaft, rev([[0.105, 0], [0.105, 0.017], [0.108, 0.020], [0.180, 0.020], [0.180, 0.0262], [0.342, 0.0262], [0.342, 0.024], [0.452, 0.024], [0.452, 0.030], [0.526, 0.030], [0.526, 0.022], [0.592, 0.022], [0.592, 0]], { seg: 36 }), 'steel_machined');
   add(shaft, cbox(0.115, 0.175, H + 0.0185, H + 0.0235, -0.0035, 0.0035, 0.0008), 'steel_machined');     // key
-  add(shaft, rev([[0.50, 0.0305], [0.50, 0.0345], [0.535, 0.0345], [0.535, 0.0305]], { seg: 32 }), 'bronze');   // shaft sleeve at the seal
+  add(shaft, rev([[0.444, 0.0302], [0.444, 0.0332], [0.4455, 0.0345], [0.5255, 0.0345], [0.5255, 0.0302], [0.444, 0.0302]], { seg: 36 }), 'bronze');   // sleeve under the seal
+  add(shaft, rev([[0.352, 0.0242], [0.352, 0.044], [0.355, 0.046], [0.3575, 0.044], [0.361, 0.032], [0.366, 0.031], [0.366, 0.0242], [0.352, 0.0242]], { seg: 36 }), 'rubber');   // water deflector
+  // mechanical seal: the turning ring with its carbon face, inside the stuffing box
+  add(shaft, rev([[0.486, 0.0347], [0.486, 0.0415], [0.489, 0.0435], [0.512, 0.0435], [0.512, 0.0347], [0.486, 0.0347]], { seg: 32 }), 'steel_machined');
+  add(shaft, rev([[0.4705, 0.0347], [0.4705, 0.0400], [0.4858, 0.0400], [0.4858, 0.0347], [0.4705, 0.0347]], { seg: 32 }), 'plastic_black');
+  for (const x of [0.209, 0.290]) {                                                                    // inner race and balls
+    add(shaft, rev([[x, 0.0264], [x, 0.0345], [x + 0.006, 0.037], [x + 0.016, 0.037], [x + 0.022, 0.0345], [x + 0.022, 0.0264], [x, 0.0264]], { seg: 32 }), 'steel_machined');
+    add(shaft, ringOf(9, (a) => { const [y, z] = polar(0.0438, a); return rev([[x + 0.0035, 0], [x + 0.0050, 0.0050, 's'], [x + 0.011, 0.0075, 's'], [x + 0.017, 0.0050, 's'], [x + 0.0185, 0]], { cy: y, cz: z, seg: 10 }); }), 'fastener');
+  }
 }
 
 const coupling = part('coupling', [0.0075, H, 0]);                  // motor-side hub
@@ -542,7 +585,7 @@ const guard = part('coupling_guard');
   add(guard, [[x0, x0 + fw], [(x0 + x1) / 2 - 0.007, (x0 + x1) / 2 + 0.007], [x1 - fw, x1]].map(([a, b]) => strip(a, b, 0.0014, false)), 'guard_yellow');
   for (const s of [-1, 1]) {
     const za = s * R;
-    add(guard, cbox(x0, x1, yb, yb + fw, Math.min(za - 0.0025, za + 0.0025), Math.max(za - 0.0025, za + 0.0025) + 0.0, 0.0012), 'guard_yellow');
+    add(guard, cbox(x0, x1, yb, yb + fw, za - 0.0025, za + 0.0025, 0.0012), 'guard_yellow');
     add(guard, cbox(x0, x1, RAIL_TOP, RAIL_TOP + 0.012, s > 0 ? R - 0.004 : -R - 0.034, s > 0 ? R + 0.034 : -R + 0.004, 0.003), 'guard_yellow');
   }
   add(guard, cbox(x0, x1, H + R, H + R + 0.004, -0.007, 0.007, 0.0015), 'guard_yellow');
@@ -556,29 +599,48 @@ for (const [id, m] of Object.entries(MOTORS)) {
   const { R, L, fan } = m;
   const x1 = MOTOR_DE - L;                         // non-drive end of the stator frame
   const motor = part(`motor__${id}`);
-  const ch = 0.004;
-  add(motor, rev([[x1, 0], [x1, R - ch], [x1 + ch, R], [MOTOR_DE - ch, R], [MOTOR_DE, R - ch], [MOTOR_DE, 0]], { seg: 64 }), 'paint_blue');
+  const ch = 0.004, D = MOTOR_DE, V = Math.min(48, 40 + (id === 'm3' ? 8 : 0));
+  add(motor, rev([[x1, R - 0.011], [x1, R - ch], [x1 + ch, R], [D - ch, R], [D, R - ch], [D, R - 0.011], [x1, R - 0.011]], { seg: 64 }), 'paint_blue');
   // cooling fins (none where the nameplate sits)
-  add(motor, ringOf(28, (a) => around(cbox(x1 + 0.02, MOTOR_DE - 0.02, H + R - 0.004, H + R + 0.014, -0.0055, 0.0055, 0.0018), a)).filter((_, i) => Math.abs(((i / 28) * Math.PI * 2) - Math.PI / 2) > 0.33), 'paint_blue');
+  add(motor, ringOf(44, (a) => around(cbox(x1 + 0.02, MOTOR_DE - 0.02, H + R - 0.004, H + R + 0.015, -0.0032, 0.0032, 0.0012), a)).filter((_, i) => Math.abs(((i / 44) * Math.PI * 2) - Math.PI / 2) > 0.33), 'paint_blue');
+  for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; if (Math.abs(a - Math.PI / 2) <= 0.33) for (const [xa, xb] of [[x1 + 0.02, x1 + L * 0.5 - 0.063], [x1 + L * 0.5 + 0.063, MOTOR_DE - 0.02]]) add(motor, around(cbox(xa, xb, H + R - 0.004, H + R + 0.015, -0.0032, 0.0032, 0.0012), a), 'paint_blue'); }
   // end bands where the fins stop
-  add(motor, [x1 + 0.006, MOTOR_DE - 0.026].map((x) => rev([[x, R - 0.002], [x, R + 0.006], [x + 0.014, R + 0.006], [x + 0.014, R - 0.002]], { seg: 64 })), 'paint_blue');
-  // drive-end shield with the bearing boss and the shaft stub
-  add(motor, rev([[MOTOR_DE, 0], [MOTOR_DE, R * 0.97], [MOTOR_DE + 0.022, R * 0.94, 's'], [MOTOR_DE + 0.045, R * 0.9], [MOTOR_DE + 0.045, 0]], { seg: 64 }), 'paint_blue');
-  add(motor, rev([[MOTOR_DE + 0.045, 0], [MOTOR_DE + 0.045, 0.058], [MOTOR_DE + 0.049, 0.059], [MOTOR_DE + 0.058, 0.054], [MOTOR_DE + 0.06, 0.05], [MOTOR_DE + 0.06, 0]], { seg: 40 }), 'cast_iron');
-  add(motor, rev([[MOTOR_DE + 0.06, 0], [MOTOR_DE + 0.06, 0.019], [0.027, 0.019], [0.03, 0.016], [0.03, 0]], { seg: 28 }), 'steel_machined');
-  add(motor, flatList(ringOf(6, (a) => boltX(MOTOR_DE + 0.045, 1, R * 0.72, a, { r: 0.0085, len: 0.012 }), 0.3)), 'fastener');
-  // non-drive end shield
-  add(motor, rev([[x1 - 0.03, 0], [x1 - 0.03, R * 0.9], [x1 - 0.012, R * 0.94, 's'], [x1, R * 0.97], [x1, 0]], { seg: 64 }), 'paint_blue');
-  // feet: a web and a flange each side, on shim pads, bolted down
-  for (const s of [-1, 1]) {
-    add(motor, cbox(x1 + 0.04, MOTOR_DE - 0.02, RAIL_TOP + 0.034, H - R * 0.45, s * (R * 0.86) - 0.03, s * (R * 0.86) + 0.03, 0.004), 'paint_blue');
-    const zo = s * (R + 0.045), zi = s * (R * 0.86 - 0.03);
-    add(motor, cbox(x1 + 0.02, MOTOR_DE, RAIL_TOP + 0.014, RAIL_TOP + 0.034, Math.min(zo, zi), Math.max(zo, zi), 0.004), 'paint_blue');
-    add(motor, cbox(x1 + 0.02, MOTOR_DE, RAIL_TOP, RAIL_TOP + 0.014, Math.min(zo, zi) - 0.012, Math.max(zo, zi) + 0.004, 0.003), 'steel_machined');
-    add(motor, flatList([x1 + 0.06, MOTOR_DE - 0.04].map((x) => boltY(x, RAIL_TOP + 0.034, s * (R + 0.028), { r: 0.0095, len: 0.012 }))), 'fastener');
+  add(motor, [x1 + 0.006, MOTOR_DE - 0.026].map((x) => rev([[x, R - 0.002], [x, R + 0.006], [x + 0.014, R + 0.006], [x + 0.014, R - 0.002], [x, R - 0.002]], { seg: 64 })), 'paint_blue');
+  // end shields with their bearing seats
+  add(motor, rev([[D - 0.002, R * 0.85], [D - 0.002, R * 0.97], [D + 0.022, R * 0.94, 's'], [D + 0.045, R * 0.9], [D + 0.045, 0.0225], [D + 0.040, 0.0225], [D + 0.040, 0.044], [D + 0.012, 0.044], [D + 0.012, 0.056], [D + 0.034, 0.056], [D + 0.034, R * 0.8], [D - 0.002, R * 0.85]], { seg: 64 }), 'paint_blue');
+  add(motor, rev([[D + 0.0452, 0.0225], [D + 0.0452, 0.058], [D + 0.049, 0.059], [D + 0.058, 0.054], [D + 0.06, 0.05], [D + 0.06, 0.0225], [D + 0.0452, 0.0225]], { seg: 40 }), 'cast_iron');
+  add(motor, flatList(ringOf(6, (a) => boltX(D + 0.045, 1, R * 0.72, a, { r: 0.0085, len: 0.012 }), 0.3)), 'fastener');
+  add(motor, rev([[x1 - 0.030, 0.0225], [x1 - 0.030, R * 0.88], [x1 - 0.012, R * 0.94, 's'], [x1 + 0.002, R * 0.97], [x1 + 0.002, R * 0.85], [x1 - 0.018, R * 0.8], [x1 - 0.018, 0.056], [x1 + 0.004, 0.056], [x1 + 0.004, 0.040], [x1 - 0.026, 0.040], [x1 - 0.026, 0.0225], [x1 - 0.030, 0.0225]], { seg: 48 }), 'paint_blue');
+  // inside, for the section: laminated core, winding heads, rotor on its shaft, bearings, and the fan behind the cover
+  const c0 = x1 + 0.066, c1 = D - 0.058, ro = R * 0.6;
+  add(motor, rev([[c0, ro], [c0, R - 0.0115], [c1, R - 0.0115], [c1, ro], [c0, ro]], { seg: V }), 'cast_iron');
+  add(motor, [[c0 - 0.034, c0 - 0.0005], [c1 + 0.0005, c1 + 0.034]].map(([a, b]) => rev([[a, ro + 0.010], [a, R * 0.80], [a + 0.006, R * 0.84], [b - 0.006, R * 0.84], [b, R * 0.80], [b, ro + 0.010], [a, ro + 0.010]], { seg: V })), 'bronze');
+  add(motor, rev([[c0 - 0.006, 0.0225], [c0 - 0.006, ro - 0.003], [c1 + 0.006, ro - 0.003], [c1 + 0.006, 0.0225], [c0 - 0.006, 0.0225]], { seg: V }), 'rotor_steel');
+  add(motor, rev([[x1 - 0.030 - fan * 0.55, 0], [x1 - 0.030 - fan * 0.55, 0.014], [x1 - 0.026, 0.014], [x1 - 0.026, 0.022], [D + 0.0445, 0.022], [D + 0.0445, 0.019], [0.027, 0.019], [0.030, 0.016], [0.030, 0]], { seg: 28 }), 'rotor_steel');
+  add(motor, [[x1 - 0.0225, 0.0398], [D + 0.0135, 0.0438]].map(([x, r]) => rev([[x, 0.0222], [x, r], [x + 0.022, r], [x + 0.022, 0.0222], [x, 0.0222]], { seg: 32 })), 'steel_zinc');
+  {
+    const xf = x1 - 0.034 - fan * 0.5, rf = R * 0.76;
+    add(motor, rev([[xf, 0.0142], [xf, 0.030], [xf + 0.020, 0.032], [xf + 0.026, rf * 0.96], [xf + 0.029, rf * 0.96], [xf + 0.029, 0.0142], [xf, 0.0142]], { seg: 36 }), 'plastic_black');
+    add(motor, ringOf(9, (a) => around(cbox(xf - 0.002, xf + 0.024, H + 0.029, H + rf, -0.0014, 0.0014, 0.0005), a)), 'plastic_black');
+  }
+  // four cast feet: a sole on a shim plate, two ribs up to the frame
+  for (const s of [-1, 1]) for (const xc of [x1 + 0.058, D - 0.052]) {
+    const zi = s * (R * 0.70), zo = s * (R + 0.045), zb = s * (R + 0.022), box = (a, b) => [Math.min(a, b), Math.max(a, b)];
+    add(motor, cbox(xc - 0.038, xc + 0.038, RAIL_TOP + 0.012, RAIL_TOP + 0.030, ...box(zi, zo), 0.004), 'paint_blue');
+    const yf = (z) => H - Math.sqrt(Math.max(0, (R - 0.004) ** 2 - z * z));
+    const rib = [[s * R * 0.72, RAIL_TOP + 0.026], [s * (R + 0.036), RAIL_TOP + 0.026], [s * (R - 0.004), RAIL_TOP + 0.078], [s * R * 0.955, yf(R * 0.955)], [s * R * 0.72, yf(R * 0.72)]];
+    for (const o of [-0.030, 0.022]) add(motor, prismX(rib, xc + o, xc + o + 0.008, 0.0015), 'paint_blue');
+    add(motor, cbox(xc - 0.042, xc + 0.042, RAIL_TOP, RAIL_TOP + 0.012, ...box(zi - s * 0.004, zo + s * 0.003), 0.0012), 'steel_zinc');
+    add(motor, boltY(xc, RAIL_TOP + 0.030, zb, { r: 0.0105, len: 0.012 }), 'fastener');
+  }
+  // earth terminal on the foot side of the frame: a cast boss, a bronze screw and washer
+  {
+    const y = RAIL_TOP + 0.030, z = R + 0.020, x = x1 + 0.058 + 0.066;
+    add(motor, cbox(x - 0.030, x + 0.014, RAIL_TOP + 0.014, y, R * 0.72, R + 0.034, 0.003), 'paint_blue');
+    add(motor, [...boltY(x - 0.006, y, z, { r: 0.0072, len: 0.0085 }), disc(y, y + 0.0014, 0.0135, { axis: 'y', cx: x - 0.006, cz: z, ch: 0.0004, seg: 18 })], 'bronze');
   }
   // lifting eye on a boss
-  add(motor, [cbox(x1 + 0.065, x1 + 0.1, H + R + 0.004, H + R + 0.02, -0.018, 0.018, 0.004)], 'paint_blue');
+  add(motor, [cbox(x1 + 0.065, x1 + 0.1, H + R - 0.006, H + R + 0.02, -0.018, 0.018, 0.004)], 'paint_blue');
   add(motor, rot(new THREE.TorusGeometry(0.02, 0.0055, 8, 22), (g) => { g.translate(x1 + 0.0825, H + R + 0.04, 0); }), 'steel_zinc');
   add(motor, disc(H + R + 0.02, H + R + 0.032, 0.0095, { axis: 'y', cx: x1 + 0.0825, ch: 0.002 }), 'steel_zinc');
   // nameplate on a pad at the +z side (facing the default camera)
@@ -588,94 +650,125 @@ for (const [id, m] of Object.entries(MOTORS)) {
   add(motor, rot(new THREE.PlaneGeometry(0.1 - 0.008, 0.064 - 0.008), (g) => g.translate(xn, H, R + 0.0046)), 'nameplate', true);
   const fc = part(`fan_cover__${id}`);
   {
-    const xe = x1 - 0.03;
-    add(fc, rev([[xe - fan, 0], [xe - fan, R * 0.5, 's'], [xe - fan * 0.9, R * 0.82, 's'], [xe - fan * 0.55, R * 0.92, 's'], [xe, R * 0.88]], { seg: 64 }), 'paint_blue');
-    // vent slots: dark inset plates around the cowl, and raised stiffener ribs on the end face
-    add(fc, ringOf(24, (a) => around(cbox(xe - fan * 0.6, xe - fan * 0.25, H + R * 0.895, H + R * 0.925, -0.0075, 0.0075, 0.0018), a)), 'plastic_black');
-    add(fc, ringOf(8, (a) => around(cbox(xe - fan - 0.006, xe - fan, H + 0.02, H + R * 0.46, -0.006, 0.006, 0.002), a)), 'paint_blue');
-    add(fc, [disc(xe - fan - 0.016, xe - fan, 0.032, { ch: 0.003 })], 'cast_iron');
+    // a pressed sheet cowl over the end shield, open at the back behind a round guard grille
+    const xe = x1 - 0.03 - fan, t = 0.0028;
+    add(fc, rev([[xe, R * 0.80], [xe, R * 0.91, 's'], [xe + 0.004, R * 0.965, 's'], [xe + 0.016, R * 1.0, 's'], [x1 - 0.004, R * 1.02], [x1 - 0.004, R * 1.02 - t], [xe + 0.017, R * 1.0 - t, 's'], [xe + 0.007, R * 0.945, 's'], [xe + t, R * 0.90, 's'], [xe + t, R * 0.80], [xe, R * 0.80]], { seg: 64 }), 'paint_blue');
+    add(fc, [0.20, 0.32, 0.44, 0.56, 0.68].map((k) => rev([[xe, R * k], [xe, R * k + 0.0045], [xe + 0.0035, R * k + 0.0045], [xe + 0.0035, R * k], [xe, R * k]], { seg: 44 })), 'paint_blue');
+    add(fc, ringOf(8, (a) => around(cbox(xe + 0.0008, xe + 0.0046, H + R * 0.08, H + R * 0.83, -0.0028, 0.0028, 0.0006), a)), 'paint_blue');
+    add(fc, disc(xe - 0.0006, xe + 0.004, R * 0.115, { ch: 0.001, seg: 28 }), 'paint_blue');
+    add(fc, flatList(ringOf(4, (a) => { const [y, z] = polar(R * 1.018, a); const g = hex(0, 0.0055, 0.0055, { axis: 'y', cx: 0, cz: 0, cy: 0 }); g.rotateX(a); g.translate(x1 - 0.016, y, z); return [g]; }, Math.PI / 4)), 'fastener');
   }
   const tb = part(`terminal_box__${id}`);
   {
     const xc = x1 + L * 0.58, yb = H + R - 0.01;
-    add(tb, cbox(xc - 0.09, xc + 0.09, yb, yb + 0.018, -0.07, 0.07, 0.004), 'paint_blue');                              // adapter plate
-    add(tb, cbox(xc - 0.08, xc + 0.08, yb + 0.018, yb + 0.108, -0.06, 0.06, 0.007), 'paint_blue');                      // box
+    add(tb, cbox(xc - 0.09, xc + 0.09, yb, yb + 0.022, -0.07, 0.07, 0.004), 'paint_blue');                              // adapter plate
+    {
+      const ring = (w, d, c) => [[-w + c, -d], [w - c, -d], [w, -d + c], [w, d - c], [w - c, d], [-w + c, d], [-w, d - c], [-w, -d + c]].map(([a, b]) => new THREE.Vector2(a, b));
+      const sh = new THREE.Shape(ring(0.08, 0.06, 0.007)); sh.holes.push(new THREE.Path(ring(0.074, 0.054, 0.004).reverse()));
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.087, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 1 });
+      g.rotateX(-Math.PI / 2); g.translate(xc, yb + 0.020, 0);
+      add(tb, g, 'paint_blue');                                                                                          // box walls
+      add(tb, cbox(xc - 0.045, xc + 0.045, yb + 0.021, yb + 0.044, -0.024, 0.024, 0.002), 'plastic_black');              // terminal block
+      add(tb, [-0.03, 0, 0.03].flatMap((o) => [-0.011, 0.011].map((z) => cylY(yb + 0.043, yb + 0.060, 0.0032, 0.0032, { x: xc + o, z, seg: 10 }))), 'bronze');
+    }
     add(tb, cbox(xc - 0.074, xc + 0.074, yb + 0.108, yb + 0.114, -0.054, 0.054, 0.002), 'rubber');                       // gasket
     add(tb, cbox(xc - 0.078, xc + 0.078, yb + 0.114, yb + 0.126, -0.058, 0.058, 0.004), 'paint_blue');                   // lid
-    // two cable entries on the +z side: a gland with a cable, and a blind plug
+    // cable entries: two complete glands on the +z side (one closed with a plug, one with a blind nut), the power cable's gland at the back
     const y = yb + 0.062, z0 = 0.06, ax = (x) => ({ axis: 'z', cx: x, cy: y });
-    const gland = (x) => [hex(z0, z0 + 0.008, 0.0175, ax(x)), rev([[z0 + 0.008, 0], [z0 + 0.008, 0.0135], [z0 + 0.028, 0.0135], [z0 + 0.028, 0]], { ...ax(x), seg: 20 }), hex(z0 + 0.028, z0 + 0.04, 0.0155, ax(x))];
-    const plug = (x) => [hex(z0, z0 + 0.008, 0.0175, ax(x)), hex(z0 + 0.008, z0 + 0.02, 0.0135, ax(x))];
-    add(tb, [...gland(xc - 0.035), ...plug(xc + 0.035)], 'steel_zinc');
-    add(tb, [rev([[z0 + 0.04, 0], [z0 + 0.04, 0.0075], [z0 + 0.075, 0.0075], [z0 + 0.075, 0]], { ...ax(xc - 0.035), seg: 12 })], 'rubber');
+    const gland = (x) => [disc(z0, z0 + 0.0022, 0.0195, { ...ax(x), ch: 0.0006, seg: 24 }), hex(z0 + 0.0022, z0 + 0.0105, 0.0178, ax(x)), rev([[z0 + 0.0105, 0], [z0 + 0.0105, 0.0138], [z0 + 0.017, 0.0138], [z0 + 0.017, 0]], { ...ax(x), seg: 24 }), hex(z0 + 0.017, z0 + 0.027, 0.0165, ax(x)), rev([[z0 + 0.027, 0], [z0 + 0.027, 0.0142], [z0 + 0.034, 0.0118, 's'], [z0 + 0.0365, 0.0090], [z0 + 0.0365, 0]], { ...ax(x), seg: 24 })];
+    const front = [...gland(xc - 0.035), ...gland(xc + 0.035)];
+    const back = gland(xc).map((g) => { g.translate(-xc, 0, 0); g.rotateY(Math.PI); g.translate(xc, 0, 0); return g; });
+    add(tb, [...front, ...back], 'steel_zinc');
+    add(tb, [-0.035, 0.035].map((o) => disc(z0 + 0.036, z0 + 0.0385, 0.0084, { ...ax(xc + o), ch: 0.0012, seg: 18 })), 'plastic_black');
     add(tb, flatList(ringOf(4, (a, i) => boltY(xc + (i % 2 ? 1 : -1) * 0.062, yb + 0.126, (i < 2 ? 1 : -1) * 0.04, { r: 0.0065, len: 0.007 }))), 'fastener');
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// baseplate variants: a fabricated channel-steel frame with decks, grout holes, anchor lugs and rubber feet
+// baseplate variants: a welded frame of two steel channels (open side out) that stands on its foundation, decks with grout holes, anchor
+// bolts through the lower flanges, and a low extension under the casing feet
 // ---------------------------------------------------------------------------------------------------------
-function baseFrame(p, { tray }) {
-  const y0 = tray ? 0.024 : FOOT;
-  const zw = 0.19;                                   // outer face of the channel webs
-  const C = 0.004;                                   // edge chamfer of the base
-  for (const s of [-1, 1]) {
-    add(p, channel(BASE_X0, BASE_X1, s * zw, s, y0, RAIL_TOP), 'paint_blue');
-    add(p, cbox(BASE_X0, BASE_X1, y0, y0 + 0.008, s > 0 ? zw : -zw - 0.022, s > 0 ? zw + 0.022 : -zw, 0.003), 'paint_blue');       // continuous skirt lip along the foot
-  }
-  add(p, [cbox(BASE_X0, BASE_X0 + 0.008, y0, RAIL_TOP - 0.001, -zw, zw, 0.002), cbox(BASE_X1 - 0.008, BASE_X1, y0, RAIL_TOP - 0.001, -zw, zw, 0.002)], 'paint_blue');   // end plates
-  // pump pad extension: a fabricated plate box under the casing foot with a machined pad on top
-  add(p, cbox(BASE_X1 - 0.004, BASE_END, y0, 0.04, -zw - 0.022, zw + 0.022, C), 'paint_blue');
-  add(p, cbox(0.54, 0.66, 0.04, 0.046, -0.11, 0.11, 0.0015), 'steel_machined');
-  // decks under the motor and under the pump bracket, with grout holes; two ties across the open middle
-  const holes1 = [[-0.822, -0.07], [-0.822, 0.07]], holes2 = [[0.478, -0.075], [0.478, 0.075]];
-  add(p, [deck(BASE_X0 + 0.008, -0.02, -0.127, 0.127, RAIL_TOP - 0.013, 0.012, holes1), deck(0.27, BASE_X1 - 0.008, -0.127, 0.127, RAIL_TOP - 0.013, 0.012, holes2)], 'paint_blue');
-  for (const x of [0.06, 0.17]) add(p, cbox(x - 0.025, x + 0.025, RAIL_TOP - 0.05, RAIL_TOP - 0.004, -0.125, 0.125, 0.003), 'paint_blue');
+const Z_WEB = 0.118, Z_OUT = 0.203, Z_ANCHOR = 0.172;
+/** A channel along X with its web at |z| = Z_WEB and both flanges outwards (tapered like a rolled section). */
+function rail(x0, x1, s, y0, y1, { tw = 0.0075, tf = 0.0095 } = {}) {
+  const w = Z_OUT - Z_WEB, h = y1 - y0;
+  const pts = [[0, 0], [w, 0], [w, tf - 0.002], [tw + 0.006, tf + 0.002], [tw, tf + 0.008], [tw, h - tf - 0.008], [tw + 0.006, h - tf - 0.002], [w, h - tf + 0.002], [w, h], [0, h]];
+  return prismX(pts.map(([u, v]) => [s * (Z_WEB + u), y0 + v]), x0, x1, 0.0012);
+}
+function baseFrame(p, y0) {
+  const welds = [];
+  for (const s of [-1, 1]) add(p, rail(BASE_X0, BASE_X1, s, y0, RAIL_TOP), 'paint_blue');
+  // cross members between the webs: end plates, ties under the guard, decks under the motor and under the bracket foot
+  const zi = Z_WEB + 0.002;
+  for (const [a, b] of [[BASE_X0 + 0.004, BASE_X0 + 0.012], [BASE_X1 - 0.012, BASE_X1 - 0.004]]) add(p, cbox(a, b, y0 + 0.004, RAIL_TOP - 0.004, -zi, zi, 0.0015), 'paint_blue');
+  const holes1 = [[-0.815, -0.06], [-0.815, 0.06]], holes2 = [[0.44, -0.062], [0.44, 0.062]];
+  add(p, [deck(BASE_X0 + 0.010, -0.05, -zi, zi, RAIL_TOP - 0.013, 0.012, holes1), deck(0.215, BASE_X1 - 0.010, -zi, zi, RAIL_TOP - 0.013, 0.012, holes2)], 'paint_blue');
+  for (const x of [-0.008, 0.170]) add(p, cbox(x - 0.026, x + 0.026, RAIL_TOP - 0.012, RAIL_TOP - 0.0002, -zi, zi, 0.002), 'paint_blue');
   for (const [hx, hz] of [...holes1, ...holes2]) {
-    add(p, rev([[RAIL_TOP - 0.001, 0.0185], [RAIL_TOP - 0.001, 0.0235], [RAIL_TOP + 0.002, 0.0235], [RAIL_TOP + 0.002, 0.0185], [RAIL_TOP - 0.001, 0.0185]], { axis: 'y', cx: hx, cz: hz, seg: 20 }), 'steel_machined');   // hole collar
-    add(p, disc(RAIL_TOP - 0.026, RAIL_TOP - 0.024, 0.0185, { axis: 'y', cx: hx, cz: hz, ch: 0.0005, seg: 20 }), 'plastic_black');
+    add(p, rev([[RAIL_TOP - 0.004, 0.0185], [RAIL_TOP - 0.004, 0.0225], [RAIL_TOP + 0.0015, 0.0225], [RAIL_TOP + 0.0015, 0.0185], [RAIL_TOP - 0.004, 0.0185]], { axis: 'y', cx: hx, cz: hz, seg: 22 }), 'paint_blue');
+    add(p, disc(RAIL_TOP - 0.024, RAIL_TOP - 0.022, 0.0215, { axis: 'y', cx: hx, cz: hz, ch: 0.0005, seg: 18 }), 'rubber');                    // the hole's plug below the deck
   }
-  // anchor lugs: a chamfered plate on the skirt with a weld gusset, a short bolt, a thick washer and a nut
-  for (const x of [-0.80, -0.16, 0.30, 0.68]) for (const s of [-1, 1]) {
-    const za = s * 0.235, yl = y0 + 0.014;
-    add(p, cbox(x - 0.04, x + 0.04, y0, yl, Math.min(s * 0.19, s * 0.262), Math.max(s * 0.19, s * 0.262), 0.003), 'paint_blue');
-    add(p, cbox(x - 0.004, x + 0.004, yl, yl + 0.035, Math.min(s * 0.19, s * 0.235), Math.max(s * 0.19, s * 0.235), 0.0015), 'paint_blue');   // gusset
-    add(p, [cylY(yl, yl + 0.032, 0.0075, 0.0075, { x, z: za, seg: 12 }), disc(yl, yl + 0.006, 0.0215, { axis: 'y', cx: x, cz: za, ch: 0.001, seg: 18 }), hex(yl + 0.006, yl + 0.019, 0.0125, { axis: 'y', cx: x, cz: za })], 'fastener');
+  for (const s of [-1, 1]) for (const [x, d] of [[BASE_X0 + 0.0125, 1], [BASE_X1 - 0.0125, -1]]) welds.push(bead([x, y0 + 0.008, s * (Z_WEB - 0.0005)], [x, RAIL_TOP - 0.014, s * (Z_WEB - 0.0005)]));
+  // extension under the casing: a plate box with a machined pad; gussets carry the step up to the rails
+  add(p, [cbox(BASE_X1 - 0.004, BASE_END, 0.030, 0.040, -Z_OUT, Z_OUT, 0.002), cbox(BASE_END - 0.010, BASE_END - 0.0005, y0, 0.034, -Z_OUT + 0.0005, Z_OUT - 0.0005, 0.0015), ...[-1, 1].map((s) => cbox(BASE_X1 - 0.004, BASE_END - 0.002, y0, 0.034, Math.min(s * (Z_OUT - 0.010), s * (Z_OUT - 0.0005)), Math.max(s * (Z_OUT - 0.010), s * (Z_OUT - 0.0005)), 0.0015))], 'paint_blue');
+  add(p, [-1, 1].map((s) => cbox(0.528, 0.672, 0.0395, 0.046, Math.min(s * 0.040, s * 0.147), Math.max(s * 0.040, s * 0.147), 0.0012)), 'steel_zinc');
+  for (const s of [-1, 1]) {
+    add(p, side([[BASE_X1 - 0.002, 0.038], [BASE_X1 + 0.085, 0.038], [BASE_X1 + 0.085, 0.046], [BASE_X1 + 0.012, RAIL_TOP - 0.006], [BASE_X1 - 0.002, RAIL_TOP - 0.006]], s * 0.189 - 0.004, s * 0.189 + 0.004, 0.0012), 'paint_blue');
+    for (const o of [-0.0045, 0.0045]) welds.push(bead([BASE_X1 + 0.006, 0.0405, s * 0.189 + o], [BASE_X1 + 0.083, 0.0405, s * 0.189 + o], 0.0034));
+    welds.push(bead([BASE_X1 + 0.0002, 0.0405, s * (Z_WEB + 0.012)], [BASE_X1 + 0.0002, 0.0405, s * 0.180]));
   }
-  if (!tray) {
-    // black rubber feet under the channels and the pump pad
-    const feet = [];
-    for (const x of [-0.78, -0.2, 0.2, 0.46]) for (const s of [-1, 1]) feet.push(disc(0.0, FOOT, 0.03, { axis: 'y', cx: x, cz: s * 0.155, ch: 0.004, seg: 18 }));
-    for (const s of [-1, 1]) feet.push(disc(0.0, FOOT, 0.03, { axis: 'y', cx: 0.64, cz: s * 0.15, ch: 0.004, seg: 18 }));
-    add(p, feet, 'rubber');
+  welds.push(bead([BASE_X1 - 0.002, 0.0405, -Z_WEB + 0.004], [BASE_X1 - 0.002, 0.0405, Z_WEB - 0.004]));
+  // stiffeners between the channel flanges, welded
+  for (const x of [-0.62, -0.34, -0.03, 0.40]) for (const s of [-1, 1]) {
+    add(p, cbox(x - 0.004, x + 0.004, y0 + 0.007, RAIL_TOP - 0.007, Math.min(s * (Z_WEB + 0.005), s * (Z_OUT - 0.010)), Math.max(s * (Z_WEB + 0.005), s * (Z_OUT - 0.010)), 0.001), 'paint_blue');
+    for (const o of [-0.0045, 0.0045]) welds.push(bead([x + o, y0 + 0.014, s * (Z_WEB + 0.0078)], [x + o, RAIL_TOP - 0.014, s * (Z_WEB + 0.0078)], 0.0034));
+  }
+  add(p, welds, 'paint_blue');
+  // anchor bolts through the lower flanges and through the extension: a square bevel washer, a washer, a nut, the thread's end
+  for (const x of [-0.80, -0.16, 0.30, 0.695]) for (const s of [-1, 1]) {
+    const z = s * Z_ANCHOR, yl = x > 0.5 ? 0.040 : y0 + 0.0105;
+    add(p, cbox(x - 0.019, x + 0.019, yl - 0.003, yl + 0.004, z - 0.019, z + 0.019, 0.001), 'steel_zinc');
+    add(p, [cylY(yl, yl + 0.030, 0.0078, 0.0070, { x, z, seg: 14 }), disc(yl + 0.004, yl + 0.007, 0.0165, { axis: 'y', cx: x, cz: z, ch: 0.0008, seg: 20 }), hex(yl + 0.007, yl + 0.020, 0.0138, { axis: 'y', cx: x, cz: z })], 'fastener');
   }
 }
 {
-  const plate = part('base_frame__b1');
-  baseFrame(plate, { tray: false });
+  baseFrame(part('base_frame__b1'), 0);
 
   const skid = part('base_frame__b2');
-  // the skid: a drip tray under the frame with a drain, lifting lugs (plates with a hole and a weld plate) and rubber feet under the tray
-  const tx0 = BASE_X0 - 0.04, tx1 = BASE_END + 0.04;
-  add(skid, cbox(tx0, tx1, FOOT, 0.024, -0.27, 0.27, 0.004), 'paint_blue');
-  add(skid, [cbox(tx0, tx1, 0.024, 0.075, -0.27, -0.256, 0.003), cbox(tx0, tx1, 0.024, 0.075, 0.256, 0.27, 0.003), cbox(tx0, tx0 + 0.014, 0.024, 0.075, -0.27, 0.27, 0.003), cbox(tx1 - 0.014, tx1, 0.024, 0.075, -0.27, 0.27, 0.003)], 'paint_blue');
-  baseFrame(skid, { tray: true });
-  add(skid, [rev([[tx1, 0.0], [tx1, 0.02], [tx1 + 0.03, 0.02], [tx1 + 0.03, 0.0]], { axis: 'x', cy: 0.04, cz: 0.0, seg: 18 }), hex(tx1 + 0.03, tx1 + 0.046, 0.0185, { cy: 0.04 })], 'cast_iron'); // drain
+  // the skid: the same frame in a drip tray with a drain and four lifting lugs
+  const tx0 = BASE_X0 - 0.04, tx1 = BASE_END + 0.04, zt = 0.27, yr = 0.057;
+  add(skid, cbox(tx0, tx1, 0, 0.006, -zt, zt, 0.0015), 'paint_blue');
+  add(skid, [cbox(tx0, tx1, 0.004, yr, -zt, -zt + 0.006, 0.0015), cbox(tx0, tx1, 0.004, yr, zt - 0.006, zt, 0.0015), cbox(tx0, tx0 + 0.006, 0.004, yr, -zt + 0.002, zt - 0.002, 0.0015), cbox(tx1 - 0.006, tx1, 0.004, yr, -zt + 0.002, zt - 0.002, 0.0015)], 'paint_blue');
+  add(skid, [cbox(tx0 - 0.0, tx1, yr - 0.006, yr, -zt - 0.012, -zt + 0.004, 0.0015), cbox(tx0, tx1, yr - 0.006, yr, zt - 0.004, zt + 0.012, 0.0015)], 'paint_blue');   // rolled rim
+  baseFrame(skid, 0.006);
+  add(skid, [rev([[tx1 - 0.002, 0.0], [tx1 - 0.002, 0.0145], [tx1 + 0.018, 0.0145], [tx1 + 0.018, 0.0]], { axis: 'x', cy: 0.024, cz: 0.0, seg: 18 }), hex(tx1 + 0.018, tx1 + 0.030, 0.0135, { cy: 0.024 })], 'steel_zinc'); // drain
   for (const x of [tx0 + 0.12, tx1 - 0.12]) for (const sz of [-1, 1]) {
-    const sh = new THREE.Shape([[-0.032, -0.03], [0.032, -0.03], [0.032, 0.03], [-0.032, 0.03]].map(([a, b]) => new THREE.Vector2(a, b)));
-    sh.holes.push(new THREE.Path().absarc(0, 0.004, 0.013, 0, Math.PI * 2, true));
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelOffset: -0.002, bevelSegments: 1, curveSegments: 14 });
-    g.translate(x, 0.105, sz > 0 ? 0.27 : -0.27 - 0.012);
-    add(skid, [g, cbox(x - 0.015, x + 0.015, 0.06, 0.12, sz > 0 ? 0.256 : -0.27, sz > 0 ? 0.272 : -0.256, 0.002)], 'paint_blue');   // lug plate and the weld plate behind it
+    const sh = new THREE.Shape([[-0.034, -0.048], [0.034, -0.048], [0.026, 0.030], [-0.026, 0.030]].map(([a, b]) => new THREE.Vector2(a, b)));
+    sh.holes.push(new THREE.Path().absarc(0, 0.008, 0.013, 0, Math.PI * 2, true));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelOffset: -0.002, bevelSegments: 1, curveSegments: 14 });
+    g.translate(x, 0.094, sz > 0 ? zt - 0.008 : -zt - 0.000);
+    add(skid, g, 'paint_blue');
   }
-  const feet = [];
-  for (const x of [tx0 + 0.07, tx1 - 0.07]) for (const z of [-0.2, 0.2]) feet.push(disc(0.0, FOOT, 0.032, { axis: 'y', cx: x, cz: z, ch: 0.004, seg: 18 }));
-  add(skid, feet, 'rubber');
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // write the document
 // ---------------------------------------------------------------------------------------------------------
+if (process.env.CHECK) {                                       // open or inside-out pieces (they would leak in the section view)
+  for (const p of parts) p.items.forEach((it, k) => {
+    if (/^guard_(mesh|inner|yellow)|nameplate/.test(it.mat)) return;
+    const a = it.geo.attributes.position, key = (i) => [a.getX(i), a.getY(i), a.getZ(i)].map((v) => Math.round(v * 2e5)).join(), edges = new Map();
+    let vol = 0;
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    for (let i = 0; i < a.count; i += 3) {
+      A.fromBufferAttribute(a, i); B.fromBufferAttribute(a, i + 1); C.fromBufferAttribute(a, i + 2); vol += A.dot(B.cross(C)) / 6;
+      const v = [key(i), key(i + 1), key(i + 2)];
+      for (let e = 0; e < 3; e++) { const p0 = v[e], p1 = v[(e + 1) % 3]; if (p0 === p1) continue; const f = p0 < p1, id = f ? `${p0}|${p1}` : `${p1}|${p0}`; edges.set(id, (edges.get(id) ?? 0) + (f ? 1 : -1)); }
+    }
+    const open = [...edges.values()].filter((n) => n !== 0).length;
+    if (open || vol <= 0) console.log(`CHECK ${p.name} item ${k} ${it.mat}: ${open} open edges, volume ${(vol * 1e6).toFixed(1)} cm3`);
+  });
+}
 const f32 = (a) => new Float32Array(a);
 const triCount = { all: 0 };
 for (const p of parts) {
@@ -690,7 +783,6 @@ for (const p of parts) {
     const g = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
     if (!g) throw new Error(`cannot merge ${p.name}/${matName}`);
     g.translate(-p.pivot[0], -p.pivot[1], -p.pivot[2]);
-    if (MATS[matName].uv) boxUv(g);
     const prim = doc.createPrimitive()
       .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(f32(g.attributes.position.array)).setBuffer(buffer))
       .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(f32(g.attributes.normal.array)).setBuffer(buffer))
