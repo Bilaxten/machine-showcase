@@ -162,11 +162,16 @@ export function installEnvironment(app: App): EnvironmentApi {
   const released = () => { pressed = Math.max(0, pressed - 1); };
   window.addEventListener('pointerup', released, { capture: true, passive: true });
   window.addEventListener('pointercancel', released, { capture: true, passive: true });
+  /** The texts are fading to the other language (here, or on the page this hidden copy waits behind): a long build step would make them jump. */
+  const langFading = (): boolean => {
+    const on = (d: Document) => d.body.classList.contains('lang-swap');
+    try { return on(document) || on(window.parent.document); } catch { return false; } // an embed on another site cannot read its host
+  };
   /** One small step per idle slot, so the main thread never holds a frame for long; with a visitor waiting there is no pause. */
   const breathe = (): Promise<void> => new Promise((res) => {
     const go = () => {
       if (urgent) { res(); return; }
-      if (pressed > 0 || document.hidden) { window.setTimeout(go, 250); return; }
+      if (pressed > 0 || document.hidden || langFading()) { window.setTimeout(go, 250); return; }
       const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       // a frame first, then its idle time: two steps never land in the same frame
       requestAnimationFrame(() => { if (ric) ric(() => res(), { timeout: 500 }); else window.setTimeout(res, 24); });
@@ -211,6 +216,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     performance.mark('hangar:compiled');
   };
   const buildHangarNow = (): Promise<void> => (async () => {
+    await breathe();
     if (hasFactory) return buildFactoryNow();
     const m = await import('./hangar');
     performance.mark('hangar:fetched');
