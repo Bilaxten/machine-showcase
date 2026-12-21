@@ -1,12 +1,12 @@
 import {
   BoxGeometry, BufferGeometry, Curve, CylinderGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
 } from 'three';
+import { HR, HZ } from './pipework';
 import { shade, strip } from '../hangar-parts/shared';
 
 /**
- * The dressing of the pump room: what stands round a duty pump in a process or water-treatment plant. A standby pump set on its own plinth
- * (duty / standby bays), a common discharge header along the back wall with flanges, supports, gate / butterfly valves, a Y-strainer and
- * gauges, a motor control centre with a cable tray, a workbench with a wheeled tool cabinet and a wall board of hanging tools, a floor
+ * The dressing of the pump room: what stands round a duty pump in a process or water-treatment plant. The common discharge header along the
+ * back wall (the duty and the standby pump tee into it) with flanges, supports, valves, a strainer and gauges, a local stop station, roof steel, a motor control centre with a cable tray, a workbench with a wheeled tool cabinet and a wall board of hanging tools, a floor
  * trench into a guarded sump, a fire extinguisher, a hose reel, drums and a chain hoist on a monorail over the second bay.
  *
  * Art direction: dark, matte, desaturated silhouettes (vertex colours only, one material, no text); the pump stays the brightest thing.
@@ -18,6 +18,8 @@ export interface DressingOptions {
   floor: number;
   /** z of the back wall. */
   wallZ: number;
+  /** Height of the common discharge header (group-local). */
+  headerY: number;
   /** Phones: leave out the smallest items (bolt heads, small tools, the hand tool box, chain links). */
   coarse: boolean;
 }
@@ -29,34 +31,34 @@ const Y = V(0, 1, 0), Z = V(0, 0, 1);
 
 // ---- palette: linear, dark, desaturated (the room's light is dim; the pump's own materials stay the brightest and most saturated) ----
 const P = {
-  pump: [0.02, 0.028, 0.041] as C,
-  motor: [0.023, 0.031, 0.045] as C,
-  guard: [0.07, 0.058, 0.022] as C,
-  steel: [0.062, 0.067, 0.072] as C,
+  steel: [0.13, 0.138, 0.145] as C,
   dark: [0.022, 0.025, 0.029] as C,
   base: [0.014, 0.016, 0.019] as C,
-  pipe: [0.036, 0.046, 0.052] as C,
-  flange: [0.05, 0.057, 0.063] as C,
-  valve: [0.026, 0.042, 0.054] as C,
-  wheel: [0.095, 0.03, 0.026] as C,
-  concrete: [0.07, 0.076, 0.082] as C,
-  cab: [0.07, 0.076, 0.082] as C,
-  cabDoor: [0.085, 0.092, 0.1] as C,
+  pipe: [0.13, 0.145, 0.155] as C,
+  flange: [0.15, 0.165, 0.175] as C,
+  valve: [0.022, 0.05, 0.08] as C,
+  wheel: [0.22, 0.03, 0.022] as C,
+  cab: [0.12, 0.13, 0.135] as C,
+  cabDoor: [0.16, 0.172, 0.18] as C,
   glass: [0.01, 0.014, 0.02] as C,
-  lampG: [0.03, 0.09, 0.05] as C,
+  lampG: [0.04, 0.36, 0.14] as C,
   lampR: [0.1, 0.03, 0.025] as C,
   ochre: [0.12, 0.09, 0.02] as C,
-  wood: [0.045, 0.033, 0.026] as C,
+  wood: [0.11, 0.075, 0.048] as C,
   board: [0.026, 0.028, 0.032] as C,
   tool: [0.16, 0.17, 0.18] as C,
   toolDark: [0.09, 0.095, 0.1] as C,
-  red: [0.085, 0.024, 0.022] as C,
-  redDrawer: [0.1, 0.028, 0.026] as C,
+  red: [0.16, 0.022, 0.018] as C,
+  redDrawer: [0.2, 0.03, 0.024] as C,
   drumBlue: [0.02, 0.04, 0.07] as C,
   drumOchre: [0.1, 0.07, 0.025] as C,
-  dial: [0.2, 0.19, 0.17] as C,
+  dial: [0.42, 0.41, 0.38] as C,
   rubber: [0.012, 0.012, 0.014] as C,
-  tray: [0.075, 0.08, 0.085] as C,
+  tray: [0.12, 0.125, 0.13] as C,
+  band: [0.03, 0.17, 0.09] as C,
+  yellow: [0.46, 0.27, 0.015] as C,
+  stop: [0.42, 0.02, 0.015] as C,
+  roof: [0.05, 0.055, 0.062] as C,
 };
 
 /** A circular arc of a pipe: from p0 heading d0, turning towards d1 (perpendicular) with centre-line radius rb. */
@@ -131,85 +133,9 @@ class Kit {
   }
 }
 
-/** Shifts a whole list in x (the standby bay is the duty pump's layout, one bay along). */
-const dx = (k: Kit, from: number, x: number) => { for (let i = from; i < k.list.length; i++) k.list[i].translate(x, 0, 0); };
-
-// ============================================================================================================================
-// The standby pump set: a simplified dark copy of the duty set (the shaft along x, suction to +x and into the floor, discharge up and back)
-// ============================================================================================================================
-function standbySet(k: Kit, fl: number, wallZ: number, hz: number, hy: number) {
-  const from = k.list.length;
-  // plinth: cast concrete, top at y = 0 (the duty's: 1.95 x 0.74, 0.12 high); a darker grout bed
-  k.box(-0.05, fl, 0, 1.95, -fl, 0.74, P.concrete, 0.6, 1);
-  k.box(-0.05, -0.004, 0, 1.8, 0.004, 0.62, P.steel, 1, 1);
-  // baseplate: a fabricated steel frame, with anchor nuts on the plinth
-  k.box(0, 0, 0, 1.72, 0.12, 0.46, P.base, 0.7, 1);
-  k.box(0, 0.12, 0.2, 1.72, 0.02, 0.06, P.dark); k.box(0, 0.12, -0.2, 1.72, 0.02, 0.06, P.dark);
-  if (!k.coarse) for (const x of [-0.8, -0.16, 0.3, 0.68]) for (const s of [-1, 1]) k.cylY(x, 0.12, s * 0.235, 0.02, 0.028, P.steel, 6);
-  // motor: finned barrel with a fan cowl, feet, terminal box
-  const my = 0.31;
-  k.cyl(V(-0.78, my, 0), V(-0.22, my, 0), 0.165, P.motor);
-  for (let i = 0; i < 7; i++) k.cyl(V(-0.74 + i * 0.075, my, 0), V(-0.725 + i * 0.075, my, 0), 0.176, P.motor, k.seg);
-  k.cyl(V(-0.9, my, 0), V(-0.78, my, 0), 0.15, P.dark);
-  k.cyl(V(-0.92, my, 0), V(-0.9, my, 0), 0.125, P.steel, k.seg);
-  k.box(-0.5, 0.12, 0, 0.44, 0.055, 0.34, P.motor); k.box(-0.3, 0.12, 0, 0.1, 0.055, 0.34, P.motor);
-  k.box(-0.27, 0.46, 0, 0.14, 0.085, 0.12, P.steel); k.box(-0.27, 0.545, 0, 0.12, 0.018, 0.1, P.dark);
-  k.cyl(V(-0.22, my, 0), V(-0.2, my, 0), 0.07, P.steel, k.seg);
-  // coupling guard (ochre, dark) and the bearing housing
-  k.cyl(V(-0.2, my, 0), V(0.07, my, 0), 0.115, P.guard, k.seg);
-  k.box(-0.065, 0.12, 0, 0.27, 0.07, 0.22, P.guard);
-  k.cyl(V(0.07, my, 0), V(0.3, my, 0), 0.088, P.pump);
-  k.cyl(V(0.2, my, 0), V(0.205, my, 0), 0.1, P.pump, k.seg);
-  k.box(0.17, 0.12, 0, 0.14, 0.09, 0.2, P.pump);
-  // casing: the volute, its cover and the nozzles
-  k.cyl(V(0.3, my, 0), V(0.58, my, 0), 0.215, P.pump, 14);
-  k.cyl(V(0.58, my, 0), V(0.6, my, 0), 0.1, P.steel, k.seg);
-  k.box(0.46, 0.12, 0, 0.18, 0.06, 0.2, P.pump);
-  k.cyl(V(0.58, my, 0), V(0.83, my, 0), 0.07, P.pump);
-  k.flange(V(0.806, my, 0), V(1, 0, 0), 0.1, 0.024);
-  k.cyl(V(0.6, 0.5, 0), V(0.6, 0.64, 0), 0.052, P.pump);
-  k.flange(V(0.6, 0.626, 0), Y, 0.082, 0.022);
-  // suction line: out of the flange, a bend, into the floor collar
-  const sp = V(0.83 + 0.15, my, 0);
-  k.cyl(V(0.83, my, 0), sp, 0.05, P.pipe);
-  const se = k.bend(sp, V(1, 0, 0), V(0, -1, 0), 0.12, 0.05, P.pipe);
-  k.cyl(se, V(se.x, fl + 0.012, 0), 0.05, P.pipe);
-  k.disc(V(se.x, fl, 0), Y, 0.085, 0.012, P.steel);
-  k.cyl(V(se.x, fl + 0.012, 0), V(se.x, fl + 0.05, 0), 0.066, P.pipe, k.seg);
-  // discharge line: spool, check valve, flanged gate valve with a handwheel, riser, bend, run to the header
-  const rd = 0.04;
-  let y = 0.648;
-  k.cyl(V(0.6, y, 0), V(0.6, y + 0.04, 0), rd, P.pipe); y += 0.04;
-  k.flange(V(0.6, y, 0), Y, 0.082, 0.022); y += 0.024;
-  k.cyl(V(0.6, y, 0), V(0.6, y + 0.13, 0), 0.052, P.valve); k.cyl(V(0.6, y + 0.02, 0), V(0.6, y + 0.11, 0), 0.062, P.valve, k.seg); y += 0.13; // check valve
-  k.flange(V(0.6, y, 0), Y, 0.082, 0.022); y += 0.026;
-  k.flange(V(0.6, y, 0), Y, 0.082, 0.022); y += 0.022;
-  const vm = V(0.6, y + 0.07, 0);
-  k.cyl(V(0.6, y, 0), V(0.6, y + 0.14, 0), 0.052, P.valve); k.cylY(0.6, y + 0.03, 0, 0.068, 0.08, P.valve); y += 0.14; // gate valve body
-  k.flange(V(0.6, y, 0), Y, 0.082, 0.022); y += 0.022;
-  const sd = V(Math.cos(0.7), 0, Math.sin(0.7)).normalize();
-  const n1 = vm.clone().addScaledVector(sd, 0.15);
-  k.cyl(vm.clone().addScaledVector(sd, 0.05), n1, 0.034, P.valve); k.disc(n1, sd, 0.05, 0.014, P.valve);
-  const hub = vm.clone().addScaledVector(sd, 0.285);
-  k.cyl(n1, hub, 0.008, P.steel, 6);
-  k.wheel(hub, sd, 0.078, P.wheel);
-  const yTop = hy - 0.12;
-  k.cyl(V(0.6, y, 0), V(0.6, yTop, 0), rd, P.pipe);
-  const be = k.bend(V(0.6, yTop, 0), Y, V(0, 0, -1), 0.12, rd, P.pipe);
-  k.cyl(be, V(0.6, hy, hz), rd, P.pipe);
-  // one pipe support: post, plate and a U-clamp, as the duty's
-  const zs = wallZ * 0.52;
-  k.cyl(V(0.6, fl, zs), V(0.6, hy - rd - 0.03, zs), 0.026, P.steel, 4);
-  k.box(0.6, fl, zs, 0.2, 0.012, 0.2, P.steel); k.box(0.6, hy - rd - 0.03, zs, 0.15, 0.012, 0.08, P.steel);
-  k.torus(V(0.6, hy, zs), Z, rd + 0.008, 0.0045, P.steel, Math.PI * 2, 4, 10);
-  dx(k, from, 3.3 - 0.0);
-}
-
 // ============================================================================================================================
 // Pipework on the back wall: common headers, supports, flanges, valves, a Y-strainer, gauges
 // ============================================================================================================================
-const HY = 1.18, HZ = -2.95, HR = 0.075;
-
 function gateValve(k: Kit, x: number, hy: number, hz: number, up = 0.3) {
   // flanged body with a belly, a bonnet, yoke posts and a handwheel on a rising stem
   k.cyl(V(x - 0.15, hy, hz), V(x + 0.15, hy, hz), 0.078, P.valve);
@@ -257,36 +183,26 @@ function bracket(k: Kit, x: number, hy: number, hz: number, wallZ: number) {
 }
 
 function headers(k: Kit, fl: number, wallZ: number, hy: number) {
-  const hz = HZ;
-  // ---- left header: x -5.0 .. -1.6, a riser from the floor through an elbow, a butterfly valve, a Y-strainer, a gate valve with a
-  // handwheel, three gauges, flanged joints and a blind end ----
+  const hz = HZ, X = V(1, 0, 0);
+  // ---- the common discharge header: one line along the back wall. Both pumps tee into it (duty at x 0.6, standby at 3.9), it runs left through
+  // a butterfly valve, a strainer and a gate valve and goes down into the floor; the right end is blanked off for a third pump ----
   const rx = -5.6;
   k.cyl(V(rx, fl + 0.05, hz), V(rx, hy - 0.16, hz), HR, P.pipe);
   k.disc(V(rx, fl, hz), Y, 0.14, 0.014, P.steel);
   k.bolts(V(rx, fl + 0.014, hz), Y, 0.11, 6, 0.008, P.steel);
-  k.bend(V(rx, hy - 0.16, hz), Y, V(1, 0, 0), 0.16, HR, P.pipe);
-  k.cyl(V(rx + 0.16, hy, hz), V(-1.62, hy, hz), HR, P.pipe);
+  k.bend(V(rx, hy - 0.16, hz), Y, X, 0.16, HR, P.pipe);
+  k.cyl(V(rx + 0.16, hy, hz), V(4.62, hy, hz), HR, P.pipe);
   butterflyValve(k, -4.4, hy, hz);
   yStrainer(k, -3.35, hy, hz);
   gateValve(k, -2.3, hy, hz);
-  k.disc(V(-1.62, hy, hz), V(1, 0, 0), 0.125, 0.03, P.flange); // blind flange at the end
-  k.bolts(V(-1.59, hy, hz), V(1, 0, 0), 0.098, 8, 0.009, P.steel);
-  for (const x of [-3.95, -2.7, -1.95]) k.flange(V(x, hy, hz), V(1, 0, 0), 0.125, 0.022);
-  gauge(k, -3.8, hy, hz); gauge(k, -2.9, hy, hz); gauge(k, -1.8, hy, hz);
-  for (const x of [-5.2, -4.7, -2.95, -1.75]) bracket(k, x, hy, hz, wallZ);
-  // ---- right header: x 1.7 .. 4.6, the standby pump's discharge tees into it; a flanged end, a bracket each side ----
-  k.cyl(V(1.75, hy, hz), V(4.62, hy, hz), HR, P.pipe);
-  k.disc(V(1.72, hy, hz), V(1, 0, 0), 0.125, 0.03, P.flange);
-  k.bolts(V(1.75, hy, hz), V(1, 0, 0), 0.098, 8, 0.009, P.steel);
-  k.disc(V(4.62, hy, hz), V(1, 0, 0), 0.125, 0.03, P.flange);
-  k.flange(V(2.7, hy, hz), V(1, 0, 0), 0.125, 0.022);
-  k.flange(V(4.15, hy, hz), V(1, 0, 0), 0.125, 0.022);
-  gauge(k, 2.2, hy, hz);
-  for (const x of [2.3, 4.3]) bracket(k, x, hy, hz, wallZ);
-  // the tee where the standby's discharge arrives (a short collar round the joint)
-  k.cyl(V(3.9, hy - 0.1, hz + 0.01), V(3.9, hy + 0.1, hz + 0.01), HR + 0.02, P.flange, k.seg);
-  // the duty set's discharge enters the wall at x 0.6: a pair of pipe markers, the headers' service bands (a muted green)
-  for (const x of [-5.8, -2.9, 2.0, 4.4]) k.cyl(V(x, hy, hz), V(x + 0.05, hy, hz), HR + 0.004, [0.02, 0.06, 0.04], k.seg);
+  k.disc(V(4.62, hy, hz), X, 0.125, 0.03, P.flange); k.disc(V(4.59, hy, hz), X, 0.125, 0.028, P.flange); // blind flange at the end
+  k.bolts(V(4.65, hy, hz), X, 0.098, 8, 0.011, P.steel);
+  for (const x of [-3.95, -2.7, -0.7, 1.5, 2.7]) { k.flange(V(x, hy, hz), X, 0.125, 0.022); k.disc(V(x - 0.024, hy, hz), X, 0.125, 0.022, P.flange); }
+  for (const x of [0.6, 3.9]) for (const s of [-1, 1]) k.torus(V(x + s * 0.16, hy, hz), X, HR + 0.002, 0.005, P.pipe, Math.PI * 2, 4); // weld beads of the tees
+  gauge(k, -3.8, hy, hz); gauge(k, -1.4, hy, hz); gauge(k, 2.2, hy, hz);
+  for (const x of [-5.2, -4.7, -2.95, -1.75, -0.35, 1.2, 2.45, 4.3]) bracket(k, x, hy, hz, wallZ);
+  // the service bands (green: water)
+  for (const x of [-4.9, -1.15, -0.05, 1.75, 4.45]) k.cyl(V(x, hy, hz), V(x + 0.05, hy, hz), HR + 0.002, P.band, k.seg);
 }
 
 // ============================================================================================================================
@@ -335,38 +251,44 @@ function electrical(k: Kit, fl: number, wallZ: number) {
 }
 
 // ============================================================================================================================
-// Hoist: a monorail over the second bay, with a trolley and a chain hoist; a sump with its trench
+// At the pump: a local stop station on a post, its conduit into the floor; the roof's steel; the hoist; a sump with its trench
 // ============================================================================================================================
+function stopStation(k: Kit, x: number, z: number, fl: number) {
+  const top = 0.86;
+  k.box(x, fl, z, 0.16, 0.012, 0.16, P.steel); k.box(x, fl + 0.012, z, 0.05, top - fl, 0.05, P.dark, 0.7, 1);
+  k.box(x, top - 0.09, z + 0.035, 0.2, 0.27, 0.014, P.steel, 0.8, 1);
+  k.box(x, top - 0.06, z + 0.075, 0.13, 0.13, 0.07, P.yellow, 0.7, 1);
+  k.cyl(V(x, top + 0.005, z + 0.11), V(x, top + 0.005, z + 0.126), 0.024, P.dark, 14); k.cyl(V(x, top + 0.005, z + 0.126), V(x, top + 0.005, z + 0.142), 0.033, P.stop, 18, false, 0.029);
+  k.box(x, top + 0.09, z + 0.066, 0.12, 0.07, 0.05, P.cabDoor); k.box(x, top + 0.115, z + 0.095, 0.02, 0.045, 0.012, P.dark); // isolator
+  k.cyl(V(x + 0.045, fl, z + 0.03), V(x + 0.045, top - 0.06, z + 0.05), 0.0095, P.rubber, 8);
+}
+function roofSteel(k: Kit, ceil: number, wallZ: number) {
+  for (const x of [-6, -2, 2, 6]) { k.box(x, ceil - 0.2, (wallZ + 9) / 2, 0.014, 0.2, 9 - wallZ, P.roof, 0.7, 1); for (const y of [ceil - 0.2, ceil - 0.02]) k.box(x, y, (wallZ + 9) / 2, 0.14, 0.018, 9 - wallZ, P.roof, 0.7, 1); }
+  for (let z = wallZ + 0.7; z < 8.8; z += 1.3) k.box(0, ceil - 0.02, z, 15.9, 0.07, 0.06, P.roof, 0.7, 1);
+}
 function hoist(k: Kit, ceil: number) {
-  const by = ceil - 0.32, z = 0.05, xa = 1.4, xb = 5.2, xm = 3.5;
-  // I-beam, end stops and two hanger rods to the roof
-  k.box((xa + xb) / 2, by, z, xb - xa, 0.025, 0.15, P.steel); k.box((xa + xb) / 2, by + 0.025, z, xb - xa, 0.2 - 0.05, 0.016, P.steel); k.box((xa + xb) / 2, by + 0.175, z, xb - xa, 0.025, 0.15, P.steel);
-  for (const x of [xa, xb]) k.box(x, by - 0.02, z, 0.03, 0.26, 0.17, P.dark);
-  for (const x of [xa + 0.3, xb - 0.3, (xa + xb) / 2]) { k.cyl(V(x, by + 0.2, z), V(x, ceil, z), 0.015, P.steel, 5); k.box(x, by + 0.2, z, 0.06, 0.02, 0.2, P.steel); }
-  // trolley (two side plates and wheels) and the hoist body
-  k.box(xm, by - 0.05, z - 0.09, 0.26, 0.06, 0.012, P.dark); k.box(xm, by - 0.05, z + 0.09, 0.26, 0.06, 0.012, P.dark);
-  for (const s of [-1, 1]) k.cyl(V(xm + s * 0.07, by + 0.01, z - 0.1), V(xm + s * 0.07, by + 0.01, z + 0.1), 0.03, P.steel, 8);
-  k.box(xm, by - 0.4, z, 0.2, 0.34, 0.24, P.ochre.map((v) => v * 0.55) as C, 0.6, 1);
-  k.cyl(V(xm, by - 0.3, z + 0.14), V(xm, by - 0.3, z + 0.16), 0.05, P.dark, 10);
-  k.box(xm + 0.12, by - 0.4, z, 0.14, 0.22, 0.2, P.dark);
-  // the load chain hanging to a hook, with a few links
-  const hy = by - 0.4 - 0.7;
-  k.cyl(V(xm, by - 0.57, z), V(xm, hy, z), 0.007, P.steel, 4);
-  if (!k.coarse) for (let i = 0; i < 6; i++) k.torus(V(xm, by - 0.62 - i * 0.1, z), i % 2 ? Z : V(1, 0, 0), 0.016, 0.004, P.steel, Math.PI * 2, 4, 8);
-  k.box(xm, hy - 0.06, z, 0.06, 0.08, 0.05, P.dark);
-  k.torus(V(xm, hy - 0.13, z), Z, 0.04, 0.009, P.steel, Math.PI * 1.5, 5, 10);
-  // a pendant control on a cable
-  k.cyl(V(xm + 0.14, by - 0.4, z), V(xm + 0.2, hy + 0.1, z + 0.05), 0.005, P.rubber, 4);
-  k.box(xm + 0.2, hy - 0.05, z + 0.05, 0.05, 0.14, 0.04, P.ochre.map((v) => v * 0.5) as C);
+  const by = ceil - 0.42, z = 0.05, xa = 2.1, xb = 5.4, xm = 3.7, beam = P.yellow.map((v) => v * 0.55) as C;
+  k.box((xa + xb) / 2, by, z, xb - xa, 0.02, 0.13, beam, 0.6, 1); k.box((xa + xb) / 2, by + 0.02, z, xb - xa, 0.15, 0.014, beam, 0.6, 1); k.box((xa + xb) / 2, by + 0.17, z, xb - xa, 0.02, 0.13, beam, 0.6, 1);
+  for (const x of [xa, xb]) k.box(x, by - 0.02, z, 0.02, 0.23, 0.14, P.dark);
+  for (const x of [xa + 0.3, xb - 0.3, (xa + xb) / 2]) for (const s of [-1, 1]) k.cyl(V(x, by + 0.19, z + s * 0.05), V(x, ceil, z + s * 0.05), 0.01, P.steel, 6);
+  // trolley and electric chain hoist
+  for (const s of [-1, 1]) { k.box(xm, by - 0.06, z + s * 0.085, 0.22, 0.13, 0.01, P.dark); for (const a of [-1, 1]) k.cyl(V(xm + a * 0.06, by + 0.035, z + s * 0.03), V(xm + a * 0.06, by + 0.035, z + s * 0.08), 0.028, P.steel, 12); }
+  k.cyl(V(xm - 0.17, by - 0.17, z), V(xm + 0.17, by - 0.17, z), 0.085, P.yellow.map((v) => v * 0.8) as C, 16); for (const a of [-1, 1]) k.cyl(V(xm + a * 0.17, by - 0.17, z), V(xm + a * 0.2, by - 0.17, z), 0.07, P.dark, 16);
+  k.cyl(V(xm + 0.1, by - 0.36, z), V(xm + 0.1, by - 0.22, z), 0.045, P.dark, 10, false, 0.06); // chain bag
+  const hy = by - 0.95;
+  k.cyl(V(xm, by - 0.24, z), V(xm, hy, z), 0.006, P.steel, 6);
+  k.cyl(V(xm, hy - 0.07, z), V(xm, hy, z), 0.026, P.yellow, 10, false, 0.018);
+  k.torus(V(xm, hy - 0.115, z), Z, 0.032, 0.008, P.steel, Math.PI * 1.5, 6, 12);
+  k.cyl(V(xm - 0.16, by - 0.2, z + 0.06), V(xm - 0.2, 0.95, z + 0.1), 0.005, P.rubber, 6); k.box(xm - 0.2, 0.8, z + 0.1, 0.05, 0.16, 0.035, P.yellow, 0.8, 1); // pendant
 }
 
 function sump(k: Kit, fl: number) {
   const x0 = 6.2, x1 = 7.75, z0 = 0.75, z1 = 2.3, y = fl + 0.004;
   // the trench from the standby bay to the sump: a dark channel with a slatted grating
-  const tz = 1.32, tx0 = 1.9, tx1 = x0;
+  const tz = 1.42, tx0 = -2.3, tx1 = x0;
   k.box((tx0 + tx1) / 2, fl, tz, tx1 - tx0, 0.003, 0.3, P.base, 1, 1);
   k.box((tx0 + tx1) / 2, fl + 0.003, tz - 0.16, tx1 - tx0, 0.016, 0.03, P.steel); k.box((tx0 + tx1) / 2, fl + 0.003, tz + 0.16, tx1 - tx0, 0.016, 0.03, P.steel);
-  const n = Math.round((tx1 - tx0) / 0.075);
+  const n = Math.round((tx1 - tx0) / (k.coarse ? 0.15 : 0.075));
   for (let i = 0; i <= n; i++) k.box(tx0 + ((tx1 - tx0) * i) / n, fl + 0.006, tz, 0.03, 0.012, 0.3, P.dark.map((v) => v * 1.1) as C, 0.8, 1);
   // the sump: a frame with a grating
   k.box((x0 + x1) / 2, fl, (z0 + z1) / 2, x1 - x0, 0.003, z1 - z0, P.base, 1, 1);
@@ -519,8 +441,8 @@ export function dressingSteps(o: DressingOptions): (() => BufferGeometry[])[] {
   const fl = o.floor, wz = o.wallZ;
   const ceil = 3.6;
   return [
-    () => { const k = new Kit(o.coarse); standbySet(k, fl, wz, HZ, HY); hoist(k, ceil); sump(k, fl); return k.list; },
-    () => { const k = new Kit(o.coarse); headers(k, fl, wz, HY); electrical(k, fl, wz); services(k, fl, 8); return k.list; },
+    () => { const k = new Kit(o.coarse); stopStation(k, -1.32, -0.62, fl); roofSteel(k, ceil, wz); hoist(k, ceil); sump(k, fl); return k.list; },
+    () => { const k = new Kit(o.coarse); headers(k, fl, wz, o.headerY); electrical(k, fl, wz); services(k, fl, 8); return k.list; },
     () => { const k = new Kit(o.coarse); tools(k, fl, wz); return k.list; },
   ];
 }
