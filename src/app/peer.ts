@@ -82,7 +82,6 @@ export function installPeer(app: App, list: ProductListItem[]) {
     // the copy on screen is the one assistive technology and the Tab key see; the page underneath is inert meanwhile
     for (const el of document.body.children) if (el !== frame) el.toggleAttribute('inert', on);
     frame.setAttribute('aria-hidden', String(!on));
-    frame.title = on ? frame.contentDocument?.title ?? '' : '';
     if (on) frame.removeAttribute('tabindex'); else frame.tabIndex = -1;
     if (on) { frame.style.visibility = 'visible'; frame.style.pointerEvents = 'auto'; void frame.offsetWidth; frame.style.opacity = '1'; } else {
       frame.style.opacity = '0'; frame.style.pointerEvents = 'none';

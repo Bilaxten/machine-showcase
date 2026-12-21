@@ -1,6 +1,6 @@
 import { Box3, Object3D, Raycaster, Vector3 } from 'three';
 import type { Rig } from './rig';
-import { screenRect, type Flight, type Stage } from './stage';
+import { boxCorners, screenRect, type Flight, type Stage } from './stage';
 import { resolveView, t, type HotspotDef, type Lang, type Product, type View, type ViewMode } from './types';
 
 interface Spot {
@@ -250,8 +250,7 @@ export class Hotspots {
         dir.set(-0.1, (dir.y / yz) * 0.995, (dir.z / yz) * 0.995).normalize();
       }
     }
-    const pts: Vector3[] = [];
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new Vector3(x, y, z));
+    const pts = boxCorners(box);
     const c = c0.clone().add(this.stage.silhouetteShift(pts, dir, c0));
     let dist = this.stage.fitPointsDistance(pts, dir, FRAME_FILL, c) / this.stage.frameScale();
     // an authored close-up is never pulled in: the framing only stands further out when the part would not fit (or sit inside the margin)

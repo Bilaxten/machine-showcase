@@ -15,6 +15,9 @@ const RIM_INTENSITY = 0.55;
 const SHADOW_OPACITY = 0.42;
 const KEY_DIR = new Vector3(1.6, 7, 2.4).normalize();
 
+/** The eight corners of a box. */
+export const boxCorners = (b: Box3): Vector3[] => [b.min.x, b.max.x].flatMap((x) => [b.min.y, b.max.y].flatMap((y) => [b.min.z, b.max.z].map((z) => new Vector3(x, y, z))));
+
 const viewProj = new Matrix4();
 /** Screen rectangle (px) of a set of world points: `Vector3.project` for each of them, with the two matrices multiplied once and no call per point. */
 export function screenRect(points: Vector3[], camera: PerspectiveCamera, w: number, h: number): { l: number; t: number; r: number; b: number } {
@@ -337,16 +340,6 @@ export class Stage {
     this.applyOffset(); // the glide only shifts the image; distances are planned for the goal layout (insetsGoal)
   }
 
-  /** Distance from the sphere's centre at which a sphere of `radius` fills `occ` of the free area. */
-  fitDistance(radius: number, occ = 0.86): number {
-    const w = window.innerWidth, h = window.innerHeight;
-    const { top, right, bottom, left } = this.insetsGoal;
-    const tv = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
-    const fh = Math.max(160, h - top - bottom), fw = Math.max(160, w - left - right);
-    const t = Math.min(tv * (fh / h), tv * (w / h) * (fw / w)) * occ;
-    return radius * Math.sqrt(1 + 1 / (t * t));
-  }
-
   /** Distance from the sphere's centre at which a sphere of `radius` is `occ` of the free WIDTH wide (whatever side the model is turned to). */
   fitWidthDistance(radius: number, occ = 0.96): number {
     const w = window.innerWidth, h = window.innerHeight;
@@ -360,9 +353,7 @@ export class Stage {
    * area. Exact for the box, unlike a sphere, which wastes space on elongated models.
    */
   fitBoxDistance(box: Box3, dir: Vector3, occ = 0.9, center = box.getCenter(new Vector3())): number {
-    const corners: Vector3[] = [];
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new Vector3(x, y, z));
-    return this.fitPointsDistance(corners, dir, occ, center);
+    return this.fitPointsDistance(boxCorners(box), dir, occ, center);
   }
 
   /** Offset (in the image plane) from `from` to the middle of the points' silhouette seen along `dir`. */
@@ -475,9 +466,10 @@ export class Stage {
       // aim at the middle of the silhouette (not of the box), then fit it
       if (pts) c.add(this.silhouetteShift(pts, dir, c));
       let dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
-      // orbiting keeps the distance: it never stands nearer than the bounding sphere needs, so the side view is not wider than the free width (zooming in by hand stays possible)
-      const sph = box.getBoundingSphere(new Sphere());
-      dist = Math.max(dist, this.fitWidthDistance(sph.radius + sph.center.distanceTo(c)) / this.frameScale());
+      // orbiting keeps the distance: it never stands nearer than the model's horizontal bounding circle needs, so no side of it is wider than the free width (zooming in by hand stays possible)
+      const bc = box.getCenter(new Vector3());
+      const ring = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + Math.hypot(c.x - bc.x, c.z - bc.z);
+      dist = Math.max(dist, this.fitWidthDistance(ring) / this.frameScale());
       const w = this.homeWiden;
       c.y += (w - 1) * 1.6;
       return { position: c.clone().addScaledVector(dir, dist * w).toArray(), target: c.toArray() };

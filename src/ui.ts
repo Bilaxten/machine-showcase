@@ -58,7 +58,7 @@ export class Popover {
     trigger.addEventListener('click', () => this.toggle());
     // an open popover follows a resize or a turn of the phone (or closes when its trigger is gone from the screen)
     window.addEventListener('resize', () => { if (!this.isOpen) return; if (this.cur.getClientRects().length) this.place(); else this.close(); });
-    // the keyboard stays inside: Tab past either end closes it and goes on from its trigger; focus that lands elsewhere closes it too
+    // the keyboard stays inside: Tab past either end closes it and goes on from its trigger
     el.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
       const items = this.items();
@@ -66,10 +66,7 @@ export class Popover {
       e.preventDefault();
       this.close(true);
     });
-    el.addEventListener('focusout', (e) => {
-      const to = e.relatedTarget as HTMLElement | null;
-      if (to && this.isOpen && !el.contains(to) && !to.closest(`[data-popover-for="${el.id}"]`) && !this.cur.contains(to)) this.close();
-    });
+
     document.addEventListener('pointerdown', (e) => {
       const t = e.target as HTMLElement | null;
       if (this.isOpen && !el.contains(t) && !trigger.contains(t) && !t?.closest?.(`[data-popover-for="${el.id}"]`)) this.close();
