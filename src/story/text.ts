@@ -51,7 +51,7 @@ const UI = {
     credit: 'Model credit',
   },
   tr: {
-    open: "Etkileşimli Showroom'u aç", brand: 'Showroom', skip: 'Eylemlere geç', lang: 'Dil', model: 'Model',
+    open: 'Etkileşimli vitrini aç', brand: 'Showroom', skip: 'Eylemlere geç', lang: 'Dil', model: 'Model',
     title: '{p}: hikâye', stage: '{p} 3B görünümü', quoteSubject: 'Teklif isteği: {p}', quoteBody: 'Merhaba, {p} için teklif almak istiyorum.',
     credit: 'Model atfı',
   },

@@ -59,7 +59,8 @@ export function installPeer(app: App, list: ProductListItem[]) {
       if (app.environment.current !== envFor(s)) void app.environment.set(envFor(s), { instant: true });
       app.url.writeHash();
       host.setIdle(false);
-      mirrorHead();
+      // the peer wrote its title and language into this top page while it showed: the top copy takes its own back
+      if (isPeer) mirrorHead(); else { app.text.setText(); document.documentElement.lang = app.lang; }
     },
   };
   if (isPeer) {

@@ -82,7 +82,7 @@ try {
     const b = await page.evaluate(() => ({ lat: window.__fadeBackAt + 180 - Number(sessionStorage.getItem('t.clk')), idle: document.documentElement.dataset.peerIdle, url: location.search }));
     check('soft switch back to the turbofan: live model in <= 500 ms', b.lat > 0 && b.lat <= 500, `${b.lat} ms`);
     check('the turbofan is running again, the address is the default one', b.idle === '0' && !b.url.includes('product='), JSON.stringify(b));
-    check('back on the turbofan: its title is on top, the page is live again and the hidden copy is hidden again', await page.evaluate(() => /turbofan/i.test(document.title) && !document.getElementById('controls').hasAttribute('inert') && document.querySelector('iframe[name="sc-peer"]').getAttribute('aria-hidden') === 'true'));
+    check('back on the turbofan: its title is on top, the page is live again and the hidden copy is hidden again', await page.evaluate(() => /turbofan/i.test(document.title) && !document.getElementById('controls').hasAttribute('inert') && document.querySelector('iframe[name="sc-peer"]').getAttribute('aria-hidden') === 'true'), await page.evaluate(() => JSON.stringify({ title: document.title, inert: document.getElementById('controls').hasAttribute('inert'), aria: document.querySelector('iframe[name="sc-peer"]').getAttribute('aria-hidden') })));
     check('no console errors across the soft switches', errors.length === 0, errors.join(' | ').slice(0, 300));
     await ctx.close();
   }
