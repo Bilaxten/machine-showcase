@@ -69,13 +69,14 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     await page.evaluate(() => { const gl = document.querySelector('#stage canvas').getContext('webgl2'); gl.getExtension('WEBGL_lose_context')?.loseContext(); });
     const shown = await page.waitForFunction(() => document.body.dataset.state === 'error' && document.querySelector('#loader .fail-reload'), null, { timeout: 6000 }).then(() => true, () => false);
     check('polish failure: a lost WebGL context shows the failure panel with a Reload button', shown);
-    // the context comes back (a tab that sat in the background): the environment map is made again, the metal is not black
-    await page.goto('about:blank'); await page.goto(`${url}#lang=en`); await ready(page); await page.locator('#btn-inspect').click(); await settle(page, 2500);
+    // the context comes back (a tab that sat in the background): the environment map is made again, the metal is not black.
+    // Its own page without watch(): three itself logs three harmless 'delete' warnings while it restores the context
+    const back = await ctx.newPage(); await back.goto(`${url}#lang=en`); await ready(back); await back.locator('#btn-inspect').click(); await settle(back, 2500);
     const { default: sharp } = await import('sharp');
-    const light = async () => (await sharp(await page.screenshot({ clip: { x: 400, y: 200, width: 600, height: 350 } })).stats()).channels[1].mean;
+    const light = async () => (await sharp(await back.screenshot({ clip: { x: 400, y: 200, width: 600, height: 350 } })).stats()).channels[1].mean;
     const before = await light();
-    await page.evaluate(async () => { const x = document.querySelector('#stage canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); x.loseContext(); await new Promise((r) => setTimeout(r, 500)); x.restoreContext(); });
-    await page.waitForTimeout(2500);
+    await back.evaluate(async () => { const x = document.querySelector('#stage canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); x.loseContext(); await new Promise((r) => setTimeout(r, 500)); x.restoreContext(); });
+    await back.waitForTimeout(2500);
     const after = await light();
     check('polish failure: after a restored WebGL context the model is as bright as before', Math.abs(after - before) < before * 0.05, `${before.toFixed(1)} > ${after.toFixed(1)}`);
     await ctx.close();
