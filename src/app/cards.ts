@@ -11,7 +11,7 @@ export interface CardsApi {
   step(dir: 1 | -1): void;
   /** Copies the address of the current view (the URL hash state) and shows the "Copied" toast. */
   copyLink(): Promise<void>;
-  /** The address of the view on screen: the hash is written 150 ms after a change, so this waits for it. */
+  /** The address of the view on screen (the hash is written out first). */
   viewLink(): Promise<string>;
   /** Small confirmation near the top of the screen. */
   toast(message: string): void;
@@ -72,9 +72,7 @@ export function installCards(app: App): CardsApi {
     return ok;
   };
   const viewLink = async () => {
-    app.url.writeHash();
-    // the hash is written 150 ms after a change: wait for it so the link carries the state on screen
-    await new Promise((r) => setTimeout(r, 190));
+    app.url.flushHash(); // the link carries the state on screen, not the one 150 ms ago
     return location.href;
   };
   const copyLink = async () => {

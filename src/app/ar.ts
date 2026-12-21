@@ -63,11 +63,6 @@ export function installAr(app: App): void {
     if (!ios) void start([...pop.querySelectorAll('.ar-opt')].indexOf(opt));
   });
   if (!ios) btn.addEventListener('pointerenter', () => void load(), { once: true });
-  window.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || !popover.isOpen) return;
-    ev.stopImmediatePropagation();
-    popover.close(true);
-  }, true);
 
   // like Save PNG: in the header outside an embed (an icon on phones and tablets), in the bar of an embed, where `tools` can switch it off
   if (document.documentElement.dataset.embed !== '1') document.querySelector('.top-actions')?.insertBefore(btn, document.getElementById('btn-png'));

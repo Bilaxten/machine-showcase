@@ -75,8 +75,7 @@ export function installShare(app: App) {
   paint();
   app.bus.on('lang', paint);
 
-  // the link of the view on screen: the hash is written 150 ms after a change, so wait for it
-  const viewLink = async () => { app.url.writeHash(); await new Promise((r) => setTimeout(r, 190)); return location.href; };
+  const viewLink = () => app.cards.viewLink();
   let drawn = '';
   const drawCode = async () => {
     if (phone.matches) return;

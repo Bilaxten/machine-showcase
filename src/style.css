@@ -75,7 +75,10 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* a drag on the stage or the intro never selects interface text; what a visitor may copy (cards, the quote, the embed code, About) stays selectable */
+  -webkit-user-select: none; user-select: none;
 }
+#hs-panel, #info-detail, .quote, .modal-body, input, textarea, code, pre { -webkit-user-select: text; user-select: text; }
 [hidden] { display: none !important; }
 h1, h2, h3, p, ul, dl { margin: 0; }
 ul { padding: 0; list-style: none; }

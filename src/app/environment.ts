@@ -8,7 +8,6 @@ import { reducedMotion } from '../motion';
 import { t, type View } from '../types';
 import type { App } from './context';
 import { $, readHash } from './dom';
-import { baseSearch, idle, mirrorUrl } from './peer';
 import type { RoomPaint } from './room-paint/client';
 
 export type EnvId = 'studio' | 'hangar' | 'factory';
@@ -445,21 +444,7 @@ export function installEnvironment(app: App): EnvironmentApi {
   refreshButton();
 
   // ---- URL: #env=hangar|factory (an old #env=wing link opens the hangar, where the engine hangs under its wing; the studio is the default and leaves no trace) ---------------------------------------
-  const writeOrig = app.url.writeHash;
-  let hashTimer = 0;
-  app.url.writeHash = () => {
-    writeOrig();
-    clearTimeout(hashTimer);
-    hashTimer = window.setTimeout(() => {
-      if (idle()) return; // a copy paused behind the other product never touches the address (it is the top page's)
-      // the hash the url module just wrote: in a peer that is the iframe's own, the top page gets the mirrored one
-      const p = new URLSearchParams(location.hash.replace(/^#/, ''));
-      if (current !== 'studio' && document.body.dataset.mode !== 'intro') p.set('env', current); else p.delete('env');
-      const h = p.toString();
-      history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
-      mirrorUrl(h ? `#${h}` : '');
-    }, 170);
-  };
+  app.url.decorate((p) => { if (current !== 'studio') p.set('env', current); });
   const applyOrig = app.url.applyHash;
   app.url.applyHash = (instant) => {
     const asked = readHash().get('env') === 'wing' ? 'hangar' : readHash().get('env');

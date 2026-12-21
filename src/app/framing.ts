@@ -74,7 +74,7 @@ export function installFraming(app: App): FramingApi {
       const at = (el: HTMLElement) => el.offsetTop - sheet.lift;
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
       if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
-      bottom = Math.max(0, h - edge + 8, app.story.insetBottom());
+      bottom = Math.max(0, h - edge + 8);
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }

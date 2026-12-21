@@ -32,7 +32,16 @@ export function installStory(app: App): StoryApi {
   bus.on('lang', setText);
 
   // the entry is the Guided tour button (control bar) and the T key: the story is its first chapter
-  const start = (opts?: { atEnd?: boolean }) => { dismiss(); void load().then((p) => p.start(opts)); };
+  // a stop (Escape, End, a touch on the model) that comes while the code is still loading cancels the start
+  let request = 0, starting = false;
+  const start = (opts?: { atEnd?: boolean }) => {
+    dismiss();
+    const mine = ++request;
+    starting = true;
+    void load().then((p) => { if (mine === request) { starting = false; p.start(opts); } }, () => { if (mine === request) starting = false; });
+  };
+  const stop = (opts?: { camera?: boolean; handoff?: boolean }) => { request++; starting = false; player?.stop(opts); };
+  for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const) app.stage.renderer.domElement.addEventListener(ev, () => { if (starting) stop(); }, { capture: true, passive: true });
   invite.addEventListener('click', () => app.modes.startTour());
 
   // ---- invitation: one quiet line, gone on the first interaction ------------------------------
@@ -46,9 +55,11 @@ export function installStory(app: App): StoryApi {
     invite.classList.remove('on');
     window.setTimeout(() => { invite.hidden = true; }, 400);
   };
+  // a link with a state of its own (a part, a tour step, an explode amount) is a visitor who came for that: no invitation. The language, the room and the configuration are not
+  const deepLinked = () => [...readHash().keys()].some((k) => !['lang', 'cfg', 'env'].includes(k));
   let invited = false;
   const offer = () => {
-    if (invited || !has || app.film || modeOf() === 'intro' || app.story.active || readHash().size > 0) return;
+    if (invited || !has || app.film || modeOf() === 'intro' || app.story.active || deepLinked()) return;
     invited = true;
     inviteTimer = window.setTimeout(() => {
       if (app.story.active) return;
@@ -66,11 +77,11 @@ export function installStory(app: App): StoryApi {
   return {
     has,
     get active() { return player?.active ?? false; },
+    get starting() { return starting; },
     get index() { return player?.index ?? 0; },
     get length() { return steps.length; },
-    insetBottom: () => 0,
     start,
-    stop: (opts) => player?.stop(opts),
+    stop,
     next: () => player?.next(),
     prev: () => player?.prev(),
   };

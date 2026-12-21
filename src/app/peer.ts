@@ -30,6 +30,12 @@ export const navigate = (dest: string) => { (isPeer && window.top ? window.top.l
 export const idle = () => document.documentElement.dataset.peerIdle === '1';
 
 /** Keeps the address bar of the top page on the product that is showing. */
+/** The page that shows (the top one) carries the title and language of the copy that is on screen: bookmarks and screen readers read the top page. */
+export function mirrorHead() {
+  if (!isPeer || idle()) return;
+  try { window.top!.document.title = document.title; window.top!.document.documentElement.lang = document.documentElement.lang; } catch { /* cross-origin host */ }
+}
+
 export function mirrorUrl(hash: string) {
   if (!isPeer || idle()) return;
   try { window.top!.history.replaceState(null, '', `${window.top!.location.pathname}${baseSearch}${hash}`); } catch { /* cross-origin host: the bar stays */ }
@@ -53,12 +59,14 @@ export function installPeer(app: App, list: ProductListItem[]) {
       if (app.environment.current !== envFor(s)) void app.environment.set(envFor(s), { instant: true });
       app.url.writeHash();
       host.setIdle(false);
+      mirrorHead();
     },
   };
   if (isPeer) {
     // the peer starts paused as soon as its first frame is drawn; the page shows it by calling enter()
     host.setIdle(true);
     w.__scPeerApp = host;
+    app.bus.on('lang', mirrorHead);
     return;
   }
   w.__scHome = { ...host, takeover: () => undefined };
@@ -71,6 +79,11 @@ export function installPeer(app: App, list: ProductListItem[]) {
   const peerApp = () => (frame?.contentWindow as W | null | undefined)?.__scPeerApp;
   const show = (on: boolean) => {
     if (!frame) return;
+    // the copy on screen is the one assistive technology and the Tab key see; the page underneath is inert meanwhile
+    for (const el of document.body.children) if (el !== frame) el.toggleAttribute('inert', on);
+    frame.setAttribute('aria-hidden', String(!on));
+    frame.title = on ? frame.contentDocument?.title ?? '' : '';
+    if (on) frame.removeAttribute('tabindex'); else frame.tabIndex = -1;
     if (on) { frame.style.visibility = 'visible'; frame.style.pointerEvents = 'auto'; void frame.offsetWidth; frame.style.opacity = '1'; } else {
       frame.style.opacity = '0'; frame.style.pointerEvents = 'none';
       window.setTimeout(() => { if (frame && frame.style.opacity === '0') frame.style.visibility = 'hidden'; }, FADE + 40);

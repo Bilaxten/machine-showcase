@@ -22,7 +22,25 @@ function conceal(el: HTMLElement) {
   el.addEventListener('transitionend', onEnd);
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const popovers = new Set<Popover>();
+
+/**
+ * Escape closes ONE layer: the highest rank that is open (dialogs and popovers 4, a bar panel 3, the tour or story 2, a card 1, the
+ * phone sheet 0). Each layer says whether it is open and how it closes; no module listens for Escape on its own.
+ */
+const layers: { rank: number; open: () => boolean; close: () => void }[] = [];
+export const addLayer = (rank: number, open: () => boolean, close: () => void) => { layers.push({ rank, open, close }); };
+/** A popover or a dialog is open (the story waits while one is). */
+export const dialogOpen = () => layers.some((l) => l.rank === 4 && l.open());
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
+  let top: (typeof layers)[number] | undefined;
+  for (const l of layers) if (l.open() && (!top || l.rank > top.rank)) top = l;
+  if (!top) return;
+  e.stopImmediatePropagation();
+  top.close();
+}, true);
 
 /**
  * A popover anchored above its trigger. It scales out of the trigger, closes on Esc, on a press
@@ -36,7 +54,22 @@ export class Popover {
   constructor(readonly el: HTMLElement, readonly trigger: HTMLElement) {
     this.cur = trigger;
     popovers.add(this);
+    addLayer(4, () => this.isOpen, () => this.close(true));
     trigger.addEventListener('click', () => this.toggle());
+    // an open popover follows a resize or a turn of the phone (or closes when its trigger is gone from the screen)
+    window.addEventListener('resize', () => { if (!this.isOpen) return; if (this.cur.getClientRects().length) this.place(); else this.close(); });
+    // the keyboard stays inside: Tab past either end closes it and goes on from its trigger; focus that lands elsewhere closes it too
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const items = this.items();
+      if (!items.length || (e.shiftKey ? document.activeElement !== items[0] : document.activeElement !== items[items.length - 1])) return;
+      e.preventDefault();
+      this.close(true);
+    });
+    el.addEventListener('focusout', (e) => {
+      const to = e.relatedTarget as HTMLElement | null;
+      if (to && this.isOpen && !el.contains(to) && !to.closest(`[data-popover-for="${el.id}"]`) && !this.cur.contains(to)) this.close();
+    });
     document.addEventListener('pointerdown', (e) => {
       const t = e.target as HTMLElement | null;
       if (this.isOpen && !el.contains(t) && !trigger.contains(t) && !t?.closest?.(`[data-popover-for="${el.id}"]`)) this.close();
@@ -55,18 +88,23 @@ export class Popover {
 
   toggle() { if (this.isOpen) this.close(); else this.open(); }
 
+  private items() { return [...this.el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null); }
+
   open() {
     for (const p of popovers) if (p !== this) p.close();
     this.place();
     reveal(this.el);
     this.cur.setAttribute('aria-expanded', 'true');
+    this.items()[0]?.focus({ preventScroll: true }); // a dialog takes the keyboard in
   }
 
   close(returnFocus = false) {
     if (!this.isOpen) return;
+    // focus inside would be lost to the page: it goes back to the trigger
+    const inside = this.el.contains(document.activeElement);
     conceal(this.el);
     this.cur.setAttribute('aria-expanded', 'false');
-    if (returnFocus) this.cur.focus();
+    if (returnFocus || inside) this.cur.focus({ preventScroll: true });
   }
 
   /** Opens below a trigger in the top half of the screen (the header), above one in the bottom half. */
@@ -83,15 +121,16 @@ export class Popover {
   }
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 /** A modal dialog with a focus trap, Esc to close and focus restored to the opener. */
 export class Modal {
   private opener: HTMLElement | null = null;
   private card: HTMLElement;
+  /** Runs when it closes, however it was closed (its own buttons, Escape). */
+  onClose?: () => void;
 
   constructor(readonly el: HTMLElement) {
     this.card = el.querySelector<HTMLElement>('.modal-card')!;
+    addLayer(4, () => this.isOpen, () => this.close());
     el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.close()));
     el.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
@@ -118,6 +157,7 @@ export class Modal {
     if (!this.isOpen) return;
     conceal(this.el);
     this.opener?.focus({ preventScroll: true });
+    this.onClose?.();
   }
 }
 

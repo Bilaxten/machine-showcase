@@ -1,4 +1,5 @@
 import { tc } from '../i18n';
+import { addLayer } from '../ui';
 import { tn } from '../i18n2';
 import { t, type L } from '../types';
 import type { App } from './context';
@@ -159,7 +160,7 @@ export function installDock(app: App): DockApi {
     const t = e.target as HTMLElement | null;
     if (!morePanel.contains(t) && !btnMore.contains(t)) setPanel('');
   });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOf() && !e.defaultPrevented) setPanel(''); });
+  addLayer(3, () => !!panelOf(), () => setPanel(''));
   const paintPhone = () => {
     const lang = app.lang;
     btnViewMenu.querySelector('.lbl')!.textContent = tn('viewShort', lang);
