@@ -50,8 +50,11 @@ export function installParts(app: App): PartsApi {
       else b.innerHTML = '<span class="name"></span>';
       if (num !== null) b.querySelector('.n')!.textContent = num;
       b.querySelector('.name')!.textContent = label;
-      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') lit(...ids); });
-      b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') restoreHighlight(); });
+      // on movement, not on entry: a row that slides under a resting pointer (a category unfolding after a click) lights nothing
+      let lighting = false;
+      b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !lighting) { lighting = true; lit(...ids); } });
+      b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { lighting = false; restoreHighlight(); } });
+      b.addEventListener('click', () => { lighting = false; });
       b.addEventListener('click', onClick);
       return b;
     };

@@ -1,4 +1,5 @@
 import { tv } from '../i18n';
+import { addLayer } from '../ui';
 import { productLabel } from './labels';
 import { t } from '../types';
 import type { App, RegimesApi } from './context';
@@ -43,6 +44,9 @@ export function installRegimes(app: App): RegimesApi {
     e.preventDefault();
     openPanel(app.el.controls.dataset.eng !== 'open');
   });
+
+  // Escape closes this panel as it does the bar's others (src/ui.ts)
+  addLayer(3, () => app.el.controls.dataset.eng === 'open', () => openPanel(false));
 
   let current: string | null = null;
   const buttons = new Map<string, HTMLButtonElement>();

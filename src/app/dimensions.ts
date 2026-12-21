@@ -89,7 +89,7 @@ export function installDimensions(app: App): DimensionsApi {
       p.label.querySelector('.dim-key')!.textContent = t(p.def.label, app.lang);
       const val = fmtValue(p.def.value, app.lang, 'dot');
       p.label.querySelector('.dim-val')!.textContent = val;
-      p.label.title = `${t(p.def.label, app.lang)}: ${val}. ${t(p.def.sourceLabel, app.lang)}. “${p.def.quote}”`;
+      p.label.title = `${t(p.def.label, app.lang)}: ${val}. ${t(p.def.sourceLabel, app.lang)}. “${typeof p.def.quote === 'string' ? p.def.quote : t(p.def.quote, app.lang)}”`;
       p.w = p.h = 0;
     }
     // the source sits in the caption, once per distinct document

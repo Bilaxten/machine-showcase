@@ -210,7 +210,7 @@ export function validateProduct(p, { dir } = {}) {
       else if (d.basis !== undefined && d.basis !== 'real' && d.basis !== 'model') err(`${at}.basis`, 'must be real or model');
       else if (d.basis !== 'model' && !OFFICIAL.test(d.source)) err(`${at}.source`, 'real-machine figures must come from an official document (rolls-royce.com or easa.europa.eu)');
       text(`${at}.sourceLabel`, d.sourceLabel);
-      if (typeof d.quote !== 'string' || d.quote.length < 8) err(`${at}.quote`, 'needs the quoted passage of the source');
+      if ([d.quote?.en ?? d.quote, d.quote?.tr ?? d.quote].some((q) => typeof q !== 'string' || q.length < 8)) err(`${at}.quote`, 'needs the quoted passage of the source');
     });
   }
 

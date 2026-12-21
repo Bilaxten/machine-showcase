@@ -732,14 +732,14 @@ try {
   await page.keyboard.press('?');
   await page.waitForTimeout(400);
   const helpSecs = await page.locator('#help section').evaluateAll((els) => els.map((e) => e.dataset.help));
-  check('? opens the help: Mouse and Touch only, no Controls list, no keyboard shortcuts', await page.locator('#help.open').count() === 1 && helpSecs.join() === 'mouse,touch' && (await page.locator('#help kbd').count()) === 0 && (await page.locator('#help li').count()) >= 6, helpSecs.join());
+  check('? opens the help: Mouse, Touch and the keyboard shortcuts, no Controls list', await page.locator('#help.open').count() === 1 && helpSecs.join() === 'mouse,touch,keys' && (await page.locator('#help kbd').count()) === 0 && (await page.locator('#help li').count()) >= 6, helpSecs.join());
   await page.screenshot({ path: `${out}desktop-6a-help.png` });
   await page.locator('#btn-about').click();
   await page.waitForTimeout(500);
   check('opening About closes the popover', await page.locator('#help.open').count() === 0 && await page.locator('#about.open').count() === 1);
   const abNums = await page.locator('#about-body .sec-n').allInnerTexts();
-  const abPerf = await S(page, () => { const s = document.querySelectorAll('#about-body section')[1]; return { rows: s.querySelectorAll('.kv div').length, heap: /heap now|heap \(live\)/i.test(s.textContent), notes: s.querySelectorAll('p').length }; });
-  check('About: four sections 01-04 (what, performance, built with, credits), the performance list ends before the live heap row, no notes', abNums.join() === '01,02,03,04' && (await page.locator('#about-body .chips li').count()) >= 2 && abPerf.rows === 9 && !abPerf.heap && abPerf.notes === 0, JSON.stringify({ abNums, abPerf }));
+  const abPerf = await S(page, () => { const s = document.querySelectorAll('#about-body section')[1]; return { rows: s.querySelectorAll('.kv div').length, heap: /heap now|heap \(live\)/i.test(s.textContent), notes: s.querySelectorAll('p').length, dev: s.querySelector('.about-dev')?.textContent ?? '', visitor: s.querySelector('.kv').textContent }; });
+  check('About: four sections 01-04 (what, performance, built with, credits), the five figures for the visitor with their method, the developer figures in one line', abNums.join() === '01,02,03,04' && (await page.locator('#about-body .chips li').count()) >= 2 && abPerf.rows === 4 && !abPerf.heap && abPerf.notes === 2 && /heap/i.test(abPerf.dev) && !/heap|drawn per frame|JavaScript/i.test(abPerf.visitor), JSON.stringify({ abNums, abPerf }));
   const ab = await S(page, () => { const b = document.getElementById('about-body'); return { links: [...b.querySelectorAll('a')].map((a) => ({ t: a.textContent, h: a.href })), text: b.textContent }; });
   check('About credits: the source is a real hyperlink, with author, licence link and the modified note; no "not provided"', ab.links.some((l) => /Roll Royce Trent XWB/.test(l.t) && l.h.startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine')) && ab.links.some((l) => l.t === 'CC BY 4.0' && l.h === 'https://creativecommons.org/licenses/by/4.0/') && /hakai315/.test(ab.text) && /optimized/.test(ab.text) && !/not provided|verilmedi/i.test(ab.text), JSON.stringify(ab.links));
   await page.screenshot({ path: `${out}desktop-6-about.png` });

@@ -177,7 +177,7 @@ export interface AboutDef {
   /** Optional paragraph about this sample (falls back to `what`). */
   sample?: L;
   /** `live` fields are measured in the browser: triangles drawn, first frame time. */
-  performance?: { label: L; value?: ValueDef; /** "about" in front of the value */ approx?: boolean; live?: 'triangles' | 'firstRender' | 'heap' | 'geometry'; /** Figure written at build time into build-stats.json (scripts/build-stats.mjs), so it cannot drift from the build. */ stat?: 'model' | 'jsGzip' | 'firstVisit' }[];
+  performance?: { label: L; value?: ValueDef; /** "about" in front of the value */ approx?: boolean; /** A developer's figure: it goes into the one "For developers" line under the table. */ dev?: boolean; live?: 'triangles' | 'firstRender' | 'heap' | 'geometry'; /** Figure written at build time into build-stats.json (scripts/build-stats.mjs), so it cannot drift from the build. */ stat?: 'model' | 'jsGzip' | 'firstVisit' }[];
   /** How the `value` numbers were measured (machine, network, runs); shown under the table. */
   performanceNote?: L;
   stack?: string[];
@@ -282,7 +282,8 @@ export interface DimensionDef {
   source: string;
   sourceLabel: L;
   /** The sentence or table row of the source the figure is copied from. */
-  quote: string;
+  /** A string is quoted as written; our own words (a nominal size of this model) are given per language. */
+  quote: string | L;
 }
 
 export interface DimensionsDef {

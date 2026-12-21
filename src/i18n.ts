@@ -3,7 +3,7 @@ import type { Lang } from './types';
 const ui = {
   en: {
     parts: 'Parts', info: 'Info', explode: 'Explode', explodeAll: 'Explode all', assemble: 'Assemble',
-    play: 'Spin', pause: 'Stop', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Cutaway', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
+    play: 'Spin', pause: 'Stop', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Casing off', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
     close: 'Close', model: 'Model', loading: 'Loading', language: 'Language', hotspots: 'Information points',
     eyebrow: 'Interactive 3D showcase', inspect: 'Inspect',
     introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine makers: orbit a machine, take it apart, see through it and follow the flow inside.', sampleLabel: 'Sample product',
@@ -21,14 +21,14 @@ const ui = {
     aboutWhatText: 'A web showcase that lets customers inspect a machine in 3D: orbit it, explode it into parts, see through the casing, follow the airflow and take a guided tour, in English and Turkish.',
     aboutProduct: 'About this product',
     tbd: 'to be measured', live: 'live',
-    aboutModelFile: '{a} as served; {b} with brotli', aboutGeometry: '{tri} triangles, {mesh} meshes', aboutApprox: 'about', aboutSecond: 's',
+    aboutModelFile: '{a} as served; {b} with brotli', aboutGeometry: '{tri} triangles, {mesh} meshes', aboutApprox: 'about', aboutSecond: 's', aboutDev: 'For developers',
     aboutDrawnNote: 'The per-frame count is higher than the model\'s own triangles: see-through casings, part outlines and the shadow pass draw some parts more than once.',
     airflowLegend: 'Airflow colours', creditBy: 'Model by', creditSource: 'Source', creditLicense: 'Licence', creditChanges: 'Changes', creditScene: 'Scene figure',
     modelFallback: 'Model credit not provided.',
   },
   tr: {
     parts: 'Parçalar', info: 'Bilgi', explode: 'Ayır', explodeAll: 'Tümünü ayır', assemble: 'Birleştir',
-    play: 'Döndür', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Açık gövde', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
+    play: 'Döndür', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Gövdesiz', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', inspect: 'İncele',
     introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin: makineyi döndürün, parçalarına ayırın, içini görün, içindeki akışı izleyin.', sampleLabel: 'Örnek ürün',
@@ -46,7 +46,7 @@ const ui = {
     aboutWhatText: 'Müşterilerin bir makineyi 3B incelemesini sağlayan web vitrini: döndürün, parçalarına ayırın, gövdenin içini görün, hava akışını izleyin ve rehberli turla gezin; Türkçe ve İngilizce.',
     aboutProduct: 'Bu ürün hakkında',
     tbd: 'ölçülecek', live: 'canlı',
-    aboutModelFile: 'Sunulduğu hâliyle {a}; brotli ile {b}', aboutGeometry: '{tri} üçgen, {mesh} parça (mesh)', aboutApprox: 'yaklaşık', aboutSecond: 'sn',
+    aboutModelFile: 'Sunulduğu hâliyle {a}; brotli ile {b}', aboutGeometry: '{tri} üçgen, {mesh} parça (mesh)', aboutApprox: 'yaklaşık', aboutSecond: 'sn', aboutDev: 'Geliştiriciler için',
     aboutDrawnNote: 'Kare başına sayı, modelin kendi üçgen sayısından yüksektir: saydam gövdeler, parça dış hatları ve gölge geçişi bazı parçaları birden fazla kez çizer.',
     airflowLegend: 'Hava akışı renkleri', creditBy: 'Model:', creditSource: 'Kaynak', creditLicense: 'Lisans', creditChanges: 'Değişiklikler', creditScene: 'Sahne figürü',
     modelFallback: 'Model için atıf bilgisi verilmedi.',
@@ -112,7 +112,7 @@ const v2 = {
     storyInvite: 'Watch how thrust is made in {s} seconds, then tour each part',
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
-    regimeLabel: 'Operating mode', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Thrust and section controls', engineBtn: 'Thrust & section',
+    regimeLabel: 'Operating mode', sectionLabel: 'Slice', sectionOff: 'Off', engineControls: 'Thrust and slice controls', engineBtn: 'Thrust & slice',
     dimsBtn: 'Dimensions', dimsOn: 'Dimensions on', dimsOff: 'Dimensions off',
   },
   tr: {
@@ -143,7 +143,7 @@ const ex = {
     arBtn: 'View in AR', arTitle: 'See it in your space', arAbout: 'AR', tool_ar: 'View in AR',
     arHint: 'Point at the floor and move slowly', arMove: 'Tap to move', arClose: 'Close AR', arDenied: 'AR needs camera permission', arFailed: 'AR could not start',
     tool_explode: 'Explode', tool_play: 'Spin / run', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
-    tool_engine: 'Thrust & section', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
+    tool_engine: 'Thrust & slice', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
     shareLabel: 'Paylaş', shareVia: 'Şununla paylaş…', shareQr: 'Bu görünümün QR kodu', shareTitle: 'Bu görünümü paylaş',

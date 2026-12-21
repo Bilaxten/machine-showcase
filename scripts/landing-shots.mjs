@@ -27,8 +27,13 @@ try {
     await page.goto(`${server.url}#lang=${lang}`);
     await ready(page); await page.waitForTimeout(1200);
     await page.evaluate(() => document.getElementById('btn-inspect').click()); await settle(page, 2200);
-    // x-ray + airflow is the inspect default
+    // "see inside, follow the air": the viewer opens in Normal, so both are asked for, and the picture waits until the fade is over
+    // and the streamlines are really drawn and running (the layer is a lazy chunk)
+    await page.evaluate(() => { window.__showcase.rig.setViewMode('xray'); void window.__showcase.app.airflow.set(true); });
+    await page.waitForFunction(() => { const s = window.__showcase, a = s.airflow; return s.viewMode === 'xray' && s.ghost < 0.5 && a.on && a.loaded && a.flow > 0.9; }, null, { timeout: 20000 });
+    await settle(page, 2200);
     await save(page, 'xray', lang, 1200);
+    await page.evaluate(() => window.__showcase.rig.setViewMode('normal')); await settle(page);
     await page.evaluate(() => window.__showcase.hotspots.open('turbine')); await settle(page, 1800);
     await save(page, 'card', lang, 1200);
     await page.evaluate(() => { window.__showcase.hotspots.close(); window.__showcase.stage.resetView?.(true); window.__showcase.rig.setExplode(0.8); });

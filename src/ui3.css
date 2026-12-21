@@ -112,6 +112,7 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
   .cfg-pane .cfg-quote { height: 46px; }
   /* the pins step aside while the configurator is open: the machine is the thing being changed */
   body[data-cfg='on'] .hs-dot { opacity: 0; pointer-events: none; }
+  body[data-cfg='on'] #leaders .tick { opacity: 0; }
   .tabs button[hidden] { display: none; }
 }
 

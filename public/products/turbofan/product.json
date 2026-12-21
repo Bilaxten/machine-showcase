@@ -924,6 +924,7 @@
       "en": "The Airflow layer is an illustration along computed paths, not a simulation. Like any high-bypass civil engine it has no afterburner, only the hot core jet and a faint heat haze.",
       "tr": "Hava akışı katmanı bir simülasyon değil, hesaplanmış yollar boyunca çizilmiş bir canlandırmadır. Her yüksek bypass oranlı sivil motor gibi art yakıcı yoktur; yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
     },
+    "performanceNote": {"en": "Download and time: measured on the live site on 18 December 2026, first visit with an empty cache, no network throttling, Chromium with a GPU, on desktop 1440×900, iPad 820×1180 and phone 390×844. A slower connection takes longer.", "tr": "İndirme ve süre: canlı sitede 18 Aralık 2026'da ölçüldü; boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium; masaüstü 1440×900, iPad 820×1180 ve telefon 390×844. Daha yavaş bağlantıda süre uzar."},
     "performance": [
       {
         "label": {
@@ -934,40 +935,54 @@
       },
       {
         "label": {
-          "en": "Model geometry",
-          "tr": "Model geometrisi"
+          "en": "Downloaded to reach a live 3D model",
+          "tr": "Canlı 3B modele ulaşana dek indirilen"
         },
-        "live": "geometry"
+        "value": {
+          "en": "1.07 to 1.08 MB",
+          "tr": "1,07 ile 1,08 MB"
+        }
       },
       {
         "label": {
-          "en": "Downloaded on a first visit (compressed)",
-          "tr": "İlk ziyarette indirilen (sıkıştırılmış)"
+          "en": "From opening the page to a model you can turn",
+          "tr": "Sayfa açıldıktan, model çevrilebilene kadar"
         },
-        "stat": "firstVisit"
+        "value": {
+          "en": "0.9 to 2.0 s",
+          "tr": "0,9 ile 2,0 sn"
+        }
+      },
+      {
+        "label": {
+          "en": "First frame on this device",
+          "tr": "Bu cihazda ilk kare"
+        },
+        "live": "firstRender"
+      },
+      {
+        "label": {
+          "en": "Model geometry",
+          "tr": "Model geometrisi"
+        },
+        "live": "geometry",
+        "dev": true
       },
       {
         "label": {
           "en": "Initial JavaScript (gzip)",
           "tr": "İlk JavaScript (gzip)"
         },
-        "stat": "jsGzip"
+        "stat": "jsGzip",
+        "dev": true
       },
       {
         "label": {
-          "en": "Ready to use, 10 Mbps, desktop",
-          "tr": "Kullanıma hazır, 10 Mbps, masaüstü"
+          "en": "Triangles drawn per frame",
+          "tr": "Kare başına çizilen üçgen"
         },
-        "approx": true,
-        "value": {"n": 1.9, "dp": 1, "unit": {"en": "s", "tr": "sn"}}
-      },
-      {
-        "label": {
-          "en": "Ready to use, 10 Mbps, simulated phone",
-          "tr": "Kullanıma hazır, 10 Mbps, telefon benzetimi"
-        },
-        "approx": true,
-        "value": {"n": 3, "dp": 1, "unit": {"en": "s", "tr": "sn"}}
+        "live": "triangles",
+        "dev": true
       },
       {
         "label": {
@@ -977,21 +992,8 @@
         "value": {
           "en": "15 to 16 MB",
           "tr": "15 ila 16 MB"
-        }
-      },
-      {
-        "label": {
-          "en": "Triangles drawn per frame",
-          "tr": "Kare başına çizilen üçgen"
         },
-        "live": "triangles"
-      },
-      {
-        "label": {
-          "en": "First frame on this device",
-          "tr": "Bu cihazda ilk kare"
-        },
-        "live": "firstRender"
+        "dev": true
       }
     ],
     "stack": [

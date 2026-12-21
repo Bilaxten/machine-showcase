@@ -63,7 +63,7 @@ html[data-layout='side'] .beat[data-side='right'] { justify-content: flex-end; }
 /* wide screens name the parts on the model itself (labels over the machine): the list stays for reading order and screen readers */
 html[data-layout='side'] .parts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; white-space: nowrap; }
 .parts li { margin: 0 0 6px; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); color: var(--text); font-size: 17px; line-height: 1.35; }
-.panel p.hint { margin-top: 24px; font: 500 11.5px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); transition: opacity 0.4s var(--ease); }
+.panel p.hint { margin-top: 24px; font: 500 11.5px/1.7 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); transition: opacity 0.4s var(--ease); }
 html[data-scrolled] .hint { opacity: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; font: 500 15px/1 'Inter', sans-serif; letter-spacing: 0.02em; color: var(--text); text-decoration: none; text-shadow: none; background: rgba(27, 28, 31, 0.5); border: 1px solid var(--line-strong); border-radius: 2px; cursor: pointer; transition: border-color 0.3s var(--ease), background-color 0.3s var(--ease); }

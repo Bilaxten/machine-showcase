@@ -84,7 +84,11 @@ export function installQuote(app: App): QuoteApi {
   note.className = 'quote-note';
   const dl = document.createElement('dl');
   dl.className = 'kv quote-kv';
-  el.append(title, note, dl);
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'icon-btn share-x';
+  x.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  el.dataset.sheet = 'phone';
+  el.append(title, x, note, dl);
   document.body.append(el);
 
   // the header button (desktop, tablet)
@@ -138,7 +142,9 @@ export function installQuote(app: App): QuoteApi {
   head.addEventListener('click', () => activate(head));
   sheetBtn.addEventListener('click', () => activate(sheetBtn));
 
+  x.addEventListener('click', () => pop.close(true));
   const paint = () => {
+    x.setAttribute('aria-label', tn('shareClose', app.lang));
     const text = label();
     head.querySelector('.l-long')!.textContent = text;
     head.querySelector('.l-short')!.textContent = text === tc('ctaDefault', app.lang) ? tn('quoteShort', app.lang) : text;

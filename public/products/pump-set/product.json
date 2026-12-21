@@ -319,7 +319,7 @@
       "node": "coupling_spider",
       "name": {
         "en": "Coupling elastomer element",
-        "tr": "Kaplin elastomer eleman"
+        "tr": "Elastomer kaplin elemanı"
       },
       "category": 5,
       "explode": {
@@ -483,7 +483,7 @@
       },
       "body": {
         "en": "The impeller is the one part that moves the water. As it spins, its curved vanes sweep the water outward and raise its speed. Discs on both sides keep the flow between the vanes.",
-        "tr": "Suyu hareket ettiren tek parça çarktır. Dönerken eğri kanatçıkları suyu dışa savurur ve hızını artırır. İki yandaki diskler akışı kanatçıkların arasında tutar."
+        "tr": "Suyu hareket ettiren parça çarktır. Dönerken eğri kanatçıkları suyu dışa savurur ve hızını artırır. İki yandaki diskler akışı kanatçıkların arasında tutar."
       },
       "view": {
         "position": [
@@ -828,31 +828,34 @@
       },
       {
         "label": {
+          "en": "First frame on this device",
+          "tr": "Bu cihazda ilk kare"
+        },
+        "live": "firstRender"
+      },
+      {
+        "label": {
           "en": "Model geometry",
           "tr": "Model geometrisi"
         },
-        "live": "geometry"
+        "live": "geometry",
+        "dev": true
       },
       {
         "label": {
           "en": "Initial JavaScript (gzip)",
           "tr": "İlk JavaScript (gzip)"
         },
-        "stat": "jsGzip"
+        "stat": "jsGzip",
+        "dev": true
       },
       {
         "label": {
           "en": "Triangles drawn per frame",
           "tr": "Kare başına çizilen üçgen"
         },
-        "live": "triangles"
-      },
-      {
-        "label": {
-          "en": "First frame on this device",
-          "tr": "Bu cihazda ilk kare"
-        },
-        "live": "firstRender"
+        "live": "triangles",
+        "dev": true
       }
     ],
     "stack": [
@@ -963,7 +966,7 @@
           "en": "Nominal size of this 3D model",
           "tr": "Bu 3B modelin nominal ölçüsü"
         },
-        "quote": "Baseplate end to suction flange face, in the model (1 unit = 1 m)."
+        "quote": {"en": "Baseplate end to suction flange face, in the model (1 unit = 1 m).", "tr": "Taban şasisinin ucundan emiş flanşının yüzüne, modelde (1 birim = 1 m)."}
       },
       {
         "id": "height",
@@ -1002,7 +1005,7 @@
           "en": "Nominal size of this 3D model",
           "tr": "Bu 3B modelin nominal ölçüsü"
         },
-        "quote": "Floor to the discharge flange face, in the model (1 unit = 1 m)."
+        "quote": {"en": "Floor to the discharge flange face, in the model (1 unit = 1 m).", "tr": "Zeminden basma flanşının yüzüne, modelde (1 birim = 1 m)."}
       },
       {
         "id": "axis",
@@ -1041,7 +1044,7 @@
           "en": "Nominal size of this 3D model",
           "tr": "Bu 3B modelin nominal ölçüsü"
         },
-        "quote": "Floor to the shaft axis, in the model (1 unit = 1 m)."
+        "quote": {"en": "Floor to the shaft axis, in the model (1 unit = 1 m).", "tr": "Zeminden mil eksenine, modelde (1 birim = 1 m)."}
       }
     ]
   },
@@ -1335,7 +1338,7 @@
     "label": { "en": "Water flow", "tr": "Su akışı" },
     "colors": { "suction": "#7fe8ff", "discharge": "#2f9bff" },
     "legend": [
-      { "color": "suction", "label": { "en": "Suction", "tr": "Emme" } },
+      { "color": "suction", "label": { "en": "Suction", "tr": "Emiş" } },
       { "color": "discharge", "label": { "en": "Discharge", "tr": "Basma" } }
     ],
     "stubs": { "suction": 0.14, "rise": 0.05, "bend": 0.09, "run": 0.04, "turn": [1, 0, 0] },

@@ -72,7 +72,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     await page.evaluate(() => { const a = window.__showcase.app; a.hotspots.close(); a.rig.setViewMode('normal', true); a.airflow.set(false); });
     await page.waitForTimeout(600);
     const vm0 = await page.evaluate(() => ({ segs: [...document.querySelectorAll('#view-seg .view-seg [data-view]')].map((b) => `${b.dataset.view}:${b.textContent.trim()}:${b.getAttribute('aria-pressed')}`).join(), inside: !!document.getElementById('btn-inside'), air: window.__showcase.airflow.on, tip: document.querySelector('#view-seg [data-view="xray"]')?.title ?? '' }));
-    check('ui desktop: view mode is one 3-way control in Normal with airflow off; See inside is merged into it (no separate button, the X-ray segment carries the see-through tip)', vm0.segs === 'normal:Normal:true,xray:X-ray:false,casingoff:Cutaway:false' && !vm0.inside && !vm0.air && /through the casing/i.test(vm0.tip), JSON.stringify(vm0));
+    check('ui desktop: view mode is one 3-way control in Normal with airflow off; See inside is merged into it (no separate button, the X-ray segment carries the see-through tip)', vm0.segs === 'normal:Normal:true,xray:X-ray:false,casingoff:Casing off:false' && !vm0.inside && !vm0.air && /through the casing/i.test(vm0.tip), JSON.stringify(vm0));
     await page.locator('#view-seg [data-view="xray"]').click();
     await page.waitForFunction(() => window.__showcase.viewMode === 'xray', null, { timeout: 6000 }).catch(() => {});
     await page.waitForFunction(() => /view=xray/.test(location.hash), null, { timeout: 3000 }).catch(() => {});
@@ -173,7 +173,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     await page.waitForFunction(() => window.__showcase.viewMode === 'xray', null, { timeout: 4000 });
     await page.locator('#btn-panel-done').tap();
     await page.waitForTimeout(250);
-    check(`ui ${label}: View opens Normal / X-ray / Cutaway as three segments and a tap switches the mode`, seg.map((b) => b.t).join('|') === 'Normal|X-ray|Cutaway' && seg.every((b) => b.w >= 70 && b.h >= 43.5) && (await page.evaluate(() => window.__showcase.viewMode)) === 'xray', JSON.stringify(seg));
+    check(`ui ${label}: View opens Normal / X-ray / Cutaway as three segments and a tap switches the mode`, seg.map((b) => b.t).join('|') === 'Normal|X-ray|Casing off' && seg.every((b) => b.w >= 70 && b.h >= 43.5) && (await page.evaluate(() => window.__showcase.viewMode)) === 'xray', JSON.stringify(seg));
     await page.evaluate(() => window.__showcase.rig.setViewMode('normal', true));
     await page.locator('#btn-more').tap();
     await page.waitForTimeout(250);
