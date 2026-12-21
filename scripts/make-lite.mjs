@@ -10,6 +10,7 @@
 //
 // A product can give its light model the colours of its look: scripts/model/lite-<id>.mjs exports `default (kit, doc)` and paints and bakes with
 // scripts/model/lite-kit.mjs (plain materials + vertex colours, no JavaScript in the page). It runs on the simplified meshes.
+// A generated product exports `source()` (its own light document) and `key()` (what that depends on) instead: nothing is simplified then.
 //
 // The source hash lives in the lite GLB itself (top-level `extras.liteOf`), so there is no sidecar file to forget. Runs in `prebuild`.
 import { NodeIO } from '@gltf-transform/core';
@@ -22,6 +23,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { liteKit } from './model/lite-kit.mjs';
+import { ringTriangles } from './model/rings.mjs';
 
 /** Bump when the settings below change: it is part of the hash, so every lite model is rebuilt once. */
 const SETTINGS = { v: 4, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
@@ -34,9 +36,10 @@ const only = args.filter((a) => !a.startsWith('--'));
 const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
 
 const lookFile = (id) => join(root, `scripts/model/lite-${id}.mjs`);
-const sourceHash = (file, id) => {
+const look = async (id) => (existsSync(lookFile(id)) ? import(pathToFileURL(lookFile(id)).href) : null);
+const sourceHash = async (file, id) => {
   const h = createHash('sha1').update(readFileSync(file)).update(JSON.stringify(SETTINGS));
-  if (existsSync(lookFile(id))) h.update(readFileSync(lookFile(id))).update(readFileSync(join(root, 'scripts/model/lite-kit.mjs')));
+  if (existsSync(lookFile(id))) h.update(readFileSync(lookFile(id))).update(readFileSync(join(root, 'scripts/model/lite-kit.mjs'))).update((await look(id)).key?.() ?? '');
   return h.digest('hex').slice(0, 16);
 };
 function liteOf(file) {
@@ -61,14 +64,14 @@ const ids = readdirSync(productsDir).filter((d) => existsSync(join(productsDir, 
 let io;
 for (const id of ids) {
   const src = join(productsDir, id, 'model.glb'), out = join(productsDir, id, 'model-lite.glb');
-  const hash = sourceHash(src, id);
+  const hash = await sourceHash(src, id), own = await look(id);
   if (!force && existsSync(out) && liteOf(out) === hash) { console.log(`lite ${id}: up to date (${kb(statSync(out).size)})`); continue; }
   if (!io) {
     await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
     io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   }
-  const doc = await io.read(src);
-  const tris = () => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
+  const doc = own?.source ? own.source() : await io.read(src);
+  const tris = () => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + ringTriangles(p), 0);
   const before = tris();
   const lite = createTransform('lite', (d) => {
     for (const mesh of d.getRoot().listMeshes()) {
@@ -84,10 +87,11 @@ for (const id of ids) {
     }
     d.getRoot().setExtras({ liteOf: hash });
   });
-  await doc.transform(dedup(), weld(), lite);
-  if (existsSync(lookFile(id))) {
+  if (own?.source) { await doc.transform(weld()); doc.getRoot().setExtras({ liteOf: hash }); }
+  else await doc.transform(dedup(), weld(), lite);
+  if (own?.default) {
     const kit = liteKit(doc);
-    await (await import(pathToFileURL(lookFile(id)).href)).default(kit, doc);
+    await own.default(kit, doc);
     kit.finish();
   }
   await doc.transform(

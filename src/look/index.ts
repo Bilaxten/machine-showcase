@@ -1,6 +1,7 @@
 import type { Group } from 'three';
 import { lookHook } from '../rig';
-import { engineCap, engineLook } from './engine';
+import { CUT } from './cut';
+import { engineLook } from './engine';
 import { pumpLook } from './pump';
 import { patchSurface, uniforms } from './surface';
 
@@ -17,8 +18,8 @@ export function applyLook(root: Group): boolean {
     pumpLook(root);
     return true;
   }
-  lookHook.cap = engineCap;
-  lookHook.tick = (explode, section, shell) => { uniforms.uEnv.value.set((1 - s01(0, 0.12, explode)) * shell, s01(0.3, 1, section), 1 - s01(0, 0.2, explode), 1); };
+  lookHook.cap = (m) => (m.name === 'gearbox' ? CUT.fixed : null); // walls have faces of their own (cut.ts); a blade is never sliced
+  lookHook.tick = (explode, section, shell) => { uniforms.uShell.value = shell; uniforms.uEnv.value.set((1 - s01(0, 0.12, explode)) * shell, s01(0.3, 1, section), 1 - s01(0, 0.2, explode), 1); };
   engineLook(root);
   return true;
 }

@@ -10,16 +10,24 @@ import { ShaderChunk, Vector4, type Material, type Matrix4, type Mesh } from 'th
 export const uniforms = {
   /** x: how closed the nacelle is (0-1), y: section cut on (0-1), z: how much of the pump's corner darkening shows, w: room light share. */
   uEnv: { value: new Vector4(1, 0, 1, 0) },
-  uLE: { value: new Array<number>(24).fill(-3.5) },
+  /** Opacity of the outer shell: bulkheads inside it show only while it is solid. */
+  uShell: { value: 1 },
 };
 
+/** Phones and tablets draw fewer terms: cheap noise, no perforation. The same test as the rest of the viewer (src/stage.ts). */
+const LOW = window.matchMedia('(pointer: coarse)').matches;
+
 const COMMON = /* glsl */`
-varying vec3 vP; uniform vec4 uM; uniform vec4 uEnv; uniform float uLE[24];
+varying vec3 vP; varying vec3 vLkW; uniform vec4 uM; uniform vec4 uEnv; uniform float uShell;
 vec3 lkBr; float lkAn; float lkAo; vec3 lkW; vec3 lkN;
 float lkHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+#ifdef LK_LOW
+float lkNoise(vec3 x) { return 0.5 + 0.2 * (sin(x.x * 1.7 + x.y * 2.3) + sin(x.y * 1.9 - x.z * 2.1)); }
+#else
 float lkNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(lkHash(i), lkHash(i + vec3(1,0,0)), f.x), mix(lkHash(i + vec3(0,1,0)), lkHash(i + vec3(1,1,0)), f.x), f.y),
     mix(mix(lkHash(i + vec3(0,0,1)), lkHash(i + vec3(1,0,1)), f.x), mix(lkHash(i + vec3(0,1,1)), lkHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+#endif
 // a line of half width w at distance d, px = size of a pixel there: thin lines fade instead of flickering
 float lkLine(float d, float w, float px) { return (1.0 - smoothstep(w, w + px, abs(d))) * min(1.0, 2.0 * w / px); }
 float lkBox(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
@@ -53,7 +61,7 @@ float lkOpen(vec3 N) { // the same for the diffuse light
 /** Each surface edits: c colour, ro roughness, me metalness, h height (model units), lkBr/lkAn brush direction and strength, lkAo occlusion. */
 const KINDS: Record<string, string> = {
   cowl: /* glsl */`
-    float xr = P.x + 0.045 * P.y * (1.0 - smoothstep(-4.8, -3.02, P.x));
+    float xr = P.x + 0.045 * P.y * (1.0 - smoothstep(-4.8, -3.7, P.x));
     if (!lkFr) { c = vec3(0.115, 0.150, 0.125) * (0.8 + 0.4 * lkNoise(P * 3.0)); ro = 0.65; me = 0.0; float rib = lkLine(mod(P.x + 0.2, 0.42) - 0.21, 0.02, px); c *= 1.0 + 1.2 * rib; }
     else {
       float side = P.z >= 0.0 ? 1.0 : -1.0, A = atan(abs(P.z), P.y), v = R * A; // 0 at the top, pi at the keel, both sides alike
@@ -83,35 +91,30 @@ const KINDS: Record<string, string> = {
       float edge = smoothstep(2.47, 2.475, P.x); me = edge; c = mix(c, vec3(0.62, 0.62, 0.62), edge); ro = mix(ro, 0.3, edge); // bare trailing edge
     }`,
   lip: /* glsl */`
-    float d1 = abs(abs(P.y) - abs(P.z)) * 0.7071; float j = lkLine(d1, 0.004, px) * 0.8;
-    float s = lkNoise(vec3(atan(P.z, P.y) * 90.0, P.x * 5.0, R * 5.0));
-    ro = 0.085 + 0.05 * lkNoise(P * 2.3) + 0.03 * s; c *= 1.0 - 0.65 * j; lkBr = vec3(0.0, -lkW.z, lkW.y) / R; lkAn = 0.10;`,
+    float j = lkLine(abs(abs(P.y) - abs(P.z)) * 0.7071, 0.0035, px);
+    ro = 0.15 + 0.02 * lkNoise(P * 1.3); c *= 1.0 - 0.6 * j; lkBr = vec3(0.0, -lkW.z, lkW.y) / R; lkAn = 0.12;`,
+  bulk: /* glsl */`
+    if (uShell < 0.97) discard;
+    c *= 0.85 + 0.3 * lkNoise(P * 3.0); c *= 1.0 - 0.35 * lkLine(mod(atan(P.z, P.y) * 2.3, 0.6) - 0.3, 0.012, px);`,
   liner: /* glsl */`
     float A = atan(P.z, P.y), v = A * 2.0;
-    float strip = smoothstep(-3.66, -3.655, P.x) * (1.0 - smoothstep(-3.14, -3.135, P.x)), fwd = 1.0 - smoothstep(-3.80, -3.79, P.x);
-    float perf = max(fwd, smoothstep(-2.55, -2.54, P.x) * (1.0 - smoothstep(1.5, 1.6, P.x)));
-    vec2 g = vec2(P.x, v) / 0.034; g.x += 0.5 * mod(floor(g.y), 2.0);
-    float dots = lkLine(length(fract(g) - 0.5) * 0.034, 0.0085, px);
-    c *= 1.0 - perf * (0.42 * dots * smoothstep(0.022, 0.006, px) + 0.08);
-    float A3 = abs(sin(A * 1.5 + 0.7)) * 1.3; float j = max(lkLine(A3, 0.004, px) * fwd, max(lkLine(P.x + 3.80, 0.006, px), max(lkLine(P.x + 2.55, 0.006, px), lkLine(P.x + 1.42, 0.008, px))));
+    float strip = smoothstep(-3.402, -3.398, P.x) * (1.0 - smoothstep(-2.992, -2.988, P.x)), fwd = 1.0 - smoothstep(-3.625, -3.62, P.x);
+    #ifndef LK_LOW
+      float perf = max(fwd, smoothstep(-1.70, -1.69, P.x) * (1.0 - smoothstep(1.5, 1.6, P.x)));
+      vec2 g = vec2(P.x, v) / 0.034; g.x += 0.5 * mod(floor(g.y), 2.0);
+      float dots = lkLine(length(fract(g) - 0.5) * 0.034, 0.0085, px);
+      c *= 1.0 - perf * (0.42 * dots * smoothstep(0.022, 0.006, px) + 0.08);
+    #endif
+    float A3 = abs(sin(A * 1.5 + 0.7)) * 1.3; float j = max(lkLine(A3, 0.004, px) * fwd, max(lkLine(P.x + 3.62, 0.005, px), lkLine(P.x + 1.42, 0.008, px)));
     c *= 1.0 - 0.6 * j;
-    c = mix(c, vec3(0.235, 0.165, 0.115) * (0.85 + 0.3 * lkNoise(vec3(P.x * 60.0, A * 3.0, 0.0))), strip); ro = mix(ro, 0.75, strip);
-    float ring = max(lkLine(P.x + 3.685, 0.022, px), lkLine(P.x + 3.11, 0.022, px)); c = mix(c, vec3(0.62), ring); me = ring; ro = mix(ro, 0.28, ring);`,
+    c = mix(c, vec3(0.115, 0.085, 0.072), strip); ro = mix(ro, 0.92, strip); me *= 1.0 - strip; // abradable: matt, even, no grain
+    float ring = lkLine(P.x + 3.425, 0.012, px); c = mix(c, vec3(0.55, 0.53, 0.46), ring); ro = mix(ro, 0.5, ring);`,
   spin: /* glsl */`
-    float A = atan(P.z, P.y), w = 0.0;
-    for (int i = 0; i < 2; i++) { float th = A + 3.14159 + 6.28318 * float(i), rr = 0.055 + 0.047 * th, hw = 0.010 + 0.0036 * th * smoothstep(7.9, 6.9, th); if (th < 7.9) w = max(w, (1.0 - smoothstep(hw, hw + px, abs(R - rr))) * smoothstep(7.9, 7.8, th)); }
-    w = max(w, 1.0 - smoothstep(0.062, 0.062 + px, R));
-    float bn = 20.0, ba = (fract(A / 6.28318 * bn) - 0.5) * 6.28318 / bn * R; float bo = length(vec2(ba, (R - 0.455) * 1.7));
-    float ho = lkLine(bo, 0.013, px), rim = lkLine(bo - 0.016, 0.003, px); 
-    c = mix(c, vec3(0.80, 0.77, 0.69), w * step(P.x, -3.62)); ro = mix(0.27, 0.5, w);
-    c = mix(c, vec3(0.22), ho * step(P.x, -3.62)); me = 0.7 * ho; c *= 1.0 - 0.6 * rim; c *= 1.0 - 0.7 * lkLine(P.x + 3.64, 0.006, px);`,
+    ro = 0.27; c *= 1.0 - 0.6 * lkLine(P.x + 3.62, 0.004, px);`,
   fan: /* glsl */`
-    float k = clamp((R - 0.5) / 1.47, 0.0, 1.0) * 23.0; int i0 = int(floor(k)); float le = mix(uLE[i0], uLE[min(i0 + 1, 23)], fract(k)), d = P.x - le;
-    float band = 1.0 - smoothstep(0.030, 0.034 + px, d), seam = lkLine(d - 0.034, 0.002, px);
     float s = lkNoise(vec3(P.x * 130.0, R * 2.0, atan(P.z, P.y) * 11.0)) * smoothstep(0.02, 0.003, px);
-    c *= mix(0.86 + 0.16 * s, 1.0, 0.3); c = mix(c, vec3(0.80, 0.80, 0.79), band); c *= 1.0 - 0.45 * seam;
-    ro = mix(0.33 + 0.10 * s, 0.17, band); lkBr = vec3(0.0, lkW.yz / R); lkAn = 0.55 * (1.0 - band);
-    lkAo = mix(0.30, 1.0, smoothstep(0.48, 1.15, R)) * mix(0.72, 1.0, smoothstep(0.30, 0.0, d));`,
+    c *= 0.90 + 0.11 * s; ro = 0.33 + 0.08 * s; lkBr = vec3(0.0, lkW.yz / length(lkW.yz)); lkAn = 0.5;
+    lkAo = mix(0.30, 1.0, smoothstep(0.50, 1.15, R));`,
   plug: /* glsl */`
     float n = lkNoise(vec3(P.x * 5.0, atan(P.z, P.y) * 1.2, 1.0)) - 0.5, m = lkNoise(vec3(P.x * 70.0, 0.0, R)) * smoothstep(0.02, 0.004, px);
     float t = uM.x > 0.5 ? smoothstep(2.9, 3.55, P.x) * 0.50 + 0.52 - 0.10 * smoothstep(4.6, 5.4, P.x) : 0.40 + 0.34 * smoothstep(3.25, 3.86, P.x) - 0.12 * smoothstep(3.1, 2.9, P.x);
@@ -143,13 +146,17 @@ export function patchSurface(sh: Parameters<Material['onBeforeCompile']>[0], kin
   sh.uniforms.uPart = { value: ((mesh.userData.space as Matrix4 | undefined) ?? mesh.matrix).clone() };
   sh.uniforms.uM = { value: new Vector4(...((mat?.userData.m as number[] | undefined) ?? [0, 0, 0, 0]) as [number, number, number, number]) };
   Object.assign(sh.uniforms, uniforms);
-  sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vP; uniform mat4 uPart;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vP = (uPart * vec4(transformed, 1.0)).xyz;');
+  // a blade is cut away as a whole: the section looks at the place of its copy (src/rings.ts), not at the pixel, so no vane is sliced or flashes
+  const whole = !!mesh.geometry.attributes.ringAt;
+  sh.vertexShader = sh.vertexShader.replace('void main() {', `varying vec3 vP; varying vec3 vLkW; uniform mat4 uPart;${whole ? ' attribute vec2 ringAt;' : ''}\nvoid main() {`)
+    .replace('#include <project_vertex>', `#include <project_vertex>\n vP = (uPart * vec4(transformed, 1.0)).xyz; vLkW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+  if (whole) sh.vertexShader = sh.vertexShader.replace('vCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;', 'vCutPos = (modelMatrix * vec4(transformed.x, ringAt, 1.0)).xyz;');
   const maps = ShaderChunk.lights_fragment_maps
     .replace('getIBLRadiance( geometryViewDir, geometryNormal, material.roughness )', 'getIBLRadiance( geometryViewDir, lkBend, material.roughness )');
   sh.fragmentShader = sh.fragmentShader
-    .replace('void main() {', `${EXTRA[kind] ?? ''}\n${COMMON}\nvoid main() {`)
+    .replace('void main() {', `${LOW ? '#define LK_LOW\n' : ''}${EXTRA[kind] ?? ''}\n${COMMON}\nvoid main() {`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-    lkW = vCutPos; lkAo = 1.0; lkAn = 0.0; lkBr = vec3(1.0, 0.0, 0.0); lkN = inverseTransformDirection(normal, viewMatrix);
+    lkW = vLkW; lkAo = 1.0; lkAn = 0.0; lkBr = vec3(1.0, 0.0, 0.0); lkN = inverseTransformDirection(normal, viewMatrix);
     
     #ifdef FLIP_SIDED
       bool lkFr = false;

@@ -1,26 +1,28 @@
 #!/usr/bin/env node
-// Reproduces public/products/turbofan/model.glb and engine-geometry.json from the raw download.
+// Generates public/products/turbofan/model.glb and engine-geometry.json from the definition in scripts/model/turbofan/.
 //
-//   node scripts/model/make-turbofan.mjs <raw-dir>        raw-dir: folder with scene.gltf + scene.bin (kept outside the repo)
+//   node scripts/model/make-turbofan.mjs
 //
-//   1. build-turbofan.mjs   dedupe layers, assemble, group, rename, PBR materials -> .model-cache/turbofan-assembled.glb
-//   2. optimize-model.mjs   weld, per-mesh simplify (turbofan-simplify.json), meshopt -> public/products/turbofan/model.glb
-//   3. geometry-facts.mjs   x range / radii / triangle count per part group, read from the FINAL model.glb -> engine-geometry.json
+//   turbofan/engine.mjs      lines, discs, blade rows, pipes (one definition for the full and the light model)
+//   turbofan/materials.mjs   colours and surfaces, with the plain numbers of the light model
+//   turbofan/document.mjs    writes a glTF document; repeated pieces are stored once with a count (`_RING`)
+// The light model (model-lite.glb) comes from the same definition through scripts/make-lite.mjs, which runs before every build.
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { meshopt, prune, reorder, weld } from '@gltf-transform/functions';
+import { MeshoptEncoder } from 'meshoptimizer';
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync } from 'node:zlib';
+import { engineDocument } from './turbofan/document.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const rawDir = process.argv[2];
-if (!rawDir) { console.error('usage: node scripts/model/make-turbofan.mjs <raw-dir>'); process.exit(2); }
-const run = (script, ...a) => execFileSync(process.execPath, [join(root, script), ...a], { stdio: 'inherit', cwd: root });
-
-const assembled = join(root, '.model-cache/turbofan-assembled.glb');
-run('scripts/model/build-turbofan.mjs', resolve(rawDir), '--out', assembled);
-run('scripts/optimize-model.mjs', assembled, 'turbofan', '--simplify-map', join(root, 'scripts/model/turbofan-simplify.json'), '--texture-format', 'none');
-const out = join(root, 'public/products/turbofan/model.glb');
-run('scripts/model/geometry-facts.mjs', out, join(root, 'public/products/turbofan/engine-geometry.json'));
-console.log(`model.glb ${(statSync(out).size / 1024).toFixed(1)} kB raw, ${(gzipSync(readFileSync(out)).length / 1024).toFixed(1)} kB gzip`);
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..'), out = join(root, 'public/products/turbofan/model.glb');
+await MeshoptEncoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+const doc = engineDocument('full');
+await doc.transform(weld(), prune({ keepExtras: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10 }));
+await io.write(out, doc);
+execFileSync(process.execPath, [join(root, 'scripts/model/geometry-facts.mjs'), out, join(root, 'public/products/turbofan/engine-geometry.json')], { stdio: 'inherit' });
+console.log(`model.glb ${(statSync(out).size / 1024).toFixed(1)} kB, ${(brotliCompressSync(readFileSync(out)).length / 1024).toFixed(1)} kB brotli`);

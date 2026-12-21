@@ -33,7 +33,7 @@ interface Mover {
 /** Colour, metalness and roughness of a mesh without a tint, and how far the tint has been applied. */
 interface Look { base: Color; metal: number; rough: number; tint: Color; metalT: number; roughT: number; amt: number }
 
-const SPOOL_COLOR = { lp: '#3d8bff', hp: '#ff7a1a' } as const;
+const SPOOL_COLOR = { lp: '#3d8bff', ip: '#2fb5ab', hp: '#ff7a1a' } as const;
 /** Colour the hot section takes on at full heat, as a linear additive tint (a warm metal colour, not a light source). */
 const HEAT_LOW = new Vector3(0.9, 0.2, 0.07);
 /** ...and towards a lighter amber at full heat: bright orange reads as hot metal, a dim saturated orange on a dark base reads as rust or dirt. */
@@ -237,7 +237,7 @@ export class Rig {
       this.owner.set(m, def);
       if (def.hideWhenExploded?.includes(m.name)) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
       if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
-      if (def.tint || def.spool === 'lp' || def.spool === 'hp') {
+      if (def.tint || (def.spool && def.spool !== 'static')) {
         const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
         if (std.color) this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
       }
@@ -359,7 +359,7 @@ export class Rig {
           .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
         if (kind) lookHook.patch?.(sh, kind, m);
       };
-      mat.customProgramCacheKey = () => `dim3${kind ?? ''}`;
+      mat.customProgramCacheKey = () => `dim3${kind ?? ''}${m.geometry.attributes.ringAt ? 'r' : ''}`;
     }
     this.dimOf.set(m, list);
     this.liftOf.set(m, lifts);
@@ -584,7 +584,7 @@ export class Rig {
   private targetTint(mesh: Mesh, mode: ViewMode): { color: Color; metal: number; rough: number } | null {
     const def = this.owner.get(mesh);
     if (!def) return null;
-    if (this.overlay && (def.spool === 'lp' || def.spool === 'hp')) return { color: new Color(SPOOL_COLOR[def.spool]), metal: 0.4, rough: 0.45 };
+    if (this.overlay && def.spool && def.spool !== 'static') return { color: new Color(SPOOL_COLOR[def.spool]), metal: 0.4, rough: 0.45 };
     if (def.tint && mode !== 'normal') return { color: new Color(def.tint), metal: 0.6, rough: 0.35 };
     return null;
   }
