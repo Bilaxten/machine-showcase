@@ -90,7 +90,7 @@ export function installPicking(app: App): PickingApi {
     down = null;
     if (moved || !quick) return;
     // a clean tap on the canvas
-    if (tour.state !== 'active') hotspots.close();
+    if (tour.state !== 'active') hotspots.close(true);
     if (isMobile() && sheet.open) sheet.setOpen(false);
     help.close();
     const now = performance.now();

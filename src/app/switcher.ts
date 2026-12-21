@@ -130,7 +130,6 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
     const to = e.key === 'ArrowDown' ? keys[(at + 1) % keys.length] : e.key === 'ArrowUp' ? keys[(at + keys.length - 1) % keys.length] : e.key === 'Home' ? keys[0] : e.key === 'End' ? keys[keys.length - 1] : null;
     if (to) { e.preventDefault(); to.focus(); }
   });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop.isOpen && !e.defaultPrevented) pop.close(true); });
 
   // ---- intro: "2 sample products" and a chip each ------------------------------------------------------------------------------
   // the row is in index.html (it holds its height from the first frame); an embed or an older page without it gets one here

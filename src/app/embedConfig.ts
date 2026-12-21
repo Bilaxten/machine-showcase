@@ -53,10 +53,9 @@ function offered(app: App): EmbedTool[] {
 
 let dialog: { modal: Modal; open(): void } | undefined;
 
-export function openConfigurator(app: App, opener: HTMLElement): void {
+export function openConfigurator(app: App): void {
   dialog ??= build(app);
   dialog.open();
-  void opener;
 }
 
 function build(app: App) {
@@ -186,9 +185,9 @@ function build(app: App) {
   code.addEventListener('focus', () => code.select());
 
   // keys typed in the dialog never reach the viewer's shortcuts
-  el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { modal.close(); stop(); } });
-  const stop = () => { clearTimeout(timer); shown = ''; frame.removeAttribute('src'); };
-  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', stop));
+  el.addEventListener('keydown', (e) => e.stopPropagation());
+  // closed by its buttons or by Escape (src/ui.ts): the preview unloads
+  modal.onClose = () => { clearTimeout(timer); shown = ''; frame.removeAttribute('src'); };
   window.addEventListener('resize', fit);
 
   paint();

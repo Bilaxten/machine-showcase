@@ -60,6 +60,10 @@ export interface TextApi {
 
 export interface UrlApi {
   writeHash(): void;
+  /** Writes the address now (a copied link, a code or a request carries the state on screen). */
+  flushHash(): void;
+  /** Lets a module add keys to the address when it is written. */
+  decorate(add: (p: URLSearchParams) => void): void;
   applyHash(instant: boolean): Promise<void>;
   /** The view mode the viewer opens in (product.json `start`). */
   startView(): ViewMode;
@@ -89,7 +93,7 @@ export interface ModesApi {
   showHint(): void;
   startExplore(): void;
   /** Guided tour: no index = a paused tour resumes, else the story chapter (when there is one) and then the parts; an index = that part. */
-  startTour(from?: number, instant?: boolean): void;
+  startTour(from?: number, instant?: boolean, handoff?: boolean): void;
   /** End the guided tour (story chapter or parts) and put the model back together. */
   endTour(): void;
   /** The tour bar's arrows: inside the story chapter they step its beats, then lead on to the parts, and back. */
@@ -153,8 +157,8 @@ export interface DimensionsApi {
 export interface StoryApi {
   readonly has: boolean;
   readonly active: boolean;
-  /** Kept for the framing: the caption lives in the tour bar now, which the framing already measures (always 0). */
-  insetBottom(): number;
+  /** The player's code is still loading after a start request. */
+  readonly starting: boolean;
   /** Beat shown now (0-based) and how many there are. */
   readonly index: number;
   readonly length: number;

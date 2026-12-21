@@ -75,7 +75,10 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* a drag on the stage or the intro never selects interface text; what a visitor may copy (cards, the quote, the embed code, About) stays selectable */
+  -webkit-user-select: none; user-select: none;
 }
+#hs-panel, #info-detail, .quote, .modal-body, input, textarea, code, pre { -webkit-user-select: text; user-select: text; }
 [hidden] { display: none !important; }
 h1, h2, h3, p, ul, dl { margin: 0; }
 ul { padding: 0; list-style: none; }
@@ -441,6 +444,7 @@ h3 { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spac
   opacity: 0; scale: 0.96; transition: opacity calc(var(--dur) * 0.66) var(--ease), scale calc(var(--dur-move) * 0.66) var(--ease);
 }
 .popover.open { opacity: 1; scale: 1; transition-duration: var(--dur), var(--dur-move); }
+.popover:focus { outline: none; } /* the dialog itself takes the keyboard when it has nothing to focus */
 .popover h2 { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--s3); }
 .popover { width: min(580px, calc(100vw - 24px)); max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain; }
 .popover section + section { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }

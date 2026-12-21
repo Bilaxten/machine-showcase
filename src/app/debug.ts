@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { boxCorners, screenRect } from '../stage';
 import { t } from '../types';
 import type { App } from './context';
 import { $, modeOf } from './dom';
@@ -41,22 +42,11 @@ export function installDebug(app: App) {
     /** Parts-list rows currently lit by a hover on the model. */
     get hoverRows() { return app.picking.hoverRows.map((b) => b.textContent); },
     /** Screen rectangle of a part's projected box (corners), and the free area the panels leave (for the framing checks). */
-    partRect(ids: string[]) {
-      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-      for (const id of ids) {
-        const bx = rig.partBox(id, rig.explodeT);
-        for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) { const [sx, sy] = toScreen(new Vector3(x, y, z)); l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); b = Math.max(b, sy); }
-      }
-      return { l, t, r, b };
-    },
+    partRect: (ids: string[]) => screenRect(ids.flatMap((id) => boxCorners(rig.partBox(id, rig.explodeT))), stage.camera, innerWidth, innerHeight),
     get freeInsets() { return { ...stage.insetsGoal }; },
     get framing() { return hotspots.framing; },
     /** Screen rectangle of the model's real surface (not its bounding box, which has empty corners in a front-quarter view). */
-    silhouetteRect() {
-      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-      for (const p of stage.surfaceAt?.(rig.explodeT) ?? []) { const [x, y] = toScreen(p); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-      return { l, t, r, b };
-    },
+    silhouetteRect: () => screenRect(stage.surfaceAt?.(rig.explodeT) ?? [], stage.camera, innerWidth, innerHeight),
     categoryOf: (id: string) => app.parts.categoryOf(id),
     look: (id: string) => rig.look(id),
     /** Part id under a screen point (same pick as the hover). */
@@ -94,14 +84,7 @@ export function installDebug(app: App) {
       }));
     },
     /** Screen rectangle (px) of the whole model's bounding box corners. */
-    modelRect() {
-      const b = rig.bounds();
-      const xs: number[] = [], ys: number[] = [];
-      for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-        const [sx, sy] = toScreen(new Vector3(x, y, z)); xs.push(sx); ys.push(sy);
-      }
-      return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
-    },
+    modelRect: () => app.framing.modelRect(),
     rig, stage, hotspots,
     /** The app hub (state, bus, module APIs) for features and debugging. */
     app,

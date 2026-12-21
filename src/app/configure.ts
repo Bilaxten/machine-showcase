@@ -204,8 +204,8 @@ export function installConfigure(app: App): ConfigureApi | undefined {
   };
   const prevChange = app.sheet.onChange;
   app.sheet.onChange = () => { prevChange?.(); sync(); };
-  window.addEventListener('resize', () => { partsPanel.setAttribute('role', 'tabpanel'); sync(); });
-  partsPanel.setAttribute('role', 'tabpanel');
+  window.addEventListener('resize', sync);
+  if (isMobile()) partsPanel.setAttribute('role', 'tabpanel'); // a tab panel on phones only (main.ts syncRoles keeps it so on every resize)
 
   const choose = (optionId: string, choiceId: string) => {
     if (!setChoice(state, product, rig, optionId, choiceId)) return false;

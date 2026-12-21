@@ -38,7 +38,6 @@ export const prefetched = () => [...done];
 
 /** The poster as an object URL, once the background fetch (or the switch click) has it; the switch veil shows it without a round trip. */
 const posters = new Map<string, string>();
-export const cachedPoster = (id: string) => posters.get(id);
 export async function loadPoster(id: string): Promise<string | undefined> {
   const hit = posters.get(id);
   if (hit) return hit;

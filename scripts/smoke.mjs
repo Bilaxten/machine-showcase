@@ -1021,6 +1021,7 @@ try {
   if (on('desktop') || on('story')) await part('story', async () => (await import('./smoke-story.mjs')).smokeStory({ newContext, url: server.url, check, watch, ready, out }));
   if (on('desktop') || on('ideas')) await part('ideas', async () => (await import('./smoke-ideas.mjs')).smokeIdeas({ newContext, url: server.url, check, watch, ready, settle }));
   if (on('fit')) await part('fit', async () => (await import('./smoke-fit.mjs')).smokeFit({ newContext, url: server.url, check, watch, ready, settle }));
+  if (!FIREFOX && !WEBKIT && (on('desktop') || on('behaviour'))) await part('behaviour', async () => (await import('./smoke-behaviour.mjs')).smokeBehaviour({ newContext, url: server.url, check, watch, ready, settle }));
   if (!WEBKIT && (on('desktop') || on('polish'))) await part('polish', async () => (await import('./smoke-polish.mjs')).smokePolish({ newContext, url: server.url, check, watch, ready, settle }));
 
   // ================= mobile 390x844 =================

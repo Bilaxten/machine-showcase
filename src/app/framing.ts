@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { boxCorners, screenRect } from '../stage';
 import { isMobile } from '../ui';
 import type { App, FramingApi, Rect } from './context';
 import { modeOf } from './dom';
@@ -9,17 +9,7 @@ export function installFraming(app: App): FramingApi {
   const { header, controls, tourEl, introBody, partsPanel } = app.el;
 
   /** Screen rectangle (px) of the model's projected bounding box. */
-  const modelRect = (): Rect => {
-    const b = rig.bounds();
-    let l = Infinity, t = Infinity, r = -Infinity, bt = -Infinity;
-    const v = new Vector3();
-    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-      v.set(x, y, z).project(stage.camera);
-      const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
-      l = Math.min(l, sx); r = Math.max(r, sx); t = Math.min(t, sy); bt = Math.max(bt, sy);
-    }
-    return { l, t, r, b: bt };
-  };
+  const modelRect = (): Rect => screenRect(boxCorners(rig.bounds()), stage.camera, innerWidth, innerHeight);
   hotspots.modelRect = modelRect;
 
   // camera moves plan against the model as it will be when the running explode ends, and keep the camera until it has
@@ -74,7 +64,7 @@ export function installFraming(app: App): FramingApi {
       const at = (el: HTMLElement) => el.offsetTop - sheet.lift;
       let edge = mobile && mode === 'tour' ? Infinity : at(controls);
       if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
-      bottom = Math.max(0, h - edge + 8, app.story.insetBottom());
+      bottom = Math.max(0, h - edge + 8);
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }

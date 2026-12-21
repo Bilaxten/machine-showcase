@@ -11,37 +11,41 @@ export function installUrl(app: App): UrlApi {
   const { partsPanel } = app.el;
 
   let hashTimer = 0;
-  const writeHash = () => {
-    clearTimeout(hashTimer);
-    hashTimer = window.setTimeout(() => {
-      if (idle()) return; // a paused copy behind the other product never touches the address
-      const p = new URLSearchParams();
-      // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
-      // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
-      if (app.config?.code) p.set('cfg', app.config.code); // the configuration is part of every link
-      if (modeOf() === 'intro') {
-        if (app.lang !== defaultLang()) p.set('lang', app.lang);
-        const h = p.toString();
-        history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
-        mirrorUrl(h ? `#${h}` : '');
-        return;
-      }
-      if (hotspots.openId) p.set('hotspot', hotspots.openId);
-      const e = Math.round(rig.explodeT * 100);
-      if (e > 0) p.set('explode', String(e));
-      // view and airflow only when they differ from how the viewer opens (product.json start, airflow.default)
-      if (rig.viewMode !== startView()) p.set('view', rig.viewMode);
-      if (app.airflow.on !== app.airflow.defaultOn) p.set('airflow', app.airflow.on ? '1' : '0');
-      if (app.dimensions.on) p.set('dims', '1');
-      if (app.section.value > 0) p.set('section', String(Math.round(app.section.value * 100)));
-      if (tour.state === 'active') p.set('tour', String(tour.index + 1));
-      else if (app.story?.active) p.set('tour', '0'); // the story chapter comes before the first part
+  /** Extra keys other modules put in the link of the viewer (the room), added when the hash is written. */
+  const decorators: ((p: URLSearchParams) => void)[] = [];
+  const commit = () => {
+    if (idle()) return; // a paused copy behind the other product never touches the address
+    const p = new URLSearchParams();
+    // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
+    // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
+    if (app.config?.code) p.set('cfg', app.config.code); // the configuration is part of every link
+    if (modeOf() === 'intro') {
       if (app.lang !== defaultLang()) p.set('lang', app.lang);
       const h = p.toString();
       history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
       mirrorUrl(h ? `#${h}` : '');
-    }, 150);
+      return;
+    }
+    if (hotspots.openId) p.set('hotspot', hotspots.openId);
+    const e = Math.round(rig.explodeT * 100);
+    if (e > 0) p.set('explode', String(e));
+    // view and airflow only when they differ from how the viewer opens (product.json start, airflow.default)
+    if (rig.viewMode !== startView()) p.set('view', rig.viewMode);
+    if (app.airflow.on !== app.airflow.defaultOn) p.set('airflow', app.airflow.on ? '1' : '0');
+    if (app.dimensions.on) p.set('dims', '1');
+    if (app.section.value > 0) p.set('section', String(Math.round(app.section.value * 100)));
+    if (tour.state === 'active') p.set('tour', String(tour.index + 1));
+    else if (app.story?.active) p.set('tour', '0'); // the story chapter comes before the first part
+    if (app.lang !== defaultLang()) p.set('lang', app.lang);
+    for (const d of decorators) d(p);
+    const h = p.toString();
+    history.replaceState(null, '', `${location.pathname}${baseSearch}${h ? `#${h}` : ''}`);
+    mirrorUrl(h ? `#${h}` : '');
   };
+  /** The address follows 150 ms after a change (one write for a burst of them). */
+  const writeHash = () => { clearTimeout(hashTimer); hashTimer = window.setTimeout(commit, 150); };
+  /** Writes the address now: a link that is copied, shown as a code or sent carries the state on screen. */
+  const flushHash = () => { clearTimeout(hashTimer); commit(); };
 
   /**
    * The state the viewer opens in (product.json `start`, airflow.default): explode 0, the part motion playing, the view
@@ -80,14 +84,19 @@ export function installUrl(app: App): UrlApi {
     const sec = Number(h.get('section'));
     if (h.has('section') && Number.isFinite(sec)) void app.section.set(sec / 100, instant);
     const tourStep = Number(h.get('tour'));
-    if (h.has('tour') && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
+    if (h.has('tour') && Number.isInteger(tourStep) && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
     if (h.get('tour') === '0' && app.story.has) { app.modes.startTour(); return; }
     const hs = h.get('hotspot');
     if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();
   };
   // through app.url so modules that wrap applyHash (environment: #env=wing) see hash changes too
-  window.addEventListener('hashchange', () => { void app.url.applyHash(false); });
+  // a link pasted into this tab is a whole state of its own: the viewer goes back to how it opens, then the link's keys apply on top
+  window.addEventListener('hashchange', () => {
+    applyStart(true);
+    if (app.airflow.has) void app.airflow.set(app.airflow.defaultOn);
+    void app.url.applyHash(false);
+  });
 
-  return { writeHash, applyHash, startView, applyStart };
+  return { writeHash, flushHash, decorate: (f) => { decorators.push(f); }, applyHash, startView, applyStart };
 }

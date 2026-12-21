@@ -118,6 +118,6 @@ export function installEmbedEntry(app: App): void {
   let cfg: Promise<typeof import('./embedConfig')> | undefined;
   item.addEventListener('click', () => {
     app.share?.close();
-    void (cfg ??= import('./embedConfig')).then((m) => m.openConfigurator(app, document.getElementById('btn-share') ?? item));
+    void (cfg ??= import('./embedConfig')).then((m) => m.openConfigurator(app));
   });
 }

@@ -366,8 +366,6 @@ export class Rig {
   get hasAnimations() { return this.anims.length > 0; }
   get hasGhost() { return this.ghostMeshes.length > 0; }
   get hasCasing() { return this.casingMeshes.length > 0; }
-  get hasSpools() { return this.looks.size > 0; }
-  get ghostOn() { return this.viewMode === 'xray'; }
   get hasExplode() { return this.maxOrder > 0 || [...this.movers.values()].some((m) => m.distance !== 0); }
 
   /** Meshes that currently block hotspot sight lines and clicks (ghosted housing does not). */
@@ -660,9 +658,6 @@ export class Rig {
     this.overlay = on;
     this.refresh(instant);
   }
-
-  /** Older entry point: x-ray on or off. */
-  setGhost(on: boolean, instant = false) { this.setViewMode(on ? 'xray' : 'normal', instant); }
 
   // ---- operating regime --------------------------------------------------------------------
 

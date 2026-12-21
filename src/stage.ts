@@ -15,6 +15,9 @@ const RIM_INTENSITY = 0.55;
 const SHADOW_OPACITY = 0.42;
 const KEY_DIR = new Vector3(1.6, 7, 2.4).normalize();
 
+/** The eight corners of a box. */
+export const boxCorners = (b: Box3): Vector3[] => [b.min.x, b.max.x].flatMap((x) => [b.min.y, b.max.y].flatMap((y) => [b.min.z, b.max.z].map((z) => new Vector3(x, y, z))));
+
 const viewProj = new Matrix4();
 /** Screen rectangle (px) of a set of world points: `Vector3.project` for each of them, with the two matrices multiplied once and no call per point. */
 export function screenRect(points: Vector3[], camera: PerspectiveCamera, w: number, h: number): { l: number; t: number; r: number; b: number } {
@@ -144,6 +147,8 @@ export class Stage {
    */
   private ex?: { u0: number; p: Pose; a: Pose; b: Pose };
   private exS = 0;
+  /** Until this time (ms) the next explode framing also fits the whole machine at the assembled end (Assemble after a hand-moved camera). */
+  private fitAllUntil = 0;
 
   /** The one camera owner at a time: a move, else the user (dragging or damping out), else the auto-framing. */
   private move?: Move;
@@ -256,8 +261,18 @@ export class Stage {
     this.controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
     this.controls.autoRotateSpeed = 0;
     // One finger orbits, two fingers pinch-zoom and pan. Right/middle mouse pans.
-    this.controls.addEventListener('start', () => { this.dragging = true; this.homeActive = false; this.focused = false; this.autoRotate = false; this.cancelCamera(); this.goalF = 1; this.goalShift.set(0, 0, 0); });
-    this.controls.addEventListener('end', () => { this.dragging = false; if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS; });
+    // a press or wheel tick that moved nothing (a click on the canvas to close a card) is not the visitor's own camera: the flags come back on release
+    let hand: { pos: Vector3; tgt: Vector3; focused: boolean; home: boolean } | undefined;
+    this.controls.addEventListener('start', () => {
+      hand = { pos: this.camera.position.clone(), tgt: this.controls.target.clone(), focused: this.focused, home: this.homeActive };
+      this.dragging = true; this.homeActive = false; this.focused = false; this.autoRotate = false; this.cancelCamera(); this.goalF = 1; this.goalShift.set(0, 0, 0);
+    });
+    this.controls.addEventListener('end', () => {
+      this.dragging = false;
+      if (hand && !this.move && hand.pos.distanceTo(this.camera.position) + hand.tgt.distanceTo(this.controls.target) < 1e-3) { this.focused = hand.focused; this.homeActive = hand.home; }
+      else if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS;
+      hand = undefined;
+    });
     // OrbitControls are disabled during a move, so they report no input: any press, wheel or touch on the canvas ends
     // the move where it is and hands the camera to the user (a double-click starts its move on the release, after this)
     const takeOver = () => { if (!this.move) return; this.cancelCamera(); this.homeActive = false; this.focused = false; };
@@ -325,14 +340,12 @@ export class Stage {
     this.applyOffset(); // the glide only shifts the image; distances are planned for the goal layout (insetsGoal)
   }
 
-  /** Distance from the sphere's centre at which a sphere of `radius` fills `occ` of the free area. */
-  fitDistance(radius: number, occ = 0.86): number {
+  /** Distance from the sphere's centre at which a sphere of `radius` is `occ` of the free WIDTH wide (whatever side the model is turned to). */
+  fitWidthDistance(radius: number, occ = 0.96): number {
     const w = window.innerWidth, h = window.innerHeight;
-    const { top, right, bottom, left } = this.insetsGoal;
-    const tv = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
-    const fh = Math.max(160, h - top - bottom), fw = Math.max(160, w - left - right);
-    const t = Math.min(tv * (fh / h), tv * (w / h) * (fw / w)) * occ;
-    return radius * Math.sqrt(1 + 1 / (t * t));
+    const { right, left } = this.insetsGoal;
+    const th = Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * (w / h) * (Math.max(160, w - left - right) / w) * occ;
+    return radius * Math.sqrt(1 + 1 / (th * th));
   }
 
   /**
@@ -340,9 +353,7 @@ export class Stage {
    * area. Exact for the box, unlike a sphere, which wastes space on elongated models.
    */
   fitBoxDistance(box: Box3, dir: Vector3, occ = 0.9, center = box.getCenter(new Vector3())): number {
-    const corners: Vector3[] = [];
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new Vector3(x, y, z));
-    return this.fitPointsDistance(corners, dir, occ, center);
+    return this.fitPointsDistance(boxCorners(box), dir, occ, center);
   }
 
   /** Offset (in the image plane) from `from` to the middle of the points' silhouette seen along `dir`. */
@@ -454,7 +465,11 @@ export class Stage {
       const dir = !landscape && this.homeIsBase ? this.phoneDir() : this.homeDir;
       // aim at the middle of the silhouette (not of the box), then fit it
       if (pts) c.add(this.silhouetteShift(pts, dir, c));
-      const dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
+      let dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
+      // orbiting keeps the distance: it never stands nearer than the model's horizontal bounding circle needs, so no side of it is wider than the free width (zooming in by hand stays possible)
+      const bc = box.getCenter(new Vector3());
+      const ring = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + Math.hypot(c.x - bc.x, c.z - bc.z);
+      dist = Math.max(dist, this.fitWidthDistance(ring) / this.frameScale());
       const w = this.homeWiden;
       c.y += (w - 1) * 1.6;
       return { position: c.clone().addScaledVector(dir, dist * w).toArray(), target: c.toArray() };
@@ -545,6 +560,30 @@ export class Stage {
     this.homeActive = true;
     this.focused = false;
     return this.applyView(() => this.homeView(), instant);
+  }
+
+  /**
+   * The camera still holds an authored close-up (nobody has orbited, zoomed or panned since): ease back to the home framing,
+   * which shows the whole machine as it is (or is about to be) inside the free area. Returns false when the hand has the camera.
+   */
+  refitWhole(): boolean {
+    if (!this.focused) return false;
+    void this.resetView();
+    return true;
+  }
+
+  /**
+   * Explode all / Assemble is about to run. A close-up is let go (the explode framing then carries the camera from it to the home
+   * framing on the explode's own clock); a camera the visitor has moved keeps its direction but ends with the whole machine in the frame.
+   */
+  prepareExplode() {
+    if (this.focused) {
+      this.focused = false;
+      this.homeActive = true;
+      this.heldDist = 0;
+      this.resizeLimits();
+      this.ex = undefined;
+    } else if (!this.homeActive) this.fitAllUntil = performance.now() + 400;
   }
 
   private cancelCamera() {
@@ -724,7 +763,8 @@ export class Stage {
         if (fitAll) dist = Math.max(dist, this.fitBoxDistance(box, dir, 0.92, target));
         return { target, position: target.clone().addScaledVector(dir, dist) };
       };
-      a = at(box0, false);
+      a = at(box0, performance.now() < this.fitAllUntil);
+      this.fitAllUntil = 0;
       b = at(box1, true);
     }
     if (s0 <= 0.0005) a = p;

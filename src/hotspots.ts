@@ -1,6 +1,6 @@
 import { Box3, Object3D, Raycaster, Vector3 } from 'three';
 import type { Rig } from './rig';
-import { screenRect, type Flight, type Stage } from './stage';
+import { boxCorners, screenRect, type Flight, type Stage } from './stage';
 import { resolveView, t, type HotspotDef, type Lang, type Product, type View, type ViewMode } from './types';
 
 interface Spot {
@@ -130,7 +130,12 @@ export class Hotspots {
       this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, ax: 0, ay: 0, behind: false, occluded: false, occludedSince: 0 });
     });
     this.relabel();
-    this.panel.querySelector('.hs-close')!.addEventListener('click', () => this.close());
+    this.panel.querySelector('.hs-close')!.addEventListener('click', () => this.close(true));
+    // the layout turned between phone and desktop with a card open (a phone rotated): frame the part again for the free area it has now
+    mobileQuery.addEventListener('change', () => {
+      const s = this.openSpot;
+      if (s && document.body.dataset.mode !== 'tour') void this.open(s.def.id, { instant: true, frame: this.frameId ?? undefined, explode: this.rig.explodeT * 100 });
+    });
   }
 
   /** A part now shows another node (configurator): spots anchored to it follow, and a centred anchor is measured again on the new node. */
@@ -206,7 +211,7 @@ export class Hotspots {
     this.panelIndex.textContent = this.infoIndex.textContent = index;
   }
 
-  toggle(id: string) { return this.openSpot?.def.id === id ? this.close() : this.open(id); }
+  toggle(id: string) { return this.openSpot?.def.id === id ? this.close(true) : this.open(id); }
 
   /**
    * An authored pose of `part`, moved with that part from the explode amount it was authored for to `explodeT`
@@ -245,8 +250,7 @@ export class Hotspots {
         dir.set(-0.1, (dir.y / yz) * 0.995, (dir.z / yz) * 0.995).normalize();
       }
     }
-    const pts: Vector3[] = [];
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push(new Vector3(x, y, z));
+    const pts = boxCorners(box);
     const c = c0.clone().add(this.stage.silhouetteShift(pts, dir, c0));
     let dist = this.stage.fitPointsDistance(pts, dir, FRAME_FILL, c) / this.stage.frameScale();
     // an authored close-up is never pulled in: the framing only stands further out when the part would not fit (or sit inside the margin)
@@ -274,7 +278,6 @@ export class Hotspots {
       window.setTimeout(() => { if (token === this.openToken) { this.fill(spot); this.measurePanel(); } }, 160);
     } else this.fill(spot);
     this.measurePanel();
-    this.reserveRight = mobileQuery.matches ? 0 : this.panelW + this.dockMargin() + 16;
     const view = opts.frame ? undefined : opts.view ?? resolveView(undefined, opts.ghost) ?? resolveView(spot.def.viewMode, spot.def.ghost);
     if (view !== undefined) this.rig.setViewMode(view, instant, opts.viewFade);
     this.onChange?.(id);
@@ -299,17 +302,18 @@ export class Hotspots {
     this.panel.classList.add('open');
   }
 
-  close() {
+  /** Closes the card. `refit`: the visitor closed it (not another move taking over): a camera still on the close-up eases back to the whole machine. */
+  close(refit = false) {
     if (!this.openSpot) return;
     this.openToken++;
     this.openSpot = null;
     this.frameId = null;
-    this.reserveRight = 0;
     this.spots.forEach((s) => s.dot.classList.remove('active'));
     this.rig.highlight(new Set());
     this.rig.isolate(new Set());
     this.hidePanel();
     this.onChange?.(null);
+    if (refit) this.stage.refitWhole();
   }
 
   private hidePanel() {
@@ -428,8 +432,13 @@ export class Hotspots {
 
   /** Extra room at the top of the stage (kept for the framing; the docked card no longer needs it). */
   reserve = 0;
-  /** Width (px) of the strip at the right edge that the docked card occupies while it is open (desktop); the framing keeps the model out of it. */
-  reserveRight = 0;
+  /** Width (px) of the strip at the right edge that the docked card occupies while it is open (desktop); the framing keeps the model out of it. Read from the layout as it is now (a phone turned sideways docks the card). */
+  get reserveRight() {
+    if (!this.openSpot || mobileQuery.matches) return 0;
+    const now = performance.now();
+    if (this.panelW === 0 || now - this.measuredAt > 150) { this.measurePanel(); this.measuredAt = now; }
+    return this.panelW + this.dockMargin() + 16;
+  }
   /** Screen rectangle of the model's projected box; set by the page. */
   modelRect?: () => { l: number; t: number; r: number; b: number };
 

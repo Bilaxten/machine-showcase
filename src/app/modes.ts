@@ -1,4 +1,5 @@
 import type { App, ModesApi } from './context';
+import type { ViewMode } from '../types';
 import { modeOf, type Mode } from './dom';
 
 /** Intro / free / tour modes, the usage hint, and the entry points Inspect and the tour. */
@@ -46,7 +47,11 @@ export function installModes(app: App): ModesApi {
     showHint();
   };
 
-  const startTour = (from?: number, instant = false) => {
+  /** The viewer as the visitor had it when the guided tour began (story chapter and parts together): End puts it back. */
+  let before: { view: ViewMode; explode: number; section: number } | undefined;
+
+  const startTour = (from?: number, instant = false, handoff = false) => {
+    if (tour.state === 'idle' && !app.story.active && !handoff) before = { view: rig.viewMode, explode: rig.explodeGoal, section: app.section.value };
     // no index: a paused tour resumes; otherwise the guided tour opens with its story chapter (when the product has one)
     if (from === undefined && tour.state !== 'paused' && app.story.has) { app.story.start(); return; }
     if (app.story.active) app.story.stop({ camera: false, handoff: true });
@@ -67,13 +72,16 @@ export function installModes(app: App): ModesApi {
 
   /** Leave the tour and put the model back together. */
   const endTour = () => {
-    if (app.story.active) { app.story.stop(); return; }
+    if (app.story.active || app.story.starting) { app.story.stop(); return; }
     tour.stop();
     hotspots.close();
-    rig.setViewMode('normal');
+    const was = before;
+    before = undefined;
+    rig.setViewMode(was?.view ?? 'normal');
     rig.setOverlay(false);
     rig.timeScale = 1;
-    void rig.animateExplode(0);
+    void rig.animateExplode(was?.explode ?? 0);
+    if (was && app.section.value !== was.section) void app.section.set(was.section);
     stage.homeActive = true;
     void stage.resetView();
   };

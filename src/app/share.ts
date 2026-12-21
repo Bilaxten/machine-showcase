@@ -75,12 +75,10 @@ export function installShare(app: App) {
   paint();
   app.bus.on('lang', paint);
 
-  // the link of the view on screen: the hash is written 150 ms after a change, so wait for it
-  const viewLink = async () => { app.url.writeHash(); await new Promise((r) => setTimeout(r, 190)); return location.href; };
   let drawn = '';
   const drawCode = async () => {
     if (phone.matches) return;
-    const url = await viewLink();
+    const url = await app.cards.viewLink();
     if (url === drawn || !pop.isOpen) return;
     try {
       const { qrSvg } = await import('./qr');
@@ -97,7 +95,7 @@ export function installShare(app: App) {
   copy.addEventListener('click', () => { pop.close(); void app.cards.copyLink(); });
   png.addEventListener('click', () => { pop.close(); void app.snapshot.save(); });
   native.addEventListener('click', async () => {
-    const url = await viewLink();
+    const url = await app.cards.viewLink();
     pop.close();
     try { await navigator.share({ title: document.title, url }); } catch { /* cancelled */ }
   });

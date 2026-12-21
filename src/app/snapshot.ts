@@ -93,7 +93,12 @@ export function installSnapshot(app: App): SnapshotApi {
   };
 
   /** A picture of the real model: while the lite proxy is still what is drawn this waits for the swap (src/app/lod.ts), silently. */
-  const save = (): Promise<string | null> => new Promise((res) => app.lod.whenFull(() => res(saveNow())));
+  let waiting = false;
+  const save = (): Promise<string | null> => new Promise((res) => {
+    if (waiting) { res(null); return; } // one picture per wait, however often P is pressed
+    waiting = true;
+    app.lod.whenFull(() => { waiting = false; res(saveNow()); });
+  });
 
   const btn = app.dock.add({
     id: 'png', key: 'P', order: 70,
