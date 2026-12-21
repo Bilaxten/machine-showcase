@@ -46,12 +46,12 @@ const n = (k: keyof typeof N, lang: Lang) => N[k][lang];
 
 const UI = {
   en: {
-    open: 'Open the interactive showroom', brand: 'Showroom', skip: 'Skip to the actions', lang: 'Language', model: 'Model',
+    open: 'Open the interactive Showroom', brand: 'Showroom', skip: 'Skip to the actions', lang: 'Language', model: 'Model',
     title: '{p}: the story', stage: '3D view of {p}', quoteSubject: 'Quote request: {p}', quoteBody: 'Hello, I would like a quote for {p}.',
     credit: 'Model credit',
   },
   tr: {
-    open: 'Etkileşimli vitrini aç', brand: 'Showroom', skip: 'Eylemlere geç', lang: 'Dil', model: 'Model',
+    open: "Etkileşimli Showroom'u aç", brand: 'Showroom', skip: 'Eylemlere geç', lang: 'Dil', model: 'Model',
     title: '{p}: hikâye', stage: '{p} 3B görünümü', quoteSubject: 'Teklif isteği: {p}', quoteBody: 'Merhaba, {p} için teklif almak istiyorum.',
     credit: 'Model atfı',
   },

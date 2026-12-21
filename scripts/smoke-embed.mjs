@@ -88,7 +88,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
     const evil = '?embed=1&lang=xx&accent=red%3Bcolor&env=%3Cb%3E&airflow=2&view=zzz&story=yes&bg=%22%3E%3Cscript%3Ewindow.__pwn=1%3C%2Fscript%3E&tools=%3Cimg%20src%3Dx%20onerror%3Dwindow.__pwn%3D1%3E,bogus';
     const { ctx, page } = await open(600, 400, evil);
     try {
-      const st = await page.evaluate(() => ({ lang: document.documentElement.lang, accent: document.documentElement.style.getPropertyValue('--accent'), env: window.__showcase.environment.current, bg: document.documentElement.dataset.embedBg ?? null, pwn: window.__pwn ?? null, injected: document.querySelectorAll('img[src="x"], body script:not([src]):not(#poster-boot)').length, story: window.__showcase.app.story.active }));
+      const st = await page.evaluate(() => ({ lang: document.documentElement.lang, accent: document.documentElement.style.getPropertyValue('--accent'), env: window.__showcase.environment.current, bg: document.documentElement.dataset.embedBg ?? null, pwn: window.__pwn ?? null, injected: document.querySelectorAll('img[src="x"], body script:not([src]):not(#poster-boot):not(#intro-boot)').length, story: window.__showcase.app.story.active }));
       check('embed params: invalid or hostile values are ignored (lang, accent, env, bg, story) and nothing is injected', st.lang === 'en' && st.accent === '' && st.env === 'studio' && st.bg === null && st.pwn === null && st.injected === 0 && st.story === false, JSON.stringify(st));
       check('embed params: unknown tools fall back to the default bar', same(await tools(page), DEFAULT), (await tools(page)).join());
     } finally { await ctx.close(); }
@@ -194,7 +194,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.click('#btn-share');
       await page.click('#share-embed');
       await page.waitForSelector('#embed-config.open');
-      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#share-embed .lbl')) === 'Sitenize göm' && (await page.textContent('#ecfg-title')) === 'Bu vitrini sitenize gömün' && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
+      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#share-embed .lbl')) === 'Sitenize göm' && (await page.textContent('#ecfg-title')) === "Showroom'u sitenize gömün" && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
       await page.keyboard.press('Escape');
       await page.click('#btn-share');
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#share-png')]);

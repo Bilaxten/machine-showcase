@@ -3,7 +3,7 @@ import type { Lang } from './types';
 const ui = {
   en: {
     parts: 'Parts', info: 'Info', explode: 'Explode', explodeAll: 'Explode all', assemble: 'Assemble',
-    play: 'Play', pause: 'Pause', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Cutaway', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
+    play: 'Spin', pause: 'Stop', viewFull: 'Normal', viewXray: 'X-ray', viewCasingoff: 'Cutaway', viewLabel: 'View mode', airflow: 'Airflow', reset: 'Reset view', resetShort: 'Reset', tour: 'Tour', tourReset: 'Reset tour', help: 'Help', about: 'About',
     close: 'Close', model: 'Model', loading: 'Loading', language: 'Language', hotspots: 'Information points',
     eyebrow: 'Interactive 3D showcase', inspect: 'Inspect',
     introTitle: 'Show your machine in 3D', introLine: 'An interactive 3D showcase for machine makers: orbit a machine, take it apart, see through it and follow the flow inside.', sampleLabel: 'Sample product',
@@ -28,7 +28,7 @@ const ui = {
   },
   tr: {
     parts: 'Parçalar', info: 'Bilgi', explode: 'Ayır', explodeAll: 'Tümünü ayır', assemble: 'Birleştir',
-    play: 'Oynat', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Açık gövde', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
+    play: 'Döndür', pause: 'Durdur', viewFull: 'Normal', viewXray: 'Röntgen', viewCasingoff: 'Açık gövde', viewLabel: 'Görünüm modu', airflow: 'Hava akışı', reset: 'Görünümü sıfırla', resetShort: 'Sıfırla', tour: 'Tur', tourReset: 'Turu sıfırla', help: 'Yardım', about: 'Hakkında',
     close: 'Kapat', model: 'Model', loading: 'Yükleniyor', language: 'Dil', hotspots: 'Bilgi noktaları',
     eyebrow: 'Etkileşimli 3B vitrin', inspect: 'İncele',
     introTitle: 'Makinenizi 3B gösterin', introLine: 'Makine üreticileri için etkileşimli 3B vitrin: makineyi döndürün, parçalarına ayırın, içini görün, içindeki akışı izleyin.', sampleLabel: 'Örnek ürün',
@@ -142,7 +142,7 @@ const ex = {
     eFrameTitle: '3D showcase',
     arBtn: 'View in AR', arTitle: 'See it in your space', arAbout: 'AR', tool_ar: 'View in AR',
     arHint: 'Point at the floor and move slowly', arMove: 'Tap to move', arClose: 'Close AR', arDenied: 'AR needs camera permission', arFailed: 'AR could not start',
-    tool_explode: 'Explode', tool_play: 'Play', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
+    tool_explode: 'Explode', tool_play: 'Spin / run', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
     tool_engine: 'Thrust & section', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
@@ -158,7 +158,7 @@ const ex = {
     eFrameTitle: '3B vitrin',
     arBtn: "AR'da gör", arTitle: 'Kendi ortamınızda görün', arAbout: 'AR', tool_ar: "AR'da gör",
     arHint: 'Telefonu zemine doğrultun ve yavaşça gezdirin', arMove: 'Taşımak için dokunun', arClose: "AR'ı kapat", arDenied: 'AR için kamera izni gerekli', arFailed: 'AR başlatılamadı',
-    tool_explode: 'Ayır', tool_play: 'Oynat', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
+    tool_explode: 'Ayır', tool_play: 'Dönüş / çalışma', tool_view: 'Görünüm modu', tool_airflow: 'Hava akışı', tool_reset: 'Sıfırla', tool_tour: 'Tur', tool_env: 'Ortam',
     tool_engine: 'İtki ve kesit', tool_story: 'Hikâye', tool_dims: 'Ölçüler', tool_png: 'PNG kaydet', tool_lang: 'Dil seçici', tool_about: 'Hakkında', tool_help: 'Yardım',
   },
 } as const;

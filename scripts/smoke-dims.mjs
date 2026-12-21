@@ -40,6 +40,7 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
   const home = await page.evaluate(() => ({ inEngineRow: !!document.querySelector('#engine-dock #btn-dims'), inBar: !!document.querySelector('#controls .buttons #btn-dims') }));
   check('dims: off by default, a labelled toggle in the main bar (not in the engine row), no hash param', off.hidden && off.pressed === 'false' && off.label === 'Dimensions' && !off.hash.includes('dims') && !home.inEngineRow && home.inBar, JSON.stringify({ off, home }));
 
+  await page.locator('#btn-more').click(); // the engine tool sits behind More on a desktop dock
   await page.locator('#btn-engine').click();
   await page.locator('#btn-dims').click();
   await page.waitForTimeout(500);
