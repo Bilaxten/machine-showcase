@@ -1,8 +1,8 @@
 import {
-  BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, MathUtils, Quaternion, SphereGeometry, SRGBColorSpace, Texture, Vector3,
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, MathUtils, Quaternion, SphereGeometry, Texture, Vector3,
 } from 'three';
 import { fogify } from './fog';
-import { canvas, merge, rng } from './shared';
+import { merge } from './shared';
 
 /**
  * The aircraft wing the engine hangs from: a swept, tapered wing section (leading-edge slats and flap panel lines painted into its skin, a faint
@@ -131,47 +131,6 @@ function canoes(): BufferGeometry {
   return merge(list);
 }
 
-/** Skin texture (panel lines, rivet rows, slat and flap breaks, light streaking). u runs along the chord, v along the span. */
-function skin(aniso: number, size: number): { map: Texture } {
-  const W = size, H = size;
-  const c = canvas(W, H), g = c.getContext('2d')!;
-  g.fillStyle = '#6a717a'; g.fillRect(0, 0, W, H);
-  const r = rng(11);
-  // faint streaks along the chord (airflow and weather), a little lighter towards the leading edge
-  for (let i = 0; i < 260; i++) {
-    const y = r() * H, x = r() * W * 0.7, w = W * (0.12 + r() * 0.3);
-    g.fillStyle = `rgba(${r() < 0.5 ? '20,24,30' : '170,178,188'},${0.03 + r() * 0.05})`; g.fillRect(x, y, w, 1 + r() * 2);
-  }
-  const gl = g.createLinearGradient(0, 0, W, 0);
-  gl.addColorStop(0, 'rgba(255,255,255,0.07)'); gl.addColorStop(0.55, 'rgba(0,0,0,0)'); gl.addColorStop(1, 'rgba(0,0,0,0.1)');
-  g.fillStyle = gl; g.fillRect(0, 0, W, H);
-  const U = (u: number) => u * W, V = (z: number) => ((z - Z0) / (Z1 - Z0)) * H;
-  const line = (x0: number, y0: number, x1: number, y1: number, w: number, dark: number, rivets: boolean) => {
-    g.strokeStyle = `rgba(6,8,11,${Math.min(1, dark * 1.5)})`; g.lineWidth = w + 0.6; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-    g.strokeStyle = `rgba(200,208,218,${dark * 0.25})`; g.lineWidth = Math.max(1, w * 0.5); g.beginPath(); g.moveTo(x0 + 1, y0 + 1); g.lineTo(x1 + 1, y1 + 1); g.stroke();
-    if (rivets) {
-      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.round(len / 7);
-      for (let i = 0; i <= n; i++) { const t = i / n; g.fillStyle = 'rgba(12,15,20,0.55)'; g.fillRect(x0 + (x1 - x0) * t - 1, y0 + (y1 - y0) * t + 4, 2, 2); }
-    }
-  };
-  // chordwise breaks: slat / front spar / box / flap hinge / flap trailing edge
-  const u = (v: number, w: number, dark: number, rivets = false) => line(U(v), 0, U(v), H, w, dark, rivets);
-  u(0.095, 2, 0.28, false); u(0.17, 1.4, 0.5); u(0.36, 1.2, 0.4); u(0.58, 1.2, 0.4); u(0.69, 3, 0.8, true); u(0.93, 1.6, 0.55);
-  // spanwise seams: slat segments forward of the break, skin panels over the box, flap segments aft
-  const sl = [-4.6, -2.2, 0.2, 2.9, 5.6, 8.1];
-  for (const z of sl) line(U(0), V(z), U(0.095), V(z), 1.6, 0.26, false);
-  for (let z = -5.0; z < 8.8; z += 0.82) line(U(0.095), V(z), U(0.69), V(z), 1.1, 0.34, false);
-  for (const z of [-3.6, 2.8, 4.9, 6.9]) { line(U(0.69), V(z - 0.5), U(0.93), V(z - 0.5), 2.2, 0.7, false); line(U(0.69), V(z + 0.5), U(0.93), V(z + 0.5), 2.2, 0.7, false); }
-  // access panels: small rectangles on the box
-  for (let i = 0; i < 70; i++) {
-    const x = U(0.2 + r() * 0.36), y = V(Z0 + r() * (Z1 - Z0)), w = 14 + r() * 26, h = 9 + r() * 12;
-    g.strokeStyle = 'rgba(14,17,22,0.38)'; g.lineWidth = 1; g.strokeRect(x, y, w, h);
-  }
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace; t.anisotropy = aniso;
-  return { map: t };
-}
-
 export interface WingParts {
   group: Group;
   /** Materials that fade with the stand channel (explode, view modes). */
@@ -183,11 +142,12 @@ export interface WingParts {
 /**
  * @param R the engine's outer radius (model units)
  * @param topUnits the nacelle's upper line: radius in model units at an x relative to the engine centre
+ * @param skin the wing's painted skin (room-paint/hangar-paint.ts paintSkin); `pylon` the pylon's
  * @param yc height of the engine axis above the floor
  */
-export function buildWing(o: { R: number; yc: number; topUnits: (x: number) => number; coarse: boolean; anisotropy: number }): WingParts {
+export function buildWing(o: { R: number; yc: number; topUnits: (x: number) => number; skin: Texture; pylon: Texture }): WingParts {
   const { R } = o;
-  const { map } = skin(o.anisotropy, o.coarse ? 1024 : 2048);
+  const map = o.skin;
   // the panel lines are painted into the skin colour; the same texture lifts the underside a little (emissive) so they read in the dim hall; no relief map (it doubled the cost of this big surface)
   // dark slate paint, matte: the engine is the bright thing in the room
   const base = { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.14, transparent: true, side: DoubleSide, vertexColors: true } as const;
@@ -195,12 +155,7 @@ export function buildWing(o: { R: number; yc: number; topUnits: (x: number) => n
   const wingMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour }));
   const endMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour }));
   // the pylon: plainer and darker, a few faint seams only
-  const pc = canvas(256, 256), pg = pc.getContext('2d')!;
-  pg.fillStyle = '#5a6068'; pg.fillRect(0, 0, 256, 256);
-  pg.strokeStyle = 'rgba(8,10,13,0.22)'; pg.lineWidth = 2;
-  for (const x of [0.3, 0.62]) { pg.beginPath(); pg.moveTo(x * 256, 0); pg.lineTo(x * 256, 256); pg.stroke(); }
-  pg.beginPath(); pg.moveTo(0, 0.55 * 256); pg.lineTo(256, 0.55 * 256); pg.stroke();
-  const pmap = new CanvasTexture(pc); pmap.colorSpace = SRGBColorSpace;
+  const pmap = o.pylon;
   const pylonMat = fogify(new MeshStandardMaterial({ map: pmap, emissive: 0x0b0d10, color: 0x3a4048, metalness: 0.04, roughness: 0.85, envMapIntensity: 0.1, transparent: true, side: DoubleSide, vertexColors: true }));
   const group = new Group();
   group.name = 'environment-wing';

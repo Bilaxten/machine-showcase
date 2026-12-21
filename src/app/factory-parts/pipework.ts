@@ -88,7 +88,7 @@ const tri = (g: BufferGeometry) => (g.index ? g.index.count : g.getAttribute('po
 
 /** The dial of the gauge: pale face, ticks, a red end zone and a needle; dim like everything else (the pump stays the brightest thing). */
 function dial(): CanvasTexture {
-  const c = canvas(128, 128), g = c.getContext('2d')!;
+  const c = canvas(128, 128), g = c.getContext('2d', { willReadFrequently: true })!;
   g.fillStyle = '#b9b6a8'; g.fillRect(0, 0, 128, 128);
   const cx = 64, cy = 64;
   g.strokeStyle = '#26282b'; g.lineWidth = 2;

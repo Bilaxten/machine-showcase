@@ -9,6 +9,7 @@ import { t, type View } from '../types';
 import type { App } from './context';
 import { $, readHash } from './dom';
 import { baseSearch, idle, mirrorUrl } from './peer';
+import type { RoomPaint } from './room-paint/client';
 
 export type EnvId = 'studio' | 'hangar' | 'factory';
 /** The one non-studio room a product lists: the turbofan's hangar, the pump set's factory. */
@@ -186,7 +187,16 @@ export function installEnvironment(app: App): EnvironmentApi {
     });
     return [...out];
   };
+  /** The painter of the room's big textures (a Web Worker, off the main thread): its small module is fetched together with the room's code, and its worker starts while that code loads. */
+  const startPaint = async (): Promise<RoomPaint> => {
+    void import(hasFactory ? './factory' : './hangar').catch(() => undefined);
+    return new (await import('./room-paint/client')).RoomPaint();
+  };
   const buildFactoryNow = async (): Promise<void> => {
+    const paint = await startPaint();
+    try { await buildFactoryWith(paint); } finally { paint.dispose(); }
+  };
+  const buildFactoryWith = async (paint: RoomPaint): Promise<void> => {
     const m = await import('./factory');
     performance.mark('hangar:fetched');
     const base = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/`;
@@ -196,8 +206,9 @@ export function installEnvironment(app: App): EnvironmentApi {
     const h = await m.buildFactory({
       box: box0, def: factoryDef!.factory!, coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: stage.scene.environment, figure, props, fill,
-      choices: { ...(app.config?.choices ?? {}) },
+      choices: { ...(app.config?.choices ?? {}) }, paint,
     }, breathe);
+    paint.dispose(); // the textures are here: the worker is not needed any more
     performance.mark('hangar:built');
     h.group.visible = false;
     stage.scene.add(h.group);
@@ -218,6 +229,10 @@ export function installEnvironment(app: App): EnvironmentApi {
   const buildHangarNow = (): Promise<void> => (async () => {
     await breathe();
     if (hasFactory) return buildFactoryNow();
+    const paint = await startPaint();
+    try { await buildHangarWith(paint); } finally { paint.dispose(); }
+  })();
+  const buildHangarWith = async (paint: RoomPaint): Promise<void> => {
     const m = await import('./hangar');
     performance.mark('hangar:fetched');
     const sz = box0.getSize(new Vector3());
@@ -232,15 +247,16 @@ export function installEnvironment(app: App): EnvironmentApi {
       box: box0, standH: 0.65 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
-      envMap: stage.scene.environment, figure, props, fill,
+      envMap: stage.scene.environment, figure, props, fill, paint,
     }, breathe);
+    paint.dispose(); // the textures are here: the worker is not needed any more
     performance.mark('hangar:built');
     // in the scene but hidden: its programs are compiled against the real lights without a single frame drawing it
     h.group.visible = false;
     stage.scene.add(h.group);
     await warm(h);
     hangar = h;
-  })();
+  };
   const ensureHangar = (): Promise<void> => (hangarLoad ??= buildHangarNow().catch((err) => { hangarLoad = undefined; throw err; }));
   /** Metered connections and visitors who asked to save data get the hangar on demand only. */
   const meteredLink = (): boolean => {

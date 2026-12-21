@@ -10,6 +10,9 @@ import { buildGround } from './hangar-parts/ground';
 import { figureGeometry, loadFigure } from './hangar-parts/figure';
 import { buildProps, loadProps, type PropGeos } from './hangar-parts/props';
 import { buildWing } from './hangar-parts/wing';
+import type { RoomPaint } from './room-paint/client';
+import { paintJob, type Job } from './room-paint/run';
+import { AX, AZ, CEIL, DOOR, LAMPS_X, LAMPS_Z, X0, X1, Z0, Z1, aoX, aoZ } from './room-paint/hangar-paint';
 
 export { loadFigure, loadProps };
 
@@ -42,6 +45,8 @@ export interface HangarOptions {
   props?: PropGeos | null;
   /** The room's sky-over-floor fill light, when the caller keeps it in the scene from the start (so building the hangar never changes the scene's light count and no other material recompiles). Without it the group carries its own. */
   fill?: HemisphereLight;
+  /** The worker that paints the room's big textures (src/app/room-paint); the caller ends it when the build is done. */
+  paint: RoomPaint;
 }
 
 export interface Hangar {
@@ -56,10 +61,6 @@ export interface Hangar {
   dispose(): void;
 }
 
-const CEIL = 56;
-const X0 = -64, X1 = 64, Z0 = -26, Z1 = 64;
-/** The back wall's door opening (centre x, width, height). */
-const DOOR = { x: -6, w: 46, h: 24 };
 
 const Zax = new Vector3(0, 0, 1);
 
@@ -98,152 +99,6 @@ const tex = (c: HTMLCanvasElement, aniso: number, repeat = false) => {
   if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
   return t;
 };
-/** Deterministic noise (the textures must look the same on every visit). */
-function rng(seed: number) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-
-/** The wall: cladding, pilasters, a dado band, and (back wall) the door opening onto dim daylight with a faint aircraft nose in it. */
-function paintWall(w: number, h: number, withDoor: boolean): HTMLCanvasElement {
-  const c = canvas(w, h), g = c.getContext('2d')!;
-  const s = w / (X1 - X0); // px per unit
-  const X = (x: number) => (x - X0) * s, Y = (y: number) => h - (y / CEIL) * h;
-  const base = g.createLinearGradient(0, Y(0), 0, Y(CEIL));
-  base.addColorStop(0, '#2c323a'); base.addColorStop(6 / CEIL, '#232830'); base.addColorStop(20 / CEIL, '#171b20'); base.addColorStop(1, '#08090b');
-  g.fillStyle = base; g.fillRect(0, 0, w, h);
-  // profiled cladding: fine vertical ribs
-  for (let x = X0; x < X1; x += 0.9) {
-    g.fillStyle = 'rgba(255,255,255,0.075)'; g.fillRect(X(x), 0, Math.max(1, s * 0.12), h);
-    g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(X(x) + s * 0.4, 0, Math.max(1, s * 0.16), h);
-  }
-  // pilasters
-  for (let x = -58; x <= 58; x += 21) {
-    const px = X(x), pw = s * 1.5;
-    g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(px - pw / 2, 0, pw, h);
-    g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px - pw / 2, 0, Math.max(1, s * 0.1), h);
-  }
-  // dado band and a painted safety rail
-  g.fillStyle = 'rgba(38,43,51,0.92)'; g.fillRect(0, Y(3.2), w, Y(0) - Y(3.2));
-  g.fillStyle = 'rgba(190,198,208,0.12)'; g.fillRect(0, Y(3.2), w, Math.max(1, s * 0.12));
-  {
-    // yellow-black hazard band along the foot of the wall, dim like everything on the walls
-    const y0 = Y(1.15), y1 = Y(0), st = (y1 - y0) * 1.1;
-    g.save(); g.beginPath(); g.rect(0, y0, w, y1 - y0); g.clip();
-    g.fillStyle = 'rgba(120,92,24,0.22)'; g.fillRect(0, y0, w, y1 - y0);
-    g.fillStyle = 'rgba(10,11,13,0.3)';
-    for (let x = -st; x < w + st; x += st * 1.6) { g.beginPath(); g.moveTo(x, y1); g.lineTo(x + st * 0.8, y1); g.lineTo(x + st * 0.8 + (y1 - y0), y0); g.lineTo(x + (y1 - y0), y0); g.closePath(); g.fill(); }
-    g.restore();
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y0 - Math.max(1, s * 0.1), w, Math.max(1, s * 0.1));
-  }
-  // a grazing fill on the upper wall so the corrugation reads faintly before the darkness takes it
-  const graze = g.createLinearGradient(0, Y(3.2), 0, Y(26));
-  graze.addColorStop(0, 'rgba(120,136,158,0.13)'); graze.addColorStop(1, 'rgba(120,136,158,0)');
-  g.fillStyle = graze; g.fillRect(0, Y(26), w, Y(3.2) - Y(26));
-  if (withDoor) {
-    const dx0 = DOOR.x - DOOR.w / 2, dx1 = DOOR.x + DOOR.w / 2;
-    const L = X(dx0), R = X(dx1), T = Y(DOOR.h), B = Y(0);
-    // the opening is cut out of the wall (alpha 0): the dusk sky card, the apron and the parked aircraft are real geometry behind it
-    g.clearRect(L, T, R - L, B - T);
-    // door frame and the stacked door leaves at both sides
-    g.fillStyle = '#0e1013';
-    g.fillRect(L - s * 1.6, T - s * 2, s * 1.6, B - T + s * 2); g.fillRect(R, T - s * 2, s * 1.6, B - T + s * 2); g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, s * 2.2);
-    g.fillStyle = 'rgba(190,204,222,0.22)'; g.fillRect(L - s * 1.6, T - s * 2.2, R - L + s * 3.2, Math.max(1, s * 0.14));
-    g.fillRect(L - s * 1.6, T - s * 2, Math.max(1, s * 0.12), B - T + s * 2); g.fillRect(R + s * 1.5, T - s * 2, Math.max(1, s * 0.12), B - T + s * 2);
-    // the door's overhead track: a beam over the opening with hanger brackets, and a pair of guide rails down each jamb
-    {
-      const bt = T - s * 5.2, bh = s * 1.7, bl = L - s * 14, br = R + s * 14;
-      g.fillStyle = '#1c2128'; g.fillRect(bl, bt, br - bl, bh);
-      g.fillStyle = 'rgba(190,204,222,0.16)'; g.fillRect(bl, bt, br - bl, Math.max(1, s * 0.1));
-      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(bl, bt + bh * 0.62, br - bl, Math.max(1, s * 0.12));
-      g.fillStyle = '#14181d';
-      for (let x = bl + s * 2; x < br; x += s * 4.5) g.fillRect(x, bt + bh, s * 0.35, s * 1.9);
-    }
-  }
-  // darkness above and a touch of grain, so the cladding never reads as a flat ramp
-  const r = rng(7);
-  for (let i = 0; i < w * h * 0.004; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
-  const top = g.createLinearGradient(0, Y(CEIL), 0, Y(34));
-  top.addColorStop(0, 'rgba(4,5,6,0.95)'); top.addColorStop(1, 'rgba(4,5,6,0)');
-  g.fillStyle = top; g.fillRect(0, 0, w, Y(34));
-  const hi = g.createLinearGradient(0, Y(30), 0, Y(14)); hi.addColorStop(0, 'rgba(3,4,5,0.8)'); hi.addColorStop(1, 'rgba(3,4,5,0)');
-  g.fillStyle = hi; g.fillRect(0, Y(30), w, Y(14) - Y(30));
-  return c;
-}
-
-/** The epoxy floor: base, slab joints, grain, bay lines, hatch strips, light pools, falloff into darkness. */
-function paintFloor(w: number, h: number, pools: [number, number, number][]): HTMLCanvasElement {
-  const c = canvas(w, h), g = c.getContext('2d')!;
-  const sx = w / (X1 - X0), sz = h / (Z1 - Z0);
-  const X = (x: number) => (x - X0) * sx, Z = (z: number) => (z - Z0) * sz;
-  const base = g.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#171b20'); base.addColorStop(1, '#12161a');
-  g.fillStyle = base; g.fillRect(0, 0, w, h);
-  const r = rng(11);
-  for (let i = 0; i < w * h * 0.012; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.07)'; g.fillRect(r() * w, r() * h, 1.2, 1.2); }
-  // saw-cut slab joints every 12 units
-  g.fillStyle = 'rgba(4,5,7,0.55)';
-  for (let x = X0 + 4; x < X1; x += 12) g.fillRect(X(x), 0, Math.max(1, sx * 0.07), h);
-  for (let z = Z0 + 2; z < Z1; z += 12) g.fillRect(0, Z(z), w, Math.max(1, sz * 0.07));
-  g.fillStyle = 'rgba(255,255,255,0.035)';
-  for (let x = X0 + 4; x < X1; x += 12) g.fillRect(X(x) + Math.max(1, sx * 0.07), 0, 1, h);
-  // painted lines
-  const line = (x0: number, z0: number, x1: number, z1: number, wd: number, col: string) => {
-    g.strokeStyle = col; g.lineWidth = Math.max(1.5, wd * sx); g.beginPath(); g.moveTo(X(x0), Z(z0)); g.lineTo(X(x1), Z(z1)); g.stroke();
-  };
-  const bx0 = -9.5, bx1 = 9.5, bz0 = -10.5, bz1 = 10.5, arm = 3.6; // the engine bay under the wing: as wide as the wing section above it reaches at the engine
-  const Y = 'rgba(200,146,22,0.66)';
-  for (const [cx, cz, dx, dz] of [[bx0, bz0, 1, 1], [bx1, bz0, -1, 1], [bx0, bz1, 1, -1], [bx1, bz1, -1, -1]] as const) {
-    line(cx, cz, cx + dx * arm, cz, 0.28, Y); line(cx, cz, cx, cz + dz * arm, 0.28, Y);
-  }
-  // the walkway lines and the door sill
-  const W = 'rgba(190,198,208,0.28)', YL = 'rgba(196,142,22,0.38)';
-  // the engine bay: a full rectangle under the corner brackets, a pedestrian aisle in yellow on each side, a keep-clear line along the back wall
-  g.strokeStyle = 'rgba(200,146,22,0.22)'; g.lineWidth = Math.max(1.5, 0.16 * sx); g.strokeRect(X(bx0), Z(bz0), (bx1 - bx0) * sx, (bz1 - bz0) * sz);
-  line(-34, 12.5, 34, 12.5, 0.2, YL); line(-34, -12.5, 34, -12.5, 0.2, YL); line(-34, -12.5, -34, 12.5, 0.2, YL); line(34, -12.5, 34, 12.5, 0.2, YL);
-  line(-60, Z0 + 5.5, 60, Z0 + 5.5, 0.22, 'rgba(196,142,22,0.3)');
-  line(-30, 10.5, 30, 10.5, 0.16, W); line(-30, -10.5, 30, -10.5, 0.16, W);
-  for (let x = -30; x < 30; x += 3) line(x, 0.0, x + 1.4, 0.0, 0.1, 'rgba(200,206,214,0.08)');
-  // the sliding door's floor rails and their ties
-  for (const zr of [Z0 + 0.55, Z0 + 1.55]) line(DOOR.x - DOOR.w / 2 - 6, zr, DOOR.x + DOOR.w / 2 + 6, zr, 0.14, 'rgba(176,188,204,0.34)');
-  for (let x = DOOR.x - DOOR.w / 2 - 5; x < DOOR.x + DOOR.w / 2 + 6; x += 2.6) line(x, Z0 + 0.55, x, Z0 + 1.55, 0.08, 'rgba(10,12,14,0.5)');
-  // hazard hatching: along the door sill and in the bay's far edge
-  const hatch = (x0: number, z0: number, x1: number, z1: number) => {
-    g.save(); g.beginPath(); g.rect(X(x0), Z(z0), (x1 - x0) * sx, (z1 - z0) * sz); g.clip();
-    g.fillStyle = 'rgba(190,140,22,0.6)'; g.fillRect(X(x0), Z(z0), (x1 - x0) * sx, (z1 - z0) * sz);
-    g.strokeStyle = 'rgba(18,20,23,0.92)'; g.lineWidth = 0.55 * sx;
-    for (let k = x0 - (z1 - z0); k < x1; k += 1.3) { g.beginPath(); g.moveTo(X(k), Z(z1)); g.lineTo(X(k + (z1 - z0)), Z(z0)); g.stroke(); }
-    g.restore();
-  };
-  hatch(DOOR.x - DOOR.w / 2, Z0 + 0.3, DOOR.x + DOOR.w / 2, Z0 + 1.2);
-  hatch(bx0 + arm + 0.8, bz0 - 0.45, bx1 - arm - 0.8, bz0 + 0.1);
-  // pools of light under the luminaires (and the cold daylight spill from the door)
-  g.globalCompositeOperation = 'lighter';
-  for (const [x, z, k] of pools) {
-    const rr = 15 * sx;
-    const gr = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), rr);
-    gr.addColorStop(0, `rgba(190,204,224,${0.11 * k})`); gr.addColorStop(0.55, `rgba(160,176,200,${0.04 * k})`); gr.addColorStop(1, 'rgba(140,156,180,0)');
-    g.save(); g.translate(X(x), Z(z)); g.scale(1, sz / sx * 0.95); g.translate(-X(x), -Z(z));
-    g.fillStyle = gr; g.fillRect(X(x) - rr, Z(z) - rr, 2 * rr, 2 * rr); g.restore();
-  }
-  {
-    // one broad soft overhead key over the bay: the engine and the room share it
-    const rx = 19 * sx, cx0 = X(0), cz0 = Z(0);
-    const gr = g.createRadialGradient(cx0, cz0, 0, cx0, cz0, rx);
-    gr.addColorStop(0, 'rgba(206,220,240,0.42)'); gr.addColorStop(0.45, 'rgba(180,196,220,0.17)'); gr.addColorStop(1, 'rgba(160,176,200,0)');
-    g.save(); g.translate(cx0, cz0); g.scale(1, (0.72 * sz) / sx); g.translate(-cx0, -cz0);
-    g.fillStyle = gr; g.fillRect(cx0 - rx, cz0 - rx, 2 * rx, 2 * rx); g.restore();
-  }
-  const spill = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 22));
-  spill.addColorStop(0, 'rgba(140,160,184,0.26)'); spill.addColorStop(1, 'rgba(140,160,184,0)');
-  g.fillStyle = spill; g.fillRect(X(DOOR.x - DOOR.w / 2), Z(Z0), DOOR.w * sx, 22 * sz);
-  g.globalCompositeOperation = 'source-over';
-  const seam = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 14)); seam.addColorStop(0, 'rgba(3,4,6,0.85)'); seam.addColorStop(1, 'rgba(3,4,6,0)'); g.fillStyle = seam; g.fillRect(0, Z(Z0), w, 14 * sz);
-  // falloff: darker with distance from the engine bay (the room falls off into darkness)
-  const cx = X(0), cz = Z(0), rr = 52 * sx;
-  const fall = g.createRadialGradient(cx, cz, 14 * sx, cx, cz, rr);
-  fall.addColorStop(0, 'rgba(6,7,9,0)'); fall.addColorStop(1, 'rgba(6,7,9,0.88)');
-  g.save(); g.translate(cx, cz); g.scale(1, sz / sx); g.translate(-cx, -cz); g.fillStyle = fall; g.fillRect(cx - rr * 1.6, cz - rr * 1.6 * (sx / sz), rr * 3.2, rr * 3.2 * (sx / sz)); g.restore();
-  return c;
-}
-
 // ---- the build -----------------------------------------------------------------------------------------------------------
 
 /**
@@ -274,7 +129,6 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
     const m = new Mesh(geo, mat); m.renderOrder = order; m.castShadow = cast; m.frustumCulled = false; group.add(m); return m;
   };
 
-  // ---- the wing and its pylon: the engine hangs from them ----
   const R = Math.max(box.max.y, box.max.z, 0.5);
   const mx = mounts.map((m) => ({ x: m.x - centre.x, r: m.radius })).sort((p, q) => p.x - q.x);
   const xa = mx[0].x, xb = mx[mx.length - 1].x;
@@ -287,10 +141,17 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
     const d = x - m1.x;
     return Math.max(0.5 * R, m1.r - 0.3 * d - 0.06 * d * d);
   };
-  const wing = buildWing({ R, yc, topUnits, coarse, anisotropy: o.anisotropy });
-  group.add(wing.group);
-  standObjs.push(wing.group);
-  stand.push(...wing.materials);
+  // every big texture is painted off the main thread (or, without a worker, here one per step), in the order the steps below ask for them
+  const { paint } = o;
+  const gap = async () => { if (paint.local) await pause(); };
+  const fw = coarse ? 1024 : 2048, ww = coarse ? 1536 : 2560, wp = coarse ? 1024 : 1536;
+  const jobs: Job[] = [
+    { key: 'ao', kind: 'h-ao', R, xa, xb }, { key: 'floor', kind: 'h-floor', w: fw }, { key: 'rough', kind: 'h-rough' },
+    { key: 'wall-back', kind: 'h-wall', w: ww, door: true }, { key: 'wall-plain', kind: 'h-wall', w: wp, door: false },
+    { key: 'skin', kind: 'h-skin', size: coarse ? 1024 : 2048 }, { key: 'pylon', kind: 'h-pylon' },
+    { key: 'sky', kind: 'h-sky', coarse }, { key: 'apron', kind: 'h-apron', coarse },
+  ];
+  paint.request(jobs, paintJob);
 
   await pause();
   // ---- the scale figure: a worker in a hard hat, 1.8 m (hangar-parts/figure.ts) ----
@@ -308,36 +169,13 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
 
   await pause();
   // ---- contact shadows: the engine's own (a tight oval under the nacelle) and the wing's wide, faint one, with a little darkening round the figure's feet (fade with the wing) ----
-  const AX = 34, AZ = 50, aoX = 6, aoZ = -24; // plane size and centre (units, hangar-local)
-  const aoC = canvas(512, Math.round((512 * AZ) / AX)), ag = aoC.getContext('2d')!;
-  const kx = aoC.width / AX, kz = aoC.height / AZ;
-  const px = (x: number) => (x - aoX + AX / 2) * kx, pz = (z: number) => (z - aoZ + AZ / 2) * kz;
-  {
-    // the wing's shadow: its plan outline, blurred by an off-canvas shadow (works in every browser, unlike a canvas filter)
-    const le = (zr: number) => -0.31 + 0.577 * zr, ch = (zr: number) => 3.85 - 0.17 * zr;
-    const zs = [-7.2, -3, 0, 3, 6, 8.8].map((zr) => zr);
-    const outline: [number, number][] = [...zs.map((zr): [number, number] => [le(zr) * R, zr * R]), ...[...zs].reverse().map((zr): [number, number] => [(le(zr) + ch(zr)) * R, zr * R])];
-    const off = 4000;
-    ag.save();
-    ag.shadowColor = 'rgba(0,0,0,0.5)'; ag.shadowBlur = 9 * kx; ag.shadowOffsetX = off; ag.fillStyle = '#000';
-    ag.beginPath(); outline.forEach(([x, z], i) => { const X = px(x) - off, Z = pz(z); if (i) ag.lineTo(X, Z); else ag.moveTo(X, Z); }); ag.closePath(); ag.fill();
-    ag.restore();
-    // the engine's: dense under the nacelle, soft at the edges
-    for (let k = 7; k >= 1; k--) {
-      ag.fillStyle = 'rgba(0,0,0,0.09)';
-      const e = k * 0.3;
-      ag.beginPath(); ag.ellipse(px(0), pz(0), (xb - xa + 6.2 + e) * 0.5 * kx, (R * 1.04 + e) * kz, 0, 0, Math.PI * 2); ag.fill();
-    }
-    const gr = ag.createRadialGradient(px(0), pz(0), 0, px(0), pz(0), R * 1.1 * kz);
-    gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ag.save(); ag.translate(px(0), pz(0)); ag.scale((xb - xa + 8) / (2.2 * R), 1); ag.translate(-px(0), -pz(0)); ag.fillStyle = gr; ag.fillRect(px(0) - R * 1.1 * kz * 4, pz(0) - R * 1.1 * kz, R * 8.8 * kz, R * 2.2 * kz); ag.restore();
-  }
-  const aoMat = new MeshBasicMaterial({ map: new CanvasTexture(aoC), transparent: true, depthWrite: false });
+  const aoMap = await paint.texture('ao');
+  const aoMat = new MeshBasicMaterial({ map: aoMap, transparent: true, depthWrite: false });
   stand.push(aoMat);
   const ao = mk(new PlaneGeometry(AX, AZ), aoMat, -3);
   ao.rotation.x = -Math.PI / 2; ao.position.set(aoX, 0.03, aoZ);
   standObjs.push(ao);
-  const blobC = canvas(64, 64), bg = blobC.getContext('2d')!;
+  const blobC = canvas(64, 64), bg = blobC.getContext('2d', { willReadFrequently: true })!;
   const bgr = bg.createRadialGradient(32, 32, 0, 32, 32, 32);
   bgr.addColorStop(0, 'rgba(0,0,0,0.95)'); bgr.addColorStop(0.55, 'rgba(0,0,0,0.5)'); bgr.addColorStop(1, 'rgba(0,0,0,0)');
   bg.fillStyle = bgr; bg.fillRect(0, 0, 64, 64);
@@ -349,23 +187,11 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
 
   await pause();
   // ---- floor ----
-  const fw = coarse ? 1024 : 2048, fh = Math.round((fw * (Z1 - Z0)) / (X1 - X0));
-  const pools: [number, number, number][] = [];
-  const lampsX = [-30, -10, 10, 30], lampsZ = [-14, 4, 22, 40];
-  for (const x of lampsX) for (const z of lampsZ) pools.push([x, z, Math.max(0.35, 1.25 - Math.hypot(x, z) / 34)]);
-  const floorMap = tex(paintFloor(fw, fh, pools), o.anisotropy);
+  const lampsX = LAMPS_X, lampsZ = LAMPS_Z;
+  const floorMap = await paint.texture('floor', { srgb: true, aniso: o.anisotropy });
   await pause();
   // roughness varies a little across the slab (0.28-0.42): worn and freshly coated patches
-  const rc = canvas(256, Math.round((256 * (Z1 - Z0)) / (X1 - X0))), rg = rc.getContext('2d')!;
-  rg.fillStyle = 'rgb(89,89,89)'; rg.fillRect(0, 0, rc.width, rc.height);
-  const rr = rng(23);
-  for (let i = 0; i < 160; i++) {
-    const v = 71 + Math.round(rr() * 36), cx = rr() * rc.width, cy = rr() * rc.height, rad = 8 + rr() * 30;
-    const gr = rg.createRadialGradient(cx, cy, 0, cx, cy, rad);
-    gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
-    rg.fillStyle = gr; rg.fillRect(cx - rad, cy - rad, 2 * rad, 2 * rad);
-  }
-  const rough = new CanvasTexture(rc);
+  const rough = await paint.texture('rough');
   const floorMat = new MeshStandardMaterial({ map: floorMap, roughnessMap: rough, color: 0x9aa0a8, roughness: 1, metalness: 0.05, transparent: true, depthWrite: false });
   fogify(floorMat);
   if (o.envMap) { floorMat.envMap = o.envMap; floorMat.envMapIntensity = 0.1; }
@@ -375,14 +201,14 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
 
   await pause();
   // ---- walls and roof ----
-  const wallBack = tex(paintWall(coarse ? 1536 : 2560, Math.round((coarse ? 1536 : 2560) * CEIL / (X1 - X0)), true), o.anisotropy);
+  const wallBack = await paint.texture('wall-back', { srgb: true, aniso: o.anisotropy });
   await pause();
-  const wallPlain = tex(paintWall(coarse ? 1024 : 1536, Math.round((coarse ? 1024 : 1536) * CEIL / (X1 - X0)), false), o.anisotropy);
+  const wallPlain = await paint.texture('wall-plain', { srgb: true, aniso: o.anisotropy });
   await pause();
   // Corrugated cladding: a tiling normal map (desktop; lit by the scene's light and environment). Phones keep the unlit painted wall.
   let ribs: Texture | null = null;
   if (!coarse) {
-    const nc = canvas(32, 4), ng = nc.getContext('2d')!;
+    const nc = canvas(32, 4), ng = nc.getContext('2d', { willReadFrequently: true })!;
     for (let x = 0; x < 32; x++) {
       const a = -Math.cos((x / 32) * Math.PI * 2) * 0.55, l = Math.hypot(a, 1);
       ng.fillStyle = `rgb(${Math.round((a / l * 0.5 + 0.5) * 255)},128,${Math.round((1 / l * 0.5 + 0.5) * 255)})`; ng.fillRect(x, 0, 1, 4);
@@ -399,7 +225,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   const back = mk(new PlaneGeometry(X1 - X0, CEIL), mB, -6);
   back.position.set((X0 + X1) / 2, CEIL / 2, Z0);
   // the bay sign: a small muted plate on the back wall right of the door; fogged, so it reads as a surface. Wide screens only (cropped text never shows).
-  const sc = canvas(512, 256), sg = sc.getContext('2d')!;
+  const sc = canvas(512, 256), sg = sc.getContext('2d', { willReadFrequently: true })!;
   sg.fillStyle = 'rgba(20,26,30,0.9)'; sg.fillRect(0, 0, 512, 256);
   sg.strokeStyle = 'rgba(120,100,50,0.5)'; sg.lineWidth = 6; sg.strokeRect(12, 12, 488, 232);
   sg.fillStyle = 'rgba(176,160,120,0.62)'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
@@ -445,8 +271,22 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   mk(merge(L), lampMat, -5);
 
   await pause();
+  // the wing and its pylon: the engine hangs from them
+  const skinMap = await paint.texture('skin', { srgb: true, aniso: o.anisotropy });
+  await gap();
+  const pylonMap = await paint.texture('pylon', { srgb: true });
+  await gap();
+  const wing = buildWing({ R, yc, topUnits, skin: skinMap, pylon: pylonMap });
+  group.add(wing.group);
+  standObjs.push(wing.group);
+  stand.push(...wing.materials);
+  await pause();
   // beyond the door, the gantry crane, furniture and light cones
-  const outside = buildOutside({ coarse, doorX: DOOR.x, z0: Z0 });
+  const skyMap = await paint.texture('sky', { srgb: true });
+  await gap();
+  const apronMap = await paint.texture('apron', { srgb: true, aniso: 4 });
+  await gap();
+  const outside = buildOutside({ coarse, doorX: DOOR.x, z0: Z0, sky: skyMap, apron: apronMap });
   await pause();
   const props = buildProps({
     geos: o.props ?? null, mpu: metresPerUnit, coarse, hall: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: CEIL }, yc,
@@ -455,12 +295,14 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   for (const ob of [...outside.objects, ...props.objects]) group.add(ob);
   room.push(...(outside.materials as MeshBasicMaterial[]), ...(props.materials as MeshStandardMaterial[]));
   const lightsMats = [...outside.lights, ...props.lights];
-  // static airport ground equipment (hangar-parts/ground.ts): outside on the apron and inside in four clusters, two steps
+  // static airport ground equipment (hangar-parts/ground.ts): outside on the apron and inside in four clusters, four steps
   await pause();
   const gb = buildGround({ mpu: metresPerUnit, coarse, doorX: DOOR.x, z0: Z0 });
   gb.outside();
   await pause();
   gb.inside();
+  await pause();
+  gb.insideLeft();
   await pause();
   gb.inside2();
   const ground = gb.finish();

@@ -60,15 +60,15 @@ class Layout {
 
 /** A soft rounded rectangle (black, alpha only): the footprint is the inner 56 %, the rest is the blur. */
 function blobTexture(): CanvasTexture {
-  const c = canvas(128, 128), g = c.getContext('2d')!, off = 1000;
+  const c = canvas(128, 128), g = c.getContext('2d', { willReadFrequently: true })!, off = 1000;
   g.shadowColor = '#000'; g.shadowBlur = 20; g.shadowOffsetX = off; g.fillStyle = '#000';
   g.beginPath(); g.roundRect(28 - off, 28, 72, 72, 14); g.fill();
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
 
-export interface GroundBuild { outside: () => void; inside: () => void; inside2: () => void; finish: () => Ground }
+export interface GroundBuild { outside: () => void; inside: () => void; insideLeft: () => void; inside2: () => void; finish: () => Ground }
 
-/** Built in three steps (`outside`, `inside`, `inside2`) so the caller can pause between them. */
+/** Built in four steps (`outside`, `inside`, `insideLeft`, `inside2`) so the caller can pause between them. */
 export function buildGround(o: GroundOptions): GroundBuild {
   const { mpu, coarse } = o, S = 1 / mpu;
   const out = new Layout(S, -0.05, 0.38), inn = new Layout(S, 0);
@@ -114,6 +114,8 @@ export function buildGround(o: GroundOptions): GroundBuild {
     inn.put(gpu(), 20, -21.5, 0.22, [3.2, 1.5]);
     // the default view's tool corner, right of the worker: a freestanding pegboard wall turned to the camera
     corner(33.5, -11, -2.5, 1.4, 1.5, rgb(0x7a3430));
+  };
+  const insideLeft = () => {
     // C, left wall: a baggage tractor with two dollies in a row, a tow bar
     inn.put(tractor(), -56, 34, -Math.PI / 2, [3.2, 1.7]);
     inn.put(dolly(), -56, 26.5, -Math.PI / 2 + 0.03, [3.0, 2.0]);
@@ -140,7 +142,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
   };
 
   return {
-    outside, inside, inside2,
+    outside, inside, insideLeft, inside2,
     finish() {
       mesh(out.solidGeo(), solid, -7); mesh(out.shadeGeo(), shadow, -7.2);
       mesh(inn.solidGeo(), solid, -5); mesh(inn.shadeGeo(), shadow, -3.5);

@@ -766,7 +766,10 @@ export class Stage {
     }
   }
 
-  /** Compiles every shader of the scene (in parallel where the browser can) so the first frame and the first fade never stall. */
+  /** Resolves when the image-based lighting (the HDRI environment) is set on the scene; the shaders compile against it. */
+  environmentReady(): Promise<unknown> { return this.envReady; }
+
+  /** Compiles every shader of the scene (in parallel where the browser can), after any module has added its lights and materials, so the first frame and the first fade never stall. Waits for the environment too. */
   async precompile(): Promise<unknown> {
     await this.envReady;
     return this.renderer.compileAsync(this.scene, this.camera).catch(() => this.renderer.compile(this.scene, this.camera));

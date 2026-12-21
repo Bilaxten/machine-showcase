@@ -22,7 +22,6 @@ export interface DressingOptions {
   coarse: boolean;
 }
 /** Soft contact shadow painted into the floor texture: centre, radii (m) and strength. */
-export interface Foot { x: number; z: number; rx: number; rz: number; a: number }
 
 type C = [number, number, number];
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -59,23 +58,6 @@ const P = {
   rubber: [0.012, 0.012, 0.014] as C,
   tray: [0.075, 0.08, 0.085] as C,
 };
-
-/** Footprints of everything standing on the floor (the floor texture paints a soft dark pool under each, so nothing floats). */
-export const dressingFeet: Foot[] = [
-  { x: 3.3, z: 0, rx: 1.6, rz: 0.85, a: 0.5 }, // standby plinth
-  { x: 4.45, z: 0, rx: 0.3, rz: 0.3, a: 0.5 }, // its suction collar
-  { x: 3.9, z: -1.6, rx: 0.28, rz: 0.28, a: 0.4 }, // its pipe support
-  { x: 5.7, z: -2.85, rx: 1.15, rz: 0.7, a: 0.5 }, // motor control centre
-  { x: 7.2, z: -2.4, rx: 0.9, rz: 0.9, a: 0.5 }, // tank
-  { x: 6.95, z: 1.5, rx: 1.3, rz: 1.1, a: 0.35 }, // sump and its rail
-  { x: -6.75, z: -2.85, rx: 1.15, rz: 0.7, a: 0.5 }, // workbench
-  { x: -5.5, z: -2.5, rx: 0.62, rz: 0.5, a: 0.5 }, // tool cabinet
-  { x: -7.3, z: 0.6, rx: 0.55, rz: 0.95, a: 0.4 }, // cart
-  { x: -6.6, z: -1.95, rx: 0.4, rz: 0.25, a: 0.45 }, // hand tool box
-  { x: -7.3, z: -1.3, rx: 0.65, rz: 0.55, a: 0.5 }, // drums
-  { x: -5.6, z: -2.95, rx: 0.22, rz: 0.22, a: 0.4 }, // header drop
-  { x: 7.55, z: -0.8, rx: 0.5, rz: 0.7, a: 0.3 }, // extinguisher and hose reel
-];
 
 /** A circular arc of a pipe: from p0 heading d0, turning towards d1 (perpendicular) with centre-line radius rb. */
 class Arc3 extends Curve<Vector3> {

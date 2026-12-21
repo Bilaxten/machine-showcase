@@ -1,0 +1,189 @@
+import { rng, type Mk, type Surface } from './surface';
+
+/**
+ * The factory's big painted textures (wall, floor, roughness, concrete). Pure drawing code on a {@link Mk} surface: no DOM, no three, so the
+ * same functions run in the room worker and, as a fallback, on the main thread. Sizes, seeds and colours are the picture.
+ */
+
+/** Height of the concrete plinth the base stands on. */
+export const PH = 0.12;
+export const X0 = -8, X1 = 8, Z0 = -3.2, Z1 = 9, CEIL = 3.6;
+export const WALL_H = CEIL + PH;
+
+export interface Foot { x: number; z: number; rx: number; rz: number; a: number }
+/** Footprints of everything standing on the floor (the floor texture paints a soft dark pool under each, so nothing floats). */
+export const dressingFeet: Foot[] = [
+  { x: 3.3, z: 0, rx: 1.6, rz: 0.85, a: 0.5 }, // standby plinth
+  { x: 4.45, z: 0, rx: 0.3, rz: 0.3, a: 0.5 }, // its suction collar
+  { x: 3.9, z: -1.6, rx: 0.28, rz: 0.28, a: 0.4 }, // its pipe support
+  { x: 5.7, z: -2.85, rx: 1.15, rz: 0.7, a: 0.5 }, // motor control centre
+  { x: 7.2, z: -2.4, rx: 0.9, rz: 0.9, a: 0.5 }, // tank
+  { x: 6.95, z: 1.5, rx: 1.3, rz: 1.1, a: 0.35 }, // sump and its rail
+  { x: -6.75, z: -2.85, rx: 1.15, rz: 0.7, a: 0.5 }, // workbench
+  { x: -5.5, z: -2.5, rx: 0.62, rz: 0.5, a: 0.5 }, // tool cabinet
+  { x: -7.3, z: 0.6, rx: 0.55, rz: 0.95, a: 0.4 }, // cart
+  { x: -6.6, z: -1.95, rx: 0.4, rz: 0.25, a: 0.45 }, // hand tool box
+  { x: -7.3, z: -1.3, rx: 0.65, rz: 0.55, a: 0.5 }, // drums
+  { x: -5.6, z: -2.95, rx: 0.22, rz: 0.22, a: 0.4 }, // header drop
+  { x: 7.55, z: -0.8, rx: 0.5, rz: 0.7, a: 0.3 }, // extinguisher and hose reel
+];
+
+
+export interface FloorArgs { suction: number; discharge: number; terminals: [number, number][] }
+
+/** Wall: concrete block to 1.15 m, steel cladding above, and (back wall) a high band of dim windows. Painted in metres from the floor. */
+export function paintWall(mk: Mk, w: number, windows: boolean): Surface {
+  const h = Math.round((w * WALL_H) / (X1 - X0));
+  const { c, g } = mk(w, h);
+  const s = w / (X1 - X0);
+  const X = (x: number) => (x - X0) * s, Y = (m: number) => h - m * s;
+  const base = g.createLinearGradient(0, Y(0), 0, Y(WALL_H));
+  base.addColorStop(0, '#2d3238'); base.addColorStop(0.3, '#20252b'); base.addColorStop(0.7, '#15191d'); base.addColorStop(1, '#090b0d');
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  // block course: mortar joints, a faint highlight above each
+  const bh = 1.15;
+  g.fillStyle = 'rgba(52,58,66,0.5)'; g.fillRect(0, Y(bh), w, Y(0) - Y(bh));
+  for (let m = 0.2, r = 0; m <= bh; m += 0.2, r++) {
+    g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, Y(m), w, Math.max(1, s * 0.012));
+    g.fillStyle = 'rgba(255,255,255,0.03)'; g.fillRect(0, Y(m) - Math.max(1, s * 0.008), w, Math.max(1, s * 0.008));
+    for (let x = X0 + (r % 2) * 0.2; x < X1; x += 0.4) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(X(x), Y(m + 0.2), Math.max(1, s * 0.01), Y(m) - Y(m + 0.2)); }
+  }
+  g.fillStyle = 'rgba(190,198,208,0.12)'; g.fillRect(0, Y(bh) - Math.max(1, s * 0.03), w, Math.max(1, s * 0.03));
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, Y(bh), w, Math.max(1, s * 0.025));
+  // profiled steel cladding: fine vertical ribs
+  for (let x = X0; x < X1; x += 0.2) {
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(X(x), 0, Math.max(1, s * 0.02), Y(bh));
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(X(x) + s * 0.09, 0, Math.max(1, s * 0.03), Y(bh));
+  }
+  // columns: a steel stanchion every 4 m, the wall's structure
+  for (let x = -6; x <= 6; x += 4) {
+    g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(X(x) - s * 0.14, 0, s * 0.28, h);
+    g.fillStyle = 'rgba(190,198,208,0.07)'; g.fillRect(X(x) - s * 0.14, 0, Math.max(1, s * 0.012), h);
+  }
+  // a dado stripe at the foot
+  g.fillStyle = 'rgba(150,114,28,0.3)'; g.fillRect(0, Y(0.16), w, Y(0.1) - Y(0.16));
+  if (windows) {
+    // a high ribbon of windows (dim dusk daylight): glass, thin mullions, a sill and a faint spill down the wall
+    const m0 = 1.8, m1 = 2.5, bay = 1.5;
+    const spill = g.createLinearGradient(0, Y(m0), 0, Y(m0 - 1.1));
+    spill.addColorStop(0, 'rgba(120,146,176,0.06)'); spill.addColorStop(1, 'rgba(120,146,176,0)');
+    g.fillStyle = spill; g.fillRect(X(-7.5), Y(m0), X(7.5) - X(-7.5), Y(m0 - 1.1) - Y(m0));
+    g.fillStyle = '#0d0f12'; g.fillRect(X(-7.6), Y(m1 + 0.06), X(7.6) - X(-7.6), Y(m0 - 0.06) - Y(m1 + 0.06));
+    const glass = g.createLinearGradient(0, Y(m1), 0, Y(m0));
+    glass.addColorStop(0, '#3f5066'); glass.addColorStop(1, '#68798c');
+    for (let x = -7.5; x < 7.5 - 0.01; x += bay) {
+      g.fillStyle = glass; g.fillRect(X(x) + s * 0.04, Y(m1), s * (bay - 0.08), Y(m0) - Y(m1));
+      g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(X(x) + s * 0.04, Y(m1), s * (bay - 0.08), Math.max(1, s * 0.03));
+    }
+    g.fillStyle = '#0d0f12'; g.fillRect(X(-7.6), Y((m0 + m1) / 2) - s * 0.02, X(7.6) - X(-7.6), s * 0.04); // transom
+    g.fillStyle = 'rgba(190,198,208,0.16)'; g.fillRect(X(-7.6), Y(m0 - 0.06), X(7.6) - X(-7.6), Math.max(1, s * 0.02));
+  }
+  // grain
+  const r = rng(7);
+  for (let i = 0; i < w * h * 0.004; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
+  // darkness above, and towards both ends of the wall
+  const top = g.createLinearGradient(0, Y(WALL_H), 0, Y(2.7));
+  top.addColorStop(0, 'rgba(4,5,6,0.96)'); top.addColorStop(1, 'rgba(4,5,6,0)');
+  g.fillStyle = top; g.fillRect(0, 0, w, Y(2.7));
+  const side = g.createLinearGradient(0, 0, w, 0);
+  side.addColorStop(0, 'rgba(4,5,6,0.92)'); side.addColorStop(0.2, 'rgba(4,5,6,0.25)'); side.addColorStop(0.5, 'rgba(4,5,6,0)'); side.addColorStop(0.8, 'rgba(4,5,6,0.25)'); side.addColorStop(1, 'rgba(4,5,6,0.92)');
+  g.fillStyle = side; g.fillRect(0, 0, w, h);
+  return c;
+}
+
+/** Epoxy floor: mottled base, saw-cut joints, the keep-clear line and walkway lines, contact darkening, pools of light, falloff. */
+/** `a`: the pump's ports and terminal boxes (x of the suction and discharge ports, x and z of each terminal), which the floor darkens round. */
+export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
+  const h = Math.round((w * (Z1 - Z0)) / (X1 - X0));
+  const { c, g } = mk(w, h);
+  const s = w / (X1 - X0);
+  const X = (x: number) => (x - X0) * s, Z = (z: number) => (z - Z0) * s;
+  g.fillStyle = '#191d22'; g.fillRect(0, 0, w, h);
+  const r = rng(11);
+  for (let i = 0; i < 90; i++) { // slow mottling: worn and freshly coated patches
+    const cx = r() * w, cy = r() * h, rad = (0.8 + r() * 2.6) * s, v = r() < 0.5 ? 255 : 0, a = 0.015 + r() * 0.025;
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    gr.addColorStop(0, `rgba(${v},${v},${v},${a})`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    g.fillStyle = gr; g.fillRect(cx - rad, cy - rad, 2 * rad, 2 * rad);
+  }
+  for (let i = 0; i < w * h * 0.01; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)'; g.fillRect(r() * w, r() * h, 1.2, 1.2); }
+  // saw-cut joints every 3 m
+  g.fillStyle = 'rgba(3,4,6,0.6)';
+  for (let x = X0 + 1; x < X1; x += 3) g.fillRect(X(x), 0, Math.max(1, s * 0.012), h);
+  for (let z = Z0 + 0.6; z < Z1; z += 3) g.fillRect(0, Z(z), w, Math.max(1, s * 0.012));
+  g.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let x = X0 + 1; x < X1; x += 3) g.fillRect(X(x) + Math.max(1, s * 0.012), 0, 1, h);
+  // contact darkening: round the plinth, the floor box and the pipe collars and post (soft, wider than the object)
+  const soft = (x: number, z: number, rx: number, rz: number, a: number) => {
+    const gr = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), rx * s);
+    gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.55, `rgba(0,0,0,${a * 0.5})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.save(); g.translate(X(x), Z(z)); g.scale(1, rz / rx); g.translate(-X(x), -Z(z)); g.fillStyle = gr; g.fillRect(X(x) - rx * s, Z(z) - rx * s, 2 * rx * s, 2 * rx * s); g.restore();
+  };
+  soft(-0.15, 0, 1.75, 0.95, 0.5);
+  soft(a.suction + 0.29, 0, 0.3, 0.3, 0.55);
+  soft(a.discharge, Z0 * 0.52, 0.28, 0.28, 0.5);
+  for (const t of a.terminals) soft(t[0], t[1] - 0.7, 0.24, 0.24, 0.3);
+  for (const f of dressingFeet) soft(f.x, f.z, f.rx, f.rz, f.a);
+  // the keep-clear line round the pump, in worn yellow, and two walkway lines in front of it
+  g.strokeStyle = 'rgba(176,134,30,0.52)'; g.lineWidth = Math.max(2, 0.07 * s);
+  g.strokeRect(X(-1.75), Z(-1.2), 3.5 * s, 2.35 * s);
+  g.strokeStyle = 'rgba(190,198,208,0.2)'; g.lineWidth = Math.max(2, 0.08 * s);
+  for (const z of [3.1, 4.1]) { g.beginPath(); g.moveTo(X(-6.5), Z(z)); g.lineTo(X(6.5), Z(z)); g.stroke(); }
+  g.setLineDash([0.5 * s, 0.4 * s]); g.lineWidth = Math.max(1.5, 0.05 * s); g.strokeStyle = 'rgba(190,198,208,0.12)';
+  g.beginPath(); g.moveTo(X(-6.5), Z(3.6)); g.lineTo(X(6.5), Z(3.6)); g.stroke(); g.setLineDash([]);
+  // a floor drain far left: a dark frame with slats
+  g.fillStyle = 'rgba(4,5,7,0.8)'; g.fillRect(X(-4.1), Z(2.0), 0.7 * s, 0.4 * s);
+  g.fillStyle = 'rgba(150,160,172,0.12)';
+  for (let i = 0; i < 9; i++) g.fillRect(X(-4.1) + (0.05 + i * 0.075) * s, Z(2.0) + 0.04 * s, 0.03 * s, 0.32 * s);
+  // pools of light (additive): one broad soft key over the pump, a cold spill under the windows
+  g.globalCompositeOperation = 'lighter';
+  const pool = (x: number, z: number, rx: number, rz: number, a: number, col = '196,210,230') => {
+    const gr = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), rx * s);
+    gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.5, `rgba(${col},${a * 0.38})`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.save(); g.translate(X(x), Z(z)); g.scale(1, rz / rx); g.translate(-X(x), -Z(z)); g.fillStyle = gr; g.fillRect(X(x) - rx * s, Z(z) - rx * s, 2 * rx * s, 2 * rx * s); g.restore();
+  };
+  pool(-0.1, 0, 3.6, 2.4, 0.2);
+  pool(-4.6, 0.5, 2.6, 1.6, 0.05);
+  pool(4.4, 0.5, 2.6, 1.6, 0.05);
+  const spill = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 2.4));
+  spill.addColorStop(0, 'rgba(120,146,176,0.16)'); spill.addColorStop(1, 'rgba(120,146,176,0)');
+  g.fillStyle = spill; g.fillRect(X(-7.4), Z(Z0), 14.8 * s, 2.4 * s);
+  g.globalCompositeOperation = 'source-over';
+  // the room falls off into darkness with distance from the pump
+  const cx = X(0), cz = Z(0), rr = 8.6 * s;
+  const fall = g.createRadialGradient(cx, cz, 2.2 * s, cx, cz, rr);
+  fall.addColorStop(0, 'rgba(5,6,8,0)'); fall.addColorStop(1, 'rgba(5,6,8,0.92)');
+  g.save(); g.fillStyle = fall; g.fillRect(0, 0, w, h); g.restore();
+  return c;
+}
+
+/** Tileable concrete (plinth): fine speckle and a few soft blotches that wrap round the edges. */
+export function paintConcrete(mk: Mk, n: number, light: number): Surface {
+  const { c, g } = mk(n, n);
+  g.fillStyle = `rgb(${light},${light + 1},${light + 3})`; g.fillRect(0, 0, n, n);
+  const r = rng(31);
+  for (let i = 0; i < 26; i++) {
+    const cx = r() * n, cy = r() * n, rad = (0.1 + r() * 0.2) * n, v = r() < 0.5 ? 255 : 0, a = 0.04 + r() * 0.05;
+    for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+      const gr = g.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rad);
+      gr.addColorStop(0, `rgba(${v},${v},${v},${a})`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      g.fillStyle = gr; g.fillRect(cx + ox - rad, cy + oy - rad, 2 * rad, 2 * rad);
+    }
+  }
+  for (let i = 0; i < n * n * 0.06; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.1)'; g.fillRect(r() * n, r() * n, 1.4, 1.4); }
+  return c;
+}
+
+/** Roughness varies a little across the slab: worn and freshly coated patches. */
+export function paintRough(mk: Mk): Surface {
+  const { c: rc, g: rg } = mk(256, Math.round((256 * (Z1 - Z0)) / (X1 - X0)));
+  rg.fillStyle = 'rgb(150,150,150)'; rg.fillRect(0, 0, rc.width, rc.height);
+  const rr = rng(23);
+  for (let i = 0; i < 140; i++) {
+    const v = 120 + Math.round(rr() * 50), cx = rr() * rc.width, cy = rr() * rc.height, rad = 8 + rr() * 30;
+    const gr = rg.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    rg.fillStyle = gr; rg.fillRect(cx - rad, cy - rad, 2 * rad, 2 * rad);
+  }
+  return rc;
+}

@@ -86,6 +86,8 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? './',
   plugins: [buildStats(), speedManifest(), bootPreload()],
   // pages: the viewer (index.html), the sales page (overview/index.html, served at <base>overview/), the scroll story (story/index.html) and its host demo
+  // the room's texture painter (src/app/room-paint/worker.ts) is a module worker, loaded from the same origin
+  worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 700, rollupOptions: { input: { index: resolve(__dirname, 'index.html'), overview: resolve(__dirname, 'overview/index.html'), story: resolve(__dirname, 'story/index.html'), storyDemo: resolve(__dirname, 'story/embed-demo.html') } } },
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },

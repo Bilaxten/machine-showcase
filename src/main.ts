@@ -103,7 +103,7 @@ async function boot() {
   rig.cameraAt = () => stage.goalPosition();
   stage.addGroundShadow();
   performance.mark('sc:compile-start');
-  await stage.precompile();
+  await stage.environmentReady();
   performance.mark('sc:compile-end', { detail: stage.renderer.info.programs?.length ?? 0 });
   const restBall = rig.bounds().getBoundingSphere(new Sphere());
 
@@ -171,6 +171,8 @@ async function boot() {
   installCredit(app);
   installHelpMenu(app);
   installSwitcher(app, await productList);
+  // the modules above added lights and materials: link the first frame's programs here, in parallel, not one by one inside that frame
+  await stage.precompile();
   performance.mark('sc:installed');
 
   // ---- go -----------------------------------------------------------------------------------
