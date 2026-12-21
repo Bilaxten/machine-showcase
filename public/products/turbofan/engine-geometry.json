@@ -24,10 +24,10 @@
       -2.44
     ],
     "bypassInnerWallRadius": 1.343,
-    "bypassOuterWallRadius": 2.018,
+    "bypassOuterWallRadius": 0.99,
     "bypassX": [
       -2.716,
-      2.55
+      2.66
     ],
     "coreIntakeRadius": 0.844,
     "coreCasingRadius": 1.343,
@@ -48,7 +48,7 @@
       5.405
     ],
     "exhaustConeBaseRadius": 1.343,
-    "nacelleExitX": 2.55,
+    "nacelleExitX": 2.66,
     "coreCasingExitX": 2.673
   },
   "groups": {
@@ -65,14 +65,14 @@
     },
     "nacelle_aft": {
       "x": [
-        -1.44,
-        2.55
+        -1.77,
+        2.66
       ],
       "radius": [
-        2.018,
+        0.99,
         2.618
       ],
-      "triangles": 19744
+      "triangles": 24016
     },
     "spinner": {
       "x": [
@@ -127,7 +127,7 @@
         0.152,
         0.791
       ],
-      "triangles": 28656
+      "triangles": 26352
     },
     "compressor_hp": {
       "x": [
@@ -138,7 +138,7 @@
         0.215,
         0.494
       ],
-      "triangles": 26360
+      "triangles": 24632
     },
     "core_case_front": {
       "x": [
@@ -160,7 +160,7 @@
         0.384,
         0.828
       ],
-      "triangles": 35844
+      "triangles": 34548
     },
     "combustor": {
       "x": [
@@ -180,7 +180,7 @@
       ],
       "radius": [
         0.48,
-        1.087
+        1.063
       ],
       "triangles": 27704
     },
@@ -215,7 +215,7 @@
         0.123,
         1.202
       ],
-      "triangles": 35968
+      "triangles": 33472
     },
     "turbine_case": {
       "x": [
@@ -226,7 +226,7 @@
         0.6,
         1.343
       ],
-      "triangles": 50472
+      "triangles": 46584
     },
     "shafts": {
       "x": [

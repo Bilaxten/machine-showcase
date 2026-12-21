@@ -85,6 +85,8 @@ export class Rig {
   onViewModeChange?: (mode: ViewMode) => void;
 
   private movers = new Map<Object3D, Mover>();
+  /** Parts that open instead of only sliding: child nodes with `extras.door` (degrees, hinge y and z) swing about the x axis as their part explodes. */
+  private doors = new Map<string, { node: Object3D; deg: number; hinge: Vector3 }[]>();
   private anims: Anim[] = [];
   private maxOrder = 0;
   private dur: number;
@@ -229,13 +231,15 @@ export class Rig {
       mv.distance = def.explode.distance;
       mv.order = def.explode.order;
     }
+    const doors = obj.children.filter((c) => c.userData.door).map((node) => { const [deg, y, z] = node.userData.door as number[]; return { node, deg, hinge: new Vector3(0, y, z) }; });
+    if (doors.length) this.doors.set(def.id, doors); else this.doors.delete(def.id);
     const hot = this.hot[def.id];
     if (hot) for (const m of part.meshes) { const u = { value: new Vector3() }; this.heatUniform.set(m, u); this.heatShare.push({ u, w: hot }); }
     if (def.ghost) this.ghostMeshes.push(...part.meshes);
     if (def.casing) this.casingMeshes.push(...part.meshes);
     for (const m of part.meshes) {
       this.owner.set(m, def);
-      if (def.hideWhenExploded?.includes(m.name)) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
+      if (def.hideWhenExploded?.includes(m.name) || m.userData.cover) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
       if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
       if (def.tint || (def.spool && def.spool !== 'static')) {
         const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
@@ -402,6 +406,8 @@ export class Rig {
    */
   unspunWorld(obj: Object3D, local: Vector3, out: Vector3): Vector3 {
     const m = this.movers.get(obj);
+    const doors = this.doors.size ? [...this.doors.values()].find((d) => d[0].node.parent === obj) : undefined;
+    if (doors) return doors.find((d) => d.hinge.z * local.z >= 0)!.node.localToWorld(out.copy(local)); // a point on a door swings with it
     if (!m || !obj.parent || !this.spins(obj)) return obj.localToWorld(out.copy(local));
     obj.parent.updateWorldMatrix(true, false);
     this.tmpM.compose(obj.position, m.baseQuat, obj.scale);
@@ -434,8 +440,9 @@ export class Rig {
   /** Loose meshes (a ring of balls that hangs in mid-air once the hub opens) dissolve as the engine comes apart. */
   private fadeLoose() {
     if (!this.loose.size) return;
-    const k = 1 - ease.inOutQuad(clamp01((this.explodeT - 0.02) / 0.1));
+    const apart = 1 - ease.inOutQuad(clamp01((this.explodeT - 0.02) / 0.1)), cut = 1 - clamp01(this.sectionT / 0.08);
     for (const [m] of this.loose) {
+      const k = m.userData.cover === 1 ? cut : apart; // `extras.cover` 1: a fairing that hides what the cutaway shows
       this.loose.set(m, k);
       const a = (this.alpha.get(m) ?? 1) * k * (this.iso.get(m) ?? 1);
       m.visible = a > 0.004;
@@ -475,6 +482,14 @@ export class Rig {
     for (const m of this.movers.values()) {
       m.obj.position.copy(m.base).addScaledVector(m.axis, m.distance * this.progress(m, this.explodeT)).add(m.anim).add(m.lift);
     }
+    for (const [id, doors] of this.doors) for (const d of doors) this.swing(id, d, this.explodeT).decompose(d.node.position, d.node.quaternion, d.node.scale);
+  }
+
+  /** Pose of a door in its part's space at explode amount `t`. */
+  private swing(partId: string, d: { deg: number; hinge: Vector3 }, t: number): Matrix4 {
+    const m = this.movers.get(this.parts.get(partId)!.obj);
+    const q = new Matrix4().makeRotationX(MathUtils.degToRad(d.deg) * (m ? this.progress(m, clamp01(t)) : 0));
+    return q.setPosition(d.hinge.clone().sub(d.hinge.clone().applyMatrix4(q)));
   }
 
   /** World-space offset of a part from its assembled position at explode amount `t` (0..1). */
@@ -491,6 +506,7 @@ export class Rig {
   partBox(partId: string, t = this.explodeT): Box3 {
     const part = this.parts.get(partId);
     if (!part) return new Box3();
+    if (this.doors.has(partId)) return new Box3().setFromPoints(this.sampled().filter((s) => s.id === partId).flatMap((s) => this.moved(s, t)));
     // the selection lift is a presentation: framing plans without it, so the poses and the free-area checks do not depend on it
     return this.bounds(part.obj).translate(this.displacementAt(partId, t).sub(this.displacementAt(partId, this.explodeT)).sub(this.liftWorld(partId)));
   }
@@ -502,19 +518,22 @@ export class Rig {
     return box.isEmpty() ? this.bounds() : box;
   }
 
-  private samples?: { id: string; t0: number; pts: Vector3[] }[];
+  private samples?: { id: string; t0: number; pts: Vector3[]; door?: { deg: number; hinge: Vector3 }; at?: Matrix4 }[];
 
   /**
    * Sample of the model's real surface points (world space) as it will be at explode amount `t`: the camera fits the
    * silhouette with these instead of the bounding box, which is far taller than a round, tapering engine seen from above.
    */
-  surfaceAt(t: number): Vector3[] {
+  surfaceAt(t: number): Vector3[] { return this.sampled().flatMap((s) => this.moved(s, t)); }
+
+  private sampled() {
     if (!this.samples) {
       const v = new Vector3();
-      this.samples = [...this.parts.entries()].map(([id, part]) => {
+      const take = (id: string, top: Object3D, skip: Object3D[]) => {
         const pts: Vector3[] = [];
-        part.obj.updateWorldMatrix(true, true);
-        part.obj.traverse((o) => {
+        top.updateWorldMatrix(true, true);
+        top.traverse((o) => {
+          if (skip.includes(o.parent!)) return;
           const m = o as Mesh;
           const pa = m.isMesh ? m.geometry?.getAttribute('position') : undefined;
           if (!pa) return;
@@ -522,25 +541,34 @@ export class Rig {
           for (let i = 0; i < pa.count; i += step) pts.push(v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld).clone());
         });
         return { id, t0: this.explodeT, pts };
+      };
+      this.samples = [...this.parts.entries()].flatMap(([id, part]) => {
+        const doors = this.doors.get(id) ?? [];
+        return [take(id, part.obj, doors.map((d) => d.node)), ...doors.map((door) => {
+          const s = take(id, door.node, []), at = part.obj.matrixWorld.clone(), back = at.clone().multiply(this.swing(id, door, s.t0)).invert();
+          for (const p of s.pts) p.applyMatrix4(back); // as the closed door, in the part's space
+          return { ...s, door, at };
+        })];
       });
     }
-    const out: Vector3[] = [];
-    for (const s of this.samples) {
-      const d = this.displacementAt(s.id, t).sub(this.displacementAt(s.id, s.t0));
-      for (const p of s.pts) out.push(p.clone().add(d));
-    }
-    return out;
+    return this.samples;
+  }
+
+  private moved(s: NonNullable<Rig['samples']>[number], t: number): Vector3[] {
+    const d = this.displacementAt(s.id, t).sub(this.displacementAt(s.id, s.t0)), m = s.door ? s.at!.clone().multiply(this.swing(s.id, s.door, t)) : null;
+    return s.pts.map((p) => { const q = p.clone(); if (m) q.applyMatrix4(m); return q.add(d); });
   }
 
   /** Bounding sphere of a part as it will be at explode amount `t`. */
   /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
   obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {
-    return [...this.parts.keys()].filter((id) => !this.seeThrough(id)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
+    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
   }
 
   partSphere(partId: string, t = this.explodeT): Sphere {
     const part = this.parts.get(partId);
     if (!part) return new Sphere();
+    if (this.doors.has(partId)) return this.partBox(partId, t).getBoundingSphere(new Sphere());
     const sph = this.bounds(part.obj).getBoundingSphere(new Sphere());
     sph.center.sub(this.liftWorld(partId));
     sph.center.add(this.displacementAt(partId, t)).sub(this.displacementAt(partId, this.explodeT));
@@ -574,6 +602,7 @@ export class Rig {
   private targetAlpha(mesh: Mesh, mode: ViewMode): number {
     const def = this.owner.get(mesh);
     let a = 1;
+    if (mode === 'xray' && mesh.userData.cover) return 0;
     if (mode === 'xray') a = def?.fade?.xray ?? (def?.ghost ? 0.2 : 1);
     else if (mode === 'casingoff') a = def?.fade?.casingoff ?? (def?.casing ? 0 : 1);
     if (this.overlay && def?.overlayFade !== undefined) a = Math.min(a, def.overlayFade);
@@ -726,6 +755,7 @@ export class Rig {
   setSection(t: number) {
     t = clamp01(t);
     this.sectionT = t;
+    this.fadeLoose();
     if (t <= 0) { this.cut.value.set(0, 0, 1, 1e5); this.updateCaps(); return; }
     if (this.sectionBox.isEmpty()) this.sectionBox.copy(this.bounds());
     const c = this.sectionBox.getCenter(new Vector3()), size = this.sectionBox.getSize(new Vector3());

@@ -47,12 +47,12 @@ export const inset = (line, t) => line.map(([x, r], i) => {
 });
 
 /** Turns profiles round the axis. Going along +x a surface faces outward, going along -x it faces the axis. Corners over ~35 degrees stay hard. */
-export function lathe(profiles, seg, warp) {
+export function lathe(profiles, seg, warp, [from, to] = [0, 2 * Math.PI]) {
   const g = geo(), { p: P, n: N, i: I } = g;
   const ring = (x, r, nx, nr) => {
     const at = P.length / 3;
     for (let s = 0; s <= seg; s++) {
-      const a = (s === seg ? 0 : s / seg) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), v = [x, r * c, r * d];
+      const a = s === seg && to - from > 6.28 ? from : lerp(from, to, s / seg), c = Math.cos(a), d = Math.sin(a), v = [x, r * c, r * d];
       if (warp) warp(v);
       P.push(...v); N.push(nx, nr * c, nr * d);
     }
@@ -193,3 +193,10 @@ export const ringOf = (g, n) => { g.ring = n; return g; };
 /** Repeats a geometry's triangle order check: true when the faces look the way the normals do. */
 export const wound = (g) => { let s = 0; for (let k = 0; k < g.i.length; k += 3) { const [a, b, c] = [0, 1, 2].map((q) => g.p.slice(g.i[k + q] * 3, g.i[k + q] * 3 + 3)), u = b.map((v, q) => v - a[q]), v = c.map((w, q) => w - a[q]), n = g.n.slice(g.i[k] * 3, g.i[k] * 3 + 3); s += (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2]; } return s >= 0; };
 export const flip = (g) => { for (let k = 0; k < g.i.length; k += 3) [g.i[k + 1], g.i[k + 2]] = [g.i[k + 2], g.i[k + 1]]; return g; };
+
+/** A flat band between two rows of points, facing `n`. */
+export function strip(a, b, n) {
+  const g = geo();
+  a.forEach((v, k) => { g.p.push(...v, ...b[k]); g.n.push(...n, ...n); if (k) { const q = k * 2; g.i.push(q - 2, q - 1, q, q - 1, q + 1, q); } });
+  return g;
+}

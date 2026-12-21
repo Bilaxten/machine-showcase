@@ -113,7 +113,7 @@
           0,
           0
         ],
-        "distance": 3.4,
+        "distance": 4.8,
         "order": 0
       },
       "view": {
@@ -132,6 +132,7 @@
     {
       "id": "nacelle_aft",
       "node": "nacelle_aft",
+      "hideWhenExploded": ["cut_face"],
       "name": {
         "en": "Fan cowl",
         "tr": "Fan kaportası"
@@ -168,7 +169,7 @@
           0,
           0
         ],
-        "distance": 3,
+        "distance": 2.2,
         "order": 2
       },
       "view": {
@@ -200,7 +201,7 @@
           0,
           0
         ],
-        "distance": 1.9,
+        "distance": 1.1,
         "order": 3
       }
     },

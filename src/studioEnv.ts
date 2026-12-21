@@ -1,4 +1,4 @@
-import { BackSide, Color, CubeCamera, DoubleSide, HalfFloatType, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLCubeRenderTarget, type WebGLRenderer } from 'three';
+import { BackSide, Color, CubeCamera, DoubleSide, HalfFloatType, LinearFilter, Mesh, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLCubeRenderTarget, type WebGLRenderer } from 'three';
 
 /**
  * The light the metal mirrors, made in code: a dark room with a few soft boxes that have clear edges and dark gaps between them. Polished
@@ -58,18 +58,22 @@ export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLC
   scene.add(sky);
   const plane = new PlaneGeometry(1, 1);
   for (const p of def.panels) {
-    const m = new Mesh(plane, new MeshBasicMaterial({ side: DoubleSide, toneMapped: false }));
-    (m.material as MeshBasicMaterial).color.set(p.col).multiplyScalar(p.k);
+    // soft edges: a hard one shows the steps of the small map on polished metal
+    const m = new Mesh(plane, new ShaderMaterial({
+      side: DoubleSide, transparent: true, depthWrite: false, uniforms: { c: { value: c(p.col, p.k) }, s: { value: new Vector2(...p.size) } },
+      vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 q; uniform vec3 c; uniform vec2 s; void main(){ vec2 e = min(q, 1.0 - q) * s, w = min(vec2(0.32), s * 0.3); e = smoothstep(vec2(0.0), w, e); gl_FragColor = vec4(c, e.x * e.y); }',
+    }));
     m.position.set(...p.at); m.scale.set(p.size[0], p.size[1], 1); m.lookAt(0, 0, 0);
     if (name !== 'studio' && p.at[1] > 4) m.rotation.set(Math.PI / 2, 0, 0); // lamps hang level under the roof
     scene.add(m);
   }
-  const cube = new WebGLCubeRenderTarget(256, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
+  const cube = new WebGLCubeRenderTarget(window.matchMedia('(pointer: coarse)').matches ? 256 : 512, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
   new CubeCamera(0.1, 100, cube).update(renderer, scene);
   const pmrem = new PMREMGenerator(renderer);
   const out = pmrem.fromCubemap(cube.texture, target as never) as unknown as WebGLCubeRenderTarget;
   pmrem.dispose(); cube.dispose(); plane.dispose();
-  scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); } });
+  scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } });
   drawn.set(name, out);
   return out;
 }

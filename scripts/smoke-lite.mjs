@@ -52,7 +52,7 @@ try {
   const { page } = a;
   await readyLite(page);
   const first = await page.evaluate(() => ({ lod: window.__showcase.lod, text: document.body.innerText, loaderHidden: document.getElementById('loader').hidden || getComputedStyle(document.getElementById('loader')).display === 'none', parts: window.__showcase.rig.parts.size, tri: window.__showcase.rig.allMeshes.reduce((n, m) => n + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0), verts: window.__showcase.rig.parts.get('fan').meshes[0].geometry.attributes.position.count }));
-  check('the lite proxy is the first live model on a throttled link', first.lod === 'lite' && first.parts === 18, `lod ${first.lod}, ${first.parts} parts, ${Math.round(first.tri)} triangles`);
+  check('the lite proxy is the first live model on a throttled link', first.lod === 'lite' && first.parts === 19, `lod ${first.lod}, ${first.parts} parts, ${Math.round(first.tri)} triangles`);
   check('no loading / detail text in the page while the proxy is shown', !TEXT.test(clean(first.text)), JSON.stringify(first.text.match(TEXT)));
 
   // Inspect on the lite model: explode, X-ray and a part card work at once
@@ -75,7 +75,7 @@ try {
   check('...and completes right after the swap', !!saved.n && saved.lod === 'full', JSON.stringify(saved));
   await page.waitForTimeout(500);
   const after = await page.evaluate(() => { const s = window.__showcase; return { lod: s.lod, view: s.viewMode, open: s.openHotspot, explode: s.explode, ghost: s.ghost, verts: s.rig.parts.get('fan').meshes[0].geometry.attributes.position.count, parts: s.rig.parts.size, hot: s.hotspotCount, text: document.body.innerText, meshes: s.rig.allMeshes.length }; });
-  check('the real model is in: more geometry, same parts', after.verts > first.verts * 2 && after.parts === 18, `fan vertices ${first.verts} -> ${after.verts}`);
+  check('the real model is in: more geometry, same parts', after.verts > first.verts * 2 && after.parts === 19, `fan vertices ${first.verts} -> ${after.verts}`);
   check('X-ray, the open part card and the explode amount carried across the swap', after.view === 'xray' && after.open === early.open && Math.abs(after.explode - early.explode) < 0.02 && Math.abs(after.ghost - early.ghost) < 0.05, JSON.stringify({ early, after: { view: after.view, open: after.open, explode: after.explode, ghost: after.ghost } }));
   check('hotspots are there after the swap (no ghost parts left: one mesh set)', after.hot > 0 && after.meshes === 53, `${after.hot} hotspots, ${after.meshes} meshes`);
   check('no loading / detail text after the swap', !TEXT.test(clean(after.text)));
@@ -139,7 +139,7 @@ try {
     await readyLite(b.page);
     await b.page.waitForTimeout(800);
     const r = await b.page.evaluate(() => ({ lod: window.__showcase.lod, parts: window.__showcase.rig.parts.size, err: document.body.dataset.state }));
-    check('a blocked full model leaves a working viewer on the proxy', r.lod === 'lite' && r.parts === 18 && r.err === 'ready', JSON.stringify(r));
+    check('a blocked full model leaves a working viewer on the proxy', r.lod === 'lite' && r.parts === 19 && r.err === 'ready', JSON.stringify(r));
     await b.ctx.close();
   }
 } finally { await browser.close(); server.stop(); }

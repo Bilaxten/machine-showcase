@@ -121,7 +121,7 @@ for (const id of ids) {
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [SETTINGS.texture, SETTINGS.texture], quality: 70 }),
     reorder({ encoder: MeshoptEncoder, target: 'size' }),
     ...(own?.source
-      ? [quantize({ quantizePosition: 14, quantizeNormal: 8, quantizationVolume: 'scene' }), pool, prune({ keepExtras: true }),
+      ? [quantize({ quantizePosition: 14, quantizeNormal: 8, quantizationVolume: 'scene', pattern: /^[A-Z]/ }), pool, prune({ keepExtras: true }),
         (d) => { d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); }]
       : [meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 })]),
   );

@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLCubeRenderTarget, WebGLRenderer,
+  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';

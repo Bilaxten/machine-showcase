@@ -30,10 +30,12 @@ export function engineDocument(quality = 'full') {
     made.set(name, m);
     return m;
   };
-  for (const g of buildEngine(quality)) {
+  const write = (g, parent) => {
     const node = doc.createNode(g.name);
+    if (g.door) node.setExtras({ door: g.door }); // src/rig.ts swings it open
     if (g.cuts.length && !lite) node.setExtras({ cuts: g.cuts.map((c) => ({ c: c.c, k: c.k, a: r3(c.a), b: r3(c.b) })) });
-    scene.addChild(node);
+    parent.addChild(node);
+    for (const x of g.doors ?? []) write(x, node);
     const meshes = lite ? merged(g.meshes) : [...g.meshes];
     for (const [name, { material: mat, geos }] of meshes) {
       const mesh = doc.createMesh(name), bake = lite ? MATERIALS[mat].lite?.bake : null;
@@ -53,8 +55,9 @@ export function engineDocument(quality = 'full') {
         prim.setAttribute('COLOR_0', at('VEC3', col, true));
       }
       mesh.addPrimitive(prim);
-      node.addChild(doc.createNode(name).setMesh(mesh).setExtras({ rings: same ? all.ring[0] : 1 }));
+      node.addChild(doc.createNode(name).setMesh(mesh).setExtras({ rings: same ? all.ring[0] : 1, ...(MATERIALS[mat].cover ? { cover: 1 } : {}) }));
     }
-  }
+  };
+  for (const g of buildEngine(quality)) write(g, scene);
   return doc;
 }

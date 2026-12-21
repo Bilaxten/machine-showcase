@@ -46,7 +46,7 @@ float lkVis(vec3 D, float ro) { // share of the reflection that leaves the duct
   float front = lkW.x < -2.85 ? smoothstep(s, -s, xh + 5.15) : 0.0, rear = lkW.x > -2.75 ? smoothstep(-s, s, xh - 2.5) : 0.0;
   float v = max(front, (0.05 + 0.4 * smoothstep(-1.5, 1.8, lkW.x)) * rear), dm = min(xh + 5.3, 2.7 - xh);
   lkWall = (0.12 + 1.5 * smoothstep(1.2, -1.9, lkW.y + t * D.y)) * (0.25 + 1.1 / (1.0 + 0.45 * dm * dm));
-  v = max(v, uEnv.y * smoothstep(-0.6, 0.2, D.z));
+  v = max(v, uEnv.y * smoothstep(-0.5, 0.3, D.z));
   return mix(1.0, v, uEnv.x); }
 float lkOpen(vec3 N) { // the same for the diffuse light
   if (uEnv.x < 0.01) return 1.0;
@@ -54,7 +54,7 @@ float lkOpen(vec3 N) { // the same for the diffuse light
   if (lkW.x < -5.28 || lkW.x > 2.55 || r2 > 4.5) return 1.0;
   float d = lkW.x < -2.85 ? lkW.x + 5.28 : 2.55 - lkW.x, f = lkW.x < -2.85 ? -N.x : N.x;
   float v = mix(1.0 - d / sqrt(d * d + 13.0), 4.0 / (4.0 + d * d), clamp(f, 0.0, 1.0));
-  v = max(v, uEnv.y * (0.75 + 0.25 * N.z));
+  v = max(v, uEnv.y * (0.62 + 0.38 * N.z));
   return mix(1.0, 0.20 + 0.80 * v, uEnv.x); }
 `;
 
@@ -94,7 +94,7 @@ const KINDS: Record<string, string> = {
     ro = 0.15 + 0.02 * lkNoise(P * 1.3); c *= 1.0 - 0.6 * j; lkBr = vec3(0.0, -lkW.z, lkW.y) / R; lkAn = 0.12;`,
   bulk: /* glsl */`
     if (uShell < 0.97) discard;
-    c *= 0.85 + 0.3 * lkNoise(P * 3.0); c *= 1.0 - 0.35 * lkLine(mod(atan(P.z, P.y) * 2.3, 0.6) - 0.3, 0.012, px);`,
+    c *= 0.85 + 0.3 * lkNoise(P * 3.0); if (uM.x < 0.5) c *= 1.0 - 0.35 * lkLine(mod(atan(P.z, P.y) * 2.3, 0.6) - 0.3, 0.012, px);`,
   liner: /* glsl */`
     float A = atan(P.z, P.y), v = A * 2.0;
     float strip = smoothstep(-3.392, -3.388, P.x) * (1.0 - smoothstep(-3.012, -3.008, P.x)), fwd = 1.0 - smoothstep(-3.625, -3.62, P.x);
@@ -108,6 +108,10 @@ const KINDS: Record<string, string> = {
     c *= 1.0 - 0.6 * j;
     c = mix(c, vec3(0.098, 0.082, 0.074), strip); ro = mix(ro, 0.92, strip); me *= 1.0 - strip; // abradable: matt, even, no grain
     float ring = lkLine(P.x + 3.41, 0.011, px); c = mix(c, vec3(0.55, 0.53, 0.46), ring); ro = mix(ro, 0.5, ring);`,
+  core: /* glsl */`
+    float v = R * atan(abs(P.z), P.y), keel = R * 3.14159 - v, j = max(lkLine(P.x + 0.55, 0.004, px), lkLine(P.x - 1.05, 0.004, px));
+    j = max(j, lkLine(lkBox(vec2(P.x - 0.25, v - R * 1.75), vec2(0.24, 0.13), 0.05), 0.0035, px)); j = max(j, lkLine(lkBox(vec2(P.x - 1.6, v - R * 1.3), vec2(0.13, 0.13), 0.13), 0.0035, px));
+    float n = lkNoise(vec3(P.x * 1.5, v * 6.0, 1.0)); c *= 0.94 + 0.10 * n; c = mix(c, vec3(0.36, 0.33, 0.29), 0.5 * smoothstep(1.9, 2.6, P.x)); c *= 1.0 - 0.6 * j; ro += 0.08 * (n - 0.5);`,
   spin: /* glsl */`
     ro = 0.27; c *= 1.0 - 0.6 * lkLine(P.x + 3.62, 0.004, px);`,
   fan: /* glsl */`
@@ -117,7 +121,7 @@ const KINDS: Record<string, string> = {
   plug: /* glsl */`
     float n = lkNoise(vec3(P.x * 5.0, atan(P.z, P.y) * 1.2, 1.0)) - 0.5, m = lkNoise(vec3(P.x * 70.0, 0.0, R)) * smoothstep(0.02, 0.004, px);
     float t = uM.x > 0.5 ? smoothstep(2.9, 3.55, P.x) * 0.50 + 0.52 - 0.10 * smoothstep(4.6, 5.4, P.x) : 0.40 + 0.34 * smoothstep(3.25, 3.86, P.x) - 0.12 * smoothstep(3.1, 2.9, P.x);
-    c = lkHeat(clamp(t + 0.16 * n, 0.0, 1.0)); if (uM.x > 0.5) c = mix(c, vec3(0.22, 0.225, 0.25), 0.35); ro = 0.30 + 0.07 * m + 0.08 * n; if (!lkFr) { c = vec3(0.16, 0.15, 0.14); ro = 0.55; } lkBr = vec3(0.0, -lkW.z, lkW.y) / max(R, 0.02); lkAn = 0.45;
+    c = lkHeat(clamp(t + 0.16 * n, 0.0, 1.0)); c = uM.x > 0.5 ? mix(c, vec3(0.25, 0.24, 0.232), 0.74) : mix(c, vec3(0.40, 0.375, 0.345), 0.5); ro = 0.30 + 0.07 * m + 0.08 * n; if (!lkFr) { c = vec3(0.16, 0.15, 0.14); ro = 0.55; } lkBr = vec3(0.0, -lkW.z, lkW.y) / max(R, 0.02); lkAn = 0.45;
     float j = uM.x > 0.5 ? max(lkLine(P.x - 3.62, 0.004, px), lkLine(P.x - 4.62, 0.004, px)) : max(lkLine(P.x - 3.12, 0.004, px), lkLine(P.x - 3.78, 0.003, px));
     c *= 1.0 - 0.6 * j;`,
   // uM: x turning marks, y/z radii between which a blade row goes from dark root to lit tip, w heat colours (1 casing by x, 2 light straw)
@@ -166,7 +170,7 @@ export function patchSurface(sh: Parameters<Material['onBeforeCompile']>[0], kin
       ${body}
       diffuseColor.rgb = c; roughnessFactor = clamp(ro, 0.05, 1.0); metalnessFactor = clamp(me, 0.0, 1.0); }`)
     .replace('#include <lights_fragment_maps>', `
-    lkAo = mix(lkAo, 1.0, 0.55 * uEnv.y);
+    lkAo = mix(lkAo, 1.0, 0.35 * uEnv.y);
     vec3 lkBv = normalize((viewMatrix * vec4(lkBr, 0.0)).xyz), lkBend = geometryNormal;
     if (lkAn > 0.0) { vec3 an = cross(cross(lkBv, geometryViewDir), lkBv); lkBend = normalize(mix(geometryNormal, normalize(an + geometryNormal * 0.001), lkAn * 0.55 * (1.0 - material.roughness * 0.5))); }
     ${maps}
