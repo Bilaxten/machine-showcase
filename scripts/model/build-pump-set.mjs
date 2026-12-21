@@ -82,8 +82,8 @@ const MATS = {
   paint_blue_cast: { c: '#13487f', m: 0, r: 0.52, cc: 0.1 },
   paint_green: { c: '#1c6b4b', m: 0, r: 0.4, cc: 0.2 },
   paint_green_cast: { c: '#1c6b4b', m: 0, r: 0.52, cc: 0.1 },
-  paint_grey: { c: '#8a949c', m: 0.05, r: 0.42, cc: 0.2 },
-  paint_grey_cast: { c: '#8a949c', m: 0.05, r: 0.5, cc: 0.1 },
+  paint_grey: { c: '#78828a', m: 0.05, r: 0.42, cc: 0.2 },
+  paint_grey_cast: { c: '#78828a', m: 0.05, r: 0.5, cc: 0.1 },
   paint_base: { c: '#474d53', m: 0, r: 0.5, cc: 0.1 },          // baseplate: fixed anthracite epoxy in every finish
   steel_machined: { c: '#c4c7ca', m: 0.95, r: 0.3 },
   rotor_steel: { c: '#c3c6c9', m: 0.95, r: 0.31 },                                         // the turning steel inside the motor (blue in the section)
