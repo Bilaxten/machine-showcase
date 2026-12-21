@@ -72,9 +72,8 @@ const bootPreload = (): Plugin => {
         if (!ctx.bundle || ctx.path !== '/index.html') return;
         const join = (f: string) => (base.endsWith('/') ? base : `${base}/`) + f;
         const tags = Object.values(ctx.bundle)
-          .filter((c) => c.type === 'chunk' && /^assets\/(GLTFLoader|meshopt_decoder|environment|HDRLoader)[.-]/.test(c.fileName))
+          .filter((c) => c.type === 'chunk' && /^assets\/(GLTFLoader|meshopt_decoder|environment)[.-]/.test(c.fileName))
           .map((c) => ({ tag: 'link' as const, attrs: { rel: 'modulepreload', crossorigin: '', href: join(c.fileName) }, injectTo: 'head' as const }));
-        tags.push({ tag: 'link' as const, attrs: { rel: 'preload', as: 'fetch', crossorigin: '', href: join('env/studio.hdr') } as never, injectTo: 'head' as const });
         return tags;
       },
     },

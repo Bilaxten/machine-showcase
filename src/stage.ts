@@ -1,14 +1,14 @@
 import {
-  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, EquirectangularReflectionMapping, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLCubeRenderTarget, WebGLRenderer,
+  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLCubeRenderTarget, WebGLRenderer,
 } from 'three';
 import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
+import { lightRoom } from './studioEnv';
 
-/** Studio lighting. The HDRI is turned so its softbox sits above-left of the fan; the key and rim are plain directional lights. */
+/** Studio lighting: the soft boxes of src/studioEnv.ts, plus a plain directional key (its shadow) and rim. */
 const ENV_INTENSITY = 1.0;
-const ENV_TURN = 2.2;
 const KEY_INTENSITY = 1.05;
 const RIM_COLOR = 0xe6ecf8;
 const RIM_INTENSITY = 0.55;
@@ -201,10 +201,8 @@ export class Stage {
     container.appendChild(renderer.domElement);
     this.renderer = renderer;
 
-    // Studio: image-based light from a small CC0 studio HDRI (public/env/studio.hdr, fetched in parallel with the model;
-    // precompile() waits for it), one soft key that casts the floor shadow, a faint cool rim from behind. No coloured lights.
+    // Studio: image-based light drawn in code (src/studioEnv.ts), one soft key that casts the floor shadow, a faint cool rim from behind. No coloured lights.
     this.scene.environmentIntensity = ENV_INTENSITY;
-    this.scene.environmentRotation.y = ENV_TURN;
     this.envReady = this.loadEnvironment(renderer);
     // A browser may drop the GPU memory of a tab in the background. three uploads models and images again, but the environment map was
     // drawn on the GPU and comes back empty (black metal), so it is made again.
@@ -734,36 +732,12 @@ export class Stage {
 
   // ---- contact shadow ----------------------------------------------------------------------
 
-  /** Fetches the studio HDRI (lazy chunk, ~100 KB), prefilters it once and drops the source. Falls back to a built-in room if it cannot load. */
+  /** Draws the studio light (src/studioEnv.ts) and prefilters it once; a restored context refills the same texture. */
   private async loadEnvironment(renderer: WebGLRenderer): Promise<void> {
-    const pmrem = new PMREMGenerator(renderer);
     performance.mark('sc:env-start');
-    try {
-      try {
-        const { HDRLoader } = await import('three/examples/jsm/loaders/HDRLoader.js');
-        performance.mark('sc:env-chunk');
-        const tex = await new HDRLoader().loadAsync(`${Stage.envBase ?? import.meta.env.BASE_URL.replace(/\/?$/, '/')}env/studio.hdr`);
-        // the loader asks for flipY, and uploading a typed array with UNPACK_FLIP_Y is deprecated (Firefox warns on it): turn the rows over once here instead
-        const img = tex.image as { data: ArrayLike<number> & { length: number }; width: number; height: number };
-        if (tex.flipY && img?.data && 'set' in img.data) {
-          const d = img.data as unknown as Uint16Array | Float32Array, row = img.width * 4, copy = d.slice();
-          for (let y = 0; y < img.height; y++) d.set(copy.subarray((img.height - 1 - y) * row, (img.height - y) * row), y * row);
-          tex.flipY = false;
-        }
-        tex.mapping = EquirectangularReflectionMapping;
-        performance.mark('sc:env-hdr');
-        this.envTarget = pmrem.fromEquirectangular(tex, this.envTarget);
-        this.scene.environment = this.envTarget.texture;
-        tex.dispose();
-      } catch (err) {
-        console.warn('studio environment not available, using the fallback room', err);
-        const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
-        this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      }
-    } finally {
-      performance.mark('sc:env-end');
-      pmrem.dispose();
-    }
+    this.envTarget = lightRoom(renderer, 'studio', this.envTarget);
+    this.scene.environment = this.envTarget.texture;
+    performance.mark('sc:env-end');
   }
 
   /** Resolves when the image-based lighting (the HDRI environment) is set on the scene; the shaders compile against it. */
