@@ -4,12 +4,13 @@ import {
 } from 'three';
 import { dressingSteps } from './factory-parts/dressing';
 import { fogify } from './factory-parts/fog';
+import { glossFloor } from './hangar-parts/gloss';
 import { buildPipework } from './factory-parts/pipework';
 import { figureGeometry, loadFigure } from './hangar-parts/figure';
 import { loadProps, type PropGeos } from './hangar-parts/props';
 import { beam, canvas, merge, shade, strip } from './hangar-parts/shared';
 import type { RoomPaint } from './room-paint/client';
-import { paintConcrete, PH, X0, X1, Z0, Z1, WALL_H } from './room-paint/factory-paint';
+import { LAMPS, paintConcrete, PH, X0, X1, Z0, Z1, WALL_H } from './room-paint/factory-paint';
 import { paintJob, type Job } from './room-paint/run';
 import type { FactoryDef } from '../types';
 
@@ -109,7 +110,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   group.position.set(0, box.min.y, 0);
   const fl = -PH; // the plant floor, group-local
   const fill = o.fill;
-  fill.color.set(0xa8b6c6); fill.groundColor.set(0x23272c);
+  fill.color.set(0xc6cacd); fill.groundColor.set(0x3c3e41);
 
   const room: (MeshStandardMaterial | MeshBasicMaterial)[] = [];
   const stand: (MeshStandardMaterial | MeshBasicMaterial)[] = [];
@@ -133,8 +134,10 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   const floorMap = await paint.texture('floor', { srgb: true, aniso: o.anisotropy });
   await pause();
   const rough = await paint.texture('rough');
-  const floorMat = fogify(new MeshStandardMaterial({ map: floorMap, roughnessMap: rough, color: 0x80868d, roughness: 1, metalness: 0, transparent: true, depthWrite: false }));
-  if (o.envMap) { floorMat.envMap = o.envMap; floorMat.envMapIntensity = 0.05; }
+  const floorMat = fogify(new MeshStandardMaterial({ map: floorMap, roughnessMap: rough, color: 0xb2b3b3, roughness: 0.55, metalness: 0, transparent: true, depthWrite: false }));
+  if (o.envMap) { floorMat.envMap = o.envMap; floorMat.envMapIntensity = 0.25; }
+  const lampY = box.min.y + fl + LAMPS.y;
+  glossFloor(floorMat, { y: lampY, half: [0.62, 0.05], x0: LAMPS.xs[0], dx: LAMPS.xs[1] - LAMPS.xs[0], nx: LAMPS.xs.length, rows: LAMPS.rows, colour: [16, 15, 13.4] });
   room.push(floorMat); solid.add(floorMat);
   const floorM = mk(count(new PlaneGeometry(X1 - X0, Z1 - Z0)), floorMat, -4);
   floorM.rotation.x = -Math.PI / 2; floorM.position.set((X0 + X1) / 2, fl, (Z0 + Z1) / 2);
@@ -156,7 +159,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   }
   const wallMat = (map: Texture) => {
     const m = fogify(ribs
-      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.28, 0.28), roughness: 0.75, metalness: 0.15, color: 0x16181c, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.26, envMapIntensity: 0.04, transparent: true, depthWrite: false, side: DoubleSide })
+      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.28, 0.28), roughness: 0.75, metalness: 0.15, color: 0x3a3f46, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.62, envMapIntensity: 0.12, transparent: true, depthWrite: false, side: DoubleSide })
       : new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide }));
     room.push(m); solid.add(m); return m;
   };
@@ -167,10 +170,21 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   mkWall(Z1 - Z0, X0, (Z0 + Z1) / 2, Math.PI / 2);
   mkWall(Z1 - Z0, X1, (Z0 + Z1) / 2, -Math.PI / 2);
   mkWall(X1 - X0, (X0 + X1) / 2, Z1, Math.PI);
-  const roofMat = new MeshBasicMaterial({ color: 0x06070a, transparent: true, depthWrite: false, side: DoubleSide });
+  const roofMat = new MeshBasicMaterial({ color: 0x0e1116, transparent: true, depthWrite: false, side: DoubleSide });
   room.push(roofMat); solid.add(roofMat);
   const roof = mk(count(new PlaneGeometry(X1 - X0, Z1 - Z0)), roofMat, -6);
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, fl + WALL_H, (Z0 + Z1) / 2);
+  await pause();
+  // ---- lamps: sealed strip lights on short drops, one row along the back wall, one over the aisle ----
+  const lampMat = new MeshBasicMaterial({ color: 0xfff2dc, transparent: true }); lampMat.color.multiplyScalar(5);
+  const lampBody = fogify(new MeshStandardMaterial({ color: 0x565c63, roughness: 0.55, metalness: 0.3, transparent: true }));
+  room.push(lampMat, lampBody); solid.add(lampMat); solid.add(lampBody);
+  const tubes: BufferGeometry[] = [], cases: BufferGeometry[] = [], ly = fl + LAMPS.y;
+  for (const x of LAMPS.xs) for (const z of LAMPS.rows) {
+    tubes.push(strip(new BoxGeometry(1.24, 0.045, 0.1).translate(x, ly, z)));
+    cases.push(strip(new BoxGeometry(1.32, 0.05, 0.15).translate(x, ly + 0.045, z)), beam(new Vector3(x - 0.45, ly + 0.06, z), new Vector3(x - 0.45, fl + WALL_H, z), 0.012), beam(new Vector3(x + 0.45, ly + 0.06, z), new Vector3(x + 0.45, fl + WALL_H, z), 0.012));
+  }
+  mk(count(merge(tubes)), lampMat, -5); mk(count(merge(cases)), lampBody, -5);
   await pause();
   // ---- the plinth: cast concrete with a chamfered edge, and the grouted bed under the base ----
   const concrete = await paint.texture('concrete', { srgb: true, aniso: o.anisotropy, repeat: true });
@@ -178,16 +192,23 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   const shape = new Shape(); shape.moveTo(-pw / 2, -pd / 2); shape.lineTo(pw / 2, -pd / 2); shape.lineTo(pw / 2, pd / 2); shape.lineTo(-pw / 2, pd / 2); shape.closePath();
   const plinthGeo = new ExtrudeGeometry(shape, { depth: PH - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, steps: 1 });
   plinthGeo.rotateX(-Math.PI / 2).translate(px, -PH + bevel, 0);
-  const plinthMat = fogify(new MeshStandardMaterial({ map: concrete, color: 0x3d4247, roughness: 0.92, metalness: 0, transparent: true, envMapIntensity: 0.15 }));
+  const plinthMat = fogify(new MeshStandardMaterial({ map: concrete, color: 0x9a9d9f, roughness: 0.9, metalness: 0, transparent: true, envMapIntensity: 0.5 }));
   room.push(plinthMat); solid.add(plinthMat);
   mk(count(plinthGeo), plinthMat, -3);
   const groutC = paintConcrete(mkSmall, 128, 150) as HTMLCanvasElement;
   { const g = groutC.getContext('2d', { willReadFrequently: true })!; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 6; g.strokeRect(0, 0, 128, 128); }
   const groutTex = tex(groutC, o.anisotropy, true); groutTex.repeat.set(3, 1);
-  const groutMat = fogify(new MeshStandardMaterial({ map: groutTex, color: 0x61676d, roughness: 0.88, metalness: 0, transparent: true, envMapIntensity: 0.2 }));
+  const groutMat = fogify(new MeshStandardMaterial({ map: groutTex, color: 0x8c8f90, roughness: 0.88, metalness: 0, transparent: true, envMapIntensity: 0.45 }));
   room.push(groutMat); solid.add(groutMat);
   const grout = mk(count(new PlaneGeometry(1.8, 0.62)), groutMat, -2);
   grout.rotation.x = -Math.PI / 2; grout.position.set(-0.05, 0.0006, 0);
+  // the base's contact: dark right at its edge, gone a hand's width out
+  const cc = canvas(512, 224), cg = cc.getContext('2d', { willReadFrequently: true })!, cs = 512 / 2.0;
+  for (const [b, a] of [[0.012, 0.8], [0.05, 0.6], [0.12, 0.45]]) { cg.shadowColor = `rgba(0,0,0,${a})`; cg.shadowBlur = b * 2 * cs; cg.shadowOffsetX = 3000; cg.fillStyle = '#000'; cg.fillRect(256 + (def.anchors.x[0] + 0.05 - 0.05) * cs - 3000, 112 - (def.anchors.z - 0.03) * cs, (def.anchors.x[3] - def.anchors.x[0] + 0.1) * cs, 2 * (def.anchors.z - 0.03) * cs); }
+  const contactMat = new MeshBasicMaterial({ map: new CanvasTexture(cc), transparent: true, depthWrite: false });
+  room.push(contactMat);
+  const contact = mk(count(new PlaneGeometry(2.0, 0.875)), contactMat, -1.5);
+  contact.rotation.x = -Math.PI / 2; contact.position.set(-0.05, 0.0016, 0);
 
   await pause();
   // ---- the background: tank, props, one dark mass each, merged into one draw ----
@@ -199,13 +220,13 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
     bg.push(c.getAttribute('color') ? c : shade(c, [0.4, 0.4, 0.4]));
   };
   put('storagecart', -7.3, fl, 0.6, Math.PI / 2);
-  const bgMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.15, color: 0x66707a, envMapIntensity: 0.18, transparent: true }));
+  const bgMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.15, color: 0xb0b8c0, envMapIntensity: 0.4, transparent: true }));
   room.push(bgMat); solid.add(bgMat);
   const bgMerged = merge(bg.map((g) => strip(g)));
   mk(count(bgMerged), bgMat, -5);
 
   // ---- the dressing: standby bay, headers, switchgear, workbench and tools; one dark matte material, one draw per step ----
-  const dressMat = fogify(new MeshStandardMaterial({ vertexColors: true, color: 0xa4a9ae, roughness: 0.82, metalness: 0.1, envMapIntensity: 0.12, transparent: true }));
+  const dressMat = fogify(new MeshStandardMaterial({ vertexColors: true, color: 0xf0f2f4, roughness: 0.75, metalness: 0.1, envMapIntensity: 0.4, transparent: true }));
   room.push(dressMat); solid.add(dressMat);
   for (const step of dressingSteps({ floor: fl, wallZ: Z0, coarse })) {
     await pause();
@@ -273,7 +294,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
     const pOp = pipeOp(r, s);
     for (const m of stand) fade(m, pipeMats.has(m) ? pOp : s);
     for (const ch of group.children) ch.visible = ch === pipeGroup ? pOp > 0.004 : standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : r > 0.004;
-    fill.intensity = 0.42 * r;
+    fill.intensity = 0.8 * r;
   };
   setOpacity(0, 0);
 

@@ -16,7 +16,9 @@ export const AX = 34, AZ = 50, aoX = 6, aoZ = -24;
 export const SKY = { w: 400, h: 120, y0: -10, z: -80 };
 export const APRON = { w: 400, d: 80 };
 /** The luminaires' grid (x and z): the floor paints a pool of light under each, and the room hangs a lamp there. */
-export const LAMPS_X = [-30, -10, 10, 30], LAMPS_Z = [-14, 4, 22, 40];
+export const LAMPS_X = [21, 32, 43, 54], LAMPS_Z = [-19, -8, 27, 45]; // beside the door opening and clear of the wing
+/** Height the lamps hang at, over the floor. */
+export const LAMP_Y = 11.6;
 /** The wing's span stations (R units), which the skin's seams follow. */
 const WZ0 = -4.4, WZ1 = 8.8;
 
@@ -26,7 +28,7 @@ export function paintWall(mk: Mk, w: number, h: number, withDoor: boolean): Surf
   const s = w / (X1 - X0); // px per unit
   const X = (x: number) => (x - X0) * s, Y = (y: number) => h - (y / CEIL) * h;
   const base = g.createLinearGradient(0, Y(0), 0, Y(CEIL));
-  base.addColorStop(0, '#2c323a'); base.addColorStop(6 / CEIL, '#232830'); base.addColorStop(20 / CEIL, '#171b20'); base.addColorStop(1, '#08090b');
+  base.addColorStop(0, '#5c6167'); base.addColorStop(9 / CEIL, '#6b7076'); base.addColorStop(18 / CEIL, '#3d4147'); base.addColorStop(1, '#14171b');
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   // profiled cladding: fine vertical ribs
   for (let x = X0; x < X1; x += 0.9) {
@@ -80,9 +82,9 @@ export function paintWall(mk: Mk, w: number, h: number, withDoor: boolean): Surf
   const r = rng(7);
   for (let i = 0; i < w * h * 0.004; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
   const top = g.createLinearGradient(0, Y(CEIL), 0, Y(34));
-  top.addColorStop(0, 'rgba(4,5,6,0.95)'); top.addColorStop(1, 'rgba(4,5,6,0)');
+  top.addColorStop(0, 'rgba(4,5,6,0.7)'); top.addColorStop(1, 'rgba(4,5,6,0)');
   g.fillStyle = top; g.fillRect(0, 0, w, Y(34));
-  const hi = g.createLinearGradient(0, Y(30), 0, Y(14)); hi.addColorStop(0, 'rgba(3,4,5,0.8)'); hi.addColorStop(1, 'rgba(3,4,5,0)');
+  const hi = g.createLinearGradient(0, Y(30), 0, Y(14)); hi.addColorStop(0, 'rgba(3,4,5,0.45)'); hi.addColorStop(1, 'rgba(3,4,5,0)');
   g.fillStyle = hi; g.fillRect(0, Y(30), w, Y(14) - Y(30));
   return c;
 }
@@ -93,7 +95,7 @@ export function paintFloor(mk: Mk, w: number, h: number, pools: [number, number,
   const sx = w / (X1 - X0), sz = h / (Z1 - Z0);
   const X = (x: number) => (x - X0) * sx, Z = (z: number) => (z - Z0) * sz;
   const base = g.createLinearGradient(0, 0, 0, h);
-  base.addColorStop(0, '#171b20'); base.addColorStop(1, '#12161a');
+  base.addColorStop(0, '#505254'); base.addColorStop(1, '#46484b');
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   const r = rng(11);
   for (let i = 0; i < w * h * 0.012; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.07)'; g.fillRect(r() * w, r() * h, 1.2, 1.2); }
@@ -146,19 +148,19 @@ export function paintFloor(mk: Mk, w: number, h: number, pools: [number, number,
     // one broad soft overhead key over the bay: the engine and the room share it
     const rx = 19 * sx, cx0 = X(0), cz0 = Z(0);
     const gr = g.createRadialGradient(cx0, cz0, 0, cx0, cz0, rx);
-    gr.addColorStop(0, 'rgba(206,220,240,0.42)'); gr.addColorStop(0.45, 'rgba(180,196,220,0.17)'); gr.addColorStop(1, 'rgba(160,176,200,0)');
+    gr.addColorStop(0, 'rgba(236,232,222,0.30)'); gr.addColorStop(0.45, 'rgba(222,220,214,0.14)'); gr.addColorStop(1, 'rgba(160,176,200,0)');
     g.save(); g.translate(cx0, cz0); g.scale(1, (0.72 * sz) / sx); g.translate(-cx0, -cz0);
     g.fillStyle = gr; g.fillRect(cx0 - rx, cz0 - rx, 2 * rx, 2 * rx); g.restore();
   }
   const spill = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 22));
-  spill.addColorStop(0, 'rgba(140,160,184,0.26)'); spill.addColorStop(1, 'rgba(140,160,184,0)');
+  spill.addColorStop(0, 'rgba(140,160,184,0.16)'); spill.addColorStop(1, 'rgba(140,160,184,0)');
   g.fillStyle = spill; g.fillRect(X(DOOR.x - DOOR.w / 2), Z(Z0), DOOR.w * sx, 22 * sz);
   g.globalCompositeOperation = 'source-over';
-  const seam = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 14)); seam.addColorStop(0, 'rgba(3,4,6,0.85)'); seam.addColorStop(1, 'rgba(3,4,6,0)'); g.fillStyle = seam; g.fillRect(0, Z(Z0), w, 14 * sz);
+  const seam = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 14)); seam.addColorStop(0, 'rgba(3,4,6,0.5)'); seam.addColorStop(1, 'rgba(3,4,6,0)'); g.fillStyle = seam; g.fillRect(0, Z(Z0), w, 14 * sz);
   // falloff: darker with distance from the engine bay (the room falls off into darkness)
   const cx = X(0), cz = Z(0), rr = 52 * sx;
   const fall = g.createRadialGradient(cx, cz, 14 * sx, cx, cz, rr);
-  fall.addColorStop(0, 'rgba(6,7,9,0)'); fall.addColorStop(1, 'rgba(6,7,9,0.88)');
+  fall.addColorStop(0, 'rgba(6,7,9,0)'); fall.addColorStop(1, 'rgba(6,7,9,0.62)');
   g.save(); g.translate(cx, cz); g.scale(1, sz / sx); g.translate(-cx, -cz); g.fillStyle = fall; g.fillRect(cx - rr * 1.6, cz - rr * 1.6 * (sx / sz), rr * 3.2, rr * 3.2 * (sx / sz)); g.restore();
   return c;
 }
@@ -176,7 +178,7 @@ export function paintAo(mk: Mk, R: number, xa: number, xb: number): Surface {
     const outline: [number, number][] = [...zs.map((zr): [number, number] => [le(zr) * R, zr * R]), ...[...zs].reverse().map((zr): [number, number] => [(le(zr) + ch(zr)) * R, zr * R])];
     const off = 4000;
     ag.save();
-    ag.shadowColor = 'rgba(0,0,0,0.5)'; ag.shadowBlur = 9 * kx; ag.shadowOffsetX = off; ag.fillStyle = '#000';
+    ag.shadowColor = 'rgba(0,0,0,0.3)'; ag.shadowBlur = 16 * kx; ag.shadowOffsetX = off; ag.fillStyle = '#000';
     ag.beginPath(); outline.forEach(([x, z], i) => { const X = px(x) - off, Z = pz(z); if (i) ag.lineTo(X, Z); else ag.moveTo(X, Z); }); ag.closePath(); ag.fill();
     ag.restore();
     // the engine's: dense under the nacelle, soft at the edges
@@ -188,6 +190,13 @@ export function paintAo(mk: Mk, R: number, xa: number, xb: number): Surface {
     const gr = ag.createRadialGradient(px(0), pz(0), 0, px(0), pz(0), R * 1.1 * kz);
     gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     ag.save(); ag.translate(px(0), pz(0)); ag.scale((xb - xa + 8) / (2.2 * R), 1); ag.translate(-px(0), -pz(0)); ag.fillStyle = gr; ag.fillRect(px(0) - R * 1.1 * kz * 4, pz(0) - R * 1.1 * kz, R * 8.8 * kz, R * 2.2 * kz); ag.restore();
+  }
+  // the plane's own rim fades out, so no edge of it ever shows on the floor
+  ag.globalCompositeOperation = 'destination-in';
+  for (const [x1, y1] of [[aoC.width, 0], [0, aoC.height]]) {
+    const e = ag.createLinearGradient(0, 0, x1, y1);
+    e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.2, '#000'); e.addColorStop(0.8, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)');
+    ag.fillStyle = e; ag.fillRect(0, 0, aoC.width, aoC.height);
   }
   return aoC;
 }
@@ -236,7 +245,7 @@ export function paintSky(mk: Mk, coarse: boolean): Surface {
     x += bw + 2 + r2() * 10;
   }
   g.fillStyle = sil;
-  g.fillStyle = 'rgba(5,9,18,0.66)'; g.fillRect(0, 0, w, h); // muted twilight: dimmed well below the room's own brightness
+  g.fillStyle = 'rgba(5,9,18,0.36)'; g.fillRect(0, 0, w, h); // muted twilight: dimmed well below the room's own brightness
   return c;
 }
 
@@ -246,7 +255,7 @@ export function paintApron(mk: Mk, coarse: boolean): Surface {
   const { c, g } = mk(w, h);
   // v: top = far (z = -126), bottom = near the door
   const gr = g.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, '#7e6564'); gr.addColorStop(0.1, '#3a3f4e'); gr.addColorStop(0.35, '#1b212c'); gr.addColorStop(1, '#0d1219');
+  gr.addColorStop(0, '#7e6564'); gr.addColorStop(0.1, '#3a3f4e'); gr.addColorStop(0.35, '#1b212c'); gr.addColorStop(1, '#262d38');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const X = (x: number) => ((x + APRON.w / 2) / APRON.w) * w, V = (d: number) => (1 - d / APRON.d) * h; // d = metres-ish distance out from the door
   // the sky's afterglow on the wet surface
@@ -264,7 +273,7 @@ export function paintApron(mk: Mk, coarse: boolean): Surface {
   // the far end melts into the sky's lowest, dimmed band: no bright seam at the horizon
   const mist = g.createLinearGradient(0, 0, 0, h * 0.35); mist.addColorStop(0, 'rgba(8,12,22,0.9)'); mist.addColorStop(1, 'rgba(8,12,22,0)');
   g.fillStyle = mist; g.fillRect(0, 0, w, h * 0.35);
-  g.fillStyle = 'rgba(5,9,18,0.55)'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(5,9,18,0.3)'; g.fillRect(0, 0, w, h);
   return c;
 }
 

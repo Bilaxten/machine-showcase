@@ -3,6 +3,7 @@ import type { Hangar } from './hangar';
 import type { Factory } from './factory';
 import { te, type EnvKey } from '../i18n';
 import { tn } from '../i18n2';
+import { lightRoom } from '../studioEnv';
 import { isMobile } from '../ui';
 import { reducedMotion } from '../motion';
 import { t, type View } from '../types';
@@ -205,7 +206,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     await breathe();
     const h = await m.buildFactory({
       box: box0, def: factoryDef!.factory!, coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
-      anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: stage.scene.environment, figure, props, fill,
+      anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()), envMap: (roomLight ??= lightRoom(stage.renderer, roomId ?? 'hangar').texture), figure, props, fill,
       choices: { ...(app.config?.choices ?? {}) }, paint,
     }, breathe);
     paint.dispose(); // the textures are here: the worker is not needed any more
@@ -247,7 +248,7 @@ export function installEnvironment(app: App): EnvironmentApi {
       box: box0, standH: 0.65 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
-      envMap: stage.scene.environment, figure, props, fill, paint,
+      envMap: (roomLight ??= lightRoom(stage.renderer, roomId ?? 'hangar').texture), figure, props, fill, paint,
     }, breathe);
     paint.dispose(); // the textures are here: the worker is not needed any more
     performance.mark('hangar:built');
@@ -290,6 +291,9 @@ export function installEnvironment(app: App): EnvironmentApi {
   };
 
   const resolveWaiting = () => { while (waiting.length) waiting.pop()!(); };
+  /** What the metal mirrors in the room: its own lamps instead of the studio's soft boxes (src/studioEnv.ts). */
+  let roomLight: Texture | null = null;
+  const studioLight = stage.scene.environment;
   const step = (dt: number) => {
     // the room stays in every view mode and when exploded; what hangs on the product (the hangar's wing and pylon, the factory's pipework), the figure and the contact shadows give way
     const hGoal = hangar ? hTarget : 0;
@@ -303,6 +307,7 @@ export function installEnvironment(app: App): EnvironmentApi {
     const above = MathUtils.smoothstep(stage.camera.position.y - center.y, 1.45 * R, 3.2 * R);
     if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
     // one lighting for the product and the room: a little less light on the metal while the room is up (the hangar's inlet wall blows out otherwise; the factory stays calm and dark)
+    if (roomLight) stage.scene.environment = hVis > 0.5 ? roomLight : studioLight; // both maps have one size: no material recompiles
     stage.renderer.toneMappingExposure = 1 - look.exposure * hVis;
     stage.scene.environmentIntensity = 1 - look.env * hVis;
     if (hangar && hasFactory) syncFlow(hangar as Factory, hGoal, kh);

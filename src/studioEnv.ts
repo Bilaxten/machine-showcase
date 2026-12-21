@@ -28,7 +28,7 @@ export const ENVS: Record<EnvName, EnvDef> = {
     top: 0x20262e, mid: 0x5b6672, low: 0x3a4046, k: 1.0,
     panels: [
       ...row([-13.5, -4.5, 4.5, 13.5], [-9, -1.5, 6, 13.5], 13, [5.4, 1.1], 0xfff6e8, 15),
-      { at: [-2, 3.6, -15], size: [22, 8.5], col: 0xa9c6ee, k: 1.9 },            // daylight through the door
+      { at: [-2, 3.6, -15], size: [22, 8.5], col: 0xb4cbea, k: 1.3 },            // daylight through the door
     ],
   },
   factory: {

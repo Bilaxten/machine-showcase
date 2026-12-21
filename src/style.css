@@ -71,7 +71,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-0); -webkit-tap-highlight-color: transparent; }
 body {
-  background: radial-gradient(ellipse 85% 78% at 50% 40%, #30353e 0%, #1e2229 50%, #111318 100%); /* studio backdrop: near black, a breath of blue */
+  background: radial-gradient(ellipse 85% 78% at 50% 40%, #2f3239 0%, #1d2026 50%, #111215 100%); /* studio backdrop: near black, a breath of blue */
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;

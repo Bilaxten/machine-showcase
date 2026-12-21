@@ -151,12 +151,12 @@ export function buildWing(o: { R: number; yc: number; topUnits: (x: number) => n
   // the panel lines are painted into the skin colour; the same texture lifts the underside a little (emissive) so they read in the dim hall; no relief map (it doubled the cost of this big surface)
   // dark slate paint, matte: the engine is the bright thing in the room
   const base = { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.14, transparent: true, side: DoubleSide, vertexColors: true } as const;
-  const wingColour = { color: 0x474d55, metalness: 0.04, roughness: 0.8, envMapIntensity: 0.12 };
+  const wingColour = { color: 0x7c828a, metalness: 0.04, roughness: 0.6, envMapIntensity: 0.4 };
   const wingMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour }));
   const endMat = fogify(new MeshStandardMaterial({ ...base, ...wingColour }));
   // the pylon: plainer and darker, a few faint seams only
   const pmap = o.pylon;
-  const pylonMat = fogify(new MeshStandardMaterial({ map: pmap, emissive: 0x0b0d10, color: 0x3a4048, metalness: 0.04, roughness: 0.85, envMapIntensity: 0.1, transparent: true, side: DoubleSide, vertexColors: true }));
+  const pylonMat = fogify(new MeshStandardMaterial({ map: pmap, emissive: 0x0b0d10, color: 0xb8bcc0, metalness: 0.04, roughness: 0.6, envMapIntensity: 0.6, transparent: true, side: DoubleSide, vertexColors: true }));
   const group = new Group();
   group.name = 'environment-wing';
   const wing = new Mesh(wingGeometry(), [wingMat, endMat]);

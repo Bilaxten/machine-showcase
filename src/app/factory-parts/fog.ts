@@ -8,8 +8,8 @@ import { Vector3 } from 'three';
  */
 export const factoryFog = {
   /** Display-space colour (mixed after tone mapping). */
-  colour: new Vector3(0.036, 0.043, 0.052),
-  density: { value: 0.13 },
+  colour: new Vector3(0.10, 0.106, 0.115),
+  density: { value: 0.075 },
 };
 const colourU = { value: factoryFog.colour };
 

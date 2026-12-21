@@ -106,7 +106,7 @@ export async function loadModel(product: Product, base: string, renderer: import
     }
     const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
     disposables.forEach((d) => d.dispose());
-    const styled = round && (await look)?.applyLook(gltf.scene as Group, product);
+    const styled = round && (await look)?.applyLook(gltf.scene as Group);
     if (round && !styled && product.model.round?.length) {
       performance.mark('sc:round-start');
       roundShell(gltf.scene, product.model.round, window.matchMedia('(pointer: coarse)').matches ? 1 : 2); // one level on a phone: a quarter of the triangles

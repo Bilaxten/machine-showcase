@@ -110,14 +110,14 @@ export function buildPipework(o: PipeworkOptions): Pipework {
   const seg = o.coarse ? 16 : 24;
   const mats: (MeshStandardMaterial | MeshBasicMaterial)[] = [];
   const std = (color: number, rough: number, metal: number) => {
-    const m = fogify(new MeshStandardMaterial({ color, roughness: rough, metalness: metal, transparent: true, envMapIntensity: 0.3 }));
+    const m = fogify(new MeshStandardMaterial({ color, roughness: rough, metalness: metal, transparent: true, envMapIntensity: 0.8 }));
     mats.push(m); return m;
   };
   // process pipe: a dark blue-grey epoxy; flanges slightly darker; valve body a deeper blue; bright parts a dull zinc
-  const pipeM = std(0x262e34, 0.42, 0.5);
-  const valveM = std(0x15242f, 0.55, 0.25);
+  const pipeM = std(0x4a555d, 0.36, 0.5);
+  const valveM = std(0x1f3d52, 0.45, 0.25);
   const steelM = std(0x535a61, 0.5, 0.8);
-  const wheelM = std(0x4a2723, 0.65, 0.2);
+  const wheelM = std(0x7a2a22, 0.5, 0.2);
   const conduitM = std(0x15171a, 0.55, 0.1);
   const boxM = std(0x5b6168, 0.55, 0.5);
   const bandM = std(0x2b5a47, 0.55, 0.2); // service identification bands on the pipes (a muted green: water)

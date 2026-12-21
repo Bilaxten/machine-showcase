@@ -1,4 +1,4 @@
-import { Matrix4, ShaderChunk, Vector4, type Material, type Mesh } from 'three';
+import { ShaderChunk, Vector4, type Material, type Matrix4, type Mesh } from 'three';
 
 /**
  * Surface shaders of the look: everything is computed from the position in the part's own space (no UVs, no textures), so it costs a few kB
@@ -133,7 +133,6 @@ const KINDS: Record<string, string> = {
 
 export function addSurface(name: string, glsl: string) { KINDS[name] = glsl; }
 
-const nav = new Matrix4();
 /** Adds a surface to a program that the rig has already extended (see `lookHook` in src/rig.ts). */
 export function patchSurface(sh: Parameters<Material['onBeforeCompile']>[0], kind: string, mesh: Mesh) {
   const body = KINDS[kind];
@@ -141,7 +140,7 @@ export function patchSurface(sh: Parameters<Material['onBeforeCompile']>[0], kin
   const mat = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).find((x) => x.userData.look === kind);
   mesh.updateMatrix();
   // the part node sits at the engine's origin: the mesh's own matrix (it undoes the file's quantising) leads to part space
-  sh.uniforms.uPart = { value: (mesh.parent && mesh.userData.nested !== false ? mesh.matrix : nav.identity()).clone() };
+  sh.uniforms.uPart = { value: ((mesh.userData.space as Matrix4 | undefined) ?? mesh.matrix).clone() };
   sh.uniforms.uM = { value: new Vector4(...((mat?.userData.m as number[] | undefined) ?? [0, 0, 0, 0]) as [number, number, number, number]) };
   Object.assign(sh.uniforms, uniforms);
   sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vP; uniform mat4 uPart;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vP = (uPart * vec4(transformed, 1.0)).xyz;');

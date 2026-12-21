@@ -9,6 +9,8 @@ import { rng, type Mk, type Surface } from './surface';
 export const PH = 0.12;
 export const X0 = -8, X1 = 8, Z0 = -3.2, Z1 = 9, CEIL = 3.6;
 export const WALL_H = CEIL + PH;
+/** The lamps along the back wall and over the aisle: x of each, height over the floor, z of the rows. */
+export const LAMPS = { xs: [-6, -3, 0, 3, 6], y: 2.86, rows: [-2.55, 2.2] };
 
 export interface Foot { x: number; z: number; rx: number; rz: number; a: number }
 /** Footprints of everything standing on the floor (the floor texture paints a soft dark pool under each, so nothing floats). */
@@ -38,7 +40,7 @@ export function paintWall(mk: Mk, w: number, windows: boolean): Surface {
   const s = w / (X1 - X0);
   const X = (x: number) => (x - X0) * s, Y = (m: number) => h - m * s;
   const base = g.createLinearGradient(0, Y(0), 0, Y(WALL_H));
-  base.addColorStop(0, '#2d3238'); base.addColorStop(0.3, '#20252b'); base.addColorStop(0.7, '#15191d'); base.addColorStop(1, '#090b0d');
+  base.addColorStop(0, '#4c535b'); base.addColorStop(0.3, '#4a5159'); base.addColorStop(0.7, '#4a525b'); base.addColorStop(1, '#23282e');
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   // block course: mortar joints, a faint highlight above each
   const bh = 1.15;
@@ -81,12 +83,21 @@ export function paintWall(mk: Mk, w: number, windows: boolean): Surface {
   // grain
   const r = rng(7);
   for (let i = 0; i < w * h * 0.004; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
+  if (windows) { // the lamps wash the wall under them
+    g.globalCompositeOperation = 'lighter';
+    for (const x of LAMPS.xs) {
+      g.save(); g.translate(X(x), Y(LAMPS.y - 0.05)); g.scale(1, 1.25);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1.75 * s); gr.addColorStop(0, 'rgba(255,240,214,0.42)'); gr.addColorStop(0.3, 'rgba(240,226,204,0.17)'); gr.addColorStop(1, 'rgba(220,214,204,0)');
+      g.fillStyle = gr; g.fillRect(-1.75 * s, 0, 3.5 * s, 1.75 * s); g.restore();
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
   // darkness above, and towards both ends of the wall
   const top = g.createLinearGradient(0, Y(WALL_H), 0, Y(2.7));
-  top.addColorStop(0, 'rgba(4,5,6,0.96)'); top.addColorStop(1, 'rgba(4,5,6,0)');
+  top.addColorStop(0, 'rgba(4,5,6,0.6)'); top.addColorStop(1, 'rgba(4,5,6,0)');
   g.fillStyle = top; g.fillRect(0, 0, w, Y(2.7));
   const side = g.createLinearGradient(0, 0, w, 0);
-  side.addColorStop(0, 'rgba(4,5,6,0.92)'); side.addColorStop(0.2, 'rgba(4,5,6,0.25)'); side.addColorStop(0.5, 'rgba(4,5,6,0)'); side.addColorStop(0.8, 'rgba(4,5,6,0.25)'); side.addColorStop(1, 'rgba(4,5,6,0.92)');
+  side.addColorStop(0, 'rgba(4,5,6,0.6)'); side.addColorStop(0.2, 'rgba(4,5,6,0.25)'); side.addColorStop(0.5, 'rgba(4,5,6,0)'); side.addColorStop(0.8, 'rgba(4,5,6,0.25)'); side.addColorStop(1, 'rgba(4,5,6,0.6)');
   g.fillStyle = side; g.fillRect(0, 0, w, h);
   return c;
 }
@@ -98,7 +109,7 @@ export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
   const { c, g } = mk(w, h);
   const s = w / (X1 - X0);
   const X = (x: number) => (x - X0) * s, Z = (z: number) => (z - Z0) * s;
-  g.fillStyle = '#191d22'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#565859'; g.fillRect(0, 0, w, h);
   const r = rng(11);
   for (let i = 0; i < 90; i++) { // slow mottling: worn and freshly coated patches
     const cx = r() * w, cy = r() * h, rad = (0.8 + r() * 2.6) * s, v = r() < 0.5 ? 255 : 0, a = 0.015 + r() * 0.025;
@@ -119,7 +130,12 @@ export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
     gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(0.55, `rgba(0,0,0,${a * 0.5})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.save(); g.translate(X(x), Z(z)); g.scale(1, rz / rx); g.translate(-X(x), -Z(z)); g.fillStyle = gr; g.fillRect(X(x) - rx * s, Z(z) - rx * s, 2 * rx * s, 2 * rx * s); g.restore();
   };
-  soft(-0.15, 0, 1.75, 0.95, 0.5);
+  soft(-0.05, 0, 1.6, 0.86, 0.42);
+  // tight contact round the plinth: its own rectangle, blurred
+  for (const [b, a2] of [[0.05, 0.75], [0.16, 0.5]]) {
+    g.save(); g.shadowColor = `rgba(0,0,0,${a2})`; g.shadowBlur = b * 2 * s; g.shadowOffsetX = 9000; g.fillStyle = '#000';
+    g.fillRect(X(-0.05 - 0.985) - 9000, Z(-0.38), 1.97 * s, 0.76 * s); g.restore();
+  }
   soft(a.suction + 0.29, 0, 0.3, 0.3, 0.55);
   soft(a.discharge, Z0 * 0.52, 0.28, 0.28, 0.5);
   for (const t of a.terminals) soft(t[0], t[1] - 0.7, 0.24, 0.24, 0.3);
@@ -142,7 +158,7 @@ export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
     gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.5, `rgba(${col},${a * 0.38})`); gr.addColorStop(1, `rgba(${col},0)`);
     g.save(); g.translate(X(x), Z(z)); g.scale(1, rz / rx); g.translate(-X(x), -Z(z)); g.fillStyle = gr; g.fillRect(X(x) - rx * s, Z(z) - rx * s, 2 * rx * s, 2 * rx * s); g.restore();
   };
-  pool(-0.1, 0, 3.6, 2.4, 0.2);
+  pool(-0.1, 0, 3.6, 2.4, 0.13, '236,230,218');
   pool(-4.6, 0.5, 2.6, 1.6, 0.05);
   pool(4.4, 0.5, 2.6, 1.6, 0.05);
   const spill = g.createLinearGradient(0, Z(Z0), 0, Z(Z0 + 2.4));
@@ -152,7 +168,7 @@ export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
   // the room falls off into darkness with distance from the pump
   const cx = X(0), cz = Z(0), rr = 8.6 * s;
   const fall = g.createRadialGradient(cx, cz, 2.2 * s, cx, cz, rr);
-  fall.addColorStop(0, 'rgba(5,6,8,0)'); fall.addColorStop(1, 'rgba(5,6,8,0.92)');
+  fall.addColorStop(0, 'rgba(5,6,8,0)'); fall.addColorStop(1, 'rgba(5,6,8,0.55)');
   g.save(); g.fillStyle = fall; g.fillRect(0, 0, w, h); g.restore();
   return c;
 }

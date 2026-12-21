@@ -124,7 +124,7 @@ export function buildProps(o: PropsOptions): Props {
   if (solid.length) {
     const g = merge(solid.map((s) => strip(s.getAttribute('color') ? s : shade(s, [0.4, 0.4, 0.4]))));
     tris = g.index ? g.index.count / 3 : g.getAttribute('position').count / 3;
-    const m = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05, color: 0x5a6068, envMapIntensity: 0.2, transparent: true }));
+    const m = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05, color: 0xc4c8cc, envMapIntensity: 0.6, transparent: true }));
     materials.push(m);
     const mesh = new Mesh(g, m); mesh.renderOrder = -5; mesh.frustumCulled = false; objects.push(mesh);
   }

@@ -73,7 +73,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
   const { mpu, coarse } = o, S = 1 / mpu;
   const out = new Layout(S, -0.05, 0.38), inn = new Layout(S, 0);
   const objects: Object3D[] = [];
-  const solid = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, color: 0x62676f, envMapIntensity: 0.1, transparent: true, side: DoubleSide }));
+  const solid = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.02, color: 0xc4c8cc, envMapIntensity: 0.5, transparent: true, side: DoubleSide }));
   const shadow = fogify(new MeshBasicMaterial({ map: blobTexture(), vertexColors: true, transparent: true, depthWrite: false }));
   const mesh = (g: BufferGeometry | null, m: MeshStandardMaterial | MeshBasicMaterial, order: number) => {
     if (!g) return; const me = new Mesh(g, m); me.renderOrder = order; me.frustumCulled = false; objects.push(me);
