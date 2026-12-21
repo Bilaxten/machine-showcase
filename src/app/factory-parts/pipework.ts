@@ -33,6 +33,8 @@ export interface PipeworkOptions {
   /** Where the discharge line enters the back wall. */
   wallZ: number;
   coarse: boolean;
+  /** Without bolts and without the parts of a configuration: for the lines of the second bay. */
+  plain?: boolean;
 }
 
 export interface Pipework {
@@ -74,9 +76,11 @@ function ring(c: Vector3, dir: Vector3, r: number, n: number, phase = 0): Vector
   const [a, b] = basis(dir);
   return Array.from({ length: n }, (_, i) => c.clone().addScaledVector(a, r * Math.cos(phase + (i / n) * Math.PI * 2)).addScaledVector(b, r * Math.sin(phase + (i / n) * Math.PI * 2)));
 }
+/** A bolt head or nut: six sides and the far end; the end that sits on the metal is never seen. */
+const hex = (a: Vector3, b: Vector3, r: number) => { const g = cyl(a, b, r, 6); for (const n of ['position', 'normal']) { const at = g.getAttribute(n); g.setAttribute(n, new Float32BufferAttribute((at.array as Float32Array).slice(0, 54 * 3), 3)); } return g; };
 /** Hex-ish heads (six sides) on a bolt circle. */
-const heads = (c: Vector3, dir: Vector3, rc: number, n: number, phase: number, r: number, h: number) =>
-  ring(c, dir, rc, n, phase).map((p) => cyl(p, p.clone().addScaledVector(dir, h), r, 6));
+const headsOn = (c: Vector3, dir: Vector3, rc: number, n: number, phase: number, r: number, h: number) =>
+  ring(c, dir, rc, n, phase).map((p) => hex(p, p.clone().addScaledVector(dir, h), r));
 
 /** A circular arc of a pipe: starts at p0 heading d0, turns towards d1 (perpendicular) with centreline radius rb. */
 class Arc3 extends Curve<Vector3> {
@@ -88,7 +92,7 @@ class Arc3 extends Curve<Vector3> {
   }
 }
 const bendEnd = (p0: Vector3, d0: Vector3, d1: Vector3, rb: number) => p0.clone().addScaledVector(d0, rb).addScaledVector(d1, rb);
-const bend = (p0: Vector3, d0: Vector3, d1: Vector3, rb: number, r: number, seg: number) => strip(new TubeGeometry(new Arc3(p0, d0, d1, rb), seg, r, Math.max(10, seg), false));
+const bend = (p0: Vector3, d0: Vector3, d1: Vector3, rb: number, r: number, seg: number) => strip(new TubeGeometry(new Arc3(p0, d0, d1, rb), seg, r, seg < 12 ? 16 : 24, false));
 
 /** Smooth rings along a line: tapers and cast bodies. Each entry is a centre and a radius; the rings stay square to `dir` (an eccentric reducer keeps its faces parallel). */
 function loft(dir: Vector3, rings: [Vector3, number][], seg: number): BufferGeometry {
@@ -134,7 +138,7 @@ function dial(): CanvasTexture {
 }
 
 export function buildPipework(o: PipeworkOptions): Pipework {
-  const seg = o.coarse ? 16 : 24;
+  const seg = o.plain ? 14 : o.coarse ? 16 : 24, heads = o.plain ? (): BufferGeometry[] => [] : headsOn;
   const mats: (MeshStandardMaterial | MeshBasicMaterial)[] = [];
   const std = (color: number, rough: number, metal: number) => {
     const m = fogify(new MeshStandardMaterial({ color, roughness: rough, metalness: metal, transparent: true, envMapIntensity: 0.8 }));
@@ -156,7 +160,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
 
   const BA: BufferGeometry[] = [], P: BufferGeometry[] = [], VB: BufferGeometry[] = [], ST: BufferGeometry[] = [], WH: BufferGeometry[] = [], PO: BufferGeometry[] = [], AR: BufferGeometry[] = [];
   /** A weld bead round a joint. */
-  const weld = (c: Vector3, dir: Vector3, r: number) => { if (!o.coarse) P.push(strip(new TorusGeometry(r + 0.0006, 0.0034, 4, seg).applyMatrix4(new Matrix4().compose(c, new Quaternion().setFromUnitVectors(V(0, 0, 1), dir), V(1, 1, 1))))); };
+  const weld = (c: Vector3, dir: Vector3, r: number) => { if (!o.coarse) P.push(strip(new TorusGeometry(r + 0.0006, 0.0034, 3, 18).applyMatrix4(new Matrix4().compose(c, new Quaternion().setFromUnitVectors(V(0, 0, 1), dir), V(1, 1, 1))))); };
   let tris = 0;
   const floor = o.floorY;
   let faceGeo: BufferGeometry | undefined;
@@ -186,13 +190,13 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     P.push(disc(c(x), d, RF, 0.02, seg)); const v0 = x; x += 0.02;
     VB.push(cyl(c(x), c(x + 0.046), 0.086, seg)); const vm = c(x + 0.023); x += 0.046;
     P.push(disc(c(x), d, RF, 0.02, seg)); x += 0.02;
-    for (const p of ring(c(0), d, 0.096, 8, 0.3927)) ST.push(cyl(p.clone().addScaledVector(d, v0 - 0.01), p.clone().addScaledVector(d, x + 0.01), 0.0065, 6), cyl(p.clone().addScaledVector(d, v0 - 0.01), p.clone().addScaledVector(d, v0), 0.011, 6), cyl(p.clone().addScaledVector(d, x), p.clone().addScaledVector(d, x + 0.01), 0.011, 6));
+    for (const p of ring(c(0), d, 0.096, 8, 0.3927)) { const at = (h: number) => p.clone().addScaledVector(d, h); ST.push(cyl(at(v0), at(x), 0.0065, 6, true)); if (!o.plain) ST.push(hex(at(v0), at(v0 - 0.01), 0.011), hex(at(x), at(x + 0.01), 0.011)); }
     VB.push(cyl(vm.clone().addScaledVector(Y, 0.08), vm.clone().addScaledVector(Y, 0.15), 0.021, 12), disc(vm.clone().addScaledVector(Y, 0.15), Y, 0.038, 0.008, 14));
     ST.push(cyl(vm.clone().addScaledVector(Y, 0.158), vm.clone().addScaledVector(Y, 0.18), 0.009, 8));
     WH.push(strip(new BoxGeometry(0.2, 0.009, 0.026).translate(vm.x - 0.07, vm.y + 0.176, vm.z)), strip(new BoxGeometry(0.075, 0.017, 0.032).translate(vm.x - 0.14, vm.y + 0.176, vm.z)));
     weld(c(x + 0.001), d, R); P.push(cyl(c(x), c(x + 0.03), R, seg, true)); x += 0.03; weld(c(x), d, R);
     const rb = 0.14, p1 = c(x), p2 = bendEnd(p1, d, down, rb);
-    P.push(bend(p1, d, down, rb, R, o.coarse ? 10 : 18)); weld(p2, Y, R);
+    P.push(bend(p1, d, down, rb, R, o.coarse ? 10 : 12)); weld(p2, Y, R);
     // the water's path: up from the floor collar, round the bend, along the run into the pump's flange face
     flowSuction.push(V(p2.x, floor + 0.04, p2.z), ...arcPts(p1, d, down, rb).reverse(), c(t + 0.09), at.clone());
     P.push(cyl(p2, V(p2.x, floor + 0.012, p2.z), R, seg, true));
@@ -216,7 +220,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
   /** Two flanges face to face with a gasket line, and their studs. */
   const joint = (a: BufferGeometry[], b: BufferGeometry[]) => {
     a.push(disc(yAt(k), dd, fr, ft, seg)); b.push(disc(yAt(k + ft + 0.002), dd, fr, ft, seg));
-    for (const p of ring(dat, dd, bc, nb, 0.3927)) { const lo = k - 0.01, hi = k + 2 * ft + 0.012; ST.push(cyl(p.clone().addScaledVector(dd, lo), p.clone().addScaledVector(dd, lo + 0.01), 0.0105, 6), cyl(p.clone().addScaledVector(dd, hi - 0.01), p.clone().addScaledVector(dd, hi), 0.0105, 6)); if (!o.coarse) ST.push(cyl(p.clone().addScaledVector(dd, lo - 0.006), p.clone().addScaledVector(dd, hi + 0.006), 0.0055, 6)); }
+    if (!o.plain) for (const p of ring(dat, dd, bc, nb, 0.3927)) { const lo = k - 0.01, hi = k + 2 * ft + 0.012; ST.push(hex(p.clone().addScaledVector(dd, lo + 0.01), p.clone().addScaledVector(dd, lo), 0.0105), hex(p.clone().addScaledVector(dd, hi - 0.01), p.clone().addScaledVector(dd, hi), 0.0105)); }
     k += 2 * ft + 0.002;
   };
   joint(P, VB);
@@ -244,7 +248,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     VB.push(cyl(y1.clone().addScaledVector(side, -0.04), y1.clone().addScaledVector(side, 0.04), 0.0115, 10));
     const hub = mid.clone().addScaledVector(sd, 0.246), rimR = 0.082, [u, w] = basis(sd);
     ST.push(cyl(n1, hub.clone().addScaledVector(sd, 0.05), 0.0075, 10));
-    WH.push(strip(new TorusGeometry(rimR, 0.0082, 8, o.coarse ? 22 : 40).applyMatrix4(new Matrix4().compose(hub, new Quaternion().setFromUnitVectors(V(0, 0, 1), sd), V(1, 1, 1)))));
+    WH.push(strip(new TorusGeometry(rimR, 0.0082, 6, o.coarse ? 22 : 32).applyMatrix4(new Matrix4().compose(hub, new Quaternion().setFromUnitVectors(V(0, 0, 1), sd), V(1, 1, 1)))));
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.4; WH.push(cyl(hub, hub.clone().addScaledVector(u, Math.cos(a) * rimR).addScaledVector(w, Math.sin(a) * rimR), 0.0055, 6)); }
     WH.push(cyl(hub.clone().addScaledVector(sd, -0.012), hub.clone().addScaledVector(sd, 0.015), 0.018, 12));
     k += len;
@@ -258,13 +262,13 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     WH.push(cyl(at(0.052).addScaledVector(Y, 0.028), at(0.092).addScaledVector(Y, 0.03), 0.0042, 6));
     const c0 = at(0.094), c1 = at(0.124);
     PO.push(cyl(c0, c1, 0.047, seg));
-    ST.push(strip(new TorusGeometry(0.047, 0.0048, 8, o.coarse ? 18 : 32).applyMatrix4(new Matrix4().compose(c1, new Quaternion().setFromUnitVectors(V(0, 0, 1), g), V(1, 1, 1)))));
+    ST.push(strip(new TorusGeometry(0.047, 0.0048, 6, o.coarse ? 18 : 24).applyMatrix4(new Matrix4().compose(c1, new Quaternion().setFromUnitVectors(V(0, 0, 1), g), V(1, 1, 1)))));
     faceGeo = new CircleGeometry(0.0435, o.coarse ? 20 : 32).applyMatrix4(new Matrix4().compose(c1.clone().addScaledVector(g, 0.0004), new Quaternion().setFromUnitVectors(V(0, 0, 1), g), V(1, 1, 1)));
   }
   // ---- up, round, and level back to the tee in the common header ----
   const rb = 0.14, kBend = HY - rb - dat.y, b0 = yAt(kBend), back = V(0, 0, -1), b1 = bendEnd(b0, dd, back, rb), tee = V(b1.x, b1.y, HZ + HR);
   weld(yAt(k + 0.001), dd, rd); P.push(cyl(yAt(k), b0, rd, seg, true)); weld(b0, dd, rd);
-  P.push(bend(b0, dd, back, rb, rd, o.coarse ? 10 : 18)); weld(b1, back, rd);
+  P.push(bend(b0, dd, back, rb, rd, o.coarse ? 10 : 12)); weld(b1, back, rd);
   P.push(cyl(b1, V(tee.x, tee.y, HZ), rd, seg, true));
   P.push(loft(back, [[tee.clone().addScaledVector(back, -0.05), rd + 0.001], [tee.clone().addScaledVector(back, -0.018), rd + 0.004], [tee.clone().addScaledVector(back, 0.004), rd + 0.018]], seg));
   flowDischarge.push(dat.clone(), b0.clone(), ...arcPts(b0, dd, back, rb).slice(1), V(b1.x, b1.y, HZ + HR + 0.02));
@@ -292,22 +296,22 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     return mesh;
   };
   const objects: Object3D[] = [];
-  for (const [id, t] of Object.entries(o.terminals)) {
+  if (!o.plain) for (const [id, t] of Object.entries(o.terminals)) {
     const [tx, ty, tz] = t;
     // the motor cable hangs from its gland to a steel conduit behind the base; the conduit runs along the plinth and up the post to the isolator
     const cx = tx - 0.07, cz = -0.345;
     const pts = [V(tx, ty, tz - 0.012), V(tx, ty + 0.004, tz - 0.075), V(tx - 0.01, ty - 0.045, tz - 0.15), V(tx - 0.035, ty - 0.17, cz + 0.035), V(cx, 0.19, cz), V(cx, 0.105, cz)];
-    const tube = strip(new TubeGeometry(new CatmullRomCurve3(pts, false, 'centripetal'), o.coarse ? 22 : 40, 0.0135, 8, false));
+    const tube = strip(new TubeGeometry(new CatmullRomCurve3(pts, false, 'centripetal'), o.coarse ? 18 : 28, 0.0135, 7, false));
     const gland = cyl(V(tx, ty, tz), V(tx, ty, tz - 0.034), 0.02, 8);
     const nut = cyl(V(tx, ty, tz - 0.026), V(tx, ty, tz - 0.04), 0.0235, 6);
     const cm = toMesh([tube], conduitM, -2);
     const gm = toMesh([gland, nut], steelM, -2);
     const run = [V(cx, 0.115, cz), V(cx, 0.06, cz), V(cx, 0.012, cz), V(cx - 0.045, -0.006, cz), V(cx - 0.12, -0.006, cz), V(-1.0, -0.006, cz), V(-1.075, -0.006, cz), V(-1.115, -0.02, cz), V(-1.12, floor + 0.05, cz), V(-1.125, floor + 0.018, cz - 0.02), V(-1.16, floor + 0.014, cz - 0.06), V(-1.33, floor + 0.014, -0.53), V(-1.358, floor + 0.022, -0.548), V(-1.362, floor + 0.07, -0.55), V(-1.362, 0.5, -0.55), V(-1.362, 0.81, -0.55)];
-    const fb = toMesh([new TubeGeometry(new CatmullRomCurve3(run, false, 'centripetal'), o.coarse ? 60 : 120, 0.0125, 10, false), cyl(V(cx, 0.128, cz), V(cx, 0.095, cz), 0.0185, 10),
+    const fb = toMesh([new TubeGeometry(new CatmullRomCurve3(run, false, 'centripetal'), o.coarse ? 44 : 64, 0.0125, 7, false), cyl(V(cx, 0.128, cz), V(cx, 0.095, cz), 0.0185, 10),
       ...[-0.62, -0.95].filter((x) => x < cx - 0.1).map((x) => new BoxGeometry(0.022, 0.006, 0.062).translate(x, 0.0075, cz)), new BoxGeometry(0.05, 0.006, 0.02).translate(-1.345, 0.3, -0.537)], boxM, -2);
     for (const m of [cm, gm, fb]) { m.visible = false; m.name = `conduit-${id}`; objects.push(m); variants.push({ key: `motor-${id}`, kind: 'motor', value: id, mesh: m }); }
   }
-  {
+  if (!o.plain) {
     const sh: BufferGeometry[] = [];
     for (const x of o.anchors.x) for (const sg of [-1, 1]) {
       sh.push(cyl(V(x, -0.03, sg * o.anchors.z), V(x, 0.012, sg * o.anchors.z), 0.0075, 8)); // the base brings its own washers and nuts

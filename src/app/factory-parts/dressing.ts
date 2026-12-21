@@ -80,6 +80,12 @@ class Kit {
   box(x: number, y0: number, z: number, w: number, h: number, d: number, c: C, lo = 0.5, hi = 1) {
     this.push(new BoxGeometry(w, h, d).translate(x, y0 + h / 2, z), c, lo, hi);
   }
+  /** A grating bar along z: its top and its two long sides, the rest is never seen. */
+  slat(x: number, y0: number, z: number, w: number, h: number, d: number, c: C, lo = 0.5, hi = 1) {
+    const g = new BoxGeometry(w, h, d).translate(x, y0 + h / 2, z);
+    g.setIndex(Array.from(g.index!.array).slice(0, 18)); // +x, -x, +y
+    this.push(g, c, lo, hi);
+  }
   /** Cylinder from a to b. */
   cyl(a: Vector3, b: Vector3, r: number, c: C, seg = this.seg, open = false, r1 = r, lo = 0.45, hi = 1) {
     const len = a.distanceTo(b);
@@ -114,9 +120,10 @@ class Kit {
   bolts(c0: Vector3, dir: Vector3, rc: number, n: number, r: number, c: C) {
     if (this.coarse) return;
     const d = dir.clone().normalize(), u = new Vector3().crossVectors(d, Math.abs(d.y) > 0.9 ? V(1, 0, 0) : Y).normalize(), w = new Vector3().crossVectors(d, u).normalize();
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i++) { // open at the foot: that end sits on the flange
       const t = (i / n) * Math.PI * 2 + 0.3, p = c0.clone().addScaledVector(u, Math.cos(t) * rc).addScaledVector(w, Math.sin(t) * rc);
-      this.cyl(p, p.clone().addScaledVector(d, r * 1.1), r, c, 6);
+      const g = new CylinderGeometry(r, r, r * 1.1, 6, 1); g.setIndex(Array.from(g.index!.array).slice(0, 54));
+      this.push(g.applyMatrix4(new Matrix4().compose(p.addScaledVector(d, r * 0.55), new Quaternion().setFromUnitVectors(Y, d), V(1, 1, 1))), c, 0.45, 1);
     }
   }
   /** A flanged joint (two discs, bolts) across a pipe running along dir. */
@@ -289,13 +296,13 @@ function sump(k: Kit, fl: number) {
   k.box((tx0 + tx1) / 2, fl, tz, tx1 - tx0, 0.003, 0.3, P.base, 1, 1);
   k.box((tx0 + tx1) / 2, fl + 0.003, tz - 0.16, tx1 - tx0, 0.016, 0.03, P.steel); k.box((tx0 + tx1) / 2, fl + 0.003, tz + 0.16, tx1 - tx0, 0.016, 0.03, P.steel);
   const n = Math.round((tx1 - tx0) / (k.coarse ? 0.15 : 0.075));
-  for (let i = 0; i <= n; i++) k.box(tx0 + ((tx1 - tx0) * i) / n, fl + 0.006, tz, 0.03, 0.012, 0.3, P.dark.map((v) => v * 1.1) as C, 0.8, 1);
+  for (let i = 0; i <= n; i++) k.slat(tx0 + ((tx1 - tx0) * i) / n, fl + 0.006, tz, 0.03, 0.012, 0.3, P.dark.map((v) => v * 1.1) as C, 0.8, 1);
   // the sump: a frame with a grating
   k.box((x0 + x1) / 2, fl, (z0 + z1) / 2, x1 - x0, 0.003, z1 - z0, P.base, 1, 1);
   k.box((x0 + x1) / 2, y, z0, x1 - x0, 0.016, 0.04, P.steel); k.box((x0 + x1) / 2, y, z1, x1 - x0, 0.016, 0.04, P.steel);
   k.box(x0, y, (z0 + z1) / 2, 0.04, 0.016, z1 - z0, P.steel); k.box(x1, y, (z0 + z1) / 2, 0.04, 0.016, z1 - z0, P.steel);
   const m = Math.round((x1 - x0) / 0.1);
-  for (let i = 1; i < m; i++) k.box(x0 + ((x1 - x0) * i) / m, y + 0.004, (z0 + z1) / 2, 0.03, 0.012, z1 - z0, P.dark.map((v) => v * 1.1) as C, 0.8, 1);
+  for (let i = 1; i < m; i++) k.slat(x0 + ((x1 - x0) * i) / m, y + 0.004, (z0 + z1) / 2, 0.03, 0.012, z1 - z0, P.dark.map((v) => v * 1.1) as C, 0.8, 1);
   // a yellow guard rail on the three open sides (a muted ochre): posts, top rail, mid rail, toe plate
   const rail = (ax: number, az: number, bx: number, bz: number) => {
     const L = Math.hypot(bx - ax, bz - az), cnt = Math.max(1, Math.round(L / 1.2));

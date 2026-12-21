@@ -15,6 +15,9 @@ export async function loadStandby(url: string): Promise<BufferGeometry | null> {
       if (!m.isMesh) return;
       // two motors may share one mesh, so only the names of nodes count, not those of the primitives inside them
       for (let p = m as Mesh['parent']; p; p = p.parent) if (gltf.parser.associations.get(p)?.nodes !== undefined && /__(m1|m3|b2)/.test(p.name)) return;
+      // what the housings hide at this distance stays out: impeller, coupling halves, the motor's inside, small bolts
+      const at = m.parent === gltf.scene ? m.name : m.parent?.name ?? '';
+      if (/^(impeller|coupling|coupling_spider|coupling_hub_pump)$/.test(at) || /^(motor|terminal|base)/.test(at) && (m.material as MeshStandardMaterial).name === 'fastener' || /^motor/.test(at) && /^(cast_iron|bronze|rotor_steel)$/.test((m.material as MeshStandardMaterial).name)) return;
       const src = m.geometry, mat = m.material as MeshStandardMaterial, n = src.getAttribute('position').count, g = new BufferGeometry();
       const col = mat.map && !/^guard/.test(mat.name) ? new Color(0.5, 0.5, 0.5) : mat.color, k = mat.metalness > 0.5 ? 0.3 : /^guard/.test(mat.name) ? 0.5 : 0.62, vc = src.getAttribute('color');
       for (const name of ['position', 'normal']) { const a = src.getAttribute(name), f = new Float32Array(n * 3); for (let i = 0; i < n; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } g.setAttribute(name, new Float32BufferAttribute(f, 3)); }

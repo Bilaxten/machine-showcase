@@ -277,7 +277,9 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   // ---- the standby set in the second bay: the same pump, the same lines, on its own plinth ----
   const BAY = 3.3;
   if (o.standby) {
-    const st = [strip(o.standby.clone()).translate(BAY, 0, 0), ...pipes.copy(BAY)];
+    const lines = buildPipework({ suction: def.ports.suction, discharge: def.ports.discharge, terminals: def.terminals, anchors: def.anchors, floorY: fl, wallZ: Z0, coarse: true, plain: true });
+    const st = [strip(o.standby.clone()).translate(BAY, 0, 0), ...lines.copy(BAY)];
+    lines.dispose();
     mk(count(plinthGeo.clone().translate(BAY, 0, 0)), plinthMat, -3);
     mk(count(bedOf(-0.9 + BAY, 0.72 + BAY, 0.203)), groutMat, -2.5);
     await pause();
