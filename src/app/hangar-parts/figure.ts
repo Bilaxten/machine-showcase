@@ -1,4 +1,5 @@
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Mesh } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, type MeshStandardMaterial } from 'three';
+import { canvas } from './shared';
 
 /**
  * The scale figure of both rooms: a worker in a hard hat (public/env/factory-worker.glb, built by scripts/bake-worker.mjs; CC BY 4.0,
@@ -46,4 +47,30 @@ export function figureGeometry(figure: BufferGeometry | null | undefined, height
   g.translate(0, -bb.min.y * k, 0);
   g.computeBoundingBox();
   return g;
+}
+
+/** Work clothes instead of smooth plastic: a fine weave, folds that catch less light underneath, and no shine. `metres` per model unit. */
+export function clothShade(m: MeshStandardMaterial, metres = 1) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.vertexShader = 'varying vec3 vCp; varying vec3 vCn;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n vCp = position * ${metres.toFixed(4)}; vCn = normal;`);
+    s.fragmentShader = 'varying vec3 vCp; varying vec3 vCn;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 n = normalize(vCn), q = vCp * 34.0; float fold = sin(q.y * 0.9 + 2.2 * sin(q.x * 0.55) + 1.4 * sin(q.z * 0.6)) * sin(q.x * 0.4 - q.y * 0.35 + 1.7);
+        float cloth = smoothstep(0.08, 0.16, vCp.y) * (1.0 - smoothstep(1.46, 1.52, vCp.y));
+        diffuseColor.rgb *= mix(1.0, 0.86 + 0.16 * fold, cloth) * (0.62 + 0.38 * smoothstep(-0.7, 0.6, n.y)) * mix(0.72, 1.0, smoothstep(0.0, 0.5, vCp.y)); }`);
+  };
+  m.customProgramCacheKey = () => `${key}-cloth`;
+}
+
+/** The figure's shadow (1.2 m square, turned with him): tight and dark at the two boots, a faint wide one round them. */
+export function bootShadow(): CanvasTexture {
+  const c = canvas(128, 128), g = c.getContext('2d', { willReadFrequently: true })!;
+  const spot = (x: number, y: number, rx: number, ry: number, a: number) => {
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    const q = g.createRadialGradient(0, 0, 0, 0, 0, rx); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.45, `rgba(0,0,0,${a * 0.5})`); q.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = q; g.fillRect(-rx, -rx, 2 * rx, 2 * rx); g.restore();
+  };
+  spot(64, 58, 56, 44, 0.34); spot(52, 66, 13, 19, 0.85); spot(77, 66, 13, 19, 0.85);
+  return new CanvasTexture(c);
 }

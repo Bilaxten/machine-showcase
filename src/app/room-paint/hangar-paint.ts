@@ -6,12 +6,12 @@ import { rng, type Mk, type Surface } from './surface';
  * the picture: change them only on purpose.
  */
 
-export const CEIL = 56;
-export const X0 = -64, X1 = 64, Z0 = -26, Z1 = 64;
+export const CEIL = 40;
+export const X0 = -64, X1 = 64, Z0 = -26, Z1 = 54;
 /** The back wall's door opening (centre x, width, height). */
 export const DOOR = { x: -6, w: 46, h: 24 };
 /** The engine's contact-shadow plane: size and centre (units, hangar-local). */
-export const AX = 34, AZ = 50, aoX = 6, aoZ = -24;
+export const AX = 44, AZ = 44, aoX = 2, aoZ = 0;
 /** The sky card and apron stop within the camera's far plane (200): the card hangs 80 units behind the door. */
 export const SKY = { w: 400, h: 120, y0: -10, z: -80 };
 export const APRON = { w: 400, d: 80 };
@@ -20,7 +20,7 @@ export const LAMPS_X = [21, 32, 43, 54], LAMPS_Z = [-19, -8, 27, 45]; // beside 
 /** Height the lamps hang at, over the floor. */
 export const LAMP_Y = 11.6;
 /** The wing's span stations (R units), which the skin's seams follow. */
-const WZ0 = -4.4, WZ1 = 8.8;
+export const WZ0 = -8.6, WZ1 = 13;
 
 /** The wall: cladding, pilasters, a dado band, and (back wall) the door opening onto dim daylight with a faint aircraft nose in it. */
 export function paintWall(mk: Mk, w: number, h: number, withDoor: boolean): Surface {
@@ -28,7 +28,7 @@ export function paintWall(mk: Mk, w: number, h: number, withDoor: boolean): Surf
   const s = w / (X1 - X0); // px per unit
   const X = (x: number) => (x - X0) * s, Y = (y: number) => h - (y / CEIL) * h;
   const base = g.createLinearGradient(0, Y(0), 0, Y(CEIL));
-  base.addColorStop(0, '#5c6167'); base.addColorStop(9 / CEIL, '#6b7076'); base.addColorStop(18 / CEIL, '#3d4147'); base.addColorStop(1, '#14171b');
+  base.addColorStop(0, '#5c6167'); base.addColorStop(9 / CEIL, '#6b7076'); base.addColorStop(20 / CEIL, '#4a4f56'); base.addColorStop(1, '#2b3036');
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   // profiled cladding: fine vertical ribs
   for (let x = X0; x < X1; x += 0.9) {
@@ -81,10 +81,10 @@ export function paintWall(mk: Mk, w: number, h: number, withDoor: boolean): Surf
   // darkness above and a touch of grain, so the cladding never reads as a flat ramp
   const r = rng(7);
   for (let i = 0; i < w * h * 0.004; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
-  const top = g.createLinearGradient(0, Y(CEIL), 0, Y(34));
-  top.addColorStop(0, 'rgba(4,5,6,0.7)'); top.addColorStop(1, 'rgba(4,5,6,0)');
-  g.fillStyle = top; g.fillRect(0, 0, w, Y(34));
-  const hi = g.createLinearGradient(0, Y(30), 0, Y(14)); hi.addColorStop(0, 'rgba(3,4,5,0.45)'); hi.addColorStop(1, 'rgba(3,4,5,0)');
+  const top = g.createLinearGradient(0, Y(CEIL), 0, Y(26));
+  top.addColorStop(0, 'rgba(4,5,6,0.35)'); top.addColorStop(1, 'rgba(4,5,6,0)');
+  g.fillStyle = top; g.fillRect(0, 0, w, Y(26));
+  const hi = g.createLinearGradient(0, Y(30), 0, Y(14)); hi.addColorStop(0, 'rgba(3,4,5,0.12)'); hi.addColorStop(1, 'rgba(3,4,5,0)');
   g.fillStyle = hi; g.fillRect(0, Y(30), w, Y(14) - Y(30));
   return c;
 }
@@ -135,6 +135,23 @@ export function paintFloor(mk: Mk, w: number, h: number, pools: [number, number,
   };
   hatch(DOOR.x - DOOR.w / 2, Z0 + 0.3, DOOR.x + DOOR.w / 2, Z0 + 1.2);
   hatch(bx0 + arm + 0.8, bz0 - 0.45, bx1 - arm - 0.8, bz0 + 0.1);
+  // wear: the wheel tracks of the tugs in and out of the door, turning scuffs, a few old drips, slabs of slightly different age
+  const rw = rng(29);
+  for (let x = X0 + 4; x < X1; x += 12) for (let z = Z0 + 2; z < Z1; z += 12) { g.fillStyle = rw() < 0.5 ? `rgba(255,255,255,${(rw() * 0.03).toFixed(3)})` : `rgba(0,0,0,${(rw() * 0.09).toFixed(3)})`; g.fillRect(X(x), Z(z), 12 * sx, 12 * sz); }
+  const track = (p: [number, number][], gauge: number, a: number) => {
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+      g.strokeStyle = `rgba(10,11,13,${(a * (0.5 + rw() * 0.6)).toFixed(3)})`; g.lineWidth = (0.16 + rw() * 0.2) * sx; g.beginPath();
+      const o = s * gauge + (rw() - 0.5) * 0.35;
+      p.forEach(([x, z], i) => { const q = p[Math.min(i + 1, p.length - 1)], b = p[Math.max(i - 1, 0)], l = Math.hypot(q[0] - b[0], q[1] - b[1]) || 1, nx = -(q[1] - b[1]) / l, nz = (q[0] - b[0]) / l; if (i) g.lineTo(X(x + nx * o), Z(z + nz * o)); else g.moveTo(X(x + nx * o), Z(z + nz * o)); });
+      g.stroke();
+    }
+  };
+  const arc = (cx: number, cz: number, rad: number, a0: number, a1: number): [number, number][] => Array.from({ length: 28 }, (_, i) => { const t = a0 + ((a1 - a0) * i) / 27; return [cx + Math.cos(t) * rad, cz + Math.sin(t) * rad]; });
+  g.lineCap = 'butt';
+  track([[-19, Z0], [-19, -8], ...arc(-6, -8, 13, Math.PI, Math.PI * 0.55)], 1.5, 0.15);
+  track([...arc(8, Z0, 22, Math.PI * 0.02, Math.PI * 0.5), [-20, Z0 + 22]], 1.5, 0.11);
+  track(arc(22, 16, 13, Math.PI * 0.9, Math.PI * 1.7), 1.3, 0.14); track(arc(-24, 20, 15, -0.5, 1.1), 1.5, 0.12);
+  for (let i = 0; i < 46; i++) { const x = -26 + rw() * 60, z = -20 + rw() * 44, q = 0.12 + rw() * rw() * 0.6; g.fillStyle = `rgba(12,12,13,${(0.05 + rw() * 0.11).toFixed(3)})`; g.beginPath(); g.ellipse(X(x), Z(z), q * sx, q * sz * (0.6 + rw() * 0.5), rw() * 3, 0, Math.PI * 2); g.fill(); }
   // pools of light under the luminaires (and the cold daylight spill from the door)
   g.globalCompositeOperation = 'lighter';
   for (const [x, z, k] of pools) {
@@ -160,7 +177,7 @@ export function paintFloor(mk: Mk, w: number, h: number, pools: [number, number,
   // falloff: darker with distance from the engine bay (the room falls off into darkness)
   const cx = X(0), cz = Z(0), rr = 52 * sx;
   const fall = g.createRadialGradient(cx, cz, 14 * sx, cx, cz, rr);
-  fall.addColorStop(0, 'rgba(6,7,9,0)'); fall.addColorStop(1, 'rgba(6,7,9,0.62)');
+  fall.addColorStop(0, 'rgba(6,7,9,0)'); fall.addColorStop(1, 'rgba(6,7,9,0.42)');
   g.save(); g.translate(cx, cz); g.scale(1, sz / sx); g.translate(-cx, -cz); g.fillStyle = fall; g.fillRect(cx - rr * 1.6, cz - rr * 1.6 * (sx / sz), rr * 3.2, rr * 3.2 * (sx / sz)); g.restore();
   return c;
 }
@@ -173,23 +190,18 @@ export function paintAo(mk: Mk, R: number, xa: number, xb: number): Surface {
   const px = (x: number) => (x - aoX + AX / 2) * kx, pz = (z: number) => (z - aoZ + AZ / 2) * kz;
   {
     // the wing's shadow: its plan outline, blurred by an off-canvas shadow (works in every browser, unlike a canvas filter)
-    const le = (zr: number) => -0.31 + 0.577 * zr, ch = (zr: number) => 3.85 - 0.17 * zr;
-    const zs = [-7.2, -3, 0, 3, 6, 8.8].map((zr) => zr);
+    const le = (zr: number) => 0.42 - 0.5 * zr, ch = (zr: number) => 4.2 + 0.28 * zr;
+    const zs = [-7.8, -3, 0, 3, 6, 10];
     const outline: [number, number][] = [...zs.map((zr): [number, number] => [le(zr) * R, zr * R]), ...[...zs].reverse().map((zr): [number, number] => [(le(zr) + ch(zr)) * R, zr * R])];
     const off = 4000;
     ag.save();
-    ag.shadowColor = 'rgba(0,0,0,0.3)'; ag.shadowBlur = 16 * kx; ag.shadowOffsetX = off; ag.fillStyle = '#000';
+    ag.shadowColor = 'rgba(0,0,0,0.34)'; ag.shadowBlur = 5 * kx; ag.shadowOffsetX = off; ag.fillStyle = '#000';
     ag.beginPath(); outline.forEach(([x, z], i) => { const X = px(x) - off, Z = pz(z); if (i) ag.lineTo(X, Z); else ag.moveTo(X, Z); }); ag.closePath(); ag.fill();
     ag.restore();
     // the engine's: dense under the nacelle, soft at the edges
-    for (let k = 7; k >= 1; k--) {
-      ag.fillStyle = 'rgba(0,0,0,0.09)';
-      const e = k * 0.3;
-      ag.beginPath(); ag.ellipse(px(0), pz(0), (xb - xa + 6.2 + e) * 0.5 * kx, (R * 1.04 + e) * kz, 0, 0, Math.PI * 2); ag.fill();
-    }
-    const gr = ag.createRadialGradient(px(0), pz(0), 0, px(0), pz(0), R * 1.1 * kz);
-    gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ag.save(); ag.translate(px(0), pz(0)); ag.scale((xb - xa + 8) / (2.2 * R), 1); ag.translate(-px(0), -pz(0)); ag.fillStyle = gr; ag.fillRect(px(0) - R * 1.1 * kz * 4, pz(0) - R * 1.1 * kz, R * 8.8 * kz, R * 2.2 * kz); ag.restore();
+    const gr = ag.createRadialGradient(px(0), pz(0), 0, px(0), pz(0), R * 1.75 * kz);
+    for (let k = 0; k <= 12; k++) gr.addColorStop(k / 12, `rgba(0,0,0,${(0.86 * Math.exp(-((k / 12) ** 2) * 3.6) * (1 - (k / 12) ** 4)).toFixed(3)})`);
+    ag.save(); ag.translate(px(0), pz(0)); ag.scale((xb - xa + 8) / (2.9 * R), 1); ag.translate(-px(0), -pz(0)); ag.fillStyle = gr; ag.fillRect(px(0) - R * 1.75 * kz * 4, pz(0) - R * 1.75 * kz, R * 14 * kz, R * 3.5 * kz); ag.restore();
   }
   // the plane's own rim fades out, so no edge of it ever shows on the floor
   ag.globalCompositeOperation = 'destination-in';
@@ -282,7 +294,7 @@ export function paintApron(mk: Mk, coarse: boolean): Surface {
 export function paintSkin(mk: Mk, size: number): Surface {
   const W = size, H = size;
   const { c, g } = mk(W, H);
-  g.fillStyle = '#6a717a'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#7d848c'; g.fillRect(0, 0, W, H);
   const r = rng(11);
   // faint streaks along the chord (airflow and weather), a little lighter towards the leading edge
   for (let i = 0; i < 260; i++) {
@@ -305,10 +317,10 @@ export function paintSkin(mk: Mk, size: number): Surface {
   const u = (v: number, w: number, dark: number, rivets = false) => line(U(v), 0, U(v), H, w, dark, rivets);
   u(0.095, 2, 0.28, false); u(0.17, 1.4, 0.5); u(0.36, 1.2, 0.4); u(0.58, 1.2, 0.4); u(0.69, 3, 0.8, true); u(0.93, 1.6, 0.55);
   // spanwise seams: slat segments forward of the break, skin panels over the box, flap segments aft
-  const sl = [-4.6, -2.2, 0.2, 2.9, 5.6, 8.1];
+  const sl = [-7.2, -4.6, -2.0, 0.9, 3.6, 6.4, 9.2];
   for (const z of sl) line(U(0), V(z), U(0.095), V(z), 1.6, 0.26, false);
-  for (let z = -5.0; z < 8.8; z += 0.82) line(U(0.095), V(z), U(0.69), V(z), 1.1, 0.34, false);
-  for (const z of [-3.6, 2.8, 4.9, 6.9]) { line(U(0.69), V(z - 0.5), U(0.93), V(z - 0.5), 2.2, 0.7, false); line(U(0.69), V(z + 0.5), U(0.93), V(z + 0.5), 2.2, 0.7, false); }
+  for (let z = -7.6; z < 12.6; z += 1.15) line(U(0.095), V(z), U(0.69), V(z), 1.1, 0.34, false);
+  for (const z of [-5.6, -2.6, 3.4, 6.2, 9.0]) { line(U(0.69), V(z - 0.5), U(0.93), V(z - 0.5), 2.2, 0.7, false); line(U(0.69), V(z + 0.5), U(0.93), V(z + 0.5), 2.2, 0.7, false); }
   // access panels: small rectangles on the box
   for (let i = 0; i < 70; i++) {
     const x = U(0.2 + r() * 0.36), y = V(WZ0 + r() * (WZ1 - WZ0)), w = 14 + r() * 26, h = 9 + r() * 12;
@@ -321,9 +333,9 @@ export function paintSkin(mk: Mk, size: number): Surface {
 /** The pylon's skin: plainer and darker, a few faint seams only. */
 export function paintPylon(mk: Mk): Surface {
   const { c: pc, g: pg } = mk(256, 256);
-  pg.fillStyle = '#5a6068'; pg.fillRect(0, 0, 256, 256);
+  pg.fillStyle = '#80868d'; pg.fillRect(0, 0, 256, 256);
   pg.strokeStyle = 'rgba(8,10,13,0.22)'; pg.lineWidth = 2;
-  for (const x of [0.3, 0.62]) { pg.beginPath(); pg.moveTo(x * 256, 0); pg.lineTo(x * 256, 256); pg.stroke(); }
+  for (const x of [0.34, 0.58, 0.78]) { pg.beginPath(); pg.moveTo(x * 256, 0); pg.lineTo(x * 256, 256); pg.stroke(); }
   pg.beginPath(); pg.moveTo(0, 0.55 * 256); pg.lineTo(256, 0.55 * 256); pg.stroke();
   return pc;
 }

@@ -39,11 +39,13 @@ export function stairsTruck(cab = true, body = YEL): BufferGeometry {
 /** Pushback tug: low, wide, a small cab at the back. */
 export function tug(): BufferGeometry {
   const p = new Part();
-  p.prism([[-2.1, 0.35], [-2.1, 1.0], [-0.9, 1.0], [-0.9, 2.0], [0.4, 2.0], [0.4, 1.0], [2.1, 1.0], [2.1, 0.35]], -1.05, 1.05, YEL);
-  p.box(-0.25, 1.55, 0, 0.05, 0.85, 1.9, GLASS); p.box(-1.55, 1.55, 0, 0.05, 0.85, 1.9, GLASS);
-  for (const s of [-1, 1]) p.box(-0.9, 1.55, s * 1.06, 1.1, 0.7, 0.04, GLASS);
-  p.box(-0.5, 2.05, 0, 1.6, 0.1, 2.0, GRAPH);
-  p.box(2.2, 0.55, 0, 0.3, 0.4, 1.0, GRAPH);
+  p.prism([[-2.3, 0.38], [-2.35, 0.92], [-2.1, 1.06], [1.9, 1.02], [2.35, 0.84], [2.35, 0.38]], -1.15, 1.15, YEL, 0.07);
+  p.prism([[-1.75, 1.0], [-1.62, 1.92], [-1.45, 2.05], [0.05, 2.05], [0.2, 1.92], [0.52, 1.0]], -0.92, 0.92, WHITE, 0.09);
+  p.box(-2.36, 0.62, 0, 0.06, 0.34, 1.9, GRAPH); p.box(1.3, 1.06, 0, 1.1, 0.05, 1.5, GRAPH);
+  p.box(0.37, 1.52, 0, 0.04, 0.62, 1.5, GLASS, { rz: 0.33 }); p.box(-1.69, 1.52, 0, 0.04, 0.6, 1.5, GLASS, { rz: -0.14 });
+  for (const s of [-1, 1]) p.box(-0.72, 1.55, s * 0.925, 1.45, 0.58, 0.03, GLASS);
+  p.cyl(-0.7, 2.14, 0, 0.09, 0.14, 'y', ORG, 12);
+  p.box(2.42, 0.55, 0, 0.16, 0.3, 0.9, GRAPH);
   for (const x of [1.35, -1.35]) for (const s of [-1, 1]) p.wheel(x, 0.5, s * 1.1, 0.5, 0.42, GREY);
   return p.done();
 }
@@ -55,8 +57,8 @@ export function fuelTruck(): BufferGeometry {
   p.prism([[2.6, 1.05], [2.6, 2.55], [3.7, 2.55], [4.3, 1.9], [4.3, 1.05]], -1.05, 1.05, STEEL);
   p.box(3.95, 2.2, 0, 0.05, 0.85, 1.8, GLASS, { rz: -0.8 });
   for (const s of [-1, 1]) p.box(3.2, 2.0, s * 1.06, 1.0, 0.62, 0.04, GLASS);
-  p.cyl(-1.0, 2.2, 0, 1.2, 5.6, 'x', WHITE, 12);
-  p.cyl(1.9, 2.2, 0, 1.2, 0.3, 'x', GREY, 12, 0.9);
+  p.cyl(-1.0, 2.2, 0, 1.2, 5.6, 'x', WHITE, 24);
+  p.cyl(1.9, 2.2, 0, 1.2, 0.3, 'x', GREY, 24, 0.9);
   p.box(-1.0, 3.45, 0, 0.9, 0.2, 0.9, GREY);
   p.box(-3.5, 1.7, 0, 1.0, 1.2, 2.0, GREY);
   p.box(-1.0, 1.05, 0, 5.0, 0.3, 2.3, DARK);
@@ -192,7 +194,7 @@ export function airliner(s: AirlinerSpec, seg = 12): BufferGeometry {
   const hull = rgb(0x888d94), engC = rgb(0x30343a), fin = rgb(0x7a8089);
   // nose at x = +L/2: profile from tail (x = -L/2) forward
   const prof: [number, number][] = [[-L / 2, 0.15], [-L / 2 + 1.5, 0.55], [-L / 2 + 5, 1.35 * R / 2], [-L / 2 + 10, R * 0.88], [-L / 2 + 15, R],
-    [L / 2 - 8, R], [L / 2 - 4, R * 0.92], [L / 2 - 1.7, R * 0.68], [L / 2 - 0.5, R * 0.36], [L / 2, 0.1]];
+    [L / 2 - 8, R], [L / 2 - 5.6, R * 0.985], [L / 2 - 4, R * 0.93], [L / 2 - 2.6, R * 0.81], [L / 2 - 1.5, R * 0.63], [L / 2 - 0.7, R * 0.42], [L / 2 - 0.2, R * 0.21], [L / 2, 0.02]];
   const tailX = -L / 2 + 15;
   p.lathe(prof, hull, seg, (x) => (x < tailX ? Math.pow((tailX - x) / 15, 2) * 2.4 : 0) + cy);
   const wy = cy - R * 0.45, x0 = s.engineX - s.rootChord * 0.5 + (s.widebody ? 0 : 1);
@@ -206,8 +208,8 @@ export function airliner(s: AirlinerSpec, seg = 12): BufferGeometry {
     p.loft(sd > 0 ? A : A.slice().reverse(), sd > 0 ? B : B.slice().reverse(), hull);
     // engine under the wing, on a pylon
     const ez = sd * (s.span * 0.17 + R * 0.8), ex = x0 - rt * 0.4 - Math.abs(ez - zr) * Math.tan(s.sweep) + 1.5, ey = wy - s.engY - 0.1 + (up * Math.abs(ez - zr)) / Math.abs(zt - zr);
-    p.cyl(ex, ey, ez, s.engR * 1.02, s.engR * 3.4, 'x', engC, 10, s.engR * 0.88);
-    p.cyl(ex + s.engR * 1.7, ey, ez, s.engR * 0.7, 0.2, 'x', DARK, 10, s.engR * 0.7);
+    p.cyl(ex, ey, ez, s.engR * 1.02, s.engR * 3.4, 'x', engC, 18, s.engR * 0.88);
+    p.cyl(ex + s.engR * 1.7, ey, ez, s.engR * 0.7, 0.2, 'x', DARK, 18, s.engR * 0.7);
     p.cyl(ex - s.engR * 1.9, ey, ez, s.engR * 0.45, s.engR * 0.8, 'x', rgb(0x1c1f24), 8, s.engR * 0.1);
     p.box(ex + 0.2, ey + s.engR * 0.9, ez, s.engR * 2.2, s.engR * 0.5, 0.3, engC);
     // tail plane
@@ -228,7 +230,7 @@ export function airliner(s: AirlinerSpec, seg = 12): BufferGeometry {
   }
   // landing gear
   const gx = x0 - s.rootChord * 0.3;
-  for (const sd of [-1, 1]) { p.bar([gx, cy - R * 0.7, sd * R * 0.8], [gx, 0.9, sd * R * 0.9], 0.18, GRAPH); for (const dx of [-0.5, 0.5]) p.wheel(gx + dx, 0.55, sd * (R * 0.9 + 0.18), 0.55, 0.3, GREY, 10); }
+  for (const sd of [-1, 1]) { p.bar([gx, cy - R * 0.7, sd * R * 0.8], [gx, 0.9, sd * R * 0.9], 0.18, GRAPH); for (const dx of [-0.5, 0.5]) p.wheel(gx + dx, 0.55, sd * (R * 0.9 + 0.18), 0.55, 0.3, GREY, 16); }
   p.bar([L / 2 - 6.5, cy - R * 0.8, 0], [L / 2 - 6.5, 0.8, 0], 0.16, GRAPH);
   for (const sd of [-1, 1]) p.wheel(L / 2 - 6.5, 0.45, sd * 0.3, 0.45, 0.25, GREY, 10);
   return p.done();

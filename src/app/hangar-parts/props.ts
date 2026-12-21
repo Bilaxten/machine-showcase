@@ -136,7 +136,7 @@ export function buildProps(o: PropsOptions): Props {
     const top = hall.ceil - 4.4, bot = 0.6, h = top - bot;
     const g = new CylinderGeometry(0.9, 13, h, coarse ? 14 : 20, 1, true); g.translate(x, bot + h / 2, z);
     const n = g.getAttribute('position').count, c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const t = (g.getAttribute('position').getY(i) - bot) / h; const k = 0.008 + 0.034 * t * t; c[i * 3] = 0.62 * k; c[i * 3 + 1] = 0.74 * k; c[i * 3 + 2] = 1.0 * k; }
+    for (let i = 0; i < n; i++) { const t = (g.getAttribute('position').getY(i) - bot) / h; const k = 0.004 + 0.018 * t * t; c[i * 3] = 0.62 * k; c[i * 3 + 1] = 0.74 * k; c[i * 3 + 2] = 1.0 * k; }
     g.setAttribute('color', new Float32BufferAttribute(c, 3));
     cg.push(g);
   }

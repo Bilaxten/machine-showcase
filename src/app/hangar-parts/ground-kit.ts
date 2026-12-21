@@ -6,7 +6,7 @@ import { beam, merge } from './shared';
 
 /**
  * Tiny low-poly kit for the hangar's ground equipment: every piece is built in metres in its own frame (x forward, y up, floor at y = 0,
- * z to the side), flat shaded, with a baked sky-over-ground tint and a darkening toward the floor, and merges into one geometry with
+ * z to the side), curved pieces smooth and flat ones flat, with a baked sky-over-ground tint and a darkening toward the floor, and merges into one geometry with
  * position, normal and colour only (one draw call however many parts).
  */
 export type RGB = [number, number, number];
@@ -23,10 +23,10 @@ const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k 
 
 export class Part {
   readonly list: BufferGeometry[] = [];
-  /** Flat-shaded colour: lit from above (`lo` underneath, `hi` on top) and darkened toward the floor (`ao`, 0-1, within the lowest 1.3 m). */
+  /** Baked colour: lit from above (`lo` underneath, `hi` on top) and darkened toward the floor (`ao`, 0-1, within the lowest 1.3 m). */
   add(g: BufferGeometry, col: RGB, lo = 0.5, hi = 1, ao = 0.4): this {
     const n = g.index ? g.toNonIndexed() : g;
-    n.deleteAttribute('uv'); n.deleteAttribute('normal'); n.computeVertexNormals();
+    n.deleteAttribute('uv'); if (!n.getAttribute('normal')) n.computeVertexNormals();
     const p = n.getAttribute('position'), nn = n.getAttribute('normal'), c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const k = (lo + (hi - lo) * (nn.getY(i) * 0.5 + 0.5)) * (1 - ao + ao * smooth(p.getY(i) / 1.3));
@@ -40,9 +40,9 @@ export class Part {
     return this.add(T(new BoxGeometry(w, h, d), cx, cy, cz, o), col);
   }
   /** A side-profile polygon (x, y) extruded across z0..z1: bodies, cabs, wedges, stair flights. */
-  prism(pts: [number, number][], z0: number, z1: number, col: RGB): this {
-    const g = new ExtrudeGeometry(new Shape(pts.map(([x, y]) => new Vector2(x, y))), { depth: z1 - z0, bevelEnabled: false, curveSegments: 1 });
-    return this.add(g.translate(0, 0, z0), col);
+  prism(pts: [number, number][], z0: number, z1: number, col: RGB, round = 0): this {
+    const g = new ExtrudeGeometry(new Shape(pts.map(([x, y]) => new Vector2(x, y))), { depth: z1 - z0 - 2 * round, bevelEnabled: round > 0, bevelSize: round, bevelThickness: round, bevelOffset: -round, bevelSegments: 3, curveSegments: 1 });
+    return this.add(g.translate(0, 0, z0 + round), col);
   }
   /** A cylinder along `axis` (top radius r2 at its + end). */
   cyl(cx: number, cy: number, cz: number, r: number, len: number, axis: 'x' | 'y' | 'z', col: RGB, seg = 10, r2 = r): this {
@@ -63,7 +63,7 @@ export class Part {
   }
   /** Torus (ring in the xy plane unless rotated); `arc` for a partial ring. */
   ring(cx: number, cy: number, cz: number, r: number, tube: number, col: RGB, o?: Xf, arc = Math.PI * 2, seg = 10): this {
-    return this.add(T(new TorusGeometry(r, tube, 5, seg, arc), cx, cy, cz, o), col);
+    return this.add(T(new TorusGeometry(r, tube, 8, seg, arc), cx, cy, cz, o), col);
   }
   /** A square-section bar a to b. */
   bar(a: [number, number, number], b: [number, number, number], w: number, col: RGB, h = w): this {
@@ -86,7 +86,7 @@ export class Part {
   /** A body of revolution round the x axis: profile = [x, radius][], optional y lift per x (an upswept tail). */
   lathe(profile: [number, number][], col: RGB, seg = 12, lift?: (x: number) => number): this {
     const g = new LatheGeometry(profile.map(([x, r]) => new Vector2(r, x)), seg).rotateZ(-Math.PI / 2);
-    if (lift) { const p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + lift(p.getX(i))); }
+    if (lift) { const p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + lift(p.getX(i))); g.computeVertexNormals(); }
     return this.add(g, col, 0.42, 1, 0);
   }
   done(): BufferGeometry { return merge(this.list); }
