@@ -30,6 +30,7 @@ export function installModes(app: App): ModesApi {
     if (modeOf() === mode) return;
     body.dataset.mode = mode;
     hotspots.visible = mode !== 'intro';
+    app.el.header.inert = mode === 'intro';
     stage.autoRotate = mode === 'intro';
     bus.emit('mode', mode);
     if (mode === 'intro') return;
@@ -43,6 +44,8 @@ export function installModes(app: App): ModesApi {
   const startExplore = () => {
     app.url.applyStart();
     setMode('free');
+    // the button that was pressed is gone with the intro: the keyboard goes on from the model
+    stage.renderer.domElement.focus({ preventScroll: true });
     void stage.resetView();
     showHint();
   };

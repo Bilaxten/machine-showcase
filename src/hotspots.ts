@@ -180,7 +180,7 @@ export class Hotspots {
   /** Whether opening a hotspot applies its authored explode amount. */
   autoExplode = true;
 
-  set visible(on: boolean) { this.host.classList.toggle('off', !on); }
+  set visible(on: boolean) { this.host.classList.toggle('off', !on); this.host.inert = !on; }
 
   relabel() {
     for (const s of this.spots) {
@@ -399,7 +399,7 @@ export class Hotspots {
       }
     }
     let d = '';
-    if (!this.host.classList.contains('off')) for (const s of live) if (Math.hypot(s.x - s.ax, s.y - s.ay) > 4) d += `M${s.ax.toFixed(1)},${s.ay.toFixed(1)}L${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+    if (!this.host.classList.contains('off')) for (const s of live) if (!s.dot.classList.contains('quiet') && Math.hypot(s.x - s.ax, s.y - s.ay) > 4) d += `M${s.ax.toFixed(1)},${s.ay.toFixed(1)}L${s.x.toFixed(1)},${s.y.toFixed(1)}`;
     this.ticks.setAttribute('d', d);
   }
 

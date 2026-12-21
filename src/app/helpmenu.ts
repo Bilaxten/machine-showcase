@@ -24,4 +24,16 @@ export function installHelpMenu(app: App) {
   about?.addEventListener('click', () => { btn.focus({ preventScroll: true }); app.help.close(); }, true);
   app.bus.on('lang', paint);
   paint();
+
+  // the keyboard: the 3D view can hold the focus; what it then does, and the list of shortcuts in Help, load on first need
+  const view = app.stage.renderer.domElement;
+  view.tabIndex = 0;
+  const name = () => view.setAttribute('aria-label', app.lang === 'tr' ? '3B görünüm' : '3D view');
+  app.bus.on('lang', name);
+  name();
+  let keys: Promise<void> | undefined;
+  const load = () => { keys ??= import('./keys').then((m) => m.installKeys(app), () => { keys = undefined; }); };
+  view.addEventListener('focus', load);
+  const open = app.help.open.bind(app.help);
+  app.help.open = () => { load(); open(); };
 }
