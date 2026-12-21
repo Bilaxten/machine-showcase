@@ -94,8 +94,7 @@ try {
       page = await open('', 'view=normal&env=hangar');
       await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready(), null, { timeout: 40000 });
       await page.evaluate(() => { document.querySelector('iframe[name="sc-peer"]').style.transitionDuration = '1600ms'; });
-      await page.evaluate(() => document.getElementById('btn-product').click());
-      await page.locator('.pmenu-item[data-product="pump-set"]').click();
+      await page.locator('#top .brand-chips .intro-chip[data-product="pump-set"]').click(); // the chips under the title switch the product
       await page.waitForTimeout(700);
       await snap(page, '7-switch-mid-crossfade', 'soft switch mid-crossfade (Hangar -> pump)');
       await page.close();

@@ -20,7 +20,7 @@
 @media (max-width: 1179px) { #btn-help { width: 40px; padding: 0; } #btn-help .lbl { display: none; } }
 @media (max-width: 720px) { #btn-help, #btn-share { width: 44px; height: 44px; padding: 0; } }
 /* phone: the quote request replaces the Help icon in the header (Help & about is in More); the product count stays in the menu */
-@media (max-width: 720px) { html:not([data-embed='1']) #top #btn-help { display: none; } .product-switch .ps-count { display: none; } }
+@media (max-width: 720px) { html:not([data-embed='1']) #top #btn-help { display: none; } }
 #help .help-about { display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s3); margin: 0 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: none; color: var(--text); font-family: var(--label); font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 /* the header rules that turn "#btn-about" into an icon on a phone must not reach this row: it keeps its text */
 #help #btn-about.help-about { width: 100%; height: auto; }
@@ -32,25 +32,52 @@
 #help .help-x { position: absolute; top: var(--s2); right: var(--s2); display: none; }
 @media (max-width: 720px) { #help .help-x { display: grid; } }
 
-/* ---------- title is the product dropdown ---------- */
-.product-switch { display: inline-flex; align-items: center; gap: var(--s2); height: auto; margin: 0; padding: 0; border: 0; background: none; font-family: var(--display); font-size: 30px; font-weight: 600; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1.05; text-align: left; color: var(--text); border-radius: var(--radius); max-width: 100%; cursor: pointer; }
-.product-switch .t-name { min-width: 0; overflow-wrap: normal; word-break: normal; hyphens: manual; text-wrap: balance; }
-.product-switch .ic { flex: none; width: 22px; height: 22px; color: var(--text-2); }
-.product-switch .ps-count { flex: none; align-self: center; padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 999px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; color: var(--text-2); line-height: 1.3; }
-.product-switch[aria-expanded='true'] { background: none; border: 0; color: var(--text); }
-.product-switch[aria-expanded='true'] .ps-count { border-color: var(--accent); color: var(--text); }
-@media (hover: hover) and (pointer: fine) { .product-switch:hover { background: none; } .product-switch:hover .ic { color: var(--text); } }
-.product-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-@media (min-width: 721px) and (max-width: 1100px) { .product-switch { font-size: 26px; } }
+/* ---------- header: plain title, the product chips under it, Studio | Hangar centred ---------- */
+html:not([data-embed='1']) #title { text-wrap: balance; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+.title-row #title { min-width: 0; }
+/* the chips are the intro's (.intro-chip, src/ui2.css); under the title they are 36 px high with a 44 px hit area */
+.brand-chips { margin-top: var(--s2); flex-wrap: wrap; }
+.brand-chips .intro-chip { position: relative; height: 36px; padding: 0 var(--s3); background: rgba(27, 28, 31, 0.55); }
+.brand-chips .intro-chip[aria-pressed='true'] { background: rgba(255, 255, 255, 0.09); }
+.brand-chips .intro-chip::before { content: ''; position: absolute; inset: -7px 0; }
+/* the menu trigger (4 or more products, or a phone held sideways): a bordered button, never shown together with the chips */
+.product-trigger { display: none; align-items: center; gap: var(--s1); height: 32px; padding: 0 var(--s2) 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: rgba(27, 28, 31, 0.55); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: color var(--dur) var(--ease), background 0.15s var(--ease), border-color var(--dur) var(--ease); }
+.product-trigger .ic { flex: none; width: 16px; height: 16px; transition: rotate var(--dur) var(--ease); }
+.product-trigger[aria-expanded='true'] { color: var(--text); background: rgba(255, 255, 255, 0.09); border-color: var(--accent); }
+.product-trigger[aria-expanded='true'] .ic { rotate: 180deg; }
+.product-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .product-trigger:hover { color: var(--text); background: rgba(255, 255, 255, 0.09); } }
+#top[data-switch='menu'] .brand-chips { display: none; }
+#top[data-switch='menu'] .product-trigger { display: inline-flex; }
+@media (max-height: 500px) and (orientation: landscape) {
+  #top[data-switch] .brand-chips { display: none; }
+  #top[data-switch] .product-trigger { display: inline-flex; }
+  /* little height: a compact button (it wraps under a long title) */
+  .title-row { row-gap: 4px; }
+  .product-trigger { height: 26px; font-size: 11px; white-space: nowrap; }
+}
+@media (pointer: coarse) { .product-trigger::before { content: ''; position: absolute; inset: -6px -2px; } .product-trigger { position: relative; } }
+@media (min-width: 721px) and (max-width: 1100px) { html:not([data-embed='1']) #title { font-size: 26px; } }
 @media (max-width: 720px) {
-  .product-switch { font-size: 20px; gap: 6px; }
-  .product-switch .ic { width: 18px; height: 18px; }
-  .product-switch .ps-count { padding: 1px 6px; font-size: 10.5px; }
-  /* the name is about 21 px high: an invisible band above and below brings the tap area to 44 px or more, sideways it stays on the name */
-  .product-switch { position: relative; }
-  .product-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 46px; translate: 0 -50%; }
+  html:not([data-embed='1']) #title { font-size: 20px; }
   #more-panel .more-product { display: none; }
 }
+@media (max-width: 380px) { html:not([data-embed='1']) #title { font-size: 18px; } }
+
+/* Studio | Hangar (Studio | Factory): the middle column of the header, its centre the viewport's centre. The two outer columns are equal
+   (minmax(0, 1fr)), so a long title wraps inside the left one and the actions keep the right one. Measured at every width from 721 to 1920
+   (EN, TR, both products): the actions always fit beside it, so no row of its own is needed. Phones keep the dock button (hidden there). */
+@media (min-width: 721px) {
+  html:not([data-embed='1']) #top:has(> #env-seg) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: var(--s4); align-items: start; }
+  html:not([data-embed='1']) #top:has(> #env-seg) > .brand { grid-column: 1; grid-row: 1; }
+  html:not([data-embed='1']) #top:has(> #env-seg) > #env-seg { grid-column: 2; grid-row: 1; align-self: start; justify-self: center; margin: 7px 0 0; }
+  html:not([data-embed='1']) #top:has(> #env-seg) > .top-actions { grid-column: 3; grid-row: 1; justify-self: end; }
+}
+
+/* a short landscape window: the legend still goes under the header block, now that Studio | Hangar is in the middle of the header row */
+@media (min-width: 721px) and (max-height: 500px) { html:not([data-embed='1']) #airflow-legend { top: calc(var(--hdr-bottom, 48px) + 6px); } }
+
 /* while the menu is open the Parts / Configure panel steps down so the two never overlap */
 body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu-shift, 0px); }
 
@@ -148,7 +175,7 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 
 /* ---------- touch: every new control is at least 44 px ---------- */
 @media (pointer: coarse) { .ptabs button { min-height: 44px; } .tech-toggle { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .tech-toggle .ic, #part-list .cat-toggle .ic, .product-switch .ic { transition-duration: 0.01s; } }
+@media (prefers-reduced-motion: reduce) { .tech-toggle .ic, #part-list .cat-toggle .ic, .product-trigger .ic { transition-duration: 0.01s; } }
 
 /* ---------- first-open hint: one line, fades after 3 s, never takes a tap (it shows on a phone too, above the dock) ---------- */
 @media (max-width: 720px) {
@@ -170,7 +197,6 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 @media (max-width: 380px) {
   body[data-mode='tour'] #tour-name { font-size: 12.5px; }
   body[data-mode='tour'] .tour-step > :first-child { font-size: 10px; }
-  .product-switch { font-size: 18px; }
 }
 
 /* ==========================================================================================================================
@@ -201,7 +227,6 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 @media (max-width: 720px) { #info-pane .credit .cr-env { white-space: normal; } }
 
 /* round 2b, second pass */
-.product-switch .t-name { text-wrap: wrap; } /* the chevron stays next to the last word */
 @media (max-width: 720px) { #product-menu { top: 72px !important; } } /* below the header buttons, not over the quote button */
 @media (min-width: 721px) {
   /* the Help menu scrolls inside itself above the dock instead of running over it; the stepped-down panel keeps clear of the dock too */

@@ -35,8 +35,7 @@ try {
   if (!soft) check('soft switch peer not built in this browser (reload fallback)', true);
   else {
     await p2.waitForFunction(() => window.__showcase.app.environment.roomReady, null, { timeout: 60000 });
-    await p2.evaluate(() => document.getElementById('btn-product').click());
-    await p2.locator('.pmenu-item[data-product="pump-set"]').click();
+    await p2.locator('#top .brand-chips .intro-chip[data-product="pump-set"]').click(); // the chips under the title switch the product
     await p2.waitForTimeout(900);
     const s = await p2.evaluate(() => { const e = document.querySelector('iframe[name="sc-peer"]').contentWindow.__showcase.app.environment; return { env: e.current, vis: e.roomVisibility }; });
     check('Hangar -> pump lands in Studio', s.env === 'studio' && s.vis === 0, JSON.stringify(s));

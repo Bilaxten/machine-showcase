@@ -146,6 +146,87 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
     check('ui layout: at 200 % zoom (960x540) the card keeps its copy-link button in view and clear of the dock, and the hint is out of the way', !!c.copy && c.copy.b <= c.card.b + 0.5 && c.card.b <= c.ctl.t && c.hint === 'none', JSON.stringify(c));
     await z.close();
   }
+
+  // ================= header: Studio | Hangar (Studio | Factory) centred on the viewport, clear of the title and the actions; product chips under the title =================
+  {
+    const headerGeom = () => {
+      const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const seg = document.getElementById('env-seg'), vw = document.documentElement.clientWidth;
+      if (!seg || getComputedStyle(seg).display === 'none') return { seg: null, vw };
+      const s = R(seg);
+      const parts = [];
+      const rg = document.createRange(); rg.selectNodeContents(document.getElementById('title'));
+      for (const q of rg.getClientRects()) parts.push(['title', { l: q.left, r: q.right, t: q.top, b: q.bottom }]);
+      for (const c of document.querySelectorAll('#top .brand-chips .intro-chip')) if (c.offsetWidth) parts.push(['chip', R(c)]);
+      for (const c of document.querySelectorAll('#top .top-actions > *')) if (c.offsetWidth) parts.push(['actions', R(c)]);
+      const hit = parts.filter(([, p]) => p.l < s.r + 4 && s.l - 4 < p.r && p.t < s.b && s.t < p.b).map(([k]) => k);
+      const out = parts.filter(([, p]) => p.l < -0.5 || p.r > vw + 0.5).map(([k]) => k);
+      const chips = [...document.querySelectorAll('#top .brand-chips .intro-chip')].map((c) => ({ on: c.getAttribute('aria-pressed') === 'true', cur: c.getAttribute('aria-current') === 'true', vis: c.offsetWidth > 0 && c.getBoundingClientRect().right <= vw }));
+      const tr = document.getElementById('btn-product');
+      return { vw, seg: s, off: (s.l + s.r) / 2 - vw / 2, hit, out, chips, trig: tr ? getComputedStyle(tr).display : 'none', pr: !!document.querySelector('#title button, .ps-count'), sw: document.documentElement.scrollWidth - vw, panelTop: document.getElementById('parts-panel').getBoundingClientRect().top, hdrB: document.getElementById('top').getBoundingClientRect().bottom };
+    };
+    const SIZES = [[768, 1024], [1024, 768], [1180, 820], [1280, 720], [1440, 900], [1920, 1080]];
+    for (const product of ['turbofan', 'pump-set']) for (const lang of ['en', 'tr']) {
+      const ctx = await newContext({ viewport: { width: 1280, height: 800 } });
+      const page = await ctx.newPage();
+      watch(page);
+      await page.goto(url + (product === 'pump-set' ? '?product=pump-set' : '') + (lang === 'tr' ? '#lang=tr' : ''));
+      await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 45000 });
+      await free(page);
+      const bad = [];
+      for (const [w, h] of SIZES) {
+        await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250);
+        const g = await page.evaluate(headerGeom);
+        const why = [];
+        if (!g.seg) why.push('no env-seg');
+        else {
+          if (Math.abs(g.off) > 1) why.push(`off-centre ${g.off.toFixed(1)}`);
+          if (g.hit.length) why.push(`touches ${[...new Set(g.hit)].join('+')}`);
+          if (g.out.length) why.push(`outside the window: ${[...new Set(g.out)].join('+')}`);
+          if (g.sw > 0) why.push('scrolls sideways');
+          if (g.panelTop < g.hdrB) why.push(`the panel (${Math.round(g.panelTop)}) starts above the header bottom (${Math.round(g.hdrB)})`);
+        }
+        if (g.chips.length !== 2 || g.chips.some((c) => !c.vis) || g.chips.filter((c) => c.on).length !== 1 || g.chips.filter((c) => c.cur).length !== 1) why.push('chips: ' + JSON.stringify(g.chips));
+        if (g.trig !== 'none' || g.pr) why.push('the dropdown trigger / count is shown beside the chips');
+        if (why.length) bad.push(`${w}x${h}: ${why.join('; ')}`);
+      }
+      check(`header ${product} ${lang}: Studio | ${product === 'pump-set' ? 'Factory' : 'Hangar'} is centred on the viewport (+-1 px), clear of the title and the actions, the chips are inside the window with the current one marked, the panel starts below the header, at 768x1024 1024x768 1180x820 1280x720 1440x900 1920x1080`, bad.length === 0, bad.join(' | '));
+      await ctx.close();
+    }
+
+    // the chips switch the product with one tap or click: desktop, tablet, phone
+    for (const [tag, vp, opts] of [['desktop 1440x900', { width: 1440, height: 900 }, {}], ['tablet 820x1180', { width: 820, height: 1180 }, { hasTouch: true }], ['phone 390x844', { width: 390, height: 844 }, { hasTouch: true, isMobile: true }]]) {
+      const ctx = await newContext({ viewport: vp, ...opts });
+      const page = await ctx.newPage();
+      watch(page);
+      await go(page);
+      await free(page);
+      const chip = page.locator('#top .brand-chips .intro-chip[data-product="pump-set"]');
+      const g = await page.evaluate(() => {
+        const c = document.querySelector('#top .brand-chips .intro-chip[data-product="pump-set"]'), b = c.getBoundingClientRect(), cx = b.left + b.width / 2;
+        const on = (y) => !!document.elementFromPoint(cx, y)?.closest('.intro-chip');
+        const hs = [...document.querySelectorAll('#hotspots button')].filter((h) => { const r = h.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).length;
+        const tr = document.querySelector('#tour-legend, .tour-legend'), tb = tr ? tr.getBoundingClientRect() : null;
+        return { h: b.height, topHit: on(b.top - 3.5), botHit: on(b.bottom + 3.5), centre: on(b.top + b.height / 2), hs, legendOver: !!tb && tb.height > 0 && tb.top < b.bottom && tb.bottom > b.top, vw: innerWidth, r: b.right, name: document.getElementById('title').textContent, btns: [...document.querySelectorAll('#top .top-actions button')].filter((x) => x.offsetWidth).some((x) => { const r = x.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }) };
+      });
+      check(`header chips ${tag}: visible, a 44 px hit area (36 px chip), on top at the centre, no header button or hotspot under it`, g.h >= 35.5 && g.centre && g.topHit && g.botHit && g.hs === 0 && !g.btns && !g.legendOver && g.r <= g.vw, JSON.stringify(g));
+      if (opts.hasTouch) await chip.tap(); else await chip.click();
+      const sw = await page.waitForFunction(() => /product=pump-set/.test(location.search), null, { timeout: 20000 }).then(() => true).catch(() => false);
+      check(`header chips ${tag}: one tap on "Pump set" switches the product (the address says product=pump-set)`, sw, await page.evaluate(() => location.search + location.hash).catch(() => ''));
+      await ctx.close();
+    }
+    // 4 or more products and a phone held sideways: a bordered "Change product" button instead of the chips
+    {
+      const ctx = await newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+      const page = await ctx.newPage();
+      watch(page);
+      await go(page);
+      await free(page);
+      const g = await page.evaluate(() => { const t = document.getElementById('btn-product'), cs = getComputedStyle(t), r = t.getBoundingClientRect(); const ch = document.querySelector('#top .brand-chips'); return { disp: cs.display, border: cs.borderTopWidth, text: t.textContent.trim(), h: r.height, chips: ch ? getComputedStyle(ch).display : 'none', inView: r.right <= innerWidth && r.bottom <= 120 }; });
+      check('header 844x390 (phone sideways): a bordered "Change product" button instead of the chip row', g.disp !== 'none' && parseFloat(g.border) >= 1 && /^Change product/.test(g.text) && g.chips === 'none' && g.inView, JSON.stringify(g));
+      await ctx.close();
+    }
+  }
   await smokePhoneFixes({ newContext, check, url, ready, watch });
 }
 
@@ -154,7 +235,7 @@ export async function smokeLayout({ newContext, check, url, ready, settle: settl
  * directly and after a soft switch in both directions (the second product lives in an iframe, where env() is 0):
  *  - the tour legend is one short line above the tour card; the tour card clears the sheet in every step;
  *  - the sheet sits at the same height direct and switched, after the tour, a pause and a rotation;
- *  - #btn-product has a tap area of at least 44 px that stays on the name; the AR close button clears Chrome's toolbar.
+ *  - the product chips under the title have a tap area of at least 44 px that stays on the chip; the AR close button clears Chrome's toolbar.
  * `shots` (a file name prefix) writes screenshots into test-results/.
  */
 export async function smokePhoneFixes({ newContext, check, url, ready, watch, shots = '' }) {
@@ -174,8 +255,8 @@ export async function smokePhoneFixes({ newContext, check, url, ready, watch, sh
     };
   };
   const tapArea = () => {
-    const b = document.querySelector('#btn-product'), br = b.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height / 2;
-    const is = (x, y) => !!document.elementFromPoint(x, y)?.closest('#btn-product');
+    const b = document.querySelector('#top .brand-chips .intro-chip[aria-pressed="false"]'), br = b.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height / 2;
+    const is = (x, y) => !!document.elementFromPoint(x, y)?.closest('.intro-chip');
     let top = cy, bot = cy; while (is(cx, top - 1) && top > cy - 60) top--; while (is(cx, bot + 1) && bot < cy + 60) bot++;
     let l = cx, rr = cx; while (is(l - 1, cy) && l > cx - 300) l--; while (is(rr + 1, cy) && rr < cx + 300) rr++;
     // nothing else that takes a tap may sit inside the band the button claims
@@ -194,8 +275,7 @@ export async function smokePhoneFixes({ newContext, check, url, ready, watch, sh
   };
   const peerReady = (page) => page.waitForFunction(() => { const f = document.querySelector('iframe[name="sc-peer"]'); return !!f?.contentWindow?.__scPeerApp?.ready?.(); }, null, { timeout: 90000, polling: 500 });
   const switchTo = async (fr, id, page) => {
-    await fr.locator('#btn-product').click();
-    await fr.locator(`.pmenu-item[data-product="${id}"]`).click();
+    await fr.locator(`#top .brand-chips .intro-chip[data-product="${id}"]`).tap();
     await page.waitForTimeout(1400);
   };
   /** The Tour button as a visitor taps it: the story chapter first, then the part steps; measured at every step. */
@@ -249,7 +329,7 @@ export async function smokePhoneFixes({ newContext, check, url, ready, watch, sh
     check(`phone fixes ${tag}: the sheet body keeps its height in the tour, after it, paused and after a rotation`, all.every((m) => Math.abs(m.body.h - t.start.body.h) < 0.5 && consistent(m)), JSON.stringify(all.map((m) => Math.round(m.body.h))));
     check(`phone fixes ${tag}: after the tour the sheet is already where a resize would put it`, Math.abs(t.stopped.sheet.t - t.settled.sheet.t) < 0.5, `${t.stopped.sheet.t} vs ${t.settled.sheet.t}`);
     check(`phone fixes ${tag}: after a rotation the sheet top is where it started`, Math.abs(rot.sheet.t - t.start.sheet.t) < 0.5, `${rot.sheet.t} vs ${t.start.sheet.t}`);
-    check(`phone fixes ${tag}: #btn-product has a tap area of at least 44 px that stays on the name and clear of other controls`, area.tapH >= 44 && area.tapL >= area.l - 1 && area.tapR <= area.l + area.w + 1 && area.hit.length === 0, JSON.stringify(area));
+    check(`phone fixes ${tag}: the product chip has a tap area of at least 44 px that stays on the chip and clear of other controls`, area.tapH >= 44 && area.tapL >= area.l - 1 && area.tapR <= area.l + area.w + 1 && area.hit.length === 0, JSON.stringify(area));
   };
 
   const ctx = await newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });

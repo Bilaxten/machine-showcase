@@ -1,7 +1,7 @@
 // Fit checks: the defects of "looks fine on my screen, but ..." that a layout test with fixed numbers misses. At 360, 390, 820 and 1280 px, in English and Turkish,
 // over the states a visitor really reaches (free view, Help menu, Share, product menu, More, part card, tour step, Configure, the Factory scene), it asserts:
 //   1. no visible control has clipped or ellipsised label text (text cut by its own box or a clipping parent, text-overflow, line-clamp, past the window edge);
-//   2. the title (the product dropdown) has at most two lines and no word is broken across lines (and no short label such as "5.5 kW" wraps);
+//   2. the title (plain text, the product chips sit under it) has at most two lines and no word is broken across lines (and no short label such as "5.5 kW" wraps);
 //   3. no button that should show a text label is empty (its label exists but is not rendered), except the known icon-only buttons;
 //   4. the credit line is readable: no line of it is covered by the dock, the sheet or anything else, and none leaves the window.
 // Run alone: SMOKE_ONLY=fit node scripts/smoke.mjs   (BROWSER=webkit for Safari's engine). Hooked into scripts/smoke.mjs by one line.
@@ -87,12 +87,12 @@ function audit() {
   }
 
   // 2: the title
-  const t = document.querySelector('#btn-product .t-name');
+  const t = document.querySelector('#title .t-name');
   const title = { text: t?.textContent ?? '', lines: 0, broken: [] };
   if (t && shown(t)) for (const n of textNodes(t)) { title.lines = Math.max(title.lines, lines(n)); title.broken.push(...brokenWords(n)); }
 
   // 3: a button that should show text but shows none. Icon-only buttons are listed; everything else with a label must render it
-  const ICON_ONLY = '.icon-btn, .icon-only, #sheet-handle, .top-actions .btn, #tour button, .hs-dot, .card-share, .share-x, .help-x, .cfg-x, #btn-product, .cat-toggle, .row-toggle, #part-list .sub-btn, .tech-toggle, #tour-prev, #tour-next, #tour-exit, .hs-x, .card-close, .collapse';
+  const ICON_ONLY = '.icon-btn, .icon-only, #sheet-handle, .top-actions .btn, #tour button, .hs-dot, .card-share, .share-x, .help-x, .cfg-x, .cat-toggle, .row-toggle, #part-list .sub-btn, .tech-toggle, #tour-prev, #tour-next, #tour-exit, .hs-x, .card-close, .collapse';
   for (const b of document.querySelectorAll('button, [role="tab"]')) {
     if (!shown(b) || !inView(b.getBoundingClientRect()) || b.matches(ICON_ONLY)) continue;
     // only where the design names every control: the menus, sheets, panels and cards, and the dock where it has labels (a phone, an iPad); the desktop dock keeps some icon-only tools on purpose
@@ -161,7 +161,7 @@ export async function smokeFit({ newContext, check, url, ready, settle, watch })
     await page.evaluate(() => window.__showcase.app.hotspots.open('compressor')); await page.waitForTimeout(2200);
     await look(page, 'part card');
     await page.evaluate(() => window.__showcase.app.hotspots.close()); await page.waitForTimeout(600);
-    if (await clickAny(page, ['#btn-product'])) { await look(page, 'product menu', 500); await esc(page); }
+    // the product switch is the chip row under the title now (looked at with every other state of the page); no menu to open
     if (await clickAny(page, ['#btn-share'])) { await look(page, 'share', 500); await esc(page); }
     if (await clickAny(page, ['#btn-help'])) { await look(page, 'help menu', 500); await esc(page); }
     else if (sz.touch && sz.w < 720 && await clickAny(page, ['#btn-more'])) {

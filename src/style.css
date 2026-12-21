@@ -306,7 +306,7 @@ body[data-state='ready'][data-mode='intro'] .intro-body > :nth-child(5) { transi
 }
 body[data-airflow='on'] #airflow-legend { opacity: 1; }
 /* desktop: under the header row, centred (in the header row it ran into Story once Embed and Save PNG joined the header) */
-@media (min-width: 721px) { html:not([data-embed='1']) #airflow-legend { top: 84px; } }
+@media (min-width: 721px) { html:not([data-embed='1']) #airflow-legend { top: max(84px, calc(var(--hdr-bottom, 0px) + 8px)); } }
 body[data-mode='intro'] #airflow-legend { opacity: 0; }
 #airflow-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #airflow-legend i { display: block; width: 16px; height: 3px; }
@@ -750,7 +750,7 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
   #btn-env, #btn-story { display: none; }
 }
 @media (max-width: 720px) { #env-seg, #btn-story-top { display: none; } }
-#env-seg { align-self: center; margin-right: var(--s2); }
+#env-seg { align-self: center; }
 #env-seg button { height: 34px; padding: 0 var(--s3); min-width: 64px; }
 /* the hangar was chosen before it was ready (metered link, or the background load still running): a quiet pulse on the pressed button */
 #env-seg[aria-busy] button[aria-pressed='true'], #btn-env[aria-busy] .lbl { animation: env-busy 1.1s ease-in-out infinite; }

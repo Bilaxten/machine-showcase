@@ -83,6 +83,8 @@ export function installFraming(app: App): FramingApi {
     // The Configure panel (same place, same width) takes the same two values.
     const panelTop = mobile ? '' : `${Math.max(parseFloat(getComputedStyle(partsPanel).getPropertyValue('--panel-top-min')) || 112, Math.ceil(rect(header).bottom) + 12)}px`;
     const panelMax = mobile ? '' : `${Math.max(120, controls.offsetTop - 12 - partsPanel.offsetTop)}px`;
+    // the flow legend sits under the whole header block (title, chips, a Studio | Hangar row of its own on a narrow tablet)
+    document.documentElement.style.setProperty('--hdr-bottom', `${Math.ceil(rect(header).bottom)}px`);
     for (const p of [partsPanel, document.getElementById('cfg-panel')]) { p?.style.setProperty('--panel-top', panelTop); p?.style.setProperty('--panel-max', panelMax); }
     stage.setInsets({ top, right, bottom, left });
   };

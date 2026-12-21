@@ -14,7 +14,7 @@ const t2 = {
     creditLine: 'Model credit',
     quoteConfig: 'Configuration', quoteConfigLine: 'Configuration: {summary} (code {code})', quoteConfigDefault: 'default',
     configure: 'Configure', configureTitle: 'Configure', configureLabel: 'Configure this product', configureClose: 'Close', configureYours: 'Your configuration', configureReset: 'Reset', configureOptions: 'Options',
-    switchProduct: 'Switch product', switchLabel: 'Product', switchNow: 'Showing', sampleProducts: '{n} sample products',
+    switchProduct: 'Change product', switchLabel: 'Product', switchNow: 'Showing', sampleProducts: '{n} sample products',
     quoteShort: 'Quote', quoteSetup: 'Request a quote for this setup',
     helpAbout: 'Help & about', embedShare: 'Embed on your site', techDetails: 'Technical details',
     spinName: 'Spin', stateOn: 'on', stateOff: 'off', scene: 'Scene',

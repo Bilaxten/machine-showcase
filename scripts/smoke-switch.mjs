@@ -60,8 +60,7 @@ try {
     await page.locator('#btn-inspect').click(); // into the viewer first: the soft switch carries the state across
     await page.waitForTimeout(400);
     await page.evaluate(() => { sessionStorage.removeItem('t.clk'); window.__navMark = 'same-document'; });
-    await page.locator('#btn-product').click();
-    await page.locator('.pmenu-item[data-product="pump-set"]').click();
+    await page.locator('#top .brand-chips .intro-chip[data-product="pump-set"]').click(); // the chips under the title (one tap)
     await page.waitForFunction(() => window.__fadeAt, null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400); // the address is written 150 ms after the switch
     const a = await page.evaluate(() => ({ lat: window.__fadeAt + 180 - Number(sessionStorage.getItem('t.clk')), same: window.__navMark === 'same-document', url: location.search + location.hash }));
@@ -76,8 +75,7 @@ try {
     check('the pump set is interactive (explode slider moves the parts)', (await page.evaluate(() => document.querySelector('iframe[name="sc-peer"]').contentWindow.__showcase.explode)) > 0.4);
     // and back
     await page.evaluate(() => { sessionStorage.removeItem('t.clk'); window.__fadeBackAt = 0; });
-    await fr.locator('#btn-product').click();
-    await fr.locator('.pmenu-item[data-product="turbofan"]').click();
+    await fr.locator('#top .brand-chips .intro-chip[data-product="turbofan"]').click();
     await page.waitForFunction(() => window.__fadeBackAt, null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
     const b = await page.evaluate(() => ({ lat: window.__fadeBackAt + 180 - Number(sessionStorage.getItem('t.clk')), idle: document.documentElement.dataset.peerIdle, url: location.search }));
@@ -99,8 +97,7 @@ try {
     await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready({ lang: 'en', mode: 'free', view: 'normal', env: 'studio' }), null, { timeout: 40000 });
     await page.waitForFunction(() => window.__showcase.app.environment.roomReady && window.__showcase.app.environment.current === 'hangar', null, { timeout: 40000 });
     const peerState = () => page.evaluate(() => { const w = document.querySelector('iframe[name="sc-peer"]').contentWindow; const e = w.__showcase.app.environment; return { env: e.current, vis: +e.roomVisibility.toFixed(2), idle: w.document.documentElement.dataset.peerIdle, hash: location.hash }; });
-    await page.evaluate(() => document.getElementById('btn-product').click());
-    await page.locator('.pmenu-item[data-product="pump-set"]').click();
+    await page.locator('#top .brand-chips .intro-chip[data-product="pump-set"]').click();
     await page.waitForFunction(() => window.__fadeAt || document.querySelector('iframe[name="sc-peer"]')?.style.opacity === '1', null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(500);
     const hp = await peerState();
@@ -112,8 +109,7 @@ try {
     const addrOk = await page.waitForFunction(() => location.hash.includes('env=factory') && location.search.includes('product=pump-set'), null, { timeout: 5000 }).then(() => true, () => false);
     check('the pump in the Factory writes env=factory to the address bar (the top page)', addrOk, `${await page.evaluate(() => location.search + location.hash)} after ${Date.now() - addrT0} ms`);
     const fr = page.frameLocator('iframe[name="sc-peer"]');
-    await fr.locator('#btn-product').click();
-    await fr.locator('.pmenu-item[data-product="turbofan"]').click();
+    await fr.locator('#top .brand-chips .intro-chip[data-product="turbofan"]').click();
     await page.waitForTimeout(900);
     const tb = await page.evaluate(() => { const e = window.__showcase.app.environment; return { env: e.current, vis: +e.roomVisibility.toFixed(2), idle: document.documentElement.dataset.peerIdle, url: location.search + location.hash }; });
     check('soft switch pump in the Factory -> turbofan: the turbofan lands in its default (Studio, the Hangar is left), shown, the address has no env', tb.env === 'studio' && tb.vis === 0 && tb.idle === '0' && !tb.url.includes('env=') && !tb.url.includes('product='), JSON.stringify(tb));
@@ -166,7 +162,7 @@ try {
     const sw = async (id, query) => {
       await page.waitForFunction((x) => window.__showcase.prefetched.includes(x), id, { timeout: 20000 }).catch(() => {});
       await page.evaluate(() => { sessionStorage.removeItem('t.veil'); sessionStorage.removeItem('t.clk'); });
-      await page.locator(`.intro-chip[data-product="${id}"]`).first().click();
+      await page.locator(`#intro .intro-chip[data-product="${id}"]`).first().click();
       await page.waitForFunction((q) => document.body?.dataset.state === 'ready' && window.__showcase?.triangles > 0 && (q ? location.search.includes(q) : !location.search.includes('product=')), query, { timeout: 20000 }).catch(() => {});
       return page.evaluate(() => {
         const clk = Number(sessionStorage.getItem('t.clk')), veil = Number(sessionStorage.getItem('t.veil')) || 0;

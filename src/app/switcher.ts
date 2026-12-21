@@ -20,10 +20,11 @@ export async function fetchProductList(): Promise<ProductListItem[]> {
 const CHEVRON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
 /**
- * Product switcher. One control in three places, all fed by the same list:
- *  - every size: the product title in the header is the dropdown ("HIGH-BYPASS TURBOFAN v" with a small 1/2 badge) that opens a short menu
- *    of the products; while it is open the Parts panel steps down so the menu never covers it;
- *  - intro: a line under the sample product's name that says there are two, with a chip per product.
+ * Product switcher. One control in two places, all fed by the same list:
+ *  - viewer header: the title is plain text (the page heading) and a row of the intro's chips sits under it (up to 3 products, the
+ *    current one marked). From 4 products on, and on a phone held sideways (no height for the row), a bordered "Change product" button
+ *    beside the title opens a short menu instead; while it is open the Parts panel steps down so the menu never covers it;
+ *  - intro: a line under the sample product's name that says there are two, with the same chip per product.
  * The address carries the product (`?product=<id>`, the default product leaves it out, so old links keep working). A switch is a
  * fast reload of the page: the language and the view mode go along in the hash, the configuration, the open card and the explode
  * amount belong to the product that is left and do not.
@@ -77,14 +78,24 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
     return b;
   };
 
-  // ---- header: the title itself is the dropdown ------------------------------------------------------------------------------
+  // ---- header: the title stays plain text, the chips sit under it; the bordered "Change product" button (the menu's trigger) is
+  // ---- shown instead from 4 products on and on a short landscape phone (src/ui3.css decides by data-switch and the viewport height)
   const title = $('title');
+  if (!title.querySelector('.t-name')) { const n = document.createElement('span'); n.className = 't-name'; n.textContent = title.textContent; title.replaceChildren(n); }
+  const brand = title.parentElement!;
+  const titleRow = document.createElement('div');
+  titleRow.className = 'title-row';
+  title.before(titleRow);
+  titleRow.append(title);
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.id = 'btn-product'; btn.className = 'product-switch';
+  btn.type = 'button'; btn.id = 'btn-product'; btn.className = 'product-trigger';
   btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'product-menu');
-  btn.innerHTML = `<span class="t-name"></span>${CHEVRON}<span class="ps-count tabular"></span>`;
-  title.replaceChildren(btn);
-  title.classList.add('has-switch');
+  btn.innerHTML = `<span class="pt-label"></span>${CHEVRON}`;
+  titleRow.append(btn);
+  const hdrChips = document.createElement('div');
+  hdrChips.className = 'brand-chips intro-chips'; hdrChips.setAttribute('role', 'group');
+  brand.append(hdrChips);
+  brand.closest('#top')?.setAttribute('data-switch', list.length > 3 ? 'menu' : 'chips');
 
   const menu = document.createElement('div');
   menu.id = 'product-menu'; menu.className = 'popover pmenu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
@@ -128,17 +139,20 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   introLabel.className = 'intro-products-label';
   const chips = document.createElement('div');
   chips.className = 'intro-chips';
-  const introBtns = list.map((item) => { const b = mkItem(item, 'intro-chip'); b.setAttribute('aria-pressed', 'false'); chips.append(b); return b; });
+  // one chip per product, the same component in the intro and under the viewer title
+  const mkChip = (item: ProductListItem, into: HTMLElement) => { const b = mkItem(item, 'intro-chip'); b.setAttribute('aria-pressed', 'false'); into.append(b); return b; };
+  const introBtns = list.map((item) => mkChip(item, chips));
+  const hdrBtns = list.map((item) => mkChip(item, hdrChips));
   intro.append(introLabel, chips);
   document.querySelector('.intro-sample')?.after(intro);
 
   const paint = () => {
     const lang = app.lang;
     const label = tn('switchProduct', lang);
-    btn.querySelector('.t-name')!.textContent = t(list[here].title, lang);
-    btn.querySelector('.ps-count')!.textContent = `${here + 1}/${list.length}`;
-    btn.setAttribute('aria-label', `${label}: ${t(list[here].title, lang)} (${here + 1}/${list.length})`);
-    btn.title = label;
+    (title.querySelector('.t-name') ?? title).textContent = t(list[here].title, lang);
+    btn.querySelector('.pt-label')!.textContent = label;
+    btn.setAttribute('aria-label', `${label}: ${t(list[here].title, lang)}`);
+    hdrChips.setAttribute('aria-label', label);
     menuTitle.textContent = label;
     menu.setAttribute('aria-label', label);
     for (const { el, item, id } of itemEls) {
@@ -149,7 +163,7 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
     intro.setAttribute('aria-label', label);
     list.forEach((item, i) => {
       const on = item.id === app.product.id;
-      for (const b of [introBtns[i]]) { b.textContent = t(item.short, lang); b.setAttribute('aria-pressed', String(on)); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); b.title = t(item.title, lang); }
+      for (const b of [introBtns[i], hdrBtns[i]]) { b.textContent = t(item.short, lang); b.setAttribute('aria-pressed', String(on)); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); b.title = t(item.title, lang); }
     });
   };
   paint();

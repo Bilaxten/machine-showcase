@@ -86,7 +86,7 @@ async function loadOnce(page, url) {
 /** Click on the other product's chip. Returns { visible, live } in ms: when the new product first shows (its poster, in the veil or in the new page's loader; the live model when the product has no poster) and when its live model is drawn. */
 async function switchTo(page, id) {
   const t0 = performance.now();
-  await page.locator(`.intro-chip[data-product="${id}"]`).first().click({ timeout: 20000 });
+  await page.locator(`#intro .intro-chip[data-product="${id}"]`).first().click({ timeout: 20000 });
   let visible = null;
   for (;;) {
     try {

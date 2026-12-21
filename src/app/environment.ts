@@ -328,7 +328,9 @@ export function installEnvironment(app: App): EnvironmentApi {
     return b;
   });
   seg.dataset.count = String(order.length);
-  document.querySelector('.top-actions')?.prepend(seg);
+  // a child of the header between the title block and the actions: the header grid centres it on the viewport (src/ui3.css)
+  const top = document.getElementById('top'), actions = top?.querySelector('.top-actions');
+  if (top && actions) top.insertBefore(seg, actions); else document.querySelector('.top-actions')?.prepend(seg);
   const refreshButton = () => {
     seg.setAttribute('aria-label', te('envLabel', app.lang));
     for (const b of segBtns) {

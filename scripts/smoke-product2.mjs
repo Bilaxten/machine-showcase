@@ -101,7 +101,7 @@ try {
   check('pump set: the run toggle says Run, the engine row says Section (product.json ui), Studio / Factory tabs (the header control the turbofan uses for Studio / Hangar)', (await S(() => document.querySelector('#btn-motion .lbl')?.textContent)).startsWith('Run: ') && (await S(() => document.querySelector('#btn-engine .lbl')?.textContent)) === 'Section' && JSON.stringify(await S(() => [...document.querySelectorAll('#env-seg button')].map((b) => b.textContent))) === '["Studio","Factory"]' && (await S(() => getComputedStyle(document.getElementById('env-seg')).display)) !== 'none');
   await page.locator('#btn-inspect').click();
   await idle();
-  check('switcher: the title is the dropdown with a "2/2" badge, a menu with both products', (await S(() => document.querySelector('#btn-product .ps-count')?.textContent)) === '2/2' && (await S(() => document.querySelector('#title #btn-product .t-name')?.textContent?.length > 3)) && (await S(() => document.querySelectorAll('#product-menu .pmenu-item').length)) === 2);
+  check('switcher: the title is plain text (the heading), a chip row under it names both products with the current one pressed, no dropdown trigger, no count badge', (await S(() => document.querySelector('#title .t-name')?.textContent?.length > 3 && !document.querySelector('#title button') && !document.querySelector('.ps-count'))) && (await S(() => [...document.querySelectorAll('#top .brand-chips .intro-chip')].map((b) => b.dataset.product + ':' + b.getAttribute('aria-pressed')).join(','))) === 'turbofan:false,pump-set:true' && (await S(() => getComputedStyle(document.getElementById('btn-product')).display)) === 'none');
   // live configuration: one page, no navigation, no reload (a marker on window survives)
   await S(() => { window.__marker = 'same-page'; window.__loads = 0; window.addEventListener('beforeunload', () => { window.__loads++; }); });
   await page.locator('#explode').fill('60');
@@ -268,14 +268,13 @@ try {
 
   // switch: turbofan -> pump -> turbofan through the switcher (a fast reload that keeps the language), no console errors
   await open('');
-  check('turbofan: switcher says 1/2, the intro lists two sample products, Studio/Hangar tabs exist', (await S(() => document.querySelector('#btn-product .ps-count')?.textContent)) === '1/2' && (await S(() => document.querySelectorAll('.intro-chip').length)) === 2 && (await S(() => !!document.getElementById('env-seg') && !document.getElementById('env-seg').hidden)));
-  await Promise.all([page.waitForNavigation(), page.locator('.intro-chip[data-product="pump-set"]').click()]);
+  check('turbofan: the intro lists two sample products (chips), the header has the same two chips, Studio/Hangar tabs exist', (await S(() => document.querySelectorAll('#intro .intro-chip').length)) === 2 && (await S(() => document.querySelectorAll('#top .brand-chips .intro-chip').length)) === 2 && (await S(() => !!document.getElementById('env-seg') && !document.getElementById('env-seg').hidden)));
+  await Promise.all([page.waitForNavigation(), page.locator('#intro .intro-chip[data-product="pump-set"]').click()]);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
   check('intro chip: pump set, URL has ?product=pump-set, language kept', (await S(() => location.search)) === '?product=pump-set' && (await S(() => document.documentElement.lang)) === 'en' && (await S(() => document.querySelector('#title .t-name').textContent)) === 'Centrifugal pump set');
   await page.locator('#btn-inspect').click();
   await idle();
-  await page.locator('#btn-product').click();
-  await Promise.all([page.waitForNavigation(), page.locator('#product-menu [data-product="turbofan"]').click()]);
+  await Promise.all([page.waitForNavigation(), page.locator('#top .brand-chips .intro-chip[data-product="turbofan"]').click()]);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
   const back = await S(() => ({ search: location.search, mode: document.body.dataset.mode, parts: window.__showcase.rig.parts.size, play: document.querySelector('#btn-motion .lbl')?.textContent }));
   check('menu: back on the turbofan (no product in the URL), straight in the viewer, turbofan parts', !back.search.includes('product') && back.mode === 'free' && back.parts === 18 && /^Spin: /.test(back.play), JSON.stringify(back));

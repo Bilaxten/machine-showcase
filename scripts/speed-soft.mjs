@@ -31,7 +31,7 @@ try {
     const readyAt = Date.now() - t0;
     await page.waitForFunction(() => document.querySelector('iframe[name="sc-peer"]')?.contentWindow?.__scPeerApp?.ready(), null, { timeout: 180000 });
     const peerAt = Date.now() - t0;
-    await page.locator('.intro-chip[data-product="pump-set"]').first().click();
+    await page.locator('#intro .intro-chip[data-product="pump-set"]').first().click();
     await page.waitForFunction(() => window.__fadeAt, null, { timeout: 10000 });
     const to = await page.evaluate(() => window.__fadeAt + 180 - window.__clk);
     await page.waitForTimeout(800);
