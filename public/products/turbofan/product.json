@@ -1001,11 +1001,7 @@
       "TypeScript",
       "Vite",
       "glTF"
-    ],
-    "performanceNote": {
-      "en": "Measured on 11 Dec 2026 with headless Chromium on a Windows PC with an NVIDIA RTX 3060 (Direct3D 11), cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs, the model served with brotli like a real host. 'Ready' means the model is drawn and the intro is usable. The simulated phone is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone.",
-      "tr": "11 Aralık 2026'da, NVIDIA RTX 3060 ekran kartlı (Direct3D 11) bir Windows bilgisayarda başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası, model gerçek bir barındırıcı gibi brotli ile sunuldu. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Benzetilen telefon, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir."
-    }
+    ]
   },
   "categories": [
     {
@@ -1651,7 +1647,7 @@
           "target": [0.5, 0, 0]
         },
         "phoneView": {
-          "position": [-11.5, 4.4, 7.8],
+          "position": [-9.3, 3.6, 6.4],
           "target": [0.5, 0, 0]
         },
         "state": {

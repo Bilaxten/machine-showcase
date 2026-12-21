@@ -411,8 +411,8 @@ export class Stage {
     return this.fitPointsDistance(boxCorners(box), dir, occ, center);
   }
 
-  /** Offset (in the image plane) from `from` to the middle of the points' silhouette seen along `dir`. */
-  silhouetteShift(points: Vector3[], dir: Vector3, from: Vector3): Vector3 {
+  /** Offset (in the image plane) from `from` to the middle of the points' silhouette seen along `dir`; with `eye`, as a camera that far from `from` sees it (near parts look larger). */
+  silhouetteShift(points: Vector3[], dir: Vector3, from: Vector3, eye = Infinity): Vector3 {
     const d = dir.clone().normalize();
     const r = new Vector3().crossVectors(new Vector3(0, 1, 0), d);
     if (r.lengthSq() < 1e-6) r.set(1, 0, 0);
@@ -422,7 +422,9 @@ export class Stage {
     // plain numbers, no calls per point: the story runs this over some 15 000 points every frame (5 to 8 ms on an iPad with vector calls)
     const rx = r.x, ry = r.y, rz = r.z, ux = u.x, uy = u.y, uz = u.z, fr = from.dot(r), fu = from.dot(u);
     for (let i = 0; i < points.length; i++) {
-      const { x, y, z } = points[i], a = x * rx + y * ry + z * rz - fr, b = x * ux + y * uy + z * uz - fu;
+      const { x, y, z } = points[i];
+      let a = x * rx + y * ry + z * rz - fr, b = x * ux + y * uy + z * uz - fu;
+      if (eye !== Infinity) { const s = eye / (eye - ((x - from.x) * d.x + (y - from.y) * d.y + (z - from.z) * d.z)); a *= s; b *= s; }
       if (a < r0) r0 = a;
       if (a > r1) r1 = a;
       if (b < u0) u0 = b;
@@ -520,7 +522,11 @@ export class Stage {
       const dir = !landscape && this.homeIsBase ? this.phoneDir() : this.homeDir;
       // aim at the middle of the silhouette (not of the box), then fit it
       if (pts) c.add(this.silhouetteShift(pts, dir, c));
-      let dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
+      const fill = landscape ? LANDSCAPE_FILL : PORTRAIT_FILL;
+      let raw = pts ? this.fitPointsDistance(pts, dir, fill, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c);
+      // centre it as the lens sees it, then fit again: the flat-picture centre left a deep machine a tenth narrower than asked
+      for (let k = 0; pts && k < 2; k++) { c.add(this.silhouetteShift(pts, dir, c, raw)); raw = this.fitPointsDistance(pts, dir, fill, c); }
+      let dist = raw / this.frameScale();
       const w = this.homeWiden;
       c.y += (w - 1) * 1.6;
       return { position: c.clone().addScaledVector(dir, dist * w).toArray(), target: c.toArray() };

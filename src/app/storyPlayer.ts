@@ -54,7 +54,8 @@ export function createPlayer(app: App): Player {
     // a step about no part in particular ("fifteen separate parts") shows the whole machine, as far apart as the step leaves it
     if (step.highlight && !step.highlight.length && !step.view) { void stage.resetView(); return; }
     const hs = step.hotspot ? hotspots.defOf(step.hotspot) : undefined;
-    const pose = (isMobile() && step.phoneView) || step.view || hs?.view;
+    // a phone's own pose serves every upright screen (a portrait tablet has the same spare height)
+    const pose = ((isMobile() || window.innerHeight > window.innerWidth) && step.phoneView) || step.view || hs?.view;
     if (!pose) return;
     const part = hs?.part ?? step.highlight?.[0];
     const goal = (step.state?.explode ?? rig.explodeGoal * 100) / 100;
