@@ -184,6 +184,11 @@ body[data-pmenu='open'] :is(#parts-panel, #cfg-panel) { translate: 0 var(--pmenu
 
 /* a phone held sideways: the card's last button stays inside the card */
 @media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) {
+  /* the narrow panel holds two tabs and a 44 px arrow: tighter tabs keep the arrow inside its frame */
+  #parts-panel .panel-head:has(.ptabs) { padding-right: 0; }
+  .ptabs { gap: 0; }
+  .ptabs button { padding: 0 5px; }
+  .ptabs button::after { left: 5px; right: 5px; }
   .hs-panel .card-actions { gap: 4px; }
   /* the card scrolls: the button row must pin to the card's bottom, and a sticky row cannot leave the box it starts in, so the extras' box gives way to the card itself */
   .hs-panel .card-extra { display: contents; }
