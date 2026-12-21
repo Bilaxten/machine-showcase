@@ -120,6 +120,8 @@ async function boot() {
   const el = getEls();
   const sheet = new Sheet($('sheet'), document.querySelector<HTMLElement>('.sheet-head')!, document.querySelector<HTMLElement>('.sheet-body')!);
   sheet.follow(el.controls, el.tourEl, $('hint'));
+  // the airflow legend in the tour sits just above the tour card, whatever height the card has (ui3.css)
+  new ResizeObserver(() => document.documentElement.style.setProperty('--tour-h', `${el.tourEl.offsetHeight}px`)).observe(el.tourEl);
   sheet.show('parts');
   sheet.setOpen(false);
 

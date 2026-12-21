@@ -77,6 +77,24 @@ export function installPeer(app: App, list: ProductListItem[]) {
     }
   };
 
+  // env(safe-area-inset-*) is 0 inside an iframe, so the peer copy gets this page's measured insets as root properties (--safe-t/b/l in style.css)
+  const pushInsets = () => {
+    const root = frame?.contentDocument?.documentElement;
+    if (!frame || !root) return;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    document.body.append(probe);
+    const cs = getComputedStyle(probe);
+    const v = { '--safe-t': cs.paddingTop, '--safe-b': cs.paddingBottom, '--safe-l': cs.paddingLeft };
+    probe.remove();
+    let changed = false;
+    for (const [k, val] of Object.entries(v)) if (root.style.getPropertyValue(k) !== val) { root.style.setProperty(k, val); changed = true; }
+    // the sheet measures itself on resize
+    if (changed) frame.contentWindow?.dispatchEvent(new Event('resize'));
+  };
+  window.addEventListener('resize', pushInsets);
+  window.addEventListener('orientationchange', pushInsets);
+
   // the other copy takes over (called from this page's switcher)
   w.__scSoftTo = (id: string) => {
     const p = peerApp();
@@ -104,6 +122,7 @@ export function installPeer(app: App, list: ProductListItem[]) {
       frame.name = NAME; frame.title = ''; frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
       frame.style.cssText = `position:fixed;inset:0;width:100%;height:100%;border:0;z-index:55;background:#1b1c1f;visibility:hidden;opacity:0;pointer-events:none;transition:opacity ${FADE}ms cubic-bezier(0.645,0.045,0.355,1)`;
       frame.src = `${u.pathname}${u.search}#lang=${app.lang}`;
+      frame.addEventListener('load', pushInsets);
       document.body.append(frame);
     };
     const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;

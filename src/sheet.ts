@@ -22,6 +22,7 @@ export class Sheet {
   private drag: { y: number; start: number; samples: { y: number; t: number }[]; captured: boolean; id: number } | null = null;
   private timer = 0;
   private followers: HTMLElement[] = [];
+  private headH = 0;
 
   private handle: HTMLElement | null;
 
@@ -43,6 +44,8 @@ export class Sheet {
       });
     });
     window.addEventListener('resize', () => this.apply(false));
+    // the head changes height (the tour shrinks it): the peek is measured against it, so the sheet finds its place again
+    new ResizeObserver(() => { const h = head.offsetHeight; if (h !== this.headH) { this.headH = h; this.apply(false); } }).observe(head);
     this.apply(false);
   }
 
@@ -90,6 +93,7 @@ export class Sheet {
     document.body.dataset.sheet = this.open ? 'open' : 'closed'; // picks the 320 ms open / 220 ms close duration for the sheet and its followers
     this.el.style.transform = `translate3d(0,${this.offset}px,0)`;
     const lift = this.lift;
+    document.documentElement.style.setProperty('--sheet-lift', `${lift}px`); // for things that sit above the sheet but cannot be followers (the tour's airflow legend)
     for (const f of this.followers) {
       f.classList.toggle('dragging', !!this.drag);
       f.style.setProperty('translate', `0 ${-lift}px`);
