@@ -85,8 +85,8 @@ const GRAIN = (s: number, k: number) => /* glsl */`
 /** Paint: a full colour with a clear sheen, a little lighter where the film thins over an edge, dust only deep in the corners. */
 const paint = (s: number, k: number, ro: number) => /* glsl */`${CORNER}${GRAIN(s, k)}
     float bend = length(fwidth(lkN)) / max(px, 1e-6);
-    float edge = smoothstep(60.0, 240.0, bend) * (1.0 - corner) * smoothstep(0.004, 0.0012, px);
-    c *= 0.95 + 0.10 * n1; c = mix(c, c * 1.5 + 0.02, 0.5 * edge);
+    float edge = smoothstep(20.0, 420.0, bend) * (1.0 - corner) * smoothstep(0.003, 0.0008, px);
+    c *= 0.95 + 0.10 * n1; c = mix(c, c * 1.35 + 0.012, 0.3 * edge);
     ro = ${ro.toFixed(2)} + 0.05 * (gh - 0.5);
     float dust = corner * (0.35 + 0.65 * n1) * uEnv.w; c = mix(c, c * 0.45 + vec3(0.010, 0.009, 0.007), 0.55 * dust); ro = mix(ro, 0.6, 0.7 * dust);`;
 
@@ -98,7 +98,7 @@ const SURF: Record<string, string> = {
     vec3 an = abs(lkN); vec2 q = an.y > 0.8 ? P.xz - uM.zw : P.yz - uM.xy; float rr = length(q);
     float face = max(smoothstep(0.90, 0.97, an.x), smoothstep(0.90, 0.97, an.y));
     float ring = lkNoise(vec3((face > 0.5 ? rr : P.x) * 1500.0, 2.0, 5.0)) * smoothstep(0.0016, 0.0004, px), wide = lkNoise(vec3((face > 0.5 ? rr : P.x) * 260.0, 7.0, 1.0)) * smoothstep(0.006, 0.0015, px);
-    c *= 0.90 + 0.12 * ring + 0.08 * wide; ro += 0.14 * (ring - 0.5) + 0.06 * (n1 - 0.5);
+    c *= 0.96 + 0.05 * ring + 0.03 * wide; ro += 0.025 * (ring - 0.5) + 0.05 * (n1 - 0.5);
     vec2 tq = vec2(-q.y, q.x) / max(rr, 1e-4); lkBr = an.y > 0.8 ? vec3(tq.x, 0.0, tq.y) : vec3(0.0, tq); lkAn = 0.75;
     c *= 1.0 - 0.35 * corner * n1; lkAo = mix(lkAo, 1.0, 0.3);`,
   pbolt: `${CORNER} c *= 0.92 + 0.16 * n1; lkAo = mix(lkAo, 1.0, 0.5); ro += 0.12 * (n1 - 0.5);`,

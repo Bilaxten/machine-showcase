@@ -34,11 +34,11 @@ const BW = 0.062, BW0 = 0.8, A1S = 0.072, RN = 0.046;
 const VOL_A0 = -0.5, VOL_TH = 1.15, VOL_MAG = 0.22;   // spiral start angle (rad from the top, buried in the outlet tube), where the outlet loft begins (rad before the top) and its Hermite tangent length
 const BASE_X0 = -0.86, BASE_X1 = 0.50; // baseplate frame length
 const BASE_END = 0.72;                 // end of the pump pad extension under the casing foot
-// motor frames: 4-pole IEC frames 132S / 132M / 160M (shaft height is kept by pads under the feet)
+// motor frames: 4-pole IEC frames 132S / 132M / 160M (h = the frame's shaft height; the 132 frames stand on packing blocks, the 160 on the deck)
 export const MOTORS = {
-  m1: { kw: 5.5, R: 0.126, L: 0.36, fan: 0.11 },
-  m2: { kw: 7.5, R: 0.126, L: 0.43, fan: 0.11 },
-  m3: { kw: 11, R: 0.158, L: 0.53, fan: 0.135 },
+  m1: { kw: 5.5, R: 0.114, L: 0.36, fan: 0.105, h: 0.132 },
+  m2: { kw: 7.5, R: 0.114, L: 0.43, fan: 0.105, h: 0.132 },
+  m3: { kw: 11, R: 0.142, L: 0.53, fan: 0.13, h: 0.160 },
 };
 const MOTOR_DE = -0.085;               // drive-end face of the motor body
 
@@ -82,8 +82,8 @@ const MATS = {
   paint_blue_cast: { c: '#13487f', m: 0, r: 0.52, cc: 0.1 },
   paint_green: { c: '#1c6b4b', m: 0, r: 0.4, cc: 0.2 },
   paint_green_cast: { c: '#1c6b4b', m: 0, r: 0.52, cc: 0.1 },
-  paint_grey: { c: '#4b555e', m: 0.05, r: 0.42, cc: 0.2 },
-  paint_grey_cast: { c: '#4b555e', m: 0.05, r: 0.5, cc: 0.1 },
+  paint_grey: { c: '#8a949c', m: 0.05, r: 0.42, cc: 0.2 },
+  paint_grey_cast: { c: '#8a949c', m: 0.05, r: 0.5, cc: 0.1 },
   paint_base: { c: '#474d53', m: 0, r: 0.5, cc: 0.1 },          // baseplate: fixed anthracite epoxy in every finish
   steel_machined: { c: '#c4c7ca', m: 0.95, r: 0.3 },
   rotor_steel: { c: '#c3c6c9', m: 0.95, r: 0.31 },                                         // the turning steel inside the motor (blue in the section)
@@ -267,6 +267,8 @@ const variants = Object.fromEntries(['finish-blue', 'finish-green', 'finish-grey
 
 const parts = []; // { name, pivot, items: [{ geo, mat }], node }
 function part(name, pivot = [0, 0, 0]) { const p = { name, pivot, items: [] }; parts.push(p); return p; }
+/** The plate's face: glTF counts v from the picture's top. */
+const plateFace = (w, h) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); return g; };
 /** Adds geometry (one or a list) to a part in a material. `keepUv` keeps the geometry's own UVs (the guard, the nameplate). */
 const add = (p, geo, mat, keepUv = false) => { p.items.push({ geo: Array.isArray(geo) ? mergeGeometries(geo.map((g) => clean(g, keepUv)), false) : clean(geo, keepUv), mat }); return p; };
 /** Position + normal (+ uv when kept) only, non-indexed, so every piece merges (the optimize step welds it again). */
@@ -355,12 +357,25 @@ const volute = part('volute_casing');
     const bx = Math.abs(c[0] - m[0]), bn = Math.hypot(d[1] - m[1], d[2] - m[2]), kx = (bx - WALL) / bx, kn = (bn - WALL) / bn;
     return [m[0] + (o[0] - m[0]) * kx, m[1] + (o[1] - m[1]) * kn, m[2] + (o[2] - m[2]) * kn];
   };
+  // Where the beginning of the spiral meets the outlet, its skins are laid into the outlet's wall (depth k of the wall): that wall is the
+  // casing's tongue, and nothing of the spiral stands in the outlet's bore.
+  const LW = Array.from({ length: 241 }, (_, i) => loft(i / 240));
+  const tongue = (p, k) => {
+    let q = LW[0], best = 9;
+    for (const l of LW) { const d = Math.hypot(p[1] - H - l.P[0], p[2] - l.P[1]); if (d < best) { best = d; q = l; } }
+    const dy = p[1] - H - q.P[0], dz = p[2] - q.P[1], nn = dy * q.N[0] + dz * q.N[1], bx = q.bx - WALL * k, bn = q.bn - WALL * k;
+    const dx = Math.max(-0.985 * bx, Math.min(0.985 * bx, p[0] - X_PUMP)), at = -bn * Math.sqrt(1 - (dx / bx) ** 2);
+    if (nn <= at || (Math.abs(p[0] - X_PUMP) > bx && nn < 0)) return p;
+    return [X_PUMP + dx, p[1] + (at - nn) * q.N[0], p[2] + (at - nn) * q.N[1]];
+  };
+  const early = (i) => i <= nS && lerp(VOL_A0, aT, i / nS) < 0.9;
+  const skinO = (i, t) => (early(i) ? tongue(sec(i, t), 0.7) : sec(i, t)), skinI = (i, t) => (early(i) ? tongue(secI(i, t), 0.3) : secI(i, t));
   const tOf = (i, v) => { const [a, b] = slot(i); return b + v * (a + Math.PI * 2 - b); };
   add(volute, [
-    grid(n, nT, (u, v) => { const i = Math.round(u * n); return sec(i, tOf(i, v)); }, { flip: true, wrap: false }),
-    grid(n, nT, (u, v) => { const i = Math.round(u * n); return secI(i, tOf(i, v)); }, { wrap: false }),
-    ...[0, 1].map((e) => grid(n, 1, (u, v) => { const i = Math.round(u * n); return (v < 0.5 ? sec : secI)(i, tOf(i, e)); }, { wrap: false, flip: e === 1 })),
-    ...[0, n].map((i) => grid(1, nT, (u, v) => (u < 0.5 ? sec : secI)(i, tOf(i, v)), { wrap: false, flip: i !== 0 })),
+    grid(n, nT, (u, v) => { const i = Math.round(u * n); return skinO(i, tOf(i, v)); }, { flip: true, wrap: false }),
+    grid(n, nT, (u, v) => { const i = Math.round(u * n); return skinI(i, tOf(i, v)); }, { wrap: false }),
+    ...[0, 1].map((e) => grid(n, 1, (u, v) => { const i = Math.round(u * n); return (v < 0.5 ? skinO : skinI)(i, tOf(i, e)); }, { wrap: false, flip: e === 1 })),
+    ...[0, n].map((i) => grid(1, nT, (u, v) => (u < 0.5 ? skinO : skinI)(i, tOf(i, v)), { wrap: false, flip: i !== 0 })),
   ], 'paint_blue');
   if (process.env.VOL_CHECK) {                                // how far the tongue's start ring lies outside the outlet tube (metres, <= 0 = buried)
     let worst = -1;
@@ -374,7 +389,7 @@ const volute = part('volute_casing');
     for (const w of [0, 0.25, 0.5, 0.75, 1]) { const q = loft(w); console.log('loft', w, q.P.map((x) => x.toFixed(3)), q.bx.toFixed(3), q.bn.toFixed(3)); }
   }
   // front wall round the suction eye with the seat of the wear ring, and the suction nozzle (DN80), a thick-walled tube with a real bore
-  add(volute, rev([[0.6505, 0.050], [0.6505, 0.0575], [0.632, 0.0575], [0.622, 0.066], [0.624, 0.118], [0.648, 0.130], [0.646, 0.148], [0.651, 0.150], [0.660, 0.128, 's'], [0.664, 0.095, 's'], [0.664, 0.050], [0.6505, 0.050]], { seg: 72 }), 'paint_blue');
+  add(volute, rev([[0.6505, 0.050], [0.6505, 0.0575], [0.632, 0.0575], [0.622, 0.066], [0.624, 0.118], [0.638, 0.131], [0.646, 0.148], [0.651, 0.150], [0.660, 0.128, 's'], [0.664, 0.095, 's'], [0.664, 0.050], [0.6505, 0.050]], { seg: 72 }), 'paint_blue');
   add(volute, rev([[0.6505, 0.043], [0.6505, 0.060], [0.660, 0.074], [0.668, 0.067, 's'], [0.690, 0.060, 's'], [0.738, 0.0555, 's'], [0.7785, 0.055], [0.7785, 0.043], [0.6505, 0.043]], { seg: 56 }), 'paint_blue');
   add(volute, rev([[0.632, 0.0482], [0.632, 0.0574], [0.650, 0.0574], [0.650, 0.0482], [0.632, 0.0482]], { seg: 48 }), 'bronze');                       // replaceable wear ring
   // discharge nozzle (DN50, vertical)
@@ -402,7 +417,7 @@ const volute = part('volute_casing');
     const P0c = [0.040, 0.574], P1c = [0.160, 0.402], C = [0.055, 0.468], back = [[0.0395, 0.573], [0.040, 0.510], [0.046, 0.474], [0.080, 0.440], [0.120, 0.414], [0.157, 0.4]];
     const N = 28, M = 14, half = 0.030, ring = [], lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
     for (let i = 0; i <= N; i++) {
-      const t = i / N, u = 1 - t, E = [0, 1].map((k) => u * u * P0c[k] + 2 * u * t * C[k] + t * t * P1c[k]), q = t * (back.length - 1), b = Math.min(back.length - 2, Math.floor(q)), B = lerp(back[b], back[b + 1], q - b), deep = 0.62, w = half * (1 - 0.35 * t * t);
+      const t = i / N, u = 1 - t, E = [0, 1].map((k) => u * u * P0c[k] + 2 * u * t * C[k] + t * t * P1c[k]), q = t * (back.length - 1), b = Math.min(back.length - 2, Math.floor(q)), B = lerp(back[b], back[b + 1], q - b), deep = 0.62, w = half * (1 - 0.35 * t * t) * (0.36 + 0.64 * Math.min(1, t / 0.3) ** 1.5);
       const loop = Array.from({ length: M + 1 }, (_, k) => { const f = (k / M - 0.5) * Math.PI, [z, y] = lerp(E, B, deep * (1 - Math.cos(f))); return [X_PUMP + w * Math.sin(f), y, z]; });
       loop.push([X_PUMP + w, B[1], B[0]], [X_PUMP - w, B[1], B[0]]);
       ring.push(loop);
@@ -442,7 +457,7 @@ const suctionFlange = part('suction_flange');
 const dischargeFlange = part('discharge_flange');
 {
   const y1 = 0.6205, t = 0.0215, ax = { axis: 'y', cx: X_PUMP };
-  add(dischargeFlange, rev([[0.562, 0.0440], [0.574, 0.0466], [0.586, 0.0495, 's'], [0.595, 0.056, 's'], [0.5995, 0.063], [0.602, 0.063], [0.602, 0.0440], [0.562, 0.0440]], { ...ax, seg: 48 }), 'paint_blue');
+  add(dischargeFlange, rev([[0.548, 0.0440], [0.548, 0.0457], [0.566, 0.0462, 's'], [0.578, 0.0474, 's'], [0.588, 0.0508, 's'], [0.5955, 0.0565, 's'], [0.5995, 0.063], [0.602, 0.063], [0.602, 0.0440], [0.548, 0.0440]], { ...ax, seg: 48 }), 'paint_blue');
   add(dischargeFlange, flange(y1 - t, y1, 0.0825, 0.034, 4, 0.0625, 0.0092, { axis: 'y' }), 'paint_blue');
   add(dischargeFlange, disc(y1 - 0.0005, y1 + 0.0035, 0.051, { ch: 0.0006, hole: 0.0342, ...ax, seg: 52 }), 'steel_machined');
   const at = ringOf(4, (a) => [X_PUMP + 0.0625 * Math.cos(a), 0.0625 * Math.sin(a)], Math.PI / 4);
@@ -520,7 +535,7 @@ const bracket = part('bearing_bracket');
   // name plate on a cast pad (etched marks, no maker's name)
   add(bracket, cbox(0.216, 0.307, H - 0.0275, H + 0.0275, 0.068, 0.0885, 0.003), 'paint_blue');
   add(bracket, cbox(0.2205, 0.3025, H - 0.0235, H + 0.0235, 0.088, 0.0895, 0.0004), 'steel_zinc');
-  add(bracket, rot(new THREE.PlaneGeometry(0.080, 0.045), (g) => g.translate(0.2615, H, 0.0897)), 'nameplate', true);
+  add(bracket, rot(plateFace(0.080, 0.045), (g) => g.translate(0.2615, H, 0.0897)), 'nameplate', true);
   // support foot at the drive end: a plate that meets the housing, a gusset and a sole on the baseplate
   const arcTop = Array.from({ length: 13 }, (_, i) => { const a = Math.PI - 0.95 + (i / 12) * 1.9; return [0.072 * Math.sin(a), H + 0.072 * Math.cos(a)]; });
   add(bracket, prismX([[-0.078, RAIL_TOP + 0.006], [-0.066, 0.215], ...arcTop.reverse(), [0.066, 0.215], [0.078, RAIL_TOP + 0.006]], 0.250, 0.264, 0.003), 'paint_blue');
@@ -606,7 +621,7 @@ const guard = part('coupling_guard');
 // drive end variants: motor frame, fan cover, terminal box
 // ---------------------------------------------------------------------------------------------------------
 for (const [id, m] of Object.entries(MOTORS)) {
-  const { R, L, fan } = m;
+  const { R, L, fan } = m, FY = H - m.h;          // FY = underside of the feet
   const x1 = MOTOR_DE - L;                         // non-drive end of the stator frame
   const motor = part(`motor__${id}`);
   const ch = 0.004, D = MOTOR_DE, V = Math.min(48, 40 + (id === 'm3' ? 8 : 0));
@@ -636,17 +651,17 @@ for (const [id, m] of Object.entries(MOTORS)) {
   // four cast feet: a sole on a shim plate, two ribs up to the frame
   for (const s of [-1, 1]) for (const xc of [x1 + 0.058, D - 0.052]) {
     const zi = s * (R * 0.70), zo = s * (R + 0.045), zb = s * (R + 0.022), box = (a, b) => [Math.min(a, b), Math.max(a, b)];
-    add(motor, cbox(xc - 0.038, xc + 0.038, RAIL_TOP + 0.012, RAIL_TOP + 0.030, ...box(zi, zo), 0.004), 'paint_blue');
+    add(motor, cbox(xc - 0.038, xc + 0.038, FY, FY + 0.018, ...box(zi, zo), 0.004), 'paint_blue');
     const yf = (z) => H - Math.sqrt(Math.max(0, (R - 0.004) ** 2 - z * z));
-    const rib = [[s * R * 0.72, RAIL_TOP + 0.026], [s * (R + 0.036), RAIL_TOP + 0.026], [s * (R - 0.004), RAIL_TOP + 0.078], [s * R * 0.955, yf(R * 0.955)], [s * R * 0.72, yf(R * 0.72)]];
+    const rib = [[s * R * 0.72, FY + 0.014], [s * (R + 0.036), FY + 0.014], [s * (R - 0.004), FY + 0.066], [s * R * 0.955, yf(R * 0.955)], [s * R * 0.72, yf(R * 0.72)]];
     for (const o of [-0.030, 0.022]) add(motor, prismX(rib, xc + o, xc + o + 0.008, 0.0015), 'paint_blue');
-    add(motor, cbox(xc - 0.042, xc + 0.042, RAIL_TOP, RAIL_TOP + 0.012, ...box(zi - s * 0.004, zo + s * 0.003), 0.0012), 'steel_zinc');
-    add(motor, boltY(xc, RAIL_TOP + 0.030, zb, { r: 0.0105, len: 0.012 }), 'fastener');
+    if (FY > RAIL_TOP + 0.002) { add(motor, cbox(xc - 0.043, xc + 0.043, RAIL_TOP, FY - 0.003, ...box(zi - s * 0.005, zo + s * 0.004), 0.002), 'paint_base'); add(motor, cbox(xc - 0.040, xc + 0.040, FY - 0.0032, FY + 0.0002, ...box(zi - s * 0.002, zo + s * 0.002), 0.0008), 'steel_zinc'); }
+    add(motor, boltY(xc, FY + 0.018, zb, { r: 0.0105, len: 0.012 }), 'fastener');
   }
   // earth terminal on the foot side of the frame: a cast boss, a bronze screw and washer
   {
-    const y = RAIL_TOP + 0.030, z = R + 0.020, x = x1 + 0.058 + 0.066;
-    add(motor, cbox(x - 0.030, x + 0.014, RAIL_TOP + 0.014, y, R * 0.72, R + 0.034, 0.003), 'paint_blue');
+    const y = FY + 0.018, z = R + 0.020, x = x1 + 0.058 + 0.066;
+    add(motor, cbox(x - 0.030, x + 0.014, FY + 0.002, y, R * 0.72, R + 0.034, 0.003), 'paint_blue');
     add(motor, [...boltY(x - 0.006, y, z, { r: 0.0072, len: 0.0085 }), disc(y, y + 0.0014, 0.0135, { axis: 'y', cx: x - 0.006, cz: z, ch: 0.0004, seg: 18 })], 'bronze');
   }
   // lifting eye on a boss
@@ -657,7 +672,7 @@ for (const [id, m] of Object.entries(MOTORS)) {
   const xn = x1 + L * 0.5, zr = Math.sqrt(R * R - 0.036 * 0.036);
   add(motor, cbox(xn - 0.056, xn + 0.056, H - 0.038, H + 0.038, zr - 0.006, R + 0.002, 0.002), 'paint_blue');
   add(motor, cbox(xn - 0.05, xn + 0.05, H - 0.032, H + 0.032, R + 0.001, R + 0.0045, 0.0008), 'steel_zinc');
-  add(motor, rot(new THREE.PlaneGeometry(0.1 - 0.008, 0.064 - 0.008), (g) => g.translate(xn, H, R + 0.0046)), 'nameplate', true);
+  add(motor, rot(plateFace(0.1 - 0.008, 0.064 - 0.008), (g) => g.translate(xn, H, R + 0.0046)), 'nameplate', true);
   const fc = part(`fan_cover__${id}`);
   {
     // a pressed sheet cowl over the end shield, open at the back behind a round guard grille
