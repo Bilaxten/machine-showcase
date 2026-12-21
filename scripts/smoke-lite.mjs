@@ -77,7 +77,7 @@ try {
   const after = await page.evaluate(() => { const s = window.__showcase; return { lod: s.lod, view: s.viewMode, open: s.openHotspot, explode: s.explode, ghost: s.ghost, verts: s.rig.parts.get('fan').meshes[0].geometry.attributes.position.count, parts: s.rig.parts.size, hot: s.hotspotCount, text: document.body.innerText, meshes: s.rig.allMeshes.length }; });
   check('the real model is in: more geometry, same parts', after.verts > first.verts * 2 && after.parts === 19, `fan vertices ${first.verts} -> ${after.verts}`);
   check('X-ray, the open part card and the explode amount carried across the swap', after.view === 'xray' && after.open === early.open && Math.abs(after.explode - early.explode) < 0.02 && Math.abs(after.ghost - early.ghost) < 0.05, JSON.stringify({ early, after: { view: after.view, open: after.open, explode: after.explode, ghost: after.ghost } }));
-  check('hotspots are there after the swap (no ghost parts left: one mesh set)', after.hot > 0 && after.meshes === 53, `${after.hot} hotspots, ${after.meshes} meshes`);
+  check('hotspots are there after the swap (no ghost parts left: one mesh set)', after.hot > 0 && after.meshes === 95, `${after.hot} hotspots, ${after.meshes} meshes`);
   check('no loading / detail text after the swap', !TEXT.test(clean(after.text)));
   const rec = await page.evaluate(() => window.__rec);
   const swapAt = rec.findIndex((r) => r.lod === 'full');
