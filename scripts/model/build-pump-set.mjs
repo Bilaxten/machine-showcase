@@ -88,10 +88,9 @@ const MATS = {
   steel_machined: { c: '#c4c7ca', m: 0.95, r: 0.3 },
   rotor_steel: { c: '#c3c6c9', m: 0.95, r: 0.31 },                                         // the turning steel inside the motor (blue in the section)
   cast_iron: { c: '#5c6066', m: 0.2, r: 0.62 },
-  steel_zinc: { c: '#b4b7b4', m: 0.9, r: 0.42 },
   bronze: { c: '#cf9a55', m: 1, r: 0.32 },
   rubber: { c: '#17181a', m: 0, r: 0.85 },
-  fastener: { c: '#c0c0ba', m: 0.95, r: 0.34 },
+  fastener: { c: '#c0c0ba', m: 0.95, r: 0.34 },                                             // everything zinc-plated: bolts, shims, glands, plates (one draw per part)
   plastic_black: { c: '#1d1f22', m: 0, r: 0.5 },
   guard_yellow: { c: '#c98a10', m: 0, r: 0.5, double: true },
   guard_mesh: { c: '#c98a10', m: 0, r: 0.5, double: true, perf: true },
@@ -399,7 +398,7 @@ const volute = part('volute_casing');
   // drain plug at the lowest point of the spiral, on the open side
   const yd = H - 0.168;
   add(volute, rev([[0.640, 0], [0.640, 0.019], [0.664, 0.017], [0.667, 0.014], [0.667, 0]], { cy: yd, seg: 24 }), 'paint_blue');
-  add(volute, [hex(0.667, 0.679, 0.011, { cy: yd }), disc(0.667, 0.6685, 0.0135, { cy: yd, ch: 0.0004, seg: 18 })], 'steel_zinc');
+  add(volute, [hex(0.667, 0.679, 0.011, { cy: yd }), disc(0.667, 0.6685, 0.0135, { cy: yd, ch: 0.0004, seg: 18 })], 'fastener');
   // two cast feet: a web that follows the spiral (its top lies inside the wall), stiffened, on two soles
   const outerR = (a) => { const s = (a - VOL_A0) / (aT - VOL_A0); return RIN + 2 * lerp(A0, A1S, s) - 0.003; };
   const under = (a0, a1, k = 14) => Array.from({ length: k + 1 }, (_, i) => { const a = Math.PI + a0 + (i / k) * (a1 - a0), r = outerR(a); return [r * Math.sin(a), H + r * Math.cos(a)]; });
@@ -430,7 +429,7 @@ const volute = part('volute_casing');
   }
   // gauge tapping on the discharge nozzle
   add(volute, [rev([[0.036, 0.0], [0.036, 0.0135], [0.053, 0.0125], [0.055, 0.011], [0.055, 0.0]], { axis: 'z', cx: X_PUMP, cy: 0.546, seg: 20 })], 'paint_blue');
-  add(volute, [hex(0.055, 0.065, 0.0098, { axis: 'z', cx: X_PUMP, cy: 0.546 })], 'steel_zinc');
+  add(volute, [hex(0.055, 0.065, 0.0098, { axis: 'z', cx: X_PUMP, cy: 0.546 })], 'fastener');
   // rotation arrow, raised on the front wall and painted white: the shaft turns this way (+x rotation, from the top towards +z)
   {
     const pts = [], a0 = 0.12, a1 = 1.18, rI = 0.1005, rO = 0.1095, rm = (rI + rO) / 2, k = 16;
@@ -530,11 +529,11 @@ const bracket = part('bearing_bracket');
   // grease nipples, one for each bearing (the only lubrication system)
   for (const x of [0.2185, 0.304]) {
     add(bracket, cylY(H + 0.080, H + 0.091, 0.0095, 0.0085, { x, seg: 18 }), 'paint_blue');
-    add(bracket, [hex(H + 0.091, H + 0.097, 0.0062, { axis: 'y', cx: x }), rev([[H + 0.097, 0], [H + 0.097, 0.0034], [H + 0.102, 0.0026], [H + 0.105, 0.0036], [H + 0.108, 0.0026], [H + 0.108, 0]], { axis: 'y', cx: x, seg: 12 })], 'steel_zinc');
+    add(bracket, [hex(H + 0.091, H + 0.097, 0.0062, { axis: 'y', cx: x }), rev([[H + 0.097, 0], [H + 0.097, 0.0034], [H + 0.102, 0.0026], [H + 0.105, 0.0036], [H + 0.108, 0.0026], [H + 0.108, 0]], { axis: 'y', cx: x, seg: 12 })], 'fastener');
   }
   // name plate on a cast pad (etched marks, no maker's name)
   add(bracket, cbox(0.216, 0.307, H - 0.0275, H + 0.0275, 0.068, 0.0885, 0.003), 'paint_blue');
-  add(bracket, cbox(0.2205, 0.3025, H - 0.0235, H + 0.0235, 0.088, 0.0895, 0.0004), 'steel_zinc');
+  add(bracket, cbox(0.2205, 0.3025, H - 0.0235, H + 0.0235, 0.088, 0.0895, 0.0004), 'fastener');
   add(bracket, rot(plateFace(0.080, 0.045), (g) => g.translate(0.2615, H, 0.0897)), 'nameplate', true);
   // support foot at the drive end: a plate that meets the housing, a gusset and a sole on the baseplate
   const arcTop = Array.from({ length: 13 }, (_, i) => { const a = Math.PI - 0.95 + (i / 12) * 1.9; return [0.072 * Math.sin(a), H + 0.072 * Math.cos(a)]; });
@@ -642,7 +641,7 @@ for (const [id, m] of Object.entries(MOTORS)) {
   add(motor, [[c0 - 0.034, c0 - 0.0005], [c1 + 0.0005, c1 + 0.034]].map(([a, b]) => rev([[a, ro + 0.010], [a, R * 0.80], [a + 0.006, R * 0.84], [b - 0.006, R * 0.84], [b, R * 0.80], [b, ro + 0.010], [a, ro + 0.010]], { seg: V })), 'bronze');
   add(motor, rev([[c0 - 0.006, 0.0225], [c0 - 0.006, ro - 0.003], [c1 + 0.006, ro - 0.003], [c1 + 0.006, 0.0225], [c0 - 0.006, 0.0225]], { seg: V }), 'rotor_steel');
   add(motor, rev([[x1 - 0.030 - fan * 0.55, 0], [x1 - 0.030 - fan * 0.55, 0.014], [x1 - 0.026, 0.014], [x1 - 0.026, 0.022], [D + 0.0445, 0.022], [D + 0.0445, 0.019], [0.027, 0.019], [0.030, 0.016], [0.030, 0]], { seg: 28 }), 'rotor_steel');
-  add(motor, [[x1 - 0.0225, 0.0398], [D + 0.0135, 0.0438]].map(([x, r]) => rev([[x, 0.0222], [x, r], [x + 0.022, r], [x + 0.022, 0.0222], [x, 0.0222]], { seg: 32 })), 'steel_zinc');
+  add(motor, [[x1 - 0.0225, 0.0398], [D + 0.0135, 0.0438]].map(([x, r]) => rev([[x, 0.0222], [x, r], [x + 0.022, r], [x + 0.022, 0.0222], [x, 0.0222]], { seg: 32 })), 'fastener');
   {
     const xf = x1 - 0.034 - fan * 0.5, rf = R * 0.76;
     add(motor, rev([[xf, 0.0142], [xf, 0.030], [xf + 0.020, 0.032], [xf + 0.026, rf * 0.96], [xf + 0.029, rf * 0.96], [xf + 0.029, 0.0142], [xf, 0.0142]], { seg: 36 }), 'plastic_black');
@@ -655,7 +654,7 @@ for (const [id, m] of Object.entries(MOTORS)) {
     const yf = (z) => H - Math.sqrt(Math.max(0, (R - 0.004) ** 2 - z * z));
     const rib = [[s * R * 0.72, FY + 0.014], [s * (R + 0.036), FY + 0.014], [s * (R - 0.004), FY + 0.066], [s * R * 0.955, yf(R * 0.955)], [s * R * 0.72, yf(R * 0.72)]];
     for (const o of [-0.030, 0.022]) add(motor, prismX(rib, xc + o, xc + o + 0.008, 0.0015), 'paint_blue');
-    if (FY > RAIL_TOP + 0.002) { add(motor, cbox(xc - 0.043, xc + 0.043, RAIL_TOP, FY - 0.003, ...box(zi - s * 0.005, zo + s * 0.004), 0.002), 'paint_base'); add(motor, cbox(xc - 0.040, xc + 0.040, FY - 0.0032, FY + 0.0002, ...box(zi - s * 0.002, zo + s * 0.002), 0.0008), 'steel_zinc'); }
+    if (FY > RAIL_TOP + 0.002) { add(motor, cbox(xc - 0.043, xc + 0.043, RAIL_TOP, FY - 0.003, ...box(zi - s * 0.005, zo + s * 0.004), 0.002), 'paint_base'); add(motor, cbox(xc - 0.040, xc + 0.040, FY - 0.0032, FY + 0.0002, ...box(zi - s * 0.002, zo + s * 0.002), 0.0008), 'fastener'); }
     add(motor, boltY(xc, FY + 0.018, zb, { r: 0.0105, len: 0.012 }), 'fastener');
   }
   // earth terminal on the foot side of the frame: a cast boss, a bronze screw and washer
@@ -666,12 +665,12 @@ for (const [id, m] of Object.entries(MOTORS)) {
   }
   // lifting eye on a boss
   add(motor, [cbox(x1 + 0.065, x1 + 0.1, H + R - 0.006, H + R + 0.02, -0.018, 0.018, 0.004)], 'paint_blue');
-  add(motor, rot(new THREE.TorusGeometry(0.02, 0.0055, 8, 22), (g) => { g.translate(x1 + 0.0825, H + R + 0.04, 0); }), 'steel_zinc');
-  add(motor, disc(H + R + 0.02, H + R + 0.032, 0.0095, { axis: 'y', cx: x1 + 0.0825, ch: 0.002 }), 'steel_zinc');
+  add(motor, rot(new THREE.TorusGeometry(0.02, 0.0055, 8, 22), (g) => { g.translate(x1 + 0.0825, H + R + 0.04, 0); }), 'fastener');
+  add(motor, disc(H + R + 0.02, H + R + 0.032, 0.0095, { axis: 'y', cx: x1 + 0.0825, ch: 0.002 }), 'fastener');
   // nameplate on a pad at the +z side (facing the default camera)
   const xn = x1 + L * 0.5, zr = Math.sqrt(R * R - 0.036 * 0.036);
   add(motor, cbox(xn - 0.056, xn + 0.056, H - 0.038, H + 0.038, zr - 0.006, R + 0.002, 0.002), 'paint_blue');
-  add(motor, cbox(xn - 0.05, xn + 0.05, H - 0.032, H + 0.032, R + 0.001, R + 0.0045, 0.0008), 'steel_zinc');
+  add(motor, cbox(xn - 0.05, xn + 0.05, H - 0.032, H + 0.032, R + 0.001, R + 0.0045, 0.0008), 'fastener');
   add(motor, rot(plateFace(0.1 - 0.008, 0.064 - 0.008), (g) => g.translate(xn, H, R + 0.0046)), 'nameplate', true);
   const fc = part(`fan_cover__${id}`);
   {
@@ -703,7 +702,7 @@ for (const [id, m] of Object.entries(MOTORS)) {
     const gland = (x) => [disc(z0, z0 + 0.0022, 0.0195, { ...ax(x), ch: 0.0006, seg: 24 }), hex(z0 + 0.0022, z0 + 0.0105, 0.0178, ax(x)), rev([[z0 + 0.0105, 0], [z0 + 0.0105, 0.0138], [z0 + 0.017, 0.0138], [z0 + 0.017, 0]], { ...ax(x), seg: 24 }), hex(z0 + 0.017, z0 + 0.027, 0.0165, ax(x)), rev([[z0 + 0.027, 0], [z0 + 0.027, 0.0142], [z0 + 0.034, 0.0118, 's'], [z0 + 0.0365, 0.0090], [z0 + 0.0365, 0]], { ...ax(x), seg: 24 })];
     const front = [...gland(xc - 0.035), ...gland(xc + 0.035)];
     const back = gland(xc).map((g) => { g.translate(-xc, 0, 0); g.rotateY(Math.PI); g.translate(xc, 0, 0); return g; });
-    add(tb, [...front, ...back], 'steel_zinc');
+    add(tb, [...front, ...back], 'fastener');
     add(tb, [-0.035, 0.035].map((o) => disc(z0 + 0.036, z0 + 0.0385, 0.0084, { ...ax(xc + o), ch: 0.0012, seg: 18 })), 'plastic_black');
     add(tb, flatList(ringOf(4, (a, i) => boltY(xc + (i % 2 ? 1 : -1) * 0.062, yb + 0.126, (i < 2 ? 1 : -1) * 0.04, { r: 0.0065, len: 0.007 }))), 'fastener');
   }
@@ -736,7 +735,7 @@ function baseFrame(p, y0) {
   for (const s of [-1, 1]) for (const [x, d] of [[BASE_X0 + 0.0125, 1], [BASE_X1 - 0.0125, -1]]) welds.push(bead([x, y0 + 0.008, s * (Z_WEB - 0.0005)], [x, RAIL_TOP - 0.014, s * (Z_WEB - 0.0005)]));
   // extension under the casing: a plate box with a machined pad; gussets carry the step up to the rails
   add(p, [cbox(BASE_X1 - 0.004, BASE_END, 0.030, 0.040, -Z_OUT, Z_OUT, 0.002), cbox(BASE_END - 0.010, BASE_END - 0.0005, y0, 0.034, -Z_OUT + 0.0005, Z_OUT - 0.0005, 0.0015), ...[-1, 1].map((s) => cbox(BASE_X1 - 0.004, BASE_END - 0.002, y0, 0.034, Math.min(s * (Z_OUT - 0.010), s * (Z_OUT - 0.0005)), Math.max(s * (Z_OUT - 0.010), s * (Z_OUT - 0.0005)), 0.0015))], 'paint_blue');
-  add(p, [-1, 1].map((s) => cbox(0.528, 0.672, 0.0395, 0.046, Math.min(s * 0.040, s * 0.147), Math.max(s * 0.040, s * 0.147), 0.0012)), 'steel_zinc');
+  add(p, [-1, 1].map((s) => cbox(0.528, 0.672, 0.0395, 0.046, Math.min(s * 0.040, s * 0.147), Math.max(s * 0.040, s * 0.147), 0.0012)), 'fastener');
   for (const s of [-1, 1]) {
     add(p, side([[BASE_X1 - 0.002, 0.038], [BASE_X1 + 0.085, 0.038], [BASE_X1 + 0.085, 0.046], [BASE_X1 + 0.012, RAIL_TOP - 0.006], [BASE_X1 - 0.002, RAIL_TOP - 0.006]], s * 0.189 - 0.004, s * 0.189 + 0.004, 0.0012), 'paint_blue');
     for (const o of [-0.0045, 0.0045]) welds.push(bead([BASE_X1 + 0.006, 0.0405, s * 0.189 + o], [BASE_X1 + 0.083, 0.0405, s * 0.189 + o], 0.0034));
@@ -752,7 +751,7 @@ function baseFrame(p, y0) {
   // anchor bolts through the lower flanges and through the extension: a square bevel washer, a washer, a nut, the thread's end
   for (const x of [-0.80, -0.16, 0.30, 0.695]) for (const s of [-1, 1]) {
     const z = s * Z_ANCHOR, yl = x > 0.5 ? 0.040 : y0 + 0.0105;
-    add(p, cbox(x - 0.019, x + 0.019, yl - 0.003, yl + 0.004, z - 0.019, z + 0.019, 0.001), 'steel_zinc');
+    add(p, cbox(x - 0.019, x + 0.019, yl - 0.003, yl + 0.004, z - 0.019, z + 0.019, 0.001), 'fastener');
     add(p, [cylY(yl, yl + 0.030, 0.0078, 0.0070, { x, z, seg: 14 }), disc(yl + 0.004, yl + 0.007, 0.0165, { axis: 'y', cx: x, cz: z, ch: 0.0008, seg: 20 }), hex(yl + 0.007, yl + 0.020, 0.0138, { axis: 'y', cx: x, cz: z })], 'fastener');
   }
 }
@@ -766,7 +765,7 @@ function baseFrame(p, y0) {
   add(skid, [cbox(tx0, tx1, 0.004, yr, -zt, -zt + 0.006, 0.0015), cbox(tx0, tx1, 0.004, yr, zt - 0.006, zt, 0.0015), cbox(tx0, tx0 + 0.006, 0.004, yr, -zt + 0.002, zt - 0.002, 0.0015), cbox(tx1 - 0.006, tx1, 0.004, yr, -zt + 0.002, zt - 0.002, 0.0015)], 'paint_blue');
   add(skid, [cbox(tx0 - 0.0, tx1, yr - 0.006, yr, -zt - 0.012, -zt + 0.004, 0.0015), cbox(tx0, tx1, yr - 0.006, yr, zt - 0.004, zt + 0.012, 0.0015)], 'paint_blue');   // rolled rim
   baseFrame(skid, 0.006);
-  add(skid, [rev([[tx1 - 0.002, 0.0], [tx1 - 0.002, 0.0145], [tx1 + 0.018, 0.0145], [tx1 + 0.018, 0.0]], { axis: 'x', cy: 0.024, cz: 0.0, seg: 18 }), hex(tx1 + 0.018, tx1 + 0.030, 0.0135, { cy: 0.024 })], 'steel_zinc'); // drain
+  add(skid, [rev([[tx1 - 0.002, 0.0], [tx1 - 0.002, 0.0145], [tx1 + 0.018, 0.0145], [tx1 + 0.018, 0.0]], { axis: 'x', cy: 0.024, cz: 0.0, seg: 18 }), hex(tx1 + 0.018, tx1 + 0.030, 0.0135, { cy: 0.024 })], 'fastener'); // drain
   for (const x of [tx0 + 0.12, tx1 - 0.12]) for (const sz of [-1, 1]) {
     const sh = new THREE.Shape([[-0.034, -0.048], [0.034, -0.048], [0.026, 0.030], [-0.026, 0.030]].map(([a, b]) => new THREE.Vector2(a, b)));
     sh.holes.push(new THREE.Path().absarc(0, 0.008, 0.013, 0, Math.PI * 2, true));

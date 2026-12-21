@@ -110,7 +110,6 @@ const SET: Record<string, { k: string; c?: [number, number, number]; r?: number;
   cast_iron: { k: 'piron', c: [0.20, 0.205, 0.21], r: 0.5, me: 0.6 },
   steel_machined: { k: 'pmach', c: [0.68, 0.685, 0.69], r: 0.24, me: 1 },
   rotor_steel: { k: 'pmach', c: [0.68, 0.685, 0.69], r: 0.24, me: 1 },
-  steel_zinc: { k: 'pbolt', c: [0.60, 0.61, 0.59], r: 0.36, me: 1 },
   fastener: { k: 'pbolt', c: [0.66, 0.655, 0.62], r: 0.28, me: 1 },
   bronze: { k: 'pmach', c: [0.80, 0.49, 0.20], r: 0.26, me: 1 },
   rubber: { k: 'pplain', c: [0.016, 0.016, 0.017], r: 0.7 },
@@ -126,7 +125,7 @@ function tone(mat: string, part: string): [string, string, number] | null {
   if (/^(guard_|nameplate|mark)/.test(mat)) return null;
   if (mat === 'bronze') return ['bronze', CUT.hp, 2];
   if (mat === 'rubber' || mat === 'plastic_black') return ['soft', '#2f3238', 4];
-  if (mat === 'fastener' || (mat === 'steel_zinc' && !TURNS.test(part))) return ['bolt', CUT.fixed, 5];
+  if (mat === 'fastener') return ['bolt', CUT.fixed, 5];
   if (mat === 'rotor_steel' || TURNS.test(part)) return ['turn', CUT.lp, 3];
   if (mat === 'cast_iron' && part === 'motor') return ['core', CUT.core, 1];
   return ['cast', CUT.shell, 0];
