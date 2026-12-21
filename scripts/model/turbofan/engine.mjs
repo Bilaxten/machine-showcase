@@ -11,7 +11,7 @@ export const rake = (v) => { v[0] -= 0.045 * v[1] * (1 - smooth(-4.8, -3.7, v[0]
 
 export function buildEngine(quality = 'full') {
   const full = quality === 'full';
-  const seg = (n) => (full ? n : n >= 160 ? 72 : n >= 128 ? 48 : n >= 96 ? 36 : n >= 50 ? 24 : Math.max(8, Math.round(n / 2)));
+  const seg = (n) => (full ? n : n >= 160 ? 96 : n >= 128 ? 64 : n >= 96 ? 36 : n >= 50 ? 24 : Math.max(8, Math.round(n / 2)));
   const st = (n, lite = 1) => (full ? n : lite); // steps between two points of a line
   const groups = new Map();
   let cur;
@@ -60,8 +60,12 @@ export function buildEngine(quality = 'full') {
   part('nacelle_inlet');
   put('inlet_lip', 'lip', lathe([LIP], seg(192), rake));
   put('inlet_skin', 'cowl', lathe([front], seg(192), rake));
-  put('inlet_inner_barrel', 'liner', lathe([rev(acoustic)], seg(192), rake));
-  put('fan_case_liner', 'liner', lathe([rev(fanCase)], seg(192)));
+  // the light model has no shader to draw joints and bands with: thin strips and extra rings of points stand in for them
+  const on = (line, xs) => xs.map((x) => [x, rAt(line, x)]);
+  const seam = (x) => { if (!full) put('seams', 'seam', lathe([on(OUTER, [x - 0.0075, x + 0.0075]).map(([q, r]) => [q, r + 0.003])], seg(192), rake)); };
+  put('inlet_inner_barrel', 'liner', lathe([rev(full ? acoustic : on(BARREL, [-4.98, -4.73, -4.71, -4.3, -3.64, FAN_CASE]))], seg(192), rake));
+  put('fan_case_liner', 'liner', lathe([rev(full ? fanCase : on(BARREL, [FAN_CASE, -3.4, -3.385, -3.015, -3, -2.3, SPLIT]))], seg(192)));
+  seam(-3.02);
   put('bulkhead_front', 'bulk', lathe([[[SPLIT, 2.612], [SPLIT, 2.024]]], seg(96)));
   if (full) put('joint_bolts', 'bolt', bolts(SPLIT, 2.565, 96, 0.016, 0.02, 1), bolts(SPLIT, 2.075, 80, 0.016, 0.02, 1));
   wallCut('shell', LIP, 0.028, 1); wallCut('shell', front, 0.028, 1); wallCut('shell', rev(acoustic), 0.034, 1); wallCut('shell', rev(fanCase), 0.034);
@@ -69,7 +73,8 @@ export function buildEngine(quality = 'full') {
 
   part('nacelle_aft');
   put('fan_cowl', 'cowl', lathe([[...aft, [2.55, 2.018]]], seg(192)));
-  put('fan_duct', 'liner', lathe([rev(DUCT)], seg(160)));
+  seam(SPLIT + 0.008);
+  put('fan_duct', 'liner', lathe([rev(full ? DUCT : on(DUCT, [SPLIT, -1.31, -1.29, 0, 1.59, 1.61, 2.2, 2.55]))], seg(160)));
   put('bulkhead_aft', 'bulk', lathe([[[SPLIT, 2.024], [SPLIT, 2.612]]], seg(96)));
   if (full) put('joint_bolts_aft', 'bolt', bolts(SPLIT, 2.565, 96, 0.016, 0.02, -1), bolts(SPLIT, 2.075, 80, 0.016, 0.02, -1));
   wallCut('shell', aft, 0.028); wallCut('shell', rev(DUCT), 0.03);
@@ -146,7 +151,7 @@ export function buildEngine(quality = 'full') {
     rotorC('ip_blades', 'blades', 1, s.n, s.x, s.x1);
     disc('ip_drum', 'drumIp', (s.x + s.x1) / 2, rotorDisc(hub(s.x) - 0.008, 0.042, [0.245, 0.245, 0.245, 0.245, 0.245, 0.3, 0.345, 0.33][k], 0.008, 0.024), 52, 'ip');
   });
-  shell('ip_drum', 'drumIp', few(HUB, -2.19, -0.862, st(10, 6)).map(([x, r]) => [x, r - 0.006]), 0.013, 72, 'ip');
+  shell('ip_drum', 'drumIp', few(HUB, -2.19, -0.862, st(8, 6)).map(([x, r]) => [x, r - 0.006]), 0.013, 72, 'ip');
   shell('ip_drum', 'drumIp', spline([[-1.312, 0.42], [-1.22, 0.325], [-1.1, 0.215], [-0.97, 0.18]], st(3, 1)), 0.014, 64, 'ip');
   shell('ip_shaft', 'shaftIp', [[-1.04, 0.182], [-0.98, 0.182], [-0.978, 0.172], [1.3, 0.172], [1.302, 0.182], [1.4, 0.182]], 0.02, 64, 'ip');
 
@@ -229,10 +234,10 @@ export function buildEngine(quality = 'full') {
     const m = (s.x + s.x1) / 2, h = thub(m);
     rotorT('lp_turbine_blades', 'turbineLp', 1, s.n, s.x, s.x1, 0.02);
     disc('lp_turbine_drum', 'drumLp', m, rotorDisc(h - 0.004, 0.031, [0.4, 0.36, 0.33, 0.3, 0.33, 0.36][k], 0.008, 0.02), 56, 'lp');
-    put('lp_turbine_drum', 'drumLp', lathe([full ? shroud(s.x, s.x1) : shroudCut(s.x, s.x1)[0]], seg(96))); cut('lp', ...shroudCut(s.x, s.x1));
+    put('lp_turbine_drum', 'drumLp', lathe([full ? shroud(s.x, s.x1) : shroudCut(s.x, s.x1)[0]], seg(80))); cut('lp', ...shroudCut(s.x, s.x1));
     if (k < 5) shell('lp_turbine_drum', 'drumLp', [[s.x1 - 0.004, h - 0.055], [s.x + 0.144, thub(s.x + 0.14) - 0.06]], 0.011, 56, 'lp');
   });
-  shell('lp_turbine_drum', 'drumLp', spline([[2.245, 0.68], [2.215, 0.5], [2.14, 0.33], [2.02, 0.19], [1.9, 0.148], [1.7, 0.146]], st(3, 1)).reverse(), 0.018, 72, 'lp');
+  shell('lp_turbine_drum', 'drumLp', spline([[2.245, 0.68], [2.215, 0.5], [2.14, 0.33], [2.02, 0.19], [1.9, 0.148], [1.7, 0.146]], st(2, 1)).reverse(), 0.018, 56, 'lp');
 
   part('turbine_case');
   const TURB = spline([[1.045, 0.93], [1.25, 0.935], [1.42, 0.955], [1.6, 0.995], [1.8, 1.058], [2.1, 1.165], [2.35, 1.236], [2.64, 1.283]], st(3, 2)), turbR = (x) => rAt(TURB, x);
@@ -244,7 +249,7 @@ export function buildEngine(quality = 'full') {
   flange('turbine_flanges', 1.62, turbR(1.62), 0.055, 84, 0.0105, 0.02); flange('turbine_flanges', 2.64, turbR(2.64), 0.06, 80, 0.012, 0.02);
   for (const x of full ? [1.74, 1.84, 1.94, 2.04, 2.14, 2.24, 2.34, 2.44, 2.54] : [1.74, 1.94, 2.14, 2.34, 2.54]) { // clearance-control air rings and the ribs between them
     const r = turbR(x) + 0.022, rad = 0.0145;
-    put('cooling_rings', 'pipe', lathe([Array.from({ length: st(7, 5) }, (_, k) => { const a = (-k / (st(7, 5) - 1)) * 2 * Math.PI; return [x + rad * Math.cos(a), r + rad * Math.sin(a)]; })], seg(96)));
+    put('cooling_rings', 'pipe', lathe([Array.from({ length: st(7, 4) }, (_, k) => { const a = (-k / (st(7, 4) - 1)) * 2 * Math.PI; return [x + rad * Math.cos(a), r + rad * Math.sin(a)]; })], seg(96)));
   }
   for (const a of [48, 138, 228, 318]) put('cooling_rings', 'pipe', pipe([[1.2, 0.99, a - 6], [1.3, 1.04, a - 4], [1.5, 1.07, a], [1.75, 1.115, a], [2.1, 1.215, a], [2.4, 1.3, a], [2.54, 1.31, a]], 0.02, st(20, 7), st(8, 5)));
   if (full) put('turbine_flanges', 'steel', studs(1.34, 0.93, 12, 0.028, 0.045, 12, 0.3), studs(1.5, 0.96, 12, 0.02, 0.045, 12, 0.6), ringOf(arcBox(1.12, 1.3, 0.925, 0.956, -0.9, 0.9), 10));
@@ -255,8 +260,8 @@ export function buildEngine(quality = 'full') {
   if (full) for (const x of [-2.2, -0.9, 0.4, 1.2]) put('lp_shaft', 'shaft', lathe([[[x - 0.03, 0.111], [x - 0.026, 0.119], [x + 0.026, 0.119], [x + 0.03, 0.111]]], seg(64)));
 
   part('exhaust_cone');
-  const NOZ = spline([[2.735, 1.284], [2.95, 1.262], [3.3, 1.172], [3.6, 1.072], [3.86, 0.985]], st(5, 3)), NOZ_IN = spline([[2.66, 1.205], [2.95, 1.17], [3.4, 1.085], [3.86, 0.971]], st(4, 3));
-  const PLUG = [...spline([[2.66, 0.8], [2.85, 0.848], [3.05, 0.862], [3.35, 0.84], [3.7, 0.752], [4.15, 0.585], [4.65, 0.375], [5.1, 0.198]], st(4, 3)), ...bezier([5.1, 0.198], [5.24, 0.146], [5.4, 0.1], [5.405, 0], st(7, 4)).slice(1)];
+  const NOZ = spline([[2.735, 1.284], [2.95, 1.262], [3.3, 1.172], [3.6, 1.072], [3.86, 0.985]], st(5, 2)), NOZ_IN = spline([[2.66, 1.205], [2.95, 1.17], [3.4, 1.085], [3.86, 0.971]], st(4, 2));
+  const PLUG = [...spline([[2.66, 0.8], [2.85, 0.848], [3.05, 0.862], [3.35, 0.84], [3.7, 0.752], [4.15, 0.585], [4.65, 0.375], [5.1, 0.198]], st(4, 2)), ...bezier([5.1, 0.198], [5.24, 0.146], [5.4, 0.1], [5.405, 0], st(7, 3)).slice(1)];
   put('core_nozzle', 'nozzle', lathe([[[2.662, 1.343], [2.7, 1.343], [2.7, 1.29], ...NOZ, ...rev(NOZ_IN)]], seg(128)));
   put('exhaust_plug', 'plug', lathe([PLUG], seg(128)));
   wallCut('core', NOZ, 0.018); wallCut('core', rev(NOZ_IN), 0.014); wallCut('core', PLUG, 0.018); cut('core', [[2.662, 1.343], [2.7, 1.343]], [[2.662, 1.21], [2.7, 1.205]]);

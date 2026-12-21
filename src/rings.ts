@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Material, type Object3D } from 'three';
 
 /**
- * A generated model (scripts/model/turbofan) stores a piece that stands n times round the x axis, a blade or a bolt, only once: the vertex
- * attribute `_ring` holds n, and the node carries `extras.rings`. This writes the copies out as one ordinary mesh in the part's own space, so
+ * A generated model (scripts/model/turbofan) stores a piece that stands n times round the x axis, a blade or a bolt, only once: the node
+ * carries n as `extras.rings`, or where one mesh mixes counts the vertex attribute `_ring` does. This writes the copies out as one ordinary mesh in the part's own space, so
  * everything after it (rig, picking, outlines, shaders) needs to know nothing about it. Models without the mark pass through.
  * `ringAt` holds the place (y, z) of each copy: the cutaway removes a blade as a whole or not at all (src/look/surface.ts).
  */
@@ -12,15 +12,17 @@ export function expandRings(root: Object3D): void {
   root.traverse((o) => { const m = o as Mesh; if (m.isMesh && m.userData.rings) { marked.push(m); tint ||= !!m.geometry.attributes.color; } });
   for (const m of marked) {
     m.updateMatrix();
-    const g = m.geometry, a = g.attributes, ring = a._ring, ix = g.index!, nv = a.position.count;
+    const g = m.geometry, a = g.attributes, ring = a._ring, all = m.userData.rings as number, ix = g.index!, nv = a.position.count;
     const names = tint ? ['position', 'normal', 'color'] : ['position', 'normal'];
     const src = names.map((k) => { const f = a[k], out = new Float32Array(nv * 3).fill(1); if (f) for (let q = 0; q < nv; q++) { out[q * 3] = f.getX(q); out[q * 3 + 1] = f.getY(q); out[q * 3 + 2] = f.getZ(q); } return out; });
     new BufferAttribute(src[0], 3).applyMatrix4(m.matrix);
     // vertices and triangles by number of copies
     const sets = new Map<number, { v: number[]; i: number[] }>(), slot = new Int32Array(nv);
     const set = (n: number) => { let s = sets.get(n); if (!s) sets.set(n, s = { v: [], i: [] }); return s; };
-    for (let q = 0; q < nv; q++) { const s = set(ring ? ring.getX(q) : 1); slot[q] = s.v.length; s.v.push(q); }
-    for (let q = 0; q < ix.count; q++) set(ring ? ring.getX(ix.getX(q)) : 1).i.push(slot[ix.getX(q)]);
+    const used = new Uint8Array(nv); // the meshes of a light model share one pool of points
+    for (let q = 0; q < ix.count; q++) used[ix.getX(q)] = 1;
+    for (let q = 0; q < nv; q++) if (used[q]) { const s = set(ring ? ring.getX(q) : all); slot[q] = s.v.length; s.v.push(q); }
+    for (let q = 0; q < ix.count; q++) set(ring ? ring.getX(ix.getX(q)) : all).i.push(slot[ix.getX(q)]);
     let vs = 0, is = 0;
     for (const [n, s] of sets) { vs += n * s.v.length; is += n * s.i.length; }
     const data = names.map(() => new Float32Array(vs * 3)), at = new Float32Array(vs * 2), I = new Uint32Array(is);

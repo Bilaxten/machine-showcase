@@ -127,7 +127,7 @@
         0.152,
         0.791
       ],
-      "triangles": 29232
+      "triangles": 28656
     },
     "compressor_hp": {
       "x": [
@@ -212,10 +212,10 @@
         2.552
       ],
       "radius": [
-        0.124,
+        0.123,
         1.202
       ],
-      "triangles": 38880
+      "triangles": 35968
     },
     "turbine_case": {
       "x": [

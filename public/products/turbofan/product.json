@@ -17,7 +17,7 @@
         "id": "real",
         "usdz": "ar/engine.usdz",
         "glb": "ar/engine-ar.glb",
-        "lengthM": 4.483,
+        "lengthM": 8.28,
         "label": {"en": "Real length · 4.5 m", "tr": "Gerçek uzunluk · 4,5 m"}
       },
       {
@@ -1418,7 +1418,7 @@
       "poses": {
         "hangarWide": { "position": [-15.4, 1.3, 17.2], "target": [0.8, -0.1, 0] }
       },
-      "stand": { "mounts": [{ "x": -1.3, "radius": 2.56 }, { "x": 1.9, "radius": 2.2 }] }
+      "stand": { "mounts": [{ "x": -1.3, "radius": 2.61 }, { "x": 1.9, "radius": 2.17 }] }
     }
   ],
   "regimes": [

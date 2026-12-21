@@ -14,8 +14,8 @@
 //
 // The source hash lives in the lite GLB itself (top-level `extras.liteOf`), so there is no sidecar file to forget. Runs in `prebuild`.
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { compactPrimitive, createTransform, dedup, meshopt, prune, reorder, textureCompress, weld } from '@gltf-transform/functions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { compactPrimitive, createTransform, dedup, meshopt, prune, quantize, reorder, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
@@ -26,7 +26,7 @@ import { liteKit } from './model/lite-kit.mjs';
 import { ringTriangles } from './model/rings.mjs';
 
 /** Bump when the settings below change: it is part of the hash, so every lite model is rebuilt once. */
-const SETTINGS = { v: 4, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
+const SETTINGS = { v: 5, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const productsDir = join(root, 'public/products');
@@ -60,6 +60,28 @@ function simplifyPrim(d, prim, ratio) {
   compactPrimitive(prim);
 }
 
+/** One pool of points for all meshes of a generated model: every accessor costs a quarter kilobyte of file header, more than many small parts
+ *  weigh. Runs on quantised data that shares one volume, right before the file is compressed; src/rings.ts takes the pool apart again. */
+function pool(d) {
+  const root = d.getRoot(), buffer = root.listBuffers()[0], prims = [], out = { POSITION: [], NORMAL: [], COLOR_0: [], _RING: [] };
+  let base = 0;
+  const type = {};
+  for (const node of root.listNodes()) for (const p of node.getMesh()?.listPrimitives() ?? []) {
+    const n = p.getAttribute('POSITION').getCount();
+    for (const [k, list] of Object.entries(out)) {
+      const a = p.getAttribute(k);
+      if (a) { type[k] ??= a; for (const x of a.getArray()) list.push(x); } else if (k === 'COLOR_0') for (let i = 0; i < n * 3; i++) list.push(255); else for (let i = 0; i < n; i++) list.push(node.getExtras().rings ?? 1);
+    }
+    p.setIndices(d.createAccessor().setType('SCALAR').setArray(Uint16Array.from(p.getIndices().getArray(), (i) => i + base)).setBuffer(buffer));
+    base += n; prims.push(p);
+  }
+  if (base > 65535) throw new Error('make-lite: the point pool needs 32-bit indices');
+  for (const [k, list] of Object.entries(out)) {
+    const like = type[k], a = d.createAccessor().setType(like?.getType() ?? 'SCALAR').setArray(new (like?.getArray().constructor ?? Uint8Array)(list)).setNormalized(like?.getNormalized() ?? false).setBuffer(buffer);
+    for (const p of prims) p.setAttribute(k, a);
+  }
+}
+
 const ids = readdirSync(productsDir).filter((d) => existsSync(join(productsDir, d, 'model.glb')) && (!only.length || only.includes(d)));
 let io;
 for (const id of ids) {
@@ -71,7 +93,7 @@ for (const id of ids) {
     io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   }
   const doc = own?.source ? own.source() : await io.read(src);
-  const tris = () => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + ringTriangles(p), 0);
+  const tris = () => doc.getRoot().listNodes().reduce((n, x) => n + ringTriangles(x), 0);
   const before = tris();
   const lite = createTransform('lite', (d) => {
     for (const mesh of d.getRoot().listMeshes()) {
@@ -97,7 +119,11 @@ for (const id of ids) {
   await doc.transform(
     prune({ keepExtras: true }),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [SETTINGS.texture, SETTINGS.texture], quality: 70 }),
-    reorder({ encoder: MeshoptEncoder, target: 'size' }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 }),
+    reorder({ encoder: MeshoptEncoder, target: 'size' }),
+    ...(own?.source
+      ? [quantize({ quantizePosition: 14, quantizeNormal: 8, quantizationVolume: 'scene' }), pool, prune({ keepExtras: true }),
+        (d) => { d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); }]
+      : [meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 })]),
   );
   await io.write(out, doc);
   console.log(`lite ${id}: ${kb(statSync(src).size)} ${Math.round(before)} tris -> ${kb(statSync(out).size)} ${Math.round(tris())} tris (${out})`);

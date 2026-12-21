@@ -14,19 +14,27 @@ const root = (a, b, lo = 0.16) => (p) => { const k = lerp(lo, 1, smooth(a, b, R(
 const grey = (k) => [k, k, k];
 const caseHeat = (p) => heat(0.30 * smooth(0.3, 1.1, p[0]) + 0.18 * smooth(1.3, 1.7, p[0]) * (1 - smooth(1.95, 2.0, p[0])) + 0.28 * smooth(2.3, 2.9, p[0]));
 
+/** The acoustic lining reads darker than its plain edges; the rub strip in front of the blade tips is grey-brown. */
+const linerTint = (p) => {
+  if (p[0] > -3.39 && p[0] < -3.01) return [0.098, 0.082, 0.074];
+  const k = (p[0] > -4.72 && p[0] < -3.63) || (p[0] > -1.3 && p[0] < 1.6) ? 0.52 : 0.9;
+  return [0.23 * k, 0.24 * k, 0.255 * k];
+};
+
 export const MATERIALS = {
   cowl: { c: [0.52, 0.512, 0.492], r: 0.26, me: 0, coat: 0.5, both: true, look: 'cowl' },
   lip: { c: [0.80, 0.795, 0.78], r: 0.19, both: true, look: 'lip' },
-  liner: { c: [0.23, 0.24, 0.255], r: 0.62, me: 0.15, both: true, look: 'liner' },
+  liner: { c: [0.23, 0.24, 0.255], r: 0.62, me: 0.15, both: true, look: 'liner', lite: { c: [1, 1, 1], bake: linerTint } },
   bulk: { c: [0.13, 0.165, 0.14], r: 0.6, me: 0, both: true, look: 'bulk' },
   bolt: { c: [0.62, 0.60, 0.57], r: 0.3 },
   spin: { c: [0.020, 0.021, 0.024], r: 0.28, me: 0, both: true, look: 'spin' },
+  seam: { c: [0.055, 0.055, 0.06], r: 0.6, me: 0 },
   white: { c: [0.80, 0.77, 0.69], r: 0.45, me: 0 },
-  fan: { c: [0.46, 0.455, 0.455], r: 0.34, both: true, look: 'fan', lite: { bake: root(0.48, 1.15, 0.3) } },
+  fan: { c: [0.46, 0.455, 0.455], r: 0.34, both: true, look: 'fan', lite: { r: 0.46, bake: root(0.48, 1.3, 0.2) } },
   fanEdge: { c: [0.80, 0.80, 0.79], r: 0.17, both: true, look: 'metal', m: [0, 0.45, 0.9, 0] },
   frame: { c: [0.17, 0.175, 0.185], r: 0.45, both: true, look: 'metal', m: [0.4, 0, 0, 0] },
   caseRing: { c: [0.36, 0.365, 0.375], r: 0.48, both: true, look: 'metal', m: [0.4, 0, 0, 0] },
-  ogv: { c: [0.27, 0.285, 0.31], r: 0.4, both: true, look: 'metal', m: [0, 0.6, 1.5, 0] },
+  ogv: { c: [0.27, 0.285, 0.31], r: 0.4, both: true, look: 'metal', m: [0, 0.6, 1.5, 0], lite: { c: [0.2, 0.21, 0.23], r: 0.52 } },
   steel: { c: [0.55, 0.55, 0.555], r: 0.3, look: 'metal', m: [0.7, 0, 0, 0] },
   steelDark: { c: [0.27, 0.275, 0.29], r: 0.4, both: true, look: 'metal', m: [0.4, 0, 0, 0] },
   blades: { c: [0.60, 0.605, 0.62], r: 0.27, both: true, look: 'metal', m: [0, 0.40, 0.62, 0], lite: { bake: root(0.40, 0.62) } },
@@ -39,7 +47,7 @@ export const MATERIALS = {
   shaft: { c: [0.80, 0.80, 0.80], r: 0.15, both: true, look: 'metal', m: [0.6, 0, 0, 0] },
   shaftIp: { c: [0.72, 0.77, 0.76], r: 0.17, both: true, look: 'metal', m: [0.6, 0, 0, 0] },
   shaftHp: { c: [0.80, 0.68, 0.46], r: 0.18, both: true, look: 'metal', m: [0.6, 0, 0, 0] },
-  shellCase: { c: [0.56, 0.54, 0.51], r: 0.34, both: true, look: 'metal', m: [0.7, 0, 0, 1], lite: { c: [1, 1, 1], bake: caseHeat } },
+  shellCase: { c: [0.56, 0.54, 0.51], r: 0.34, both: true, look: 'metal', m: [0.7, 0, 0, 1], lite: { c: [0.82, 0.82, 0.82], bake: caseHeat } },
   turbine: { c: [0.62, 0.50, 0.35], r: 0.3, both: true, look: 'metal', m: [0, 0.58, 0.72, 2], lite: { bake: root(0.58, 0.72) } },
   turbineLp: { c: [0.56, 0.52, 0.48], r: 0.3, both: true, look: 'metal', m: [0, 0.68, 0.98, 2], lite: { bake: root(0.68, 0.98) } },
   turbineDrum: { c: [0.42, 0.34, 0.26], r: 0.36, both: true, look: 'metal', m: [0.8, 0, 0, 2] },

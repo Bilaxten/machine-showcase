@@ -5,7 +5,7 @@ import {
 import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
-import { lightRoom } from './studioEnv';
+import { lightRoom, relight } from './studioEnv';
 
 /** Studio lighting: the soft boxes of src/studioEnv.ts, plus a plain directional key (its shadow) and rim. */
 const ENV_INTENSITY = 1.0;
@@ -187,7 +187,6 @@ export class Stage {
   /** Resolves when the studio environment map is in place (the first frame must not show unlit metal). */
   readonly envReady: Promise<void>;
   /** Kept so that a rebuild fills the same texture: the room floors hold on to it too. */
-  private envTarget: WebGLCubeRenderTarget | null = null;
 
   constructor(container: HTMLElement, product: Product) {
     const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -206,11 +205,11 @@ export class Stage {
     this.envReady = this.loadEnvironment(renderer);
     // A browser may drop the GPU memory of a tab in the background. three uploads models and images again, but the environment map was
     // drawn on the GPU and comes back empty (black metal), so it is made again.
-    renderer.domElement.addEventListener('webglcontextrestored', () => { void this.loadEnvironment(renderer); });
+    renderer.domElement.addEventListener('webglcontextrestored', () => relight(renderer));
     const key = new DirectionalLight(0xffffff, KEY_INTENSITY);
     key.position.copy(KEY_DIR).multiplyScalar(10);
     key.castShadow = true;
-    key.shadow.mapSize.set(weak ? 1024 : 2048, weak ? 1024 : 2048);
+    key.shadow.mapSize.set(1024, 1024); // only the floor receives it, and a wide soft edge needs no more
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.03;
     key.shadow.radius = 18;
@@ -732,11 +731,10 @@ export class Stage {
 
   // ---- contact shadow ----------------------------------------------------------------------
 
-  /** Draws the studio light (src/studioEnv.ts) and prefilters it once; a restored context refills the same texture. */
+  /** Draws the studio light (src/studioEnv.ts) and prefilters it once; after a lost context `relight` refills the same texture. */
   private async loadEnvironment(renderer: WebGLRenderer): Promise<void> {
     performance.mark('sc:env-start');
-    this.envTarget = lightRoom(renderer, 'studio', this.envTarget);
-    this.scene.environment = this.envTarget.texture;
+    this.scene.environment = lightRoom(renderer, 'studio').texture;
     performance.mark('sc:env-end');
   }
 

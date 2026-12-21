@@ -41,6 +41,10 @@ export const ENVS: Record<EnvName, EnvDef> = {
   },
 };
 
+const drawn = new Map<EnvName, WebGLCubeRenderTarget>();
+/** After a lost graphics context: draws every room that was in use again, into the same textures. */
+export function relight(renderer: WebGLRenderer): void { for (const [name, target] of drawn) lightRoom(renderer, name, target); }
+
 /** Draws one of the rooms above into a small cube and prefilters it; `target` is refilled when given, so whoever holds its texture keeps it. */
 export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLCubeRenderTarget | null = null): WebGLCubeRenderTarget {
   const def = ENVS[name], scene = new Scene();
@@ -66,5 +70,6 @@ export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLC
   const out = pmrem.fromCubemap(cube.texture, target as never) as unknown as WebGLCubeRenderTarget;
   pmrem.dispose(); cube.dispose(); plane.dispose();
   scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); } });
+  drawn.set(name, out);
   return out;
 }
