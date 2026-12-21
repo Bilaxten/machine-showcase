@@ -60,20 +60,35 @@ export async function smokeBehaviour({ newContext, check, url, ready, settle, wa
     await ctx.close();
   }
 
-  // ---- narrow screen: the engine is never wider than the free width, whichever side it is turned to
-  for (const [w, h] of [[390, 844], [360, 740]]) {
-    const ctx = await newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
-    const pg = await ctx.newPage(); watch(pg);
-    await pg.goto(`${url}#lang=en`); await ready(pg);
-    await pg.locator('#btn-inspect').tap(); await idle(pg);
-    const r = await pg.evaluate(() => {
-      const s = window.__showcase, cam = s.stage.camera, t = s.stage.controls.target.clone(), off = cam.position.clone().sub(t), i = s.freeInsets, fw = innerWidth - i.left - i.right;
-      const a0 = Math.atan2(off.z, off.x), rad = Math.hypot(off.x, off.z); let worst = 0;
-      for (let a = 0; a < 360; a += 15) { const th = a0 + a * Math.PI / 180; cam.position.set(t.x + rad * Math.cos(th), t.y + off.y, t.z + rad * Math.sin(th)); cam.lookAt(t); cam.updateMatrixWorld(); const q = s.silhouetteRect(); worst = Math.max(worst, q.r - q.l); }
-      return { fw, worst: Math.round(worst) };
-    });
-    check(`phone ${w}x${h}: turning the engine all the way round never makes it wider than the free width`, r.worst <= r.fw, JSON.stringify(r));
-    await ctx.close();
+  // ---- small screens: the home pose fills the free width; turned to the long side the camera eases out, and back; a hand-set distance stays
+  for (const [w, h] of [[390, 844], [360, 740], [768, 1024]]) {
+    for (const product of ['turbofan', 'pump-set']) {
+      const ctx = await newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      const pg = await ctx.newPage(); watch(pg);
+      await pg.goto(`${url}?product=${product}#lang=en`); await ready(pg);
+      await pg.locator('#btn-inspect').tap(); await idle(pg); await pg.waitForTimeout(1500);
+      /** Turns the camera `deg` about the vertical axis at its present distance (as a drag does) and lets the framing answer. */
+      const turn = async (deg) => {
+        await pg.evaluate((d) => {
+          const s = window.__showcase, cam = s.stage.camera, t = s.stage.controls.target, off = cam.position.clone().sub(t);
+          const a = Math.atan2(off.z, off.x) + d * Math.PI / 180, r = Math.hypot(off.x, off.z);
+          cam.position.set(t.x + r * Math.cos(a), t.y + off.y, t.z + r * Math.sin(a));
+        }, deg);
+        await pg.waitForTimeout(700);
+        return pg.evaluate(() => { const s = window.__showcase, i = s.freeInsets, q = s.silhouetteRect(); return { w: (q.r - q.l) / (innerWidth - i.left - i.right), h: (q.b - q.t) / (innerHeight - i.top - i.bottom), d: s.stage.camera.position.distanceTo(s.stage.controls.target) }; });
+      };
+      const home = await turn(0);
+      let worst = 0;
+      for (let a = 30; a <= 360; a += 30) worst = Math.max(worst, (await turn(30)).w);
+      const back = await turn(0);
+      check(`${product} ${w}x${h}: the home pose fills the free area (width or height 82 to 95 %)`, Math.max(home.w, home.h) >= 0.82 && home.w <= 0.95, JSON.stringify(home));
+      check(`${product} ${w}x${h}: turned all the way round it never leaves the free width, and the distance comes back`, worst <= 1 && Math.abs(back.d - home.d) < 0.03 * home.d, JSON.stringify({ worst, home: home.d, back: back.d }));
+      await pg.evaluate(() => window.__showcase.stage.renderer.domElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, bubbles: true, cancelable: true })));
+      await pg.waitForTimeout(1500);
+      const near = await turn(0), side = await turn(90);
+      check(`${product} ${w}x${h}: a distance set by hand is kept while turning`, near.d < home.d * 0.98 && Math.abs(side.d - near.d) < 0.02 * near.d, JSON.stringify({ home: home.d, near: near.d, side: side.d }));
+      await ctx.close();
+    }
   }
 
   // ---- Escape is one stack of layers; popover focus; resize; links

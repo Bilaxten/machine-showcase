@@ -96,6 +96,10 @@ const DESKTOP_EXPLODE_FILL = 0.86;
 const PHONE_FILL = 0.88;
 /** Phone landscape: share of the free area the engine's real silhouette (surface points, not its box) fills at home. */
 const LANDSCAPE_FILL = 0.97;
+/** The screens whose home pose is fitted to the free area: phones, short screens, portrait tablets. */
+const SMALL_FIT = '(max-width: 720px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape), (min-width: 721px) and (max-width: 1100px) and (orientation: portrait)';
+/** Share of the free area a turned machine may take before the camera eases out. */
+const EASE_FILL = 0.97;
 /** Phone portrait: share of the free area the silhouette fills at home (the box fit left it at ~23% of the screen height). */
 const PORTRAIT_FILL = 0.9;
 
@@ -279,6 +283,9 @@ export class Stage {
     // the move where it is and hands the camera to the user (a double-click starts its move on the release, after this)
     const takeOver = () => { if (!this.move) return; this.cancelCamera(); this.homeActive = false; this.focused = false; };
     for (const ev of ['pointerdown', 'wheel', 'touchstart'] as const) renderer.domElement.addEventListener(ev, takeOver, { capture: true, passive: true });
+    renderer.domElement.addEventListener('wheel', () => { this.zoomed = true; }, { passive: true });
+    renderer.domElement.addEventListener('touchstart', (e) => { if (e.touches.length > 1) this.zoomed = true; }, { passive: true });
+    renderer.domElement.addEventListener('pointerdown', (e) => { if (e.button === 1) this.zoomed = true; });
 
     this.resize();
     this.controls.update();
@@ -287,6 +294,50 @@ export class Stage {
 
   /** How many times the visitor has moved the camera by hand (drag, wheel, keys). */
   handMoves = 0;
+
+  // ---- small screens: the home pose is as large as the free width allows; a turn to the long side eases out, and back ----
+  /** The home distance and the point it was measured at. */
+  private easeHome?: { dist: number; center: Vector3 };
+  /** The visitor has set a distance by hand (wheel, pinch, +/-): it is theirs until the next home framing. */
+  private zoomed = false;
+  private needCache?: { key: string; need: number };
+  private easing = () => window.matchMedia(SMALL_FIT).matches;
+
+  /** `dist`, or further out when the model seen along `dir` from `center` would leave the frame. */
+  private easedDistance(dist: number, dir: Vector3, center: Vector3): number {
+    if (this.zoomed || !this.easing()) return dist;
+    const t = Math.round((this.currentAmount?.() ?? 0) * 50) / 50, i = this.insetsGoal;
+    const d = dir.clone().normalize();
+    const key = `${d.x.toFixed(2)},${d.y.toFixed(2)},${d.z.toFixed(2)},${t},${i.top},${i.bottom},${i.left},${i.right},${window.innerWidth},${window.innerHeight},${center.x.toFixed(2)},${center.z.toFixed(2)}`;
+    if (this.needCache?.key !== key) {
+      const pts = this.surfaceAt?.(t);
+      this.needCache = { key, need: pts ? this.fitPointsDistance(pts, d, EASE_FILL, center) : 0 };
+    }
+    return Math.max(dist, this.needCache.need);
+  }
+
+  /** While the visitor holds or has turned the camera: ease the distance out for the side on screen, and back to home's. */
+  private easeStep(dt: number) {
+    const h = this.easeHome;
+    if (!h || this.focused || this.zoomed || !this.easing()) return;
+    const tgt = this.controls.target, off = this.camera.position.clone().sub(tgt), d = off.length();
+    const want = this.easedDistance(h.dist, off, h.center);
+    if (Math.abs(want - d) < 1e-3) return;
+    const f = reducedMotion() ? 1 : 1 - Math.exp(-dt * 8);
+    this.camera.position.copy(tgt).addScaledVector(off, (d + (want - d) * f) / d);
+  }
+
+  /** The camera is put somewhere by hand (a shared link, a key press): held like a drag's, until the next framing. */
+  hold(position: Vector3, target: Vector3, distanceSet = true) {
+    this.cancelCamera();
+    this.homeActive = this.focused = this.autoRotate = false;
+    this.zoomed ||= distanceSet;
+    this.handMoves++;
+    this.userUntil = performance.now() + USER_TAIL_MS;
+    this.heldDist = position.distanceTo(target);
+    this.resizeLimits();
+    this.setPose(position, target);
+  }
 
   /** The visitor's orbit stops at floor level: the lowest the camera may look up from is the ground plane under the model. */
   private floorPolar() {
@@ -350,14 +401,6 @@ export class Stage {
     if (sameInsets(this.insets, next)) return;
     this.insets = next;
     this.applyOffset(); // the glide only shifts the image; distances are planned for the goal layout (insetsGoal)
-  }
-
-  /** Distance from the sphere's centre at which a sphere of `radius` is `occ` of the free WIDTH wide (whatever side the model is turned to). */
-  fitWidthDistance(radius: number, occ = 0.96): number {
-    const w = window.innerWidth, h = window.innerHeight;
-    const { right, left } = this.insetsGoal;
-    const th = Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * (w / h) * (Math.max(160, w - left - right) / w) * occ;
-    return radius * Math.sqrt(1 + 1 / (th * th));
   }
 
   /**
@@ -465,7 +508,7 @@ export class Stage {
     const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
     const target = this.homePose.target.clone().add(box.getCenter(new Vector3()).sub(ref.getCenter(new Vector3())));
     // a portrait tablet (iPad 768 wide: the open parts panel leaves a narrow free area) gets the same fit: the authored pose left the engine at about 40 % of the width
-    if (window.matchMedia('(max-width: 720px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape), (min-width: 721px) and (max-width: 1100px) and (orientation: portrait)').matches) {
+    if (this.easing()) {
       // phone (portrait, or landscape: a short screen): the free area is the limit and the authored distance (fitted for the desktop free area) leaves the
       // model at about two thirds of it, off-centre. Fit the box to PHONE_FILL of the real free area (insets = header,
       // legend, bar) around its own centre instead (poseOf multiplies by frameScale again, so the distance is divided by it).
@@ -478,10 +521,6 @@ export class Stage {
       // aim at the middle of the silhouette (not of the box), then fit it
       if (pts) c.add(this.silhouetteShift(pts, dir, c));
       let dist = (pts ? this.fitPointsDistance(pts, dir, landscape ? LANDSCAPE_FILL : PORTRAIT_FILL, c) : this.fitBoxDistance(box, dir, PHONE_FILL, c)) / this.frameScale();
-      // orbiting keeps the distance: it never stands nearer than the model's horizontal bounding circle needs, so no side of it is wider than the free width (zooming in by hand stays possible)
-      const bc = box.getCenter(new Vector3());
-      const ring = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + Math.hypot(c.x - bc.x, c.z - bc.z);
-      dist = Math.max(dist, this.fitWidthDistance(ring) / this.frameScale());
       const w = this.homeWiden;
       c.y += (w - 1) * 1.6;
       return { position: c.clone().addScaledVector(dir, dist * w).toArray(), target: c.toArray() };
@@ -569,6 +608,7 @@ export class Stage {
 
   /** Back to the authored default pose (for the model as it will be when a running explode ends). */
   resetView(instant = false) {
+    this.zoomed = false;
     this.homeActive = true;
     this.focused = false;
     return this.applyView(() => this.homeView(), instant);
@@ -607,6 +647,7 @@ export class Stage {
   /** The move ended on `to`: hand the camera back to OrbitControls with limits that already contain the pose. */
   private land(to: { position: Vector3; target: Vector3 }) {
     this.heldDist = this.focused ? to.position.distanceTo(to.target) : 0;
+    if (!this.focused && this.homeActive) this.easeHome = { dist: to.position.distanceTo(to.target), center: to.target.clone() };
     this.resizeLimits();
     this.controls.enabled = true;
   }
@@ -902,7 +943,8 @@ export class Stage {
       const off = cam.clone().sub(tgt);
       const dist = off.length();
       off.normalize();
-      const gd = goal.position.distanceTo(goal.target);
+      this.easeHome = { dist: goal.position.distanceTo(goal.target), center: goal.target };
+      const gd = this.easedDistance(this.easeHome.dist, off, goal.target);
       tgt.lerp(goal.target, f);
       cam.copy(tgt).addScaledVector(off, dist + (gd - dist) * f);
     } else if (this.goalF !== 1 || this.goalShift.lengthSq() > 0) {
@@ -965,6 +1007,7 @@ export class Stage {
       if (this.controls.autoRotate) { this.turnT += turn; const k = Math.min(1, this.turnT / 1.4); this.controls.autoRotateSpeed = AUTO_TURN * k * k * (3 - 2 * k); }
       this.controls.maxPolarAngle = this.floorPolar();
       this.controls.update(turn);
+      if (user || !this.homeActive) this.easeStep(dt);
       if (user) { this.keepOut(dt); this.clampTarget(); }
       // the damping of a pan can outlast the user tail, also into a home or explode framing that starts meanwhile: every
       // camera but a part focus stays clamped (those framings aim inside the bounds, so for them the clamp is a no-op)
