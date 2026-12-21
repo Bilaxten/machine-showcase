@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMaterial, type Object3D } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMaterial, type Object3D } from 'three';
 
 /** Colours of the cut faces: static shells in brick red, the shafts in three related tones (low pressure blue, intermediate teal, high pressure gold). */
 export const CUT = { shell: '#8f3f36', core: '#a8604a', lp: '#3f73b3', ip: '#4f9c97', hp: '#d09a3c', fixed: '#6d7480' };
@@ -22,6 +22,7 @@ function cutMesh(strips: Strip[], color: string): Mesh {
   g.setAttribute('aCut', new BufferAttribute(new Float32Array(P), 3));
   g.setAttribute('position', new BufferAttribute(new Float32Array(P.length), 3));
   g.setIndex(I);
+  g.boundingBox = new Box3(); // empty: a box round the zeros would stretch every part to the origin
   const mat = new ShaderMaterial({
     side: DoubleSide, toneMapped: false,
     uniforms: { uCol: { value: new Color(color) } },

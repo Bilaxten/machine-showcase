@@ -686,11 +686,7 @@
     {
       "id": "combustor",
       "part": "combustor_case",
-      "anchor": [
-        0.8,
-        0.85,
-        0.85
-      ],
+      "anchor": [0.75, 0.69, 0.7],
       "title": {
         "en": "Combustor",
         "tr": "Yanma odası"
@@ -718,11 +714,7 @@
     {
       "id": "turbine",
       "part": "turbine_lp",
-      "anchor": [
-        2.36,
-        0.2,
-        0.78
-      ],
+      "anchor": [2.57, 0.36, 1],
       "title": {
         "en": "Turbine",
         "tr": "Türbin"

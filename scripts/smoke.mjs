@@ -546,8 +546,9 @@ try {
   await page.waitForTimeout(200);
   const pick = await S(page, () => {
     const m = window.__showcase.modelRect();
-    for (let y = m.t + 20; y < m.b - 10; y += 14) for (let x = m.l + 20; x < m.r - 10; x += 14) {
+    for (let y = m.t + 20; y < m.b - 10; y += 6) for (let x = m.l + 20; x < m.r - 10; x += 6) {
       const id = window.__showcase.partAt(x, y);
+      // (a fine grid: little more than the exhaust cone shows past the closed nacelle)
       // a point with margin: the same part 8 px around it, so a pixel of camera drift cannot lose it
       if (id && !['nacelle_inlet', 'nacelle_aft', 'pylon'].includes(id) && document.elementFromPoint(x, y)?.tagName === 'CANVAS' && [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => window.__showcase.partAt(x + dx, y + dy) === id)) return { x, y, id };
     }

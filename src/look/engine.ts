@@ -28,11 +28,14 @@ function smoothRings(g: BufferGeometry, lean: number): void {
   }
 }
 
+const SHELLS = ['cowl', 'coreCowl', 'lip', 'nozzle', 'plug'];
+
 export function engineLook(root: Object3D): void {
   root.traverse((o) => {
     const m = o as Mesh;
     if (m.isMesh && m.name in SMOOTH) smoothRings(m.geometry, SMOOTH[m.name]);
-    if (m.isMesh) (m.material as Material).forceSinglePass = true; // the shells fade as one layer: no second pass for their back faces
+    // the inner parts fade as one layer; the big outer shells need their back faces drawn first, or single far-side pixels shine through the near side
+    if (m.isMesh) (m.material as Material).forceSinglePass = !SHELLS.includes((m.material as Material).name);
   });
   for (const node of root.children.flatMap((c) => [c, ...c.children])) {
     const cuts = node.userData.cuts as CutDef[] | undefined;

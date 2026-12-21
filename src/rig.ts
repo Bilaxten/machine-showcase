@@ -239,8 +239,8 @@ export class Rig {
     if (def.casing) this.casingMeshes.push(...part.meshes);
     for (const m of part.meshes) {
       this.owner.set(m, def);
-      if (def.hideWhenExploded?.includes(m.name) || m.userData.cover) { this.loose.set(m, 1); this.fadeMeshes.add(m); }
-      if (def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined) this.fadeMeshes.add(m);
+      if (def.hideWhenExploded?.includes(m.name) || m.userData.cover) { this.loose.set(m, 1); }
+      if (this.fades(def, m)) this.fadeMeshes.add(m);
       if (def.tint || (def.spool && def.spool !== 'static')) {
         const std = (Array.isArray(m.material) ? m.material[0] : m.material) as MeshStandardMaterial;
         if (std.color) this.looks.set(m, { base: std.color.clone(), metal: std.metalness, rough: std.roughness, tint: new Color(), metalT: std.metalness, roughT: std.roughness, amt: 0 });
@@ -330,7 +330,15 @@ export class Rig {
    * (renderer.compileAsync) before swapPart puts it in: the lite -> full model swap does that to stay invisible. Safe to call twice.
    */
   prepare(node: Object3D) {
-    node.traverse((o) => { const m = o as Mesh; if (m.isMesh && !this.prepared.has(m)) { this.prepared.add(m); this.prepareMesh(m); } });
+    const def = [...this.parts.values()].find((p) => p.def.node === node.name)?.def;
+    node.traverse((o) => { const m = o as Mesh; if (m.isMesh && !this.prepared.has(m)) { this.prepared.add(m); this.prepareMesh(m); }
+      // `transparent` is part of the shader's key: set before the ahead-of-time compile, or the swap would link every shader again, frozen
+      if (m.isMesh && def && this.fades(def, m)) for (const mat of [m.material].flat()) mat.transparent = true; });
+  }
+
+  /** Meshes whose opacity a view mode, the explode or the spool overlay changes. */
+  private fades(def: PartDef, m: Mesh): boolean {
+    return !!(def.ghost || def.casing || def.fade || def.tint || def.spool || def.overlayFade !== undefined || def.hideWhenExploded?.includes(m.name) || m.userData.cover);
   }
 
   /**
@@ -533,7 +541,7 @@ export class Rig {
         const pts: Vector3[] = [];
         top.updateWorldMatrix(true, true);
         top.traverse((o) => {
-          if (skip.includes(o.parent!)) return;
+          if (skip.includes(o.parent!) || o.name === 'cut_face') return;
           const m = o as Mesh;
           const pa = m.isMesh ? m.geometry?.getAttribute('position') : undefined;
           if (!pa) return;
@@ -637,7 +645,7 @@ export class Rig {
       for (const mesh of meshes) {
         const a = from.get(mesh)! + (to.get(mesh)! - from.get(mesh)!) * k;
         this.alpha.set(mesh, a);
-        low = Math.min(low, a);
+        if (!mesh.userData.cover) low = Math.min(low, a);
         const shown = a * (this.loose.get(mesh) ?? 1) * (this.iso.get(mesh) ?? 1);
         mesh.visible = shown > 0.004;
         for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, shown);
@@ -668,7 +676,7 @@ export class Rig {
     for (const mesh of this.fadeMeshes) {
       const a0 = this.targetAlpha(mesh, from), a = a0 + (this.targetAlpha(mesh, to) - a0) * k;
       this.alpha.set(mesh, a);
-      low = Math.min(low, a);
+      if (!mesh.userData.cover) low = Math.min(low, a);
       const shown = a * (this.loose.get(mesh) ?? 1) * (this.iso.get(mesh) ?? 1);
       mesh.visible = shown > 0.004;
       for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) setAlpha(mat, shown);
@@ -972,7 +980,7 @@ export class Rig {
     // own material per hull (shared uniforms except the opacity) so each outline fades on its own
     const hm = this.outlineMat.clone();
     hm.uniforms = { ...this.outlineMat.uniforms, uAlpha: { value: 0 } };
-    const h = new Mesh(hullGeometry(m.geometry), hm);
+    const h = new Mesh(m.name === 'cut_face' ? m.geometry : hullGeometry(m.geometry), hm); // a cut face has no outline (its box is empty)
     h.renderOrder = Rig.ORDER_OUTLINE;
     h.raycast = () => {};
     h.frustumCulled = m.frustumCulled;
@@ -1025,7 +1033,10 @@ export class Rig {
 
   // ---- measuring ---------------------------------------------------------------------------
 
-  bounds(obj: Object3D = this.root): Box3 { return new Box3().setFromObject(obj); }
+  bounds(obj: Object3D = this.root): Box3 {
+    // the box of a turned door's box is far too large: with doors, the box of the sampled points
+    return this.doors.size && obj === this.root && this.explodeT > 0 ? this.boxAt(this.explodeT) : new Box3().setFromObject(obj);
+  }
 }
 
 /**

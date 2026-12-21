@@ -86,7 +86,7 @@ export function buildEngine(quality = 'full') {
     put(`core_cowl${tag}`, 'coreCowl', turn(COWL, 128));
     const W = 0.055 * side, xs = [-1.7, -1.2, -0.6, 0, 0.6, 1.2, 1.8, 2.2];
     for (const up of [1, -1]) {
-      put(`door_edge${tag}`, 'bulk', strip(aft.map(([x, r]) => [x, up * r, 0]), aft.map(([x]) => [x, up * rAt(DUCT, Math.min(x, 2.55)), 0]), [0, 0, -side]));
+      put(`door_edge${tag}`, 'doorEdge', strip(aft.map(([x, r]) => [x, up * r, 0]), aft.map(([x]) => [x, up * rAt(DUCT, Math.min(x, 2.55)), 0]), [0, 0, -side]));
       put(`core_cowl${tag}`, 'coreCowl', strip(xs.map((x) => [x, up * (rAt(COWL, x) - 0.01), W]), xs.map((x) => [x, up * rAt(DUCT, x), W]), [0, 0, side]),
         ...[[-1.7, -1], [2.2, 1]].map(([x, d]) => strip([[x, up * (rAt(COWL, x) - 0.01), 0], [x, up * (rAt(COWL, x) - 0.01), W]], [[x, up * rAt(DUCT, x), 0], [x, up * rAt(DUCT, x), W]], [d, 0, 0])));
     }

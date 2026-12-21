@@ -10,7 +10,7 @@ const LOOK = {
   warm: { c: [0.54, 0.47, 0.37], r: 0.34, me: 1 }, violet: { c: [0.35, 0.29, 0.27], r: 0.34, me: 1 }, blue: { c: [0.23, 0.226, 0.236], r: 0.34, me: 1 },
 };
 const TO = {
-  coreCowl: 'core', cowl: 'cowl', white: 'cowl', lip: 'lip', liner: 'liner', bulk: 'liner', gearbox: 'steel', spin: 'dark', seam: 'dark', clip: 'dark', drumDark: 'dark',
+  coreCowl: 'core', cowl: 'cowl', white: 'cowl', lip: 'lip', liner: 'liner', bulk: 'liner', doorEdge: 'liner', gearbox: 'steel', spin: 'dark', seam: 'dark', clip: 'dark', drumDark: 'dark',
   fan: 'fan', ogv: 'fan', frame: 'fan', caseRing: 'fan', steelDark: 'fan', bladesHp: 'warm', drumHp: 'warm', shaftHp: 'warm', turbine: 'warm', turbineLp: 'warm',
   turbineDrum: 'warm', liner2: 'warm', shellCase: 'warm', brass: 'warm', copper: 'warm', nozzle: 'warm', plug: 'blue',
 }; // everything else is steel

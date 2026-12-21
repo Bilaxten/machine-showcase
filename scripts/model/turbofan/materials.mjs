@@ -27,6 +27,7 @@ export const MATERIALS = {
   lip: { c: [0.80, 0.795, 0.78], r: 0.19, both: true, look: 'lip' },
   liner: { c: [0.23, 0.24, 0.255], r: 0.62, me: 0.15, both: true, look: 'liner', lite: { c: [1, 1, 1], r: 0.85, me: 0, bake: linerTint } },
   bulk: { c: [0.13, 0.165, 0.14], r: 0.6, me: 0, both: true, look: 'bulk' },
+  doorEdge: { c: [0.13, 0.165, 0.14], r: 0.6, me: 0, both: true, cover: 1, look: 'bulk' }, // closing faces of the aft doors: they lie in the plane of the full section
   bolt: { c: [0.62, 0.60, 0.57], r: 0.3 },
   bulkBolt: { c: [0.62, 0.60, 0.57], r: 0.3, me: 1, look: 'bulk', m: [1, 0, 0, 0] },
   spin: { c: [0.020, 0.021, 0.024], r: 0.28, me: 0, both: true, look: 'spin' },
