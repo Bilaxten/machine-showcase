@@ -22,7 +22,7 @@ case "$cmd" in
     ;;
   list)
     echo "fast  tsc --noEmit, vite build (+ size report, 250 kB JS budget), Playwright smoke of the product switch (background prefetch, poster-first switch from the cache), Playwright smoke of the lite proxy first open (lite model first on a throttled link, invisible swap to the full model, no loading text, Inspect and Save PNG early), Playwright smoke of the second product (?product=pump-set: loads clean, explode, card, dimensions, #cfg=), Playwright smoke (intro, tour, hotspot callout, explode framing, x-ray, shortcuts, About, sheet, TR, deep link; screenshots in test-results/), Playwright smoke of the scroll story (story/: progress to scene state both ways, no scroll-jacking, reduced motion, no WebGL, embed messages)"
-    echo "full  fast + Lighthouse mobile (LCP, TTI, total transfer)"
+    echo "full  fast + every card of both products held open (list, dot, arrow, link; desktop and phone) + Lighthouse mobile (LCP, TTI, total transfer)"
     ;;
   *)
     echo "usage: ./t fast|full|list" >&2; exit 2 ;;

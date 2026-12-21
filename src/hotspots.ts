@@ -64,6 +64,8 @@ export class Hotspots {
   private occCursor = 0;
   private lastOcclusion = 0;
   private openSpot: Spot | null = null;
+  /** The open anchor has been in plain sight, at this count of the visitor's own camera moves; -1 = never (see updateOcclusion). */
+  private seenAt = -1;
   private panelH = 0;
   private panelW = 0;
   private openToken = 0;
@@ -74,7 +76,7 @@ export class Hotspots {
   private measuredAt = 0;
   radius = 1;
   lang: Lang = 'en';
-  /** Hotspots hidden behind the model close their panel after a moment, except during the tour. */
+  /** A part the visitor turns out of sight takes its card with it after a moment, except during the tour. */
   autoClose = true;
   onChange?: (id: string | null) => void;
   onHover?: (partId: string | null) => void;
@@ -268,6 +270,7 @@ export class Hotspots {
     const fading = this.panel.classList.contains('open') && !instant;
     this.hidePanel();
     this.openSpot = spot;
+    this.seenAt = -1;
     this.frameId = opts.frame ?? null; // before the card is filled: a sub-part names the card
     this.spots.forEach((s) => s.dot.classList.toggle('active', s === spot));
     const sel = new Set(opts.frame ? [opts.frame] : opts.highlight ?? [spot.def.part]);
@@ -426,8 +429,11 @@ export class Hotspots {
       s.dot.classList.toggle('occluded', hit);
     }
     const o = this.openSpot;
-    // a hotspot that has been hidden behind the model for a while takes its panel with it
-    if (this.autoClose && !this.frameId && o && o.occluded && !this.stage.tweening && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
+    // Only the visitor's own camera may close a card: a part the visitor saw and then turned out of sight. An anchor that sits inside
+    // its own part or behind a guard (coupling, motor, baseplate) is never "seen", and a camera flight or an explode is not the visitor's.
+    if (!o || this.stage.tweening) return;
+    if (!o.occluded && this.seenAt < 0) this.seenAt = this.stage.handMoves;
+    if (this.autoClose && !this.frameId && o.occluded && this.seenAt >= 0 && this.stage.handMoves > this.seenAt && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
   }
 
   /** Extra room at the top of the stage (kept for the framing; the docked card no longer needs it). */

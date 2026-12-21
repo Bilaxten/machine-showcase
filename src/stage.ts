@@ -39,6 +39,8 @@ export function screenRect(points: Vector3[], camera: PerspectiveCamera, w: numb
 const MAX_STEP = 0.08;
 /** Px of give around the line a flight keeps the model above: the hold fades in over it, so it never snaps on. */
 const KEEP_SLACK = 12;
+/** The lowest orbit (radians from straight above); the floor limit (floorPolar) is tighter whenever the ground is in reach. */
+const MAX_POLAR = Math.PI * 0.92;
 /** After the user lets go, OrbitControls damping keeps turning the camera this long; it stays theirs meanwhile. */
 const USER_TAIL_MS = 1200;
 /** OrbitControls damping per frame at 60 fps (a fraction of the remaining spin that carries on); the inertia after a drag. */
@@ -251,7 +253,7 @@ export class Stage {
     this.controls.zoomSpeed = 0.8;
     this.controls.minDistance = this.baseMinDistance = cam.minDistance ?? 2;
     this.controls.maxDistance = cam.maxDistance ?? 30;
-    this.controls.maxPolarAngle = Math.PI * 0.92;
+    this.controls.maxPolarAngle = MAX_POLAR;
     this.controls.screenSpacePanning = true;
     this.controls.enablePan = true;
     this.controls.panSpeed = 0.9;
@@ -270,7 +272,7 @@ export class Stage {
     this.controls.addEventListener('end', () => {
       this.dragging = false;
       if (hand && !this.move && hand.pos.distanceTo(this.camera.position) + hand.tgt.distanceTo(this.controls.target) < 1e-3) { this.focused = hand.focused; this.homeActive = hand.home; }
-      else if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS;
+      else { this.handMoves++; if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS; }
       hand = undefined;
     });
     // OrbitControls are disabled during a move, so they report no input: any press, wheel or touch on the canvas ends
@@ -281,6 +283,16 @@ export class Stage {
     this.resize();
     this.controls.update();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** How many times the visitor has moved the camera by hand (drag, wheel, keys). */
+  handMoves = 0;
+
+  /** The visitor's orbit stops at floor level: the lowest the camera may look up from is the ground plane under the model. */
+  private floorPolar() {
+    const floor = this.shadow?.position.y ?? this.box.min.y;
+    const d = this.camera.position.distanceTo(this.controls.target) || 1;
+    return Math.min(MAX_POLAR, Math.acos(MathUtils.clamp((floor + d * 0.02 - this.controls.target.y) / d, -1, 1)));
   }
 
   get autoRotate() { return this.controls.autoRotate; }
@@ -951,6 +963,7 @@ export class Stage {
       this.turnDt += (dt - this.turnDt) * 0.12;
       const turn = this.turnDt;
       if (this.controls.autoRotate) { this.turnT += turn; const k = Math.min(1, this.turnT / 1.4); this.controls.autoRotateSpeed = AUTO_TURN * k * k * (3 - 2 * k); }
+      this.controls.maxPolarAngle = this.floorPolar();
       this.controls.update(turn);
       if (user) { this.keepOut(dt); this.clampTarget(); }
       // the damping of a pan can outlast the user tail, also into a home or explode framing that starts meanwhile: every
