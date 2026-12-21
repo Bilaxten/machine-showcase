@@ -24,7 +24,7 @@ export function tuneMaterials(root: Object3D) {
     if (!mesh.isMesh) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       const mat = m as MeshStandardMaterial;
-      if (!mat.isMeshStandardMaterial || seen.has(mat)) continue;
+      if (!mat.isMeshStandardMaterial || seen.has(mat) || mat.userData.final) continue; // `final`: a light model painted by scripts/model/lite-kit.mjs
       seen.add(mat);
       if (mat.metalness < 0.5) continue;
       const f = FINISH[mat.name];
