@@ -1,5 +1,6 @@
 import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fastRaycast } from './blockRaycast';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import type { AnimDef, PartDef, Product, ViewMode } from './types';
 
@@ -325,6 +326,7 @@ export class Rig {
   private prepareMesh(m: Mesh) {
     m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
     this.allMeshes.push(m);
+    fastRaycast(m);
     const list: { value: number }[] = [], lifts: { value: number }[] = [];
     for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
       const u = { value: 1 }, l = { value: 0 };

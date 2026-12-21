@@ -205,7 +205,8 @@ async function boot() {
         rowsUsed = Math.max(rowsUsed, row + 1);
       });
     }
-    const rowGap = 26, rowTop = Math.max(84, (scene?.box().t ?? 200) - 34 - rowGap * Math.max(0, rowsUsed - 1));
+    // the machine's box is only measured while a label is drawn: it walks every surface point, and this runs in each frame and each scroll event
+    const rowGap = 26, rowTop = !rowsUsed ? 84 : Math.max(84, (scene?.box().t ?? 200) - 34 - rowGap * Math.max(0, rowsUsed - 1));
     marks.forEach((m, k) => {
       const r = rs[k], pt = pts[k];
       if (!pt || !ok[k]) { m.g.setAttribute('display', 'none'); return; }

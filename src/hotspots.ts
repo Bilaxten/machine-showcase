@@ -1,6 +1,6 @@
 import { Box3, Object3D, Raycaster, Vector3 } from 'three';
 import type { Rig } from './rig';
-import type { Flight, Stage } from './stage';
+import { screenRect, type Flight, type Stage } from './stage';
 import { resolveView, t, type HotspotDef, type Lang, type Product, type View, type ViewMode } from './types';
 
 interface Spot {
@@ -61,7 +61,6 @@ export class Hotspots {
   private spots: Spot[] = [];
   private raycaster = new Raycaster();
   private tmp = new Vector3();
-  private tmp2 = new Vector3();
   private occCursor = 0;
   private lastOcclusion = 0;
   private openSpot: Spot | null = null;
@@ -431,14 +430,7 @@ export class Hotspots {
     if (this.silCache && now - this.silCache.at < 200) return this.silCache.rect;
     const pts = this.stage.surfaceAt?.(this.stage.currentAmount?.() ?? 0);
     if (!pts?.length) return undefined;
-    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-    const v = this.tmp2;
-    for (const p of pts) {
-      v.copy(p).project(this.stage.camera);
-      const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
-      if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
-    }
-    this.silCache = { at: now, rect: { l, t, r, b } };
+    this.silCache = { at: now, rect: screenRect(pts, this.stage.camera, w, h) };
     return this.silCache.rect;
   }
 

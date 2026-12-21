@@ -6,7 +6,7 @@ import type { FlowLayer } from '../flowLayer';
 import { loadModel, type Early } from '../loader';
 import { reducedMotion } from '../motion';
 import { Rig } from '../rig';
-import { Stage } from '../stage';
+import { screenRect, Stage } from '../stage';
 import type { Product, ViewMode } from '../types';
 import type { Beat } from './arc';
 
@@ -371,11 +371,8 @@ export async function createScene(host: HTMLElement, product: Product, base: str
       return hit ? rig.partOf(hit.object)?.def.id ?? null : null;
     },
     box() {
-      let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
       // the window size is read once: a read per point can flush the layout every time (a phone spent about 400 ms a frame here)
-      const v = new Vector3(), w = innerWidth, h = innerHeight;
-      for (const p of fitPts) { v.copy(p).project(camera); const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
-      return { l, r, t, b };
+      return fitPts.length ? screenRect(fitPts, camera, innerWidth, innerHeight) : { l: 1e9, r: -1e9, t: 1e9, b: -1e9 };
     },
     state: () => ({ explode: rig.explodeT, near }),
     resetStats() { frameMs.length = 0; },

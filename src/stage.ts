@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, EquirectangularReflectionMapping, MathUtils, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, EquirectangularReflectionMapping, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
   VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { MOUSE, TOUCH } from 'three';
@@ -14,6 +14,23 @@ const RIM_COLOR = 0xe6ecf8;
 const RIM_INTENSITY = 0.55;
 const SHADOW_OPACITY = 0.42;
 const KEY_DIR = new Vector3(1.6, 7, 2.4).normalize();
+
+const viewProj = new Matrix4();
+/** Screen rectangle (px) of a set of world points: `Vector3.project` for each of them, with the two matrices multiplied once and no call per point. */
+export function screenRect(points: Vector3[], camera: PerspectiveCamera, w: number, h: number): { l: number; t: number; r: number; b: number } {
+  const e = viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  const e0 = e[0], e1 = e[1], e3 = e[3], e4 = e[4], e5 = e[5], e7 = e[7], e8 = e[8], e9 = e[9], e11 = e[11], e12 = e[12], e13 = e[13], e15 = e[15];
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const { x, y, z } = points[i], d = e3 * x + e7 * y + e11 * z + e15;
+    const sx = ((e0 * x + e4 * y + e8 * z + e12) / d * 0.5 + 0.5) * w, sy = (-(e1 * x + e5 * y + e9 * z + e13) / d * 0.5 + 0.5) * h;
+    if (sx < l) l = sx;
+    if (sx > r) r = sx;
+    if (sy < t) t = sy;
+    if (sy > b) b = sy;
+  }
+  return { l, t, r, b };
+}
 
 /** Longest frame (s) a camera move counts as one step of progress (same rule as motion.ts tweens). */
 const MAX_STEP = 0.08;
@@ -331,7 +348,15 @@ export class Stage {
     r.normalize();
     const u = new Vector3().crossVectors(d, r).normalize();
     let r0 = Infinity, r1 = -Infinity, u0 = Infinity, u1 = -Infinity;
-    for (const q of points) { const a = q.dot(r) - from.dot(r), b = q.dot(u) - from.dot(u); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); }
+    // plain numbers, no calls per point: the story runs this over some 15 000 points every frame (5 to 8 ms on an iPad with vector calls)
+    const rx = r.x, ry = r.y, rz = r.z, ux = u.x, uy = u.y, uz = u.z, fr = from.dot(r), fu = from.dot(u);
+    for (let i = 0; i < points.length; i++) {
+      const { x, y, z } = points[i], a = x * rx + y * ry + z * rz - fr, b = x * ux + y * uy + z * uz - fu;
+      if (a < r0) r0 = a;
+      if (a > r1) r1 = a;
+      if (b < u0) u0 = b;
+      if (b > u1) u1 = b;
+    }
     return r.multiplyScalar((r0 + r1) / 2).add(u.multiplyScalar((u0 + u1) / 2));
   }
 
@@ -347,12 +372,13 @@ export class Stage {
     if (r.lengthSq() < 1e-6) r.set(1, 0, 0);
     r.normalize();
     const u = new Vector3().crossVectors(d, r).normalize();
-    const p = new Vector3();
+    const dx = d.x, dy = d.y, dz = d.z, rx = r.x, ry = r.y, rz = r.z, ux = u.x, uy = u.y, uz = u.z, cx = center.x, cy = center.y, cz = center.z;
     let need = 0;
-    for (const q of points) {
-      p.copy(q).sub(center);
-      const along = p.dot(d);
-      need = Math.max(need, along + Math.abs(p.dot(r)) / limH, along + Math.abs(p.dot(u)) / limV);
+    for (let i = 0; i < points.length; i++) { // plain numbers, as in silhouetteShift
+      const q = points[i], x = q.x - cx, y = q.y - cy, z = q.z - cz, along = x * dx + y * dy + z * dz;
+      const a = along + Math.abs(x * rx + y * ry + z * rz) / limH, b = along + Math.abs(x * ux + y * uy + z * uz) / limV;
+      if (a > need) need = a;
+      if (b > need) need = b;
     }
     return need;
   }
@@ -546,7 +572,7 @@ export class Stage {
     const rows = (at: number) => {
       let lo = -Infinity, hi = Infinity;
       const pts = this.surfaceAt?.(at);
-      if (pts) for (const p of pts) { const sy = (-v.copy(p).project(cam).y * 0.5 + 0.5) * h; if (sy > lo) lo = sy; if (sy < hi) hi = sy; }
+      if (pts) { const s = screenRect(pts, cam, 1, h); lo = s.b; hi = s.t; }
       else {
         const box = this.boxAt?.(at) ?? this.box;
         for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) { const sy = (-v.set(x, y, z).project(cam).y * 0.5 + 0.5) * h; lo = Math.max(lo, sy); hi = Math.min(hi, sy); }
