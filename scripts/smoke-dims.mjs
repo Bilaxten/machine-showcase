@@ -60,14 +60,59 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
   const c2 = await clear(page);
   check('dims: the lines follow the camera and the labels stay clear in the side view', d0 !== d1 && c2.bad === '' && c2.n === 2, JSON.stringify(c2));
 
-  // exploded: the anchors belong to the assembled model, so the lines fade out (documented)
+  // exploded: the anchors belong to the assembled model, so the lines fade out (documented), and the button only claims what is on screen
+  const pressed = () => page.evaluate(() => document.getElementById('btn-dims').getAttribute('aria-pressed'));
+  const linesNow = () => page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('dims')).visibility, lines: [...document.querySelectorAll('#dims .dim-line')].filter((l) => l.style.display !== 'none').length, labels: [...document.querySelectorAll('#dims .dim-label')].filter((l) => l.style.visibility === 'visible').length }));
+  const closed = () => page.waitForFunction(() => window.__showcase.explode === 0 && !window.__showcase.exploding, null, { timeout: 9000 });
   await page.evaluate(() => window.__showcase.rig.setExplode(0.6));
   await page.waitForTimeout(500);
   const ex = await page.evaluate(() => ({ o: getComputedStyle(document.getElementById('dims')).visibility, c: getComputedStyle(document.getElementById('dims-caption')).visibility }));
+  const exPressed = await pressed();
   await page.evaluate(() => window.__showcase.rig.setExplode(0));
   await page.waitForTimeout(500);
   const back = await page.evaluate(() => getComputedStyle(document.getElementById('dims')).visibility);
   check('dims: hidden while exploded, back when assembled', ex.o === 'hidden' && ex.c === 'hidden' && back === 'visible', JSON.stringify({ ex, back }));
+  check('dims: the button shows not pressed while the lines are hidden by an exploded model, pressed again once it is assembled', exPressed === 'false' && (await pressed()) === 'true', JSON.stringify({ exPressed, after: await pressed() }));
+
+  // pressing it while the model is (even 1 %) exploded closes the model with the Explode control's animation, then the lines appear
+  for (const amount of [0.01, 0.6, 1]) {
+    await page.evaluate((a) => { window.__showcase.rig.setExplode(a); }, amount);
+    await page.waitForTimeout(300);
+    const before = await pressed();
+    await page.locator('#btn-dims').click();
+    await page.waitForTimeout(250);
+    const mid = await page.evaluate(() => ({ goal: window.__showcase.explodeGoal, pct: document.getElementById('explode-out').textContent }));
+    await closed();
+    await page.waitForTimeout(500);
+    const after = { pressed: await pressed(), ...(await linesNow()), slider: await page.evaluate(() => document.getElementById('explode').value) };
+    check(`dims: pressing it with the model ${Math.round(amount * 100)} % exploded closes the model, then the lines (and the pressed state) are there`, before === 'false' && mid.goal === 0 && after.pressed === 'true' && after.vis === 'visible' && after.lines === 2 && after.labels === 2 && after.slider === '0', JSON.stringify({ before, mid, after }));
+  }
+  // the slider and the Explode button hide them the same way; the dims press after them ends in lines
+  await page.locator('#explode').fill('30');
+  await page.waitForTimeout(400);
+  const sl = { pressed: await pressed(), ...(await linesNow()) };
+  await page.keyboard.press('m');
+  await closed();
+  await page.waitForTimeout(500);
+  const slAfter = { pressed: await pressed(), ...(await linesNow()) };
+  check('dims: exploding with the slider hides them (button not pressed); M closes the model and brings them back', sl.pressed === 'false' && sl.vis === 'hidden' && slAfter.pressed === 'true' && slAfter.lines === 2 && slAfter.labels === 2, JSON.stringify({ sl, slAfter }));
+  await page.locator('#btn-explode').click();
+  await page.waitForFunction(() => window.__showcase.explode > 0.99, null, { timeout: 9000 });
+  const full = { pressed: await pressed(), ...(await linesNow()) };
+  await page.locator('#btn-dims').click();
+  await closed();
+  await page.waitForTimeout(500);
+  const fullAfter = { pressed: await pressed(), ...(await linesNow()) };
+  check('dims: Explode all hides them; one press of Dimensions closes the model and shows them', full.pressed === 'false' && fullAfter.pressed === 'true' && fullAfter.lines === 2 && fullAfter.labels === 2, JSON.stringify({ full, fullAfter }));
+  // the camera end-on: every line would be a dot, so one press eases the camera back to the default framing
+  await page.evaluate(() => { const { stage } = window.__showcase; const t = stage.controls.target, d = stage.camera.position.distanceTo(t); stage.camera.position.set(t.x + d, t.y, t.z); stage.controls.update(); });
+  await page.waitForTimeout(500);
+  await page.locator('#btn-dims').click(); // off
+  await page.waitForTimeout(300);
+  await page.locator('#btn-dims').click(); // on, with the camera where no line can be seen
+  await page.waitForTimeout(3500);
+  const endOn = { pressed: await pressed(), ...(await linesNow()) };
+  check('dims: end-on camera: a press still ends in visible lines with labels (the camera eases back to the default framing)', endOn.pressed === 'true' && endOn.lines >= 1 && endOn.labels >= 1, JSON.stringify(endOn));
 
   // TR
   await page.locator('#controls .lang button[data-lang="tr"]').click();

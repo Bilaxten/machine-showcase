@@ -141,6 +141,8 @@ export class Rig {
   private lit = new Set<Mesh>();
   private dimOf = new Map<Mesh, { value: number }[]>();
   private liftOf = new Map<Mesh, { value: number }[]>();
+  /** Per mesh: 1 while its cut-face cap is drawn, then the mesh's own back faces are discarded (the cap paints them flat). */
+  private capOf = new Map<Mesh, { value: number }>();
   private hulls = new Map<Mesh, Mesh>();
   /** Outline opacity per hull (eased 0..1 toward the lit state, so an outline fades in and out instead of popping). */
   private hullA = new Map<Mesh, number>();
@@ -253,7 +255,7 @@ export class Rig {
       const u = this.heatUniform.get(m);
       if (u) this.heatShare = this.heatShare.filter((h) => h.u !== u);
       for (const c of [...m.children]) if (c.name === 'cap' || c.name === 'outline') c.removeFromParent();
-      for (const map of [this.heatUniform, this.owner, this.looks, this.alpha, this.iso, this.hulls, this.hullA, this.loose, this.dimOf, this.liftOf] as Map<Mesh, unknown>[]) map.delete(m);
+      for (const map of [this.heatUniform, this.owner, this.looks, this.alpha, this.iso, this.hulls, this.hullA, this.loose, this.dimOf, this.liftOf, this.capOf] as Map<Mesh, unknown>[]) map.delete(m);
       this.fadeMeshes.delete(m); this.isoOn.delete(m); this.lit.delete(m);
     }
     this.lifts.delete(part.def.id);
@@ -327,7 +329,7 @@ export class Rig {
     m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
     this.allMeshes.push(m);
     fastRaycast(m);
-    const list: { value: number }[] = [], lifts: { value: number }[] = [];
+    const list: { value: number }[] = [], lifts: { value: number }[] = [], capOn = { value: 0 };
     for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
       const u = { value: 1 }, l = { value: 0 };
       list.push(u); lifts.push(l);
@@ -335,19 +337,21 @@ export class Rig {
         sh.uniforms.uDim = u;
         sh.uniforms.uLift = l;
         sh.uniforms.uCut = this.cut;
+        sh.uniforms.uCapOn = capOn;
         sh.uniforms.uHeat = this.heatUniform.get(m) ?? this.zeroHeat;
         const rim = sh.fragmentShader.includes('vViewPosition') && sh.fragmentShader.includes('<normal_fragment_begin>')
           ? 'float rimF = 1.0 - abs(dot(normalize(normal), normalize(-vViewPosition)));\n\toutgoingLight += uLift * (0.1 + 0.55 * pow(rimF, 2.0)) * vec3(1.0, 0.98, 0.95);'
           : 'outgoingLight += uLift * 0.08;';
         sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vCutPos;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n\tvCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = sh.fragmentShader
-          .replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nuniform vec4 uCut;\nuniform vec3 uHeat;\nvarying vec3 vCutPos;\nvoid main() {\n\tif (dot(vCutPos, uCut.xyz) > uCut.w) discard;')
+          .replace('void main() {', 'uniform float uDim;\nuniform float uLift;\nuniform vec4 uCut;\nuniform float uCapOn;\nuniform vec3 uHeat;\nvarying vec3 vCutPos;\nvoid main() {\n\tif (dot(vCutPos, uCut.xyz) > uCut.w) discard;\n\tif (uCapOn > 0.5 && !gl_FrontFacing) discard;')
           .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
       };
       mat.customProgramCacheKey = () => 'dim3';
     }
     this.dimOf.set(m, list);
     this.liftOf.set(m, lifts);
+    this.capOf.set(m, capOn);
   }
 
   private mover(obj: Object3D): Mover {
@@ -726,6 +730,8 @@ export class Rig {
   private buildCaps() {
     this.capMat = new ShaderMaterial({
       side: BackSide, toneMapped: false,
+      // pushed a few depth steps back: where a thin wall has an inner skin a hair under its outer skin, the outer one wins
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
       uniforms: { uCut: this.cut, uColor: { value: new Color('#6a6f78') }, uLine: { value: new Color('#8a909a') } },
       vertexShader: `varying vec3 vCutPos; varying vec3 vN;
         void main() { vCutPos = (modelMatrix * vec4(position, 1.0)).xyz; vN = normalize(normalMatrix * normal);
@@ -755,11 +761,34 @@ export class Rig {
     this.caps.push(cap);
   }
 
-  /** Caps follow the cut and the part: shown while cutting, and only on parts that are opaque (not x-ray shells). */
+  /**
+   * Caps follow the cut and the part: shown while cutting, only on parts that are opaque (not x-ray shells) and only on parts the plane
+   * actually reaches. A part wholly on the kept side has no cut face, and its own thin-walled skins (outer and inner layer a hair apart)
+   * would otherwise fight the flat cap in front of it.
+   */
   private updateCaps() {
     if (!this.caps.length) return;
-    const on = this.sectionT > 0;
-    for (const cap of this.caps) cap.visible = on && ((this.alpha.get(cap.parent as Mesh) ?? 1) > 0.98);
+    const on = this.sectionT > 0, c = this.cut.value;
+    for (const cap of this.caps) {
+      const m = cap.parent as Mesh | null;
+      if (!m) { cap.visible = false; continue; }
+      cap.visible = on && ((this.alpha.get(m) ?? 1) > 0.98) && this.reachesCut(m, c);
+      const u = this.capOf.get(m);
+      if (u) u.value = cap.visible ? 1 : 0;
+    }
+  }
+
+  /** True when any corner of the mesh's bounding box lies beyond the cut plane (the plane cuts it, or the whole part is cut away). */
+  private reachesCut(m: Mesh, c: Vector4): boolean {
+    const g = m.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!, e = m.matrixWorld.elements;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? b.max.x : b.min.x, y = i & 2 ? b.max.y : b.min.y, z = i & 4 ? b.max.z : b.min.z;
+      const wx = e[0] * x + e[4] * y + e[8] * z + e[12], wy = e[1] * x + e[5] * y + e[9] * z + e[13], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (wx * c.x + wy * c.y + wz * c.z > c.w) return true;
+    }
+    return false;
   }
 
   // ---- selection isolation -----------------------------------------------------------------

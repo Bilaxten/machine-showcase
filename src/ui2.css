@@ -91,7 +91,7 @@
 #btn-tour[aria-pressed='true']::after { opacity: 1; }
 #btn-dims .lbl { text-transform: none; }
 /* touring: the one tour bar is the control; Reset view would duplicate what End does */
-body[data-mode='tour'] #btn-reset, body[data-story='on'] #btn-reset { visibility: hidden; pointer-events: none; }
+body[data-mode='tour'] #btn-reset, body[data-story='on'] #btn-reset, body[data-story='on'] #btn-dims { visibility: hidden; pointer-events: none; }
 @media (min-width: 1180px) {
   /* the labels no longer swap, so the width holds without the old per-language minimums */
   html:not([data-embed='1']) :is(#btn-tour, #btn-motion) .lbl { min-width: 0; }

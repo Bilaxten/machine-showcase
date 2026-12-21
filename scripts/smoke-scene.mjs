@@ -65,6 +65,43 @@ export async function run({ browser, server, check, problems }) {
     await ready();
     await page.waitForFunction(() => window.__showcase.environment.hangarVisibility > 0.9, null, { timeout: 40000 }).catch(() => {});
     check('scene: an old #env=wing link opens the hangar', (await S(() => window.__showcase.environment.current)) === 'hangar' && (await S(() => window.__showcase.environment.hangarVisibility)) > 0.9);
+
+    // the section cut: a cut nacelle shows ONE calm face, no fragments (the thin inner skins of the casing used to fight the flat cap in front of them)
+    await page.goto(server.url);
+    await ready();
+    await page.click('#btn-inspect');
+    await page.waitForFunction(() => !window.__showcase.busy);
+    await page.waitForTimeout(1500);
+    const { default: sharp } = await import('sharp');
+    for (const v of [10, 20]) {
+      await S((v) => {
+        const { stage } = window.__showcase;
+        const i = document.querySelector('#section'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true }));
+        stage.camera.position.set(0, 0.5, 24); stage.controls.target.set(0, -0.3, 0); stage.controls.update();
+      }, v);
+      await page.waitForTimeout(1200);
+      const clip = await S(() => {
+        const { stage } = window.__showcase;
+        const m = stage.scene.getObjectByName('fan_case_liner'); // the inner duct wall the cut opens a window onto
+        const bb = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+        m.updateWorldMatrix(true, false);
+        let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+        for (let k = 0; k < 8; k++) { const q = m.localToWorld(m.position.clone().set(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z)).project(stage.camera); l = Math.min(l, (q.x * 0.5 + 0.5) * innerWidth); r = Math.max(r, (q.x * 0.5 + 0.5) * innerWidth); t = Math.min(t, (-q.y * 0.5 + 0.5) * innerHeight); b = Math.max(b, (-q.y * 0.5 + 0.5) * innerHeight); }
+        const w = r - l, h = b - t;
+        return { x: Math.round(l + w * 0.15), y: Math.round(t + h * 0.15), width: Math.round(w * 0.7), height: Math.round(h * 0.7) };
+      });
+      const grab = async () => { const { data, info } = await sharp(await page.screenshot({ clip })).greyscale().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height }; };
+      const a = await grab();
+      await S(() => { const { stage } = window.__showcase; stage.camera.position.x += 0.003; stage.camera.position.y += 0.002; stage.controls.update(); });
+      await page.waitForTimeout(500);
+      const c = await grab();
+      let gx = 0, n = 0, diff = 0;
+      for (let y = 0; y < a.h; y++) for (let x = 1; x < a.w; x++) { gx += Math.abs(a.data[y * a.w + x] - a.data[y * a.w + x - 1]); n++; }
+      for (let k = 0; k < a.data.length; k++) diff += Math.abs(a.data[k] - c.data[k]);
+      const grad = gx / n, nudge = diff / a.data.length;
+      // fragments (z-fighting) are high-frequency and change with a camera nudge of a few thousandths of a unit; a calm face does neither
+      check(`scene: section ${v} % in Normal: the window onto the inner wall is calm (no fragments, steady under a tiny camera nudge)`, a.w > 20 && a.h > 40 && grad < 1.8 && nudge < 0.6, JSON.stringify({ clip, grad: +grad.toFixed(2), nudge: +nudge.toFixed(2) }));
+    }
   } finally {
     await ctx.close();
   }

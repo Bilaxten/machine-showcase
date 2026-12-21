@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { fmtValue } from '../format';
+import { reducedMotion } from '../motion';
 import { tv } from '../i18n';
 import { tn } from '../i18n2';
 import { t } from '../types';
@@ -25,8 +26,13 @@ const hit = (a: Rect, b: Rect, pad = 4) => a.l < b.r + pad && a.r > b.l - pad &&
  * arrowheads, extension lines, a label at mid-span). Which dimensions exist, where they sit in the model and which real-machine
  * figure each one states (with its official source) all come from product.json `dimensions`. The 3D model is a generic one that
  * is not built to the real machine's scale, so the lines span the matching model feature and the label carries the REAL value;
- * a caption says so. The lines are off by default (`#dims=1`, key M, the Dimensions button of the main bar), and they fade out while the model is
- * exploded (the anchor points belong to the assembled model) and during the story.
+ * a caption says so. The lines are off by default (`#dims=1`, key M, the Dimensions button of the main bar).
+ *
+ * Two things are kept apart: `on`, what the visitor asked for (the link, the Share URL and the embed read it), and what is on screen.
+ * The lines are hidden while the model is exploded (the anchor points belong to the assembled model), during the story and in the
+ * intro. The button only shows pressed while the lines are really drawn; pressing it while they are hidden closes the model (the
+ * Explode control's own animation) and shows them, and when the camera stands so that no line would be long enough, eases it back to
+ * the default framing for that press.
  */
 export function installDimensions(app: App): DimensionsApi {
   const { product, stage, rig, bus } = app;
@@ -35,7 +41,7 @@ export function installDimensions(app: App): DimensionsApi {
   const has = items.length > 0;
   let on = false;
 
-  const api: DimensionsApi = { get has() { return has; }, get on() { return on; }, set, toggle() { set(!on); }, refresh() { refreshConfig(); } };
+  const api: DimensionsApi = { get has() { return has; }, get on() { return on; }, set, toggle() { press(); }, refresh() { refreshConfig(); } };
   if (!has || !def) return api;
 
   // ---- DOM: one SVG for every line, HTML labels (text wraps and scales like the rest of the UI) --------------------------
@@ -96,33 +102,64 @@ export function installDimensions(app: App): DimensionsApi {
       caption.append(a, document.createTextNode(' '));
     }
     lbl.textContent = window.matchMedia('(max-width: 720px)').matches ? tn('dimsShort', app.lang) : tv('dimsBtn', app.lang);
-    btn.title = `${tv(on ? 'dimsOn' : 'dimsOff', app.lang)} (M)`;
+    btn.title = `${tv(pressed ? 'dimsOn' : 'dimsOff', app.lang)} (M)`;
     btn.setAttribute('aria-label', tv('dimsBtn', app.lang));
   };
 
   // the toggle is a button of the main bar (on a phone it moves into the More group with the other secondary tools)
-  const btn = app.dock.add({ id: 'dims', key: 'M', order: 38, icon: ICON, label: { en: tv('dimsBtn', 'en'), tr: tv('dimsBtn', 'tr') }, onClick: () => set(!on) });
+  const btn = app.dock.add({ id: 'dims', key: 'M', order: 38, icon: ICON, label: { en: tv('dimsBtn', 'en'), tr: tv('dimsBtn', 'tr') }, onClick: () => press() });
   btn.setAttribute('aria-pressed', 'false');
   const lbl = btn.querySelector<HTMLElement>('.lbl')!;
 
+  /** Why the lines are not drawn right now: the model is (or is about to be) exploded, the story plays, or the intro is up. */
+  const hidden = () => rig.explodeT > 0.002 || (rig.exploding && rig.explodeGoal > 0.002) || document.body.dataset.story === 'on' || modeOf() === 'intro';
+  /** The last moment a line with its label was on screen. A camera that leaves none for a while (end-on, far, in close) counts as hidden too. */
+  let drawnAt = 0, graceUntil = 0;
+  const shown = () => { const n = performance.now(); return on && !hidden() && (n - drawnAt < 700 || n < graceUntil); };
+  /** The button claims only what is on screen. */
+  let pressed = false;
+  const syncButton = () => {
+    const next = shown();
+    if (next === pressed) return;
+    pressed = next;
+    btn.setAttribute('aria-pressed', String(pressed));
+    btn.title = `${tv(pressed ? 'dimsOn' : 'dimsOff', app.lang)} (M)`;
+  };
+  /** After a press: once the model is closed, check that a line can be seen; when none can, the camera goes home (once, for this press). */
+  let reveal = 0;
+
+  /** The request itself (the link, the hash, Reset): no side effect on the model or the camera. */
   function set(next: boolean) {
     if (!has || next === on) return;
     on = next;
-    btn.setAttribute('aria-pressed', String(on));
+    drawnAt = performance.now(); // the first frames after switching on get a moment to draw
+    if (!on) reveal = 0;
     root.hidden = !on;
     caption.hidden = !on;
     if (!on) for (const p of parts) p.label.style.visibility = 'hidden';
     paintText();
+    syncButton();
     bus.emit('dims', on);
     app.url.writeHash();
   }
 
+  /** The button and the M key. Lines on screen: off. Otherwise: on, and whatever keeps them away is dealt with, so a press always ends in lines. */
+  function press() {
+    if (!has) return;
+    if (shown()) { set(false); return; }
+    set(true);
+    const closing = rig.exploding && rig.explodeGoal <= 0.002;
+    if ((rig.explodeT > 0.002 || rig.exploding) && !closing) { void rig.animateExplode(0); app.text.updateButtons(); }
+    reveal = performance.now();
+    syncButton();
+  }
+
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'm') return;
-    if ((e.target as HTMLElement).closest('input, textarea') || modeOf() === 'intro' || document.body.dataset.story === 'on') return;
+    if ((e.target as HTMLElement).closest('textarea, input:not([type="range"])') || modeOf() === 'intro' || document.body.dataset.story === 'on') return;
     if (!document.getElementById('about')?.hidden) return;
     e.preventDefault();
-    set(!on);
+    press();
   });
 
   // ---- per frame ------------------------------------------------------------------------------------------------------------
@@ -148,13 +185,15 @@ export function installDimensions(app: App): DimensionsApi {
   };
 
   bus.on('frame', ({ now }) => {
+    syncButton();
     if (!on) return;
-    const gone = rig.explodeT > 0.002 || document.body.dataset.story === 'on' || modeOf() === 'intro';
-    // fades out within the first 5 % of an explode: the anchors belong to the assembled model
-    root.style.opacity = gone ? '0' : String(Math.max(0, 1 - rig.explodeT * 20));
+    const gone = hidden();
+    // nothing is drawn while the anchors do not belong to the model on screen
+    root.style.opacity = gone ? '0' : '1';
     caption.style.opacity = root.style.opacity;
-    if (gone) { root.style.visibility = 'hidden'; caption.style.visibility = 'hidden'; return; }
+    if (gone) { drawnAt = now; root.style.visibility = 'hidden'; caption.style.visibility = 'hidden'; if (document.body.dataset.story === 'on' || modeOf() === 'intro') reveal = 0; return; }
     root.style.visibility = caption.style.visibility = 'visible';
+    let drawn = 0;
     collect(now);
     const taken: Rect[] = [...avoid];
     for (const p of parts) {
@@ -186,8 +225,13 @@ export function installDimensions(app: App): DimensionsApi {
         if (taken.some((o) => hit(r, o))) continue;
         placed = r; break;
       }
-      if (placed) { taken.push(placed); p.label.style.visibility = 'visible'; p.label.style.transform = `translate(${(px - p.w / 2).toFixed(1)}px, ${(py - p.h / 2).toFixed(1)}px)`; }
+      if (placed) { drawn++; taken.push(placed); p.label.style.visibility = 'visible'; p.label.style.transform = `translate(${(px - p.w / 2).toFixed(1)}px, ${(py - p.h / 2).toFixed(1)}px)`; }
       else p.label.style.visibility = 'hidden';
+    }
+    if (drawn) drawnAt = now;
+    if (reveal && now - reveal > 400) {
+      reveal = 0;
+      if (!drawn) { graceUntil = now + 2200; void stage.resetView(reducedMotion()); } // the camera is on its way: the button holds
     }
   });
 

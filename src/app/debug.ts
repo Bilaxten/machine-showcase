@@ -10,6 +10,8 @@ export function installDebug(app: App) {
   const toScreen = (v: Vector3) => { const p = v.clone().project(stage.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; };
   (window as unknown as Record<string, unknown>).__showcase = {
     get explode() { return rig.explodeT; },
+    get explodeGoal() { return rig.explodeGoal; },
+    get exploding() { return rig.exploding; },
     get productId() { return product.id; },
     /** Product ids whose files the background fetch has completed (src/app/prefetch.ts). */
     get prefetched() { return prefetched(); },
