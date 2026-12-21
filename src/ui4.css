@@ -270,6 +270,8 @@ html[data-embed='1'] #story-invite { display: none !important; }
   .ptabs { gap: 0; min-width: 0; }
   .ptabs button { min-width: 0; padding: 0 5px; }
   .ptabs button::after { left: 5px; right: 5px; }
-  html:not([data-embed='1']) body[data-hotspot]:not([data-hotspot='']) #airflow-legend { left: var(--free-mid, 50%); }
+  html:not([data-embed='1']) body[data-hotspot]:not([data-hotspot='']) #airflow-legend { left: calc(50% - 44px); }
 }
+/* the model did not load: the failure panel and its retry button are alone on the screen */
+body[data-state='error'] #intro { display: none; }
 .about-dev { margin-top: var(--s3); font-size: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }

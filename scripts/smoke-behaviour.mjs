@@ -42,7 +42,7 @@ export async function smokeBehaviour({ newContext, check, url, ready, settle, wa
     await open(ids[2]);
     await pg.evaluate(() => { const sl = document.getElementById('explode'); sl.value = '70'; sl.dispatchEvent(new Event('input', { bubbles: true })); });
     await pg.waitForTimeout(300);
-    check('the slider drag does not fight a close-up (camera stays until release)', await pg.evaluate(() => window.__showcase.stage.focused));
+    check('the slider closes an open card at once (one rule for every card)', await pg.evaluate(() => !window.__showcase.openHotspot));
     await pg.evaluate(() => document.getElementById('explode').dispatchEvent(new Event('change', { bubbles: true })));
     await idle(pg);
     check('the slider release refits the whole machine', (await inside(pg)) && !(await pg.evaluate(() => window.__showcase.stage.focused)));

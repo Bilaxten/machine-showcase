@@ -76,8 +76,6 @@ export function installFraming(app: App): FramingApi {
     // the flow legend sits under the whole header block (title, chips, a Studio | Hangar row of its own on a narrow tablet)
     document.documentElement.style.setProperty('--hdr-bottom', `${Math.ceil(rect(header).bottom)}px`);
     for (const p of [partsPanel, document.getElementById('cfg-panel')]) { p?.style.setProperty('--panel-top', panelTop); p?.style.setProperty('--panel-max', panelMax); }
-    // the middle of what the panels leave free (the flow legend sits there while a card is open on a tablet)
-    document.documentElement.style.setProperty('--free-mid', `${Math.round((left + window.innerWidth - right) / 2)}px`);
     stage.setInsets({ top, right, bottom, left });
   };
 
