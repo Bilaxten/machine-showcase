@@ -213,4 +213,9 @@ async function boot() {
   if (embed?.story && app.story.has) app.story.start();
 }
 
-boot().catch((err) => { console.error(err); showError(String(err?.message ?? err)); });
+boot().catch((err) => {
+  // the browser's own words ("Failed to fetch") help nobody: a short line in the page's language and a way to try again
+  console.error(err);
+  const lang: Lang = document.documentElement.lang === 'tr' ? 'tr' : 'en';
+  showError(tu('loadError', lang), { title: tu('failTitle', lang), hint: tu('loadHint', lang), reload: tu('reload', lang) });
+});

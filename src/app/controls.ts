@@ -7,8 +7,22 @@ export function installControls(app: App): ControlsApi {
   const { rig, stage, hotspots, tour, sheet, help, about, viewModes } = app;
   const { controls, slider, btnMotion, btnView, btnAirflow, btnReset, btnTour, btnExplode } = app.el;
 
+  /**
+   * One rule for every card: taking the machine apart (or putting it back) is about the whole of it, so an open card closes and
+   * the whole machine comes into the frame. `refit`: nothing else is about to move the camera (the slider).
+   */
+  const closeForExplode = (refit: boolean) => {
+    if (!hotspots.openId || tour.state === 'active') return;
+    app.pinned = null;
+    hotspots.close(refit);
+    app.parts.syncPartButtons();
+    app.parts.restoreHighlight();
+    if (isMobile() && sheet.open && sheet.tab === 'info') sheet.setOpen(false);
+  };
+
   /** The explode button and the E key: play the full open (or the full close) through the same animation. */
   const toggleExplode = () => {
+    closeForExplode(false);
     stage.prepareExplode();
     void rig.animateExplode(rig.explodeGoal > 0.5 ? 0 : 1);
     app.text.updateButtons();
@@ -29,7 +43,7 @@ export function installControls(app: App): ControlsApi {
     void stage.resetView();
   };
 
-  slider.addEventListener('input', () => { rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
+  slider.addEventListener('input', () => { closeForExplode(true); rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
   // a close-up holds while the slider is dragged (the hand is on the slider); on release the camera eases back to the whole machine
   slider.addEventListener('change', () => stage.refitWhole());
   btnExplode.addEventListener('click', toggleExplode);

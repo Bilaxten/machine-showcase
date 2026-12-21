@@ -43,7 +43,7 @@ export function installCards(app: App): CardsApi {
   app.dock = installDock(app) as DockApi;
 
   const step = (dir: 1 | -1) => {
-    if (tour.state === 'active') { if (dir > 0) tour.next(); else tour.prev(); return; }
+    if (tour.state === 'active') { if (dir > 0) app.modes.guidedNext(); else tour.prev(); return; }
     const ids = hotspots.ids();
     const at = ids.indexOf(hotspots.openId ?? '');
     if (at < 0 || ids.length < 2) return;

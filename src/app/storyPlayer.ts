@@ -51,6 +51,8 @@ export function createPlayer(app: App): Player {
 
   /** Camera pose of a step: its own `view`, else its hotspot's; moved with the part when the explode amount differs from the authored one. */
   const flyTo = (step: StoryStep, seconds = FLY) => {
+    // a step about no part in particular ("fifteen separate parts") shows the whole machine, as far apart as the step leaves it
+    if (step.highlight && !step.highlight.length && !step.view) { void stage.resetView(); return; }
     const hs = step.hotspot ? hotspots.defOf(step.hotspot) : undefined;
     const pose = (isMobile() && step.phoneView) || step.view || hs?.view;
     if (!pose) return;

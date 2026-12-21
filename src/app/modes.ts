@@ -68,10 +68,15 @@ export function installModes(app: App): ModesApi {
     tour.prev();
   };
   /** Next: through the story beats, then the parts, then the end. */
-  const guidedNext = () => { if (app.story.active) app.story.next(); else tour.next(); };
+  const guidedNext = () => {
+    if (app.story.active) app.story.next();
+    // Next on the last part ends the tour the way End does, whatever the product: card closed, the machine as it was
+    else if (tour.state === 'active' && tour.index >= tour.length - 1) endTour();
+    else tour.next();
+  };
 
   /** Leave the tour and put the model back together. */
-  const endTour = () => {
+  function endTour() {
     if (app.story.active || app.story.starting) { app.story.stop(); return; }
     tour.stop();
     hotspots.close();
@@ -84,7 +89,7 @@ export function installModes(app: App): ModesApi {
     if (was && app.section.value !== was.section) void app.section.set(was.section);
     stage.homeActive = true;
     void stage.resetView();
-  };
+  }
 
   return { setMode, hideHint, showHint, startExplore, startTour, endTour, guidedPrev, guidedNext };
 }
