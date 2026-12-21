@@ -245,7 +245,7 @@ try {
     check('factory -> Studio: the water flow gets its ghost stubs back', (await S(() => window.__showcase.app.airflow.layer?.info?.ghostStubs)) === true);
     await S(() => window.__showcase.app.airflow.set(false));
     // labels: EN Factory, TR Fabrika
-    await page.locator('#controls .lang button[data-lang="tr"]').click();
+    await page.locator('.lang:not(.intro-lang) button[data-lang="tr"]').click();
     await page.waitForTimeout(500);
     check('factory: labels EN "Factory" / TR "Fabrika"', JSON.stringify(await S(() => [...document.querySelectorAll('#env-seg button')].map((b) => b.textContent))) === '["Stüdyo","Fabrika"]', JSON.stringify(await S(() => [...document.querySelectorAll('#env-seg button')].map((b) => b.textContent))));
     // the address

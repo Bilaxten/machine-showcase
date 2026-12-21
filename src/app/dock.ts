@@ -2,6 +2,7 @@ import { tc } from '../i18n';
 import { tn } from '../i18n2';
 import { t, type L } from '../types';
 import type { App } from './context';
+import { PHONE_DOCK } from '../ui';
 import { installTechWords } from './techWords';
 
 /** One button of the control dock (the tool row of the control bar). */
@@ -82,9 +83,12 @@ export function installDock(app: App): DockApi {
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', tc('dockLabel', app.lang));
 
-  // ---- phone: five labelled buttons (Explode, View, Tour, Dimensions, More); Explode and View swap the dock in place for a scrub / segments + Done ----
-  const mq = window.matchMedia('(max-width: 720px)');
+  // ---- phone: five labelled buttons (Explode, View, Tour, Dimensions, More); Explode and View swap the dock in place for a scrub / segments + Done.
+  // ---- desktop: one calm bar (slider, view, flow, dimensions, tour) and a More button that holds the rare tools, each with its word ----
+  const mq = window.matchMedia(PHONE_DOCK);
+  const narrow = window.matchMedia('(max-width: 720px)');
   const isEmbed = document.documentElement.dataset.embed === '1';
+  const root = document.documentElement;
   type Panel = '' | 'explode' | 'view' | 'more';
   const svg = (inner: string) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
   const mkBtn = (id: string, icon: string, cls = 'btn tool') => {
@@ -95,6 +99,7 @@ export function installDock(app: App): DockApi {
   };
   const rowEl = controls.querySelector<HTMLElement>('.row')!;
   const langEl = controls.querySelector<HTMLElement>('.lang')!;
+  const topActions = document.querySelector<HTMLElement>('#top .top-actions');
   const btnViewMenu = mkBtn('btn-viewmenu', '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9" stroke-dasharray="2 2.4"/>');
   btnViewMenu.style.order = '20';
   btnViewMenu.setAttribute('aria-controls', 'view-seg');
@@ -111,8 +116,9 @@ export function installDock(app: App): DockApi {
   rowEl.append(btnDone);
   controls.append(morePanel);
 
-  /** The secondary tools (they sit in the bar on desktop) and the language switch live in the More group on a phone. */
-  const PRIMARY = new Set(['btn-viewmenu', 'btn-tour', 'btn-dims', 'btn-more']);
+  /** What stays in the bar. The rest (the secondary tools and the language switch on a phone) lives in the More group. */
+  const PRIMARY_PHONE = new Set(['btn-viewmenu', 'btn-tour', 'btn-dims', 'btn-more']);
+  const PRIMARY_DESK = new Set(['btn-airflow', 'btn-tour', 'btn-dims', 'btn-more']);
   // About and Help are one menu (the header's Help button on desktop); on a phone it is an item of More that opens the same menu as a sheet
   const helpMore = mkBtn('btn-help-more', '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01"/>');
   helpMore.setAttribute('aria-haspopup', 'dialog'); helpMore.dataset.popoverFor = 'help';
@@ -121,20 +127,27 @@ export function installDock(app: App): DockApi {
   morePanel.append(helpMore);
   const syncMore = () => {
     const phone = mq.matches;
+    root.dataset.dock = phone ? 'phone' : 'desk';
+    // an embed keeps its own bar on a wide window: nothing moves there
+    const group = phone || !isEmbed;
+    const primary = phone ? PRIMARY_PHONE : PRIMARY_DESK;
     for (const el of [...row.children, ...morePanel.children] as HTMLElement[]) {
-      if (!(el instanceof HTMLButtonElement) || el === helpMore || el.id === 'btn-more' || PRIMARY.has(el.id)) continue;
-      const to = phone ? morePanel : row;
+      if (!(el instanceof HTMLButtonElement) || el === helpMore || el.id === 'btn-more' || primary.has(el.id)) continue;
+      const to = group ? morePanel : row;
       if (el.parentElement !== to) to.append(el);
     }
-    const langTo = phone ? morePanel : rowEl;
-    if (langEl.parentElement !== langTo) langTo.append(langEl);
-    btnMore.hidden = !phone;
+    // primary buttons that a phone moved away come back to the bar
+    for (const el of [...morePanel.children] as HTMLElement[]) if (el instanceof HTMLButtonElement && primary.has(el.id) && el.id !== 'btn-more') row.append(el);
+    // the language switch: a phone keeps it in More, the desktop header holds it left of Share, an embed keeps it in its bar
+    const langTo = phone ? morePanel : isEmbed || !topActions ? rowEl : topActions;
+    if (langEl.parentElement !== langTo) { if (langTo === topActions) topActions!.prepend(langEl); else langTo.append(langEl); }
+    btnMore.hidden = !group;
   };
   new MutationObserver(syncMore).observe(row, { childList: true });
   helpMore.addEventListener('click', () => { setPanel(''); app.help.toggleFrom(helpMore); });
 
   const setPanel = (p: Panel) => {
-    if (!mq.matches) p = '';
+    if (!mq.matches && (p === 'explode' || p === 'view' || (p === 'more' && isEmbed))) p = '';
     if (p) controls.dataset.panel = p; else delete controls.dataset.panel;
     btnExplode.setAttribute('aria-expanded', String(p === 'explode'));
     btnViewMenu.setAttribute('aria-expanded', String(p === 'view'));
@@ -153,7 +166,7 @@ export function installDock(app: App): DockApi {
   btnMore.addEventListener('click', () => setPanel(panelOf() === 'more' ? '' : 'more'));
   btnDone.addEventListener('click', () => setPanel(''));
   // a pick in the More group closes it (the language switch stays open: the labels change under the finger)
-  morePanel.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.closest('.lang') && b.id !== 'btn-engine') window.setTimeout(() => setPanel(''), 120); });
+  morePanel.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.closest('.lang') && (b.id !== 'btn-engine' || !mq.matches)) window.setTimeout(() => setPanel(''), 120); });
   document.addEventListener('pointerdown', (e) => {
     if (panelOf() !== 'more') return;
     const t = e.target as HTMLElement | null;
@@ -178,12 +191,13 @@ export function installDock(app: App): DockApi {
   // phone: the airflow legend lives in the bar (framing counts it); desktop: back to a floating label under the header
   const place = () => {
     // a phone's tour hides the bar, so the legend steps out of it and rides above the tour bar (src/ui3.css)
-    if (mq.matches && document.body.dataset.mode !== 'tour') controls.prepend(legend);
+    if (narrow.matches && document.body.dataset.mode !== 'tour') controls.prepend(legend);
     else document.body.insertBefore(legend, controls);
     syncMore();
     setPanel(panelOf());
   };
   mq.addEventListener('change', place);
+  narrow.addEventListener('change', place);
   place();
   installTechWords(document.getElementById('about-body'));
 

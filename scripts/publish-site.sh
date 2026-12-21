@@ -46,9 +46,10 @@ trap cleanup EXIT
 (cd "$repo" && node scripts/validate-product.mjs >/dev/null && node scripts/copy-decoders.mjs >/dev/null && MSYS2_ENV_CONV_EXCL=BASE_PATH BASE_PATH="/$target/" npx vite build --outDir "$out" --emptyOutDir >/dev/null) || die "build failed"
 [ -s "$out/index.html" ] && [ -s "$out/products/turbofan/model.glb" ] || die "build output incomplete"
 [ -s "$out/overview/index.html" ] || die "overview/index.html missing from the build"
-# index.html is the viewer ($url); overview/index.html is the sales page (${url}overview/). Both need absolute link-preview URLs.
-for page in index.html overview/index.html; do
-  purl="$url"; [ "$page" = index.html ] || purl="${url}overview/"
+[ -s "$out/story/index.html" ] || die "story/index.html missing from the build"
+# index.html is the viewer ($url); overview/index.html is the sales page (${url}overview/); story/index.html is the scroll story (${url}story/). All need absolute link-preview URLs.
+for page in index.html overview/index.html story/index.html; do
+  case "$page" in index.html) purl="$url" ;; overview/*) purl="${url}overview/" ;; *) purl="${url}story/" ;; esac
   grep -q "\"/$target/assets/" "$out/$page" || die "$page does not use the /$target/ base"
   # Link previews need an absolute image URL.
   sedi "s#content=\"\./og\.png\"#content=\"https://bilaxten.art/$target/og.png\"#" "$out/$page"

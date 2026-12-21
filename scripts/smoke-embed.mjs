@@ -8,7 +8,7 @@ const SIZE = (page) => page.evaluate(() => ({ sw: document.documentElement.scrol
 // the tools an embed offers: on a phone width the dock keeps Explode / View / Tour in the bar and the rest in More, so a tool counts when it is not switched off by `tools` and sits in the bar or the More group
 const tools = (page) => page.evaluate(() => {
   const out = [];
-  for (const b of document.querySelectorAll('#controls .btn.tool, #controls .lang')) {
+  for (const b of document.querySelectorAll('#controls .btn.tool, .lang:not(.intro-lang)')) {
     const id = b.id.replace(/^btn-/, '') || 'lang';
     if (['more', 'panel-done', 'viewmenu', 'inside', 'embed-more'].includes(id) || b.hasAttribute('data-embed-off') || b.hidden) continue;
     if (b.getClientRects().length > 0 || b.closest('#more-panel')) out.push(id);
@@ -80,7 +80,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
     try {
       const st = await page.evaluate(() => ({ embed: document.documentElement.dataset.embed, lang: document.documentElement.lang, view: window.__showcase.viewMode }));
       check('embed: #embed=1 in the hash works (lang, view)', st.embed === '1' && st.lang === 'tr' && st.view === 'xray', JSON.stringify(st));
-      check('embed: tools=about,help,lang shows About, Help and the language switch', (await visible(page, '#btn-help')) && (await page.locator('#help #btn-about').count()) === 1 && (await page.evaluate(() => { const l = document.querySelector('#controls .lang'); return !!l && !l.hasAttribute('data-embed-off'); })));
+      check('embed: tools=about,help,lang shows About, Help and the language switch', (await visible(page, '#btn-help')) && (await page.locator('#help #btn-about').count()) === 1 && (await page.evaluate(() => { const l = document.querySelector('.lang:not(.intro-lang)'); return !!l && !l.hasAttribute('data-embed-off'); })));
     } finally { await ctx.close(); }
   }
   {
@@ -189,7 +189,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.waitForFunction(() => document.getElementById('embed-config').hidden, null, { timeout: 2000 });
       check('configurator: Esc closes it', true);
       // TR strings
-      await page.click('#controls .lang button[data-lang="tr"]');
+      await page.click('.lang:not(.intro-lang) button[data-lang="tr"]');
       await page.waitForTimeout(900);
       await page.click('#btn-share');
       await page.click('#share-embed');

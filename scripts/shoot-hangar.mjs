@@ -35,7 +35,7 @@ try {
     await toHangar(page);
     if (want('01-assembled')) { await page.evaluate(() => window.__showcase.rig.setViewMode('normal', true)); await page.waitForTimeout(700); await page.screenshot({ path: join(out, `01-desktop-hangar-assembled${SUF}.png`) }); }
     if (want('08-header-en')) await page.screenshot({ path: join(out, `08-header-en${SUF}.png`), clip: { x: 700, y: 0, width: 740, height: 90 } });
-    if (want('09-header-tr')) { await page.click('#controls .lang button[data-lang="tr"]'); await page.waitForTimeout(900); await page.screenshot({ path: join(out, `09-header-tr${SUF}.png`), clip: { x: 700, y: 0, width: 740, height: 90 } }); await page.click('#controls .lang button[data-lang="en"]'); await page.waitForTimeout(700); }
+    if (want('09-header-tr')) { await page.click('.lang:not(.intro-lang) button[data-lang="tr"]'); await page.waitForTimeout(900); await page.screenshot({ path: join(out, `09-header-tr${SUF}.png`), clip: { x: 700, y: 0, width: 740, height: 90 } }); await page.click('.lang:not(.intro-lang) button[data-lang="en"]'); await page.waitForTimeout(700); }
     if (want('02-exploded')) { await page.evaluate(() => window.__showcase.rig.animateExplode(1)); await page.waitForTimeout(500); await idle(page, 1500); await page.screenshot({ path: join(out, `02-desktop-hangar-exploded${SUF}.png`) }); await page.evaluate(() => window.__showcase.rig.animateExplode(0)); await idle(page, 1500); }
     if (want('03-xray-airflow')) {
       await page.evaluate(() => { window.__showcase.rig.setViewMode('xray', true); return window.__showcase.app.airflow.set(true); });

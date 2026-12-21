@@ -71,13 +71,13 @@ async function langClicks(page, touch, label) {
   if (phoneMore) await page.locator('#btn-more').tap();
   for (const code of ['tr', 'en']) {
     const g = await page.evaluate((c) => {
-      const b = document.querySelector(`#controls .lang button[data-lang="${c}"]`), box = document.querySelector('#controls .lang').getBoundingClientRect(), r = b.getBoundingClientRect();
+      const b = document.querySelector(`.lang:not(.intro-lang) button[data-lang="${c}"]`), box = document.querySelector('.lang:not(.intro-lang)').getBoundingClientRect(), r = b.getBoundingClientRect();
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, clipped: r.right > box.right + 0.5 || r.left < box.left - 0.5, onTop: top === b };
     }, code);
     if (touch) await page.touchscreen.tap(g.x, g.y); else await page.mouse.click(g.x, g.y);
     await page.waitForTimeout(300);
-    const now = await page.evaluate(() => ({ l: document.documentElement.lang, p: document.querySelector('#controls .lang button[aria-pressed="true"]')?.dataset.lang }));
+    const now = await page.evaluate(() => ({ l: document.documentElement.lang, p: document.querySelector('.lang:not(.intro-lang) button[aria-pressed="true"]')?.dataset.lang }));
     await langDone(page);
     check(`${label}: a real ${touch ? 'tap' : 'click'} on ${code.toUpperCase()} switches the language`, !g.clipped && g.onTop && now.l === code && now.p === code, JSON.stringify({ ...g, ...now }));
   }
@@ -269,7 +269,15 @@ try {
   await page.waitForTimeout(1000);
   check('intro is shown over the model', (await S(page, () => window.__showcase.mode)) === 'intro' && await page.locator('#intro-title').isVisible());
   check('intro has ONE button, Inspect, and no tour started', await page.locator('#btn-inspect').isVisible() && (await page.locator('#intro button:not([data-lang]):not(.intro-chip)').count()) === 1 && (await page.locator('#btn-inspect').innerText()).trim().toLowerCase() === 'inspect' && (await S(page, () => window.__showcase.tour.state)) === 'idle');
-  check('intro presents the site, with the turbofan as the sample product', /machine/i.test(await page.locator('#intro-line').innerText()) && /sample product/i.test(await page.locator('#intro-sample-label').innerText()) && /turbofan/i.test(await page.locator('#intro-sample-name').innerText()));
+  check('intro presents the site: one sentence about machines, the sample products as chips, no "sample product" block', /machine/i.test(await page.locator('#intro-line').innerText()) && (await page.locator('#intro-products button, #intro-products a, #intro-products .intro-chip').allInnerTexts()).some((t) => /turbofan/i.test(t)) && (await page.locator('#intro-sample-label, #intro-sample-name, #intro-eyebrow').count()) === 0);
+  {
+    // the headline of the first painted frame (inline boot script in index.html) equals the text the app writes afterwards, in both languages
+    const { readFileSync } = await import('node:fs');
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), i18n = readFileSync(new URL('../src/i18n.ts', import.meta.url), 'utf8');
+    const boot = html.slice(html.indexOf('id="intro-boot"'));
+    const lines = [...i18n.matchAll(/introLine: '([^']+)'/g)].map((m) => m[1]);
+    check('the boot text of the intro line equals i18n introLine (EN and TR)', lines.length >= 2 && lines.every((l) => boot.includes(l)), lines.join(' | ').slice(0, 120));
+  }
   check('intro has headline and value line', (await page.locator('#intro-title').innerText()).length > 3 && (await page.locator('#intro-line').innerText()).length > 20);
   check('loader handed over', await page.locator('#loader').isHidden());
   check('the "Not to scale" bar is gone', (await page.locator('#scalebar').count()) === 0 && !/not to scale|ölçeksiz/i.test(await page.evaluate(() => document.body.textContent)));
@@ -282,7 +290,7 @@ try {
     await page.mouse.click(g.x, g.y);
     await langDone(page);
     const op = await S(page, () => window.__opac);
-    const after = await S(page, () => ({ title: document.getElementById('intro-title').textContent, lang: document.documentElement.lang, pressed: document.querySelector('#intro .lang button[aria-pressed="true"]').dataset.lang, other: document.querySelector('#controls .lang button[aria-pressed="true"]').dataset.lang }));
+    const after = await S(page, () => ({ title: document.getElementById('intro-title').textContent, lang: document.documentElement.lang, pressed: document.querySelector('#intro .lang button[aria-pressed="true"]').dataset.lang, other: document.querySelector('.lang:not(.intro-lang) button[aria-pressed="true"]').dataset.lang }));
     const mid = op.some((v) => v[0] < 0.2), steps = op.slice(1).map((v, i) => (Math.abs(v[0] - op[i][0]) * 16.7) / Math.max(16.7, v[1] - op[i][1]));
     check('intro EN/TR: the text swaps to Turkish and the controls switch follows', after.lang === 'tr' && after.title !== before && after.pressed === 'tr' && after.other === 'tr', JSON.stringify(after));
     check('intro EN/TR: slow soft crossfade (text goes out and in over many frames, no single-frame jump)', mid && op.length > 8 && Math.max(...steps) < 0.12, `min ${Math.min(...op.map((v) => v[0])).toFixed(2)}, frames ${op.length}, max step ${Math.max(...steps).toFixed(2)}`);
@@ -311,11 +319,21 @@ try {
   check('accent line tone is dark green #2a8c5a (rgb 42,140,90), fill tone #145234, not blue or orange; an active tool underline uses the line tone', accentChk.rgb === 'rgb(42, 140, 90)' && accentChk.u === 'rgb(42, 140, 90)' && accentChk.fill === 'rgb(20, 82, 52)', JSON.stringify(accentChk));
   check('About EN performance row says "simulated phone", not "phone proxy"', /simulated phone/.test(pj) && !/phone proxy/i.test(pj));
   await page.screenshot({ path: `${out}desktop-2a-default-tr.png` });
-  await page.locator('#controls .lang button[data-lang="en"]').click();
+  await page.locator('.lang:not(.intro-lang) button[data-lang="en"]').click();
   await langDone(page);
   await page.screenshot({ path: `${out}desktop-2b-default-en.png` });
   // the rest of the desktop walk starts from the plain view with the motion stopped
   await page.evaluate(() => { const s = window.__showcase; s.rig.setViewMode('normal', true); });
+  {
+    // the desktop dock: slider + Explode all | Normal X-ray Cutaway | Airflow, Dimensions, Tour | More; rare tools behind More, every button with a word, EN/TR in the header
+    const d = await page.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
+      const bar = [...document.querySelectorAll('#controls .btn.tool')].filter(vis);
+      return { dock: document.documentElement.dataset.dock, bar: bar.map((b) => b.id), noWord: bar.filter((b) => !(b.querySelector('.lbl')?.textContent || '').trim() || getComputedStyle(b.querySelector('.lbl')).display === 'none').map((b) => b.id), langInHeader: !!document.querySelector('#top .top-actions > .lang'), langInDock: !!document.querySelector('#controls .lang'), over: document.documentElement.scrollWidth > innerWidth };
+    });
+    check('desktop dock: Airflow, Dimensions, Tour and More are on the bar, each with its word; rare tools sit behind More; EN/TR is in the header', d.dock === 'desk' && ['btn-airflow', 'btn-dims', 'btn-tour', 'btn-more'].every((i) => d.bar.includes(i)) && !d.bar.includes('btn-motion') && d.noWord.length === 0 && d.langInHeader && !d.langInDock && !d.over, JSON.stringify(d));
+  }
+  await page.locator('#btn-more').click();
   await page.locator('#btn-motion').click();
   await page.waitForTimeout(300);
   check('Inspect: free mode, controls visible, tour not started', (await S(page, () => window.__showcase.tour.state)) === 'idle' && true);
@@ -331,7 +349,7 @@ try {
   const prod = await page.evaluate(() => fetch(new URL('products/turbofan/product.json', location.href)).then((r) => r.json()));
   const speed = (node) => prod.animations.find((a) => a.node === node)?.speed;
   check('two spools: LP parts turn at 8, HP parts at 14, nothing else spins', ['spinner', 'fan', 'compressor_ip', 'shafts', 'turbine_lp'].every((n) => speed(n) === 8) && ['compressor_hp', 'turbine_hp'].every((n) => speed(n) === 14) && prod.animations.length === 7, prod.animations.map((a) => `${a.node}:${a.speed}`).join(' '));
-  check('no three-spool claim in the texts', !/three|intermediate|thrust reverser|orta basınç|üç eş/i.test(JSON.stringify(prod.hotspots) + JSON.stringify(prod.parts)));
+  check('the texts never say the MODEL has three spools; the one honest simplification sentence (real engine: three shafts) is in about.model, EN and TR', !/three[- ]spool|three shafts|three-shaft|üç eş|üç mil|üç makara/i.test(JSON.stringify(prod.hotspots) + JSON.stringify(prod.parts)) && /three shafts/i.test(JSON.stringify(prod.about?.model?.en ?? prod.about?.model)) && /üç mil|üç eksen/i.test(JSON.stringify(prod.about?.model?.tr ?? prod.about?.model)));
   check('six categories in airflow order, every part has one', prod.categories.length === 6 && prod.parts.every((p) => p.category >= 1 && p.category <= 6));
   check('model parts are in the right groups', await S(page, () => {
     const g = (id, mesh) => !!window.__showcase.rig.parts.get(id)?.obj.getObjectByName(mesh);
@@ -365,7 +383,7 @@ try {
   check('the credit footer under the controls bar is gone', !cr.inFooter);
   check('no specifications panel, tab or strings', (await page.locator('#specs-panel, #spec-list, #tab-specs').count()) === 0 && !/specifications|spec-list|specsTab/i.test(await page.evaluate(() => document.body.innerHTML)));
   check('Help & about is one header button (About is the menu\'s first item, no header About), not in the controls bar', await page.locator('#top #btn-help').count() === 1 && await page.locator('#top #btn-about').count() === 0 && await page.locator('#help #btn-about').count() === 1 && (await page.locator('#controls #btn-help').count()) === 0);
-  check('controls: a hairline separates the Tour button from EN/TR', await S(page, () => { const l = getComputedStyle(document.querySelector('#controls .lang')), b = getComputedStyle(document.querySelector('#controls .buttons')); return l.borderLeftWidth === '1px' && l.borderLeftStyle === 'solid' && l.borderLeftColor === b.borderLeftColor; }));
+  check('header: a hairline separates EN/TR from Share', await S(page, () => { const l = getComputedStyle(document.querySelector('.lang:not(.intro-lang)')); return l.borderRightWidth === '1px' && l.borderRightStyle === 'solid'; }));
   check('controls: one three-way view control (Normal, X-ray, Cutaway), no separate x-ray or casing buttons', await page.locator('#view-seg [data-view]').count() === 3 && (await page.locator('#btn-ghost, #btn-casing').count()) === 0);
   check('one Tour button; play/pause is plain', /^Guided tour$/.test((await page.locator('#btn-tour .l-long').textContent()).trim()) && /^Spin: (on|off)$/.test((await page.locator('#btn-motion').textContent()).trim()));
   const fonts = await S(page, () => Promise.all([document.fonts.load('600 20px "Barlow Condensed"', 'ğşıİçö'), document.fonts.load('500 12px "JetBrains Mono"', 'ğşıİçö')]).then(() => ({ d: document.fonts.check('600 20px "Barlow Condensed"', 'ABC'), m: document.fonts.check('500 12px "JetBrains Mono"', 'ABC'), tr: document.fonts.check('600 20px "Barlow Condensed"', 'ğşıİçö') && document.fonts.check('500 12px "JetBrains Mono"', 'ğşıİçö') })));
@@ -758,7 +776,7 @@ try {
 
   await langClicks(page, false, 'desktop');
   // TR
-  await page.locator('#controls .lang button[data-lang="tr"]').click();
+  await page.locator('.lang:not(.intro-lang) button[data-lang="tr"]').click();
   await langDone(page);
   const subTexts = await page.locator('#part-list .sub-btn').evaluateAll((els) => els.map((e) => e.textContent.trim()));
   check('TR parts list: every sub-item has a Turkish name, six categories', subTexts.length === 15 && subTexts.every((x) => x.length > 2) && (await page.locator('#part-list .cat').count()) === 6, subTexts.join(' | '));
@@ -770,7 +788,7 @@ try {
   check('About is translated', (await page.locator('#about-body h3').first().textContent()).includes('Bu nedir'));
   check('TR header credit reads "Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0', (await page.locator('#credit').innerText()).trim() === '"Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0');
   await page.keyboard.press('Escape');
-  await page.locator('#controls .lang button[data-lang="en"]').click();
+  await page.locator('.lang:not(.intro-lang) button[data-lang="en"]').click();
   await langDone(page);
   }
 
@@ -994,8 +1012,8 @@ try {
     await cp.goto(`${server.url}#explode=0&view=normal&lang=${lang}`);
     await ready(cp);
     await cp.waitForTimeout(500);
-    const m = await S(cp, () => { const q = (s) => document.querySelector(s).getBoundingClientRect(); return { slider: q('#explode').width, langR: q('#controls .lang').right, barR: q('#controls').right, barL: q('#controls').left, tools: [...document.querySelectorAll('#controls .buttons .btn')].every((b) => b.getBoundingClientRect().right <= q('#controls .lang').left + 1) }; });
-    check(`${w} px ${lang.toUpperCase()}: explode slider is at least 200 px and nothing overflows the bar`, m.slider >= 200 && m.langR <= m.barR + 0.5 && m.tools, JSON.stringify(m));
+    const m = await S(cp, () => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const barR = q('#controls').right; const vis = [...document.querySelectorAll('#controls .btn.tool, #controls .view-seg button')].filter((b) => b.getBoundingClientRect().width > 0); return { slider: q('#explode').width, barR, barL: q('#controls').left, tools: vis.length >= 8 && vis.every((b) => b.getBoundingClientRect().right <= barR + 0.5 && b.getBoundingClientRect().left >= q('#controls').left - 0.5), langInHeader: q('#top .top-actions > .lang').right <= q('#top').right + 0.5 }; });
+    check(`${w} px ${lang.toUpperCase()}: explode slider is wide enough (200 px; 140 px below 1440) and nothing overflows the bar, EN/TR sits in the header`, m.slider >= (w >= 1440 ? 200 : 140) && m.tools && m.langInHeader, JSON.stringify(m));
     await cp.close();
   }
   }

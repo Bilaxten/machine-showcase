@@ -91,8 +91,8 @@ try {
       if (await story.count()) { await tap(story); await page.waitForTimeout(3500); await shot(page, `${P}-13-story`); await lint(page, vp, lang, 'story'); await page.keyboard.press('Escape'); await idle(page, 800); } else note(vp, lang, 'no visible Story control');
       // language switch
       const other = lang === 'en' ? 'tr' : 'en';
-      const lb = page.locator(`#controls .lang button[data-lang="${other}"]`).filter({ visible: true }).first();
-      if (await lb.count()) { await tap(lb); await page.waitForTimeout(900); await lint(page, vp, other, 'after switch'); await tap(page.locator(`#controls .lang button[data-lang="${lang}"]`).filter({ visible: true }).first()); await page.waitForTimeout(800); } else note(vp, lang, 'no visible language switch');
+      const lb = page.locator(`.lang:not(.intro-lang) button[data-lang="${other}"]`).filter({ visible: true }).first();
+      if (await lb.count()) { await tap(lb); await page.waitForTimeout(900); await lint(page, vp, other, 'after switch'); await tap(page.locator(`.lang:not(.intro-lang) button[data-lang="${lang}"]`).filter({ visible: true }).first()); await page.waitForTimeout(800); } else note(vp, lang, 'no visible language switch');
       await ctx.close();
     }
     // deep links

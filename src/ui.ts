@@ -6,6 +6,10 @@ document.addEventListener('pointerdown', (e) => { lastPressed = (e.target as HTM
 
 export const isMobile = () => window.matchMedia('(max-width: 720px)').matches;
 
+/** The phone dock (five labelled buttons and a More group): a narrow window, or a phone held sideways (a touch screen with little height). */
+export const PHONE_DOCK = '(max-width: 720px), (pointer: coarse) and (max-height: 500px)';
+export const isPhoneDock = () => window.matchMedia(PHONE_DOCK).matches;
+
 /** Shows an element that is `hidden`, then lets CSS fade it in on the next frame. */
 function reveal(el: HTMLElement) {
   el.hidden = false;

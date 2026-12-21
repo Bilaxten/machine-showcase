@@ -196,10 +196,6 @@ body[data-state='ready'][data-mode='intro'] #intro { opacity: 1; visibility: vis
 .intro-body { max-width: 540px; display: grid; gap: var(--s4); justify-items: start; }
 .intro-title { font-family: var(--display); font-size: clamp(48px, 6.4vw, 88px); font-weight: 600; line-height: 0.94; letter-spacing: 0.005em; text-transform: uppercase; text-wrap: balance; }
 .intro-line { font-size: 16px; line-height: 1.55; color: var(--text-2); max-width: 46ch; }
-.intro-sample { display: grid; gap: 2px; padding: var(--s1) 0 var(--s1) var(--s3); border-left: 2px solid var(--accent); }
-.intro-sample-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.intro-sample-label::before { content: '00 \2014  '; }
-.intro-sample-name { font-family: var(--display); font-size: 24px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
 .intro-actions { display: flex; align-items: center; gap: var(--s4); margin-top: var(--s2); }
 .intro-body > * { opacity: 0; translate: 0 var(--shift); transition: opacity var(--dur) var(--ease), translate var(--dur-move) var(--ease); }
 body[data-state='ready'][data-mode='intro'] .intro-body > * { opacity: 1; translate: 0 0; }
@@ -667,8 +663,7 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
   .intro-body { max-width: calc(min(640px, 46vw) - clamp(24px, 5vw, 60px) - 12px); gap: var(--s2); }
   .intro-title { font-size: clamp(30px, 9vh, 46px); }
   .intro-line { font-size: 13px; line-height: 1.45; }
-  .intro-sample { display: none; }
-  .intro-actions { margin-top: 0; }
+    .intro-actions { margin-top: 0; }
   .btn.cta { height: 40px; padding: 0 var(--s4); }
 }
 

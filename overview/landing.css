@@ -48,7 +48,13 @@ html[lang='tr'] [lang='en'], html[lang='en'] [lang='tr'] { display: none; }
 .btn-sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
 
 /* hero */
-.hero { padding-top: clamp(48px, 9vw, 112px); }
+.hero { padding-top: clamp(40px, 6vw, 88px); }
+/* desktop: headline and the live machine side by side in the first screen */
+@media (min-width: 960px) {
+  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 clamp(32px, 4vw, 64px); align-items: center; }
+  .hero .demo { margin-top: 0; aspect-ratio: 4 / 3; }
+  .hero h1 { font-size: clamp(48px, 5.6vw, 84px); }
+}
 .eyebrow { font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 20px; }
 h1 { font: 600 clamp(48px, 8.5vw, 104px)/0.98 var(--display); letter-spacing: 0.005em; max-width: 14ch; text-wrap: balance; }
 .lead { margin-top: 24px; max-width: 34em; font-size: clamp(18px, 2.2vw, 21px); line-height: 1.55; color: var(--text-2); }
@@ -65,7 +71,7 @@ h1 { font: 600 clamp(48px, 8.5vw, 104px)/0.98 var(--display); letter-spacing: 0.
 .launch { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 28px; font: 500 16px/1 'Inter', sans-serif; letter-spacing: 0.02em; color: var(--accent-ink); background: var(--accent-fill); border: 1px solid var(--accent); border-radius: 2px; cursor: pointer; transition: background-color 0.3s var(--ease); }
 .launch:hover { background: #1a6641; }
 .launch-ic { display: grid; place-items: center; }
-.demo-note { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 12px; font-size: 13px; color: var(--text-2); background: linear-gradient(to top, rgba(27, 28, 31, 0.9), rgba(27, 28, 31, 0)); text-align: center; }
+.demo-note { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 12px; font-size: 13px; color: var(--text-2); background: rgba(27, 28, 31, 0.88); text-align: center; }
 .demo.live .launch, .demo.live .demo-note, .demo.live .corner { display: none; }
 
 /* sections */

@@ -72,7 +72,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
     const toast = await page.locator('#toast.on').textContent().catch(() => '');
     check('share: "Copy link to this view" copies the address with the view state, shows "Copied" and closes the popover', (clip === '' && process.env.BROWSER && process.env.BROWSER !== 'chromium' || /#.*hotspot=turbine/.test(clip)) && toast === 'Copied' && (await S(page, () => document.getElementById('share').hidden)), JSON.stringify({ clip, toast }));
-    await page.locator('#controls .lang button[data-lang="tr"]').click(); await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
+    await page.locator('.lang:not(.intro-lang) button[data-lang="tr"]').click(); await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
     const tr = await S(page, () => ({ btn: document.querySelector('#btn-share .lbl').textContent, copy: document.querySelector('#share-copy .lbl').textContent, png: document.querySelector('#share-png .lbl').textContent, card: document.querySelector('#hs-panel .card-share')?.getAttribute('aria-label') }));
     check('share: Turkish strings (Paylaş, link, PNG kaydet)', tr.btn === 'Paylaş' && /kopyala/.test(tr.copy) && tr.png === 'PNG kaydet' && /Paylaş/.test(tr.card ?? ''), JSON.stringify(tr));
     await ctx.close();

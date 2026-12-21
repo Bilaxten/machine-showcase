@@ -11,13 +11,13 @@
 
 /* ---------- typography: sentence case, 13 px or more, no letter-spacing tricks ---------- */
 .btn, .seg button, .lang button, .tabs button, .dock-toggle, .dock-label, .slider-label, .eyebrow, .panel h2, .popover h2, .popover h3,
-.popover .chip, #hover-label, #airflow-legend, #toast, .intro-sample-label, .card-specs h4, .kv dt, .modal-body h3, #story-invite, .credit,
+.popover .chip, #hover-label, #airflow-legend, #toast, .card-specs h4, .kv dt, .modal-body h3, #story-invite, .credit,
 .ecfg-h, .ecfg-label, .ecfg-inline label, .chips li, .card-src, .modal-body p.note, #part-list .sub-btn {
   font-family: var(--label); text-transform: none; letter-spacing: 0.005em;
 }
 .btn, .seg button, .lang button, .tabs button, .dock-toggle, .dock-label, .slider-label, .popover h2, .popover h3, .popover .chip, #hover-label, #airflow-legend,
 #toast, .card-specs h4, .kv dt, .modal-body h3, #story-invite, .chips li, .card-src { font-size: 13px; font-weight: 500; }
-.eyebrow, .intro-sample-label, .panel h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+.eyebrow, .panel h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
 .btn.cta.sm, .btn.sm { font-size: 13px; letter-spacing: 0.005em; }
 .btn.cta { font-size: 14px; letter-spacing: 0.01em; }
 .lang button { min-width: 40px; }

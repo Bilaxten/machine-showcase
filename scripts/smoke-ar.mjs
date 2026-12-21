@@ -106,7 +106,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       await page.waitForTimeout(450);
       check('ar iPhone: one popover at a time (opening Help from More closes the AR choice)', !(await popOpen(page)) && (await page.evaluate(() => document.getElementById('help').classList.contains('open'))));
       await page.keyboard.press('Escape');
-      await page.evaluate(() => document.querySelector('#controls .lang button[data-lang="tr"]').click());
+      await page.evaluate(() => document.querySelector('.lang:not(.intro-lang) button[data-lang="tr"]').click());
       await page.waitForTimeout(700);
       const tr = await btn(page);
       await page.locator('#btn-ar').tap();
@@ -153,7 +153,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       check('ar Android: a size starts requestSession("immersive-ar", hit-test required, dom-overlay + light-estimation optional, with an overlay root)',
         got.asked.length === 1 && got.asked[0].m === 'immersive-ar' && got.asked[0].req.join() === 'hit-test' && got.asked[0].opt.join() === 'dom-overlay,light-estimation' && got.asked[0].overlay, JSON.stringify(got.asked));
       check('ar Android: a refused session shows the short message in the toast, removes the overlay, and the button stays', got.on && got.toast === 'AR needs camera permission' && !got.overlay && (await btn(page)).shown, JSON.stringify(got));
-      await page.evaluate(() => document.querySelector('#controls .lang button[data-lang="tr"]').click());
+      await page.evaluate(() => document.querySelector('.lang:not(.intro-lang) button[data-lang="tr"]').click());
       await page.waitForTimeout(700);
       const t = await links(page);
       check('ar Android: the size labels follow the language', t[0].text === 'Gerçek uzunluk · 4,5 m' && t[1].text === 'Masa üstü · 50 cm', JSON.stringify(t.map((x) => x.text)));

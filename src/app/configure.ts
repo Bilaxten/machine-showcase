@@ -76,6 +76,9 @@ export function installConfigure(app: App): ConfigureApi | undefined {
       return b;
     };
     const set = { parts: mk(`ptab-parts-${tabSets.length}`, 'parts-panel'), cfg: mk(`ptab-cfg-${tabSets.length}`, 'cfg-panel') };
+    // two equal tabs; Configure carries an icon (sliders) so it reads as the second thing to do, not as a grey label
+    set.parts.innerHTML = '<span class="lbl"></span>';
+    set.cfg.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl"></span>';
     set.parts.addEventListener('click', () => show(false));
     set.cfg.addEventListener('click', () => show(true));
     for (const b of [set.parts, set.cfg]) {
@@ -103,6 +106,15 @@ export function installConfigure(app: App): ConfigureApi | undefined {
     collapse.setAttribute('aria-expanded', String(!c));
   };
   new MutationObserver(mirror).observe(partsPanel, { attributes: true, attributeFilter: ['class'] });
+
+  // the first visit to a configurable product: one quiet line above the parts list says where the options are (once per browser)
+  const HINT_KEY = 'showroom.cfghint.done';
+  const hintEl = document.createElement('p');
+  hintEl.className = 'cfg-hint'; hintEl.hidden = true;
+  partsPanel.querySelector('.panel-inner')?.prepend(hintEl);
+  const hintSeen = () => { try { return localStorage.getItem(HINT_KEY) === '1'; } catch { return false; } };
+  const hintDone = () => { hintEl.hidden = true; try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode: it shows again next time */ } };
+  const hintShow = () => { if (hintSeen() || app.film || document.documentElement.dataset.embed === '1') return; hintEl.hidden = false; try { localStorage.setItem(HINT_KEY, '1'); } catch { /* ignore */ } };
 
   // the sheet's Configure tab (phone): shown only for a product that has options; it opens with all of its content showing
   const sheetTab = document.getElementById('tab-configure') as HTMLButtonElement;
@@ -143,7 +155,8 @@ export function installConfigure(app: App): ConfigureApi | undefined {
     const lang = app.lang;
     el.setAttribute('aria-label', tn('configureLabel', lang));
     sheetTab.textContent = tn('tabConfigure', lang);
-    for (const set of tabSets) { set.parts.textContent = tn('tabParts', lang); set.cfg.textContent = tn('tabConfigure', lang); }
+    for (const set of tabSets) { set.parts.querySelector('.lbl')!.textContent = tn('tabParts', lang); set.cfg.querySelector('.lbl')!.textContent = tn('tabConfigure', lang); }
+    hintEl.textContent = tn('cfgHint', lang);
     quoteBtn.textContent = tn('quoteSetup', lang);
     sumLabel.textContent = tn('configureYours', lang);
     sum.textContent = summary();
@@ -180,6 +193,7 @@ export function installConfigure(app: App): ConfigureApi | undefined {
     if (on !== last) { last = on; window.setTimeout(() => { app.framing.updateInsets(); app.framing.reframe(); }, 40); }
   };
   const show = (on: boolean) => {
+    if (on) hintDone();
     if (isMobile()) { if (on) app.sheet.show('cfg'); else if (app.sheet.tab === 'cfg') app.sheet.show('parts'); }
     else {
       desktopOn = on;
@@ -213,7 +227,8 @@ export function installConfigure(app: App): ConfigureApi | undefined {
   });
 
   app.bus.on('lang', paint);
-  app.bus.on('mode', (m) => { if (m === 'intro') show(false); });
+  app.bus.on('mode', (m) => { if (m === 'intro') show(false); else if (m === 'free') hintShow(); });
+  if (document.body.dataset.mode === 'free') hintShow();
   paint();
   sync();
 

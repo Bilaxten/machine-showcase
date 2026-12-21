@@ -49,7 +49,7 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     // call-to-action note: customer-facing, no file names, both languages
     const note = async () => { await page.click('#hs-panel .card-cta'); await page.waitForTimeout(400); const txt = await page.evaluate(() => { const q = document.getElementById('quote'); return q?.classList.contains('open') ? q.innerText : ''; }); if (await page.evaluate(() => document.getElementById('quote')?.classList.contains('open'))) await page.click('#hs-panel .card-cta'); await page.waitForTimeout(300); return txt; };
     const noteTr = await note();
-    await page.click('#controls .lang button[data-lang="en"]');
+    await page.click('.lang:not(.intro-lang) button[data-lang="en"]');
     await page.waitForTimeout(700);
     const noteEn = await note();
     check('content: the request-info note is customer-facing (no demo, no file names) in EN and TR', noteEn.length > 20 && noteTr.length > 20 && !/json|demo|product\./i.test(noteEn + noteTr), `${noteEn} | ${noteTr}`);
@@ -91,7 +91,7 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     check('content: the story invitation names the real length', inv.includes(String(sum)) && !inv.includes('{'), `${inv} (${sum} s)`);
 
     // loose balls: gone once exploded, back when assembled
-    await page.click('#controls .lang button[data-lang="en"]');
+    await page.click('.lang:not(.intro-lang) button[data-lang="en"]');
     await page.evaluate(() => window.__showcase.rig.setExplode(0));
     await page.waitForTimeout(300);
     const balls = (n) => page.evaluate(() => { const m = window.__showcase.rig.allMeshes.find((x) => x.name === 'fan_hub_balls'); return { visible: m.visible, opacity: m.material.opacity }; });

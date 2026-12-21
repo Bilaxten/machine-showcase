@@ -115,7 +115,7 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
   check('dims: end-on camera: a press still ends in visible lines with labels (the camera eases back to the default framing)', endOn.pressed === 'true' && endOn.lines >= 1 && endOn.labels >= 1, JSON.stringify(endOn));
 
   // TR
-  await page.locator('#controls .lang button[data-lang="tr"]').click();
+  await page.locator('.lang:not(.intro-lang) button[data-lang="tr"]').click();
   await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
   await page.waitForTimeout(500);
   const tr = await page.evaluate(() => ({ btn: document.querySelector('#btn-dims .lbl').textContent, keys: [...document.querySelectorAll('#dims .dim-key')].map((e) => e.textContent), cap: document.getElementById('dims-caption').textContent }));

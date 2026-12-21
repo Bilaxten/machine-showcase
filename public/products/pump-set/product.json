@@ -5,8 +5,8 @@
     "tr": "Santrifüj pompa grubu"
   },
   "tagline": {
-    "en": "Take an end-suction pump and its motor apart, part by part, and follow the water from the suction flange to the discharge.",
-    "tr": "Uç emişli bir pompayı ve motorunu parça parça açın; suyun emişten basmaya yolunu izleyin."
+    "en": "Take an end-suction pump and its motor apart, and follow the water from suction to discharge.",
+    "tr": "Uçtan emişli bir pompayı ve motorunu parçalarına ayırın; suyun emiş flanşından basma flanşına yolunu izleyin."
   },
   "model": {
     "src": "model.glb"
@@ -599,7 +599,7 @@
       },
       "body": {
         "en": "The baseplate holds the pump and the motor in line and carries them as one unit. It is bolted or grouted to the foundation. This showcase shows two types: an open steel baseplate and a skid with a drip tray.",
-        "tr": "Taban şasisi pompayı ve motoru aynı hizada tutar, tek bir ünite olarak taşır. Temele cıvatalanır veya grout ile sabitlenir. Bu vitrinde iki tür görülür: açık çelik şasi ve damlama tavalı kızak."
+        "tr": "Taban şasisi pompayı ve motoru aynı hizada tutar, tek bir ünite olarak taşır. Temele cıvatalanır ya da dolgu harcıyla sabitlenir. Bu vitrinde iki tür görülür: açık çelik şasi ve damlama tavalı kızak."
       },
       "view": {
         "position": [
@@ -812,11 +812,11 @@
   "about": {
     "what": {
       "en": "A generic end-suction centrifugal pump driven by an electric motor on a baseplate: orbit it, take it apart, see through the casing and follow the water from the suction flange to the discharge. It also carries a small configuration: motor size, baseplate type and paint.",
-      "tr": "Taban şasisi üzerinde elektrik motoruyla çalışan, genel bir uç emişli santrifüj pompa: etrafında dönün, parçalarına ayırın, gövdenin içini görün ve suyun emişten basmaya yolunu izleyin. Küçük bir yapılandırma da içerir: motor boyutu, şasi türü ve boya."
+      "tr": "Taban şasisi üzerinde elektrik motoruyla çalışan, genel bir uçtan emişli santrifüj pompa: etrafında dönün, parçalarına ayırın, gövdenin içini görün ve suyun emişten basmaya yolunu izleyin. Küçük bir yapılandırma da içerir: motor boyutu, şasi türü ve boya."
     },
     "how": {
-      "en": "The model is original and generated in code. It has one node per part, so explode, cards, x-ray and the configuration options are all data in product.json. Texts describe the machine type in general terms and state no performance figures.",
-      "tr": "Model özgündür ve kodla üretilmiştir. Her parça ayrı bir düğümdür; bu yüzden patlatma, kartlar, röntgen görünümü ve yapılandırma seçenekleri product.json içindeki veridir. Metinler makine türünü genel olarak anlatır, performans değeri vermez."
+      "en": "The model is original and generated in code. Each part is a separate model, so taking apart, cards, x-ray and the configuration options all come from data. Texts describe the machine type in general terms and state no performance figures.",
+      "tr": "Model özgündür ve kodla üretilmiştir. Her parça ayrı bir modeldir; ayırma, kartlar, röntgen ve yapılandırma seçenekleri veriden gelir. Metinler makine türünü genel olarak anlatır, performans değeri vermez."
     },
     "performance": [
       {
@@ -1323,8 +1323,8 @@
           "airflow": false
         },
         "caption": {
-          "en": "Fifteen parts, each one a separate piece. Take it apart yourself.",
-          "tr": "On beş parça, her biri ayrı bir parça. Siz de ayırıp inceleyin."
+          "en": "Fifteen separate parts. Take it apart yourself.",
+          "tr": "On beş ayrı parça. Siz de ayırıp inceleyin."
         },
         "duration": 8
       }
@@ -1390,12 +1390,8 @@
       "tr": "Pompa suyu nasıl iletir"
     },
     "storyInvite": {
-      "en": "Take the guided tour: how the pump moves water in {s} seconds, then each part",
-      "tr": "Rehberli tura çıkın: pompa suyu {s} saniyede nasıl iletir, sonra her parça"
-    },
-    "introLine": {
-      "en": "An interactive 3D showcase for machine manufacturers. Orbit the product, take it apart, see through the casing, pick its motor, base and paint, or take a guided tour.",
-      "tr": "Makine üreticileri için etkileşimli 3B vitrin. Ürünü döndürün, parçalarına ayırın, gövdenin içini görün, motorunu, tabanını ve rengini seçin ya da rehberli turla gezin."
+      "en": "Watch how the pump moves water in {s} seconds, then tour each part",
+      "tr": "Pompanın suyu {s} saniyede nasıl ilettiğini izleyin, sonra her parçayı gezin"
     },
     "seeInsideTip": {
       "en": "X-ray view: the casing turns see-through",

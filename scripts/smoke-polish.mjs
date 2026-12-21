@@ -12,7 +12,7 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     });
     const en = await head();
     check('polish head: OG and Twitter tags (image 1200x630), canonical, apple-touch-icon, theme-color, favicon', !!en.ogI && en.w === '1200' && en.h === '630' && en.twC === 'summary_large_image' && !!en.twI && !!en.twT && !!en.canon && !!en.touch && /^#/.test(en.theme) && !!en.icon, JSON.stringify(en));
-    await page.evaluate(() => document.querySelector('#controls .lang button[data-lang="tr"]').click());
+    await page.evaluate(() => document.querySelector('.lang:not(.intro-lang) button[data-lang="tr"]').click());
     await page.waitForFunction(() => document.documentElement.lang === 'tr' && document.querySelector('meta[property=\"og:locale\"]')?.getAttribute('content') === 'tr_TR', null, { timeout: 4000 }).catch(() => {});
     const tr = await head();
     check('polish head: switching the language updates html lang, title, description, og and twitter text, og:locale', en.lang === 'en' && tr.lang === 'tr' && tr.title !== en.title && tr.desc !== en.desc && tr.ogT === tr.title && tr.twT === tr.title && en.loc === 'en_US' && tr.loc === 'tr_TR', `${en.loc} -> ${tr.loc}`);

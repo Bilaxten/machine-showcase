@@ -107,7 +107,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     check('ui desktop: the parts-list rows are native buttons and Tab reaches them', rows.n >= 6 && rows.native && reach.length === 0, JSON.stringify({ rows, unreached: reach }));
     await open(page, 'turbine');
     // Turkish
-    await page.locator('#controls .lang button[data-lang="tr"]').click();
+    await page.locator('.lang:not(.intro-lang) button[data-lang="tr"]').click();
     await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
     await page.locator('#hs-panel .card-share').click();
     await page.locator('#share-copy').click();

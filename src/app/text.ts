@@ -3,7 +3,7 @@ import { applyI18n, tu, tv, tx, type UiKey } from '../i18n';
 import { tn } from '../i18n2';
 import { reducedMotion, softIn } from '../motion';
 import { site } from '../site';
-import { isMobile } from '../ui';
+import { isPhoneDock } from '../ui';
 import { t, type Lang } from '../types';
 import { productLabel } from './labels';
 import type { App, TextApi } from './context';
@@ -212,7 +212,7 @@ export function installText(app: App): TextApi {
     const pct = Math.round(rig.explodeT * 100);
     const exOpen = rig.explodeGoal > 0.5;
     btnExplode.setAttribute('aria-pressed', String(exOpen));
-    setLabel(btnExplode, isMobile() ? 'explode' : exOpen ? 'assemble' : 'explodeAll');
+    setLabel(btnExplode, isPhoneDock() ? 'explode' : exOpen ? 'assemble' : 'explodeAll');
     sliderOut.textContent = lang === 'tr' ? `%${pct}` : `${pct}%`;
     slider.value = String(pct);
     slider.style.setProperty('--p', `${pct}%`);
@@ -269,7 +269,6 @@ export function installText(app: App): TextApi {
     const lang = app.lang;
     const title = t(product.title, lang), line = t(product.tagline, lang);
     const brand = product.brand?.name ?? '';
-    const eyebrow = [site.name, tu('eyebrow', lang)].filter(Boolean).join('  ·  ');
     document.title = `${[site.name, tu('eyebrow', lang)].filter(Boolean).join(' ')} | ${tu('sampleLabel', lang)}: ${title}`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', introLine(lang));
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
@@ -279,11 +278,8 @@ export function installText(app: App): TextApi {
     document.querySelector('meta[property="og:locale"]')?.setAttribute('content', lang === 'tr' ? 'tr_TR' : 'en_US');
     ($('title').querySelector('.t-name') ?? $('title')).textContent = title; // the switcher makes the title a button around a .t-name span
     $('brand-name').textContent = brand;
-    $('intro-eyebrow').textContent = eyebrow;
     $('intro-title').textContent = tu('introTitle', lang);
     $('intro-line').textContent = introLine(lang);
-    $('intro-sample-label').textContent = tu('sampleLabel', lang);
-    $('intro-sample-name').textContent = title;
     $('info-tagline').textContent = line;
     $('credit').replaceChildren(headerCredit());
     buildLegend();

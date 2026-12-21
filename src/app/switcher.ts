@@ -133,7 +133,8 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pop.isOpen && !e.defaultPrevented) pop.close(true); });
 
   // ---- intro: "2 sample products" and a chip each ------------------------------------------------------------------------------
-  const intro = document.createElement('div');
+  // the row is in index.html (it holds its height from the first frame); an embed or an older page without it gets one here
+  const intro = document.getElementById('intro-products') ?? document.createElement('div');
   intro.className = 'intro-products'; intro.setAttribute('role', 'group');
   const introLabel = document.createElement('span');
   introLabel.className = 'intro-products-label';
@@ -144,7 +145,7 @@ export function installSwitcher(app: App, list: ProductListItem[]) {
   const introBtns = list.map((item) => mkChip(item, chips));
   const hdrBtns = list.map((item) => mkChip(item, hdrChips));
   intro.append(introLabel, chips);
-  document.querySelector('.intro-sample')?.after(intro);
+  if (!intro.isConnected) document.querySelector('.intro-line')?.after(intro);
 
   const paint = () => {
     const lang = app.lang;

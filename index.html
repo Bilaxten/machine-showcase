@@ -125,7 +125,7 @@
   </style>
 </head>
 <body data-state="loading" data-mode="intro">
-  <noscript><p style="position:fixed;inset:0;z-index:60;margin:0;display:grid;place-items:center;padding:24px;text-align:center;background:#232529;color:#eceef0;font:15px/1.5 Inter,system-ui,sans-serif">Bu vitrin JavaScript gerektirir. / This showcase needs JavaScript.</p></noscript>
+  <noscript><p style="position:fixed;inset:0;z-index:60;margin:0;display:grid;place-items:center;padding:24px;text-align:center;background:#232529;color:#eceef0;font:15px/1.5 Inter,system-ui,sans-serif">Showroom JavaScript gerektirir. / Showroom needs JavaScript.</p></noscript>
   <div id="loader" role="status" aria-live="polite">
     <div class="box">
       <svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
@@ -184,13 +184,10 @@
 
   <section id="intro" aria-labelledby="intro-title">
     <div class="intro-body">
-      <p class="eyebrow" id="intro-eyebrow"></p>
       <h2 class="intro-title" id="intro-title"></h2>
       <p class="intro-line" id="intro-line"></p>
-      <div class="intro-sample">
-        <span class="intro-sample-label" id="intro-sample-label"></span>
-        <span class="intro-sample-name" id="intro-sample-name"></span>
-      </div>
+      <!-- the product chips (src/app/switcher.ts fills it): the row has its height from the first frame, so nothing moves when it arrives -->
+      <div class="intro-products" id="intro-products" role="group"></div>
       <div class="intro-actions">
         <button type="button" id="btn-inspect" class="btn cta fill"><span data-i18n="inspect"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
         <div class="lang intro-lang" role="group" data-i18n-aria="language">
@@ -200,6 +197,15 @@
       </div>
     </div>
   </section>
+  <script id="intro-boot">
+    /* The headline is in the first painted frame, over the poster: the two texts below are the viewer's own default intro (src/i18n.ts,
+       a smoke check keeps them equal). The language is picked as in the product name above. The chips and the buttons arrive with the viewer. */
+    (function () {
+      var h = location.hash, tr = /(^|[#&])lang=tr/.test(h) || (!/(^|[#&])lang=en/.test(h) && /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''));
+      document.getElementById('intro-title').textContent = tr ? 'Makinenizi 3B gösterin' : 'Show your machine in 3D';
+      document.getElementById('intro-line').textContent = tr ? 'Makine üreticileri için etkileşimli 3B vitrin: makineyi döndürün, parçalarına ayırın, içini görün, içindeki akışı izleyin.' : 'An interactive 3D showcase for machine makers: orbit a machine, take it apart, see through it and follow the flow inside.';
+    })();
+  </script>
 
   <div id="sheet" data-tab="parts">
     <div class="sheet-head">

@@ -291,7 +291,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await go();
       await page.click('#btn-inspect');
       for (const lang of ['en', 'tr']) {
-        if (lang === 'tr') { await page.click('#controls .lang button[data-lang="tr"]'); await page.waitForTimeout(700); }
+        if (lang === 'tr') { await page.click('.lang:not(.intro-lang) button[data-lang="tr"]'); await page.waitForTimeout(700); }
         const g = await E(page, () => {
           const seg = document.getElementById('env-seg'), r = seg.getBoundingClientRect();
           const others = [...document.querySelectorAll('#top h1, #top .btn.tool, #top .credit')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
@@ -305,7 +305,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
         if (w !== 1440) break; // widths other than the desktop: EN only for the fit, TR is the wider case so run it at the narrowest too
       }
       if (w === 721) {
-        await page.click('#controls .lang button[data-lang="tr"]'); await page.waitForTimeout(700);
+        await page.click('.lang:not(.intro-lang) button[data-lang="tr"]'); await page.waitForTimeout(700);
         const g = await E(page, () => { const r = document.getElementById('env-seg').getBoundingClientRect(); const others = [...document.querySelectorAll('#top h1, #top .btn.tool, #top .credit')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return { r: r.right, vw: innerWidth, hit: others.some((o) => !(o.right <= r.left + 0.5 || o.left >= r.right - 0.5 || o.bottom <= r.top + 0.5 || o.top >= r.bottom - 0.5)) }; });
         check('hangar: 721px TR: the control still fits the icon-only header', g.r <= g.vw && !g.hit, JSON.stringify(g));
       }

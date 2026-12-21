@@ -360,7 +360,9 @@ export class Hotspots {
   private declutter() {
     const tour = document.body.dataset.mode === 'tour';
     // the dot is 34 px on phones (touch targets): the gap follows its real size, or the numbers overlap
-    const gap = Math.max(DOT_GAP, (this.spots[0]?.dot.offsetWidth || 26) + 6);
+    // a phone asks for more: the 40 px touch areas of two dots never overlap (--hs-gap, src/ui4.css)
+    const phone = window.matchMedia('(max-width: 720px)').matches;
+    const gap = Math.max(DOT_GAP, (this.spots[0]?.dot.offsetWidth || 26) + 6, phone ? this.touchGap() : 0);
     const live = this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot) && !(this.frameId && s !== this.openSpot));
     for (let it = 0; it < 24; it++) {
       let moved = false;
@@ -392,6 +394,14 @@ export class Hotspots {
     let d = '';
     if (!this.host.classList.contains('off')) for (const s of live) if (Math.hypot(s.x - s.ax, s.y - s.ay) > 4) d += `M${s.ax.toFixed(1)},${s.ay.toFixed(1)}L${s.x.toFixed(1)},${s.y.toFixed(1)}`;
     this.ticks.setAttribute('d', d);
+  }
+
+  private gapAt = -1;
+  private gapPx = 0;
+  /** Centre-to-centre distance of two dots on a phone, from the page's --hs-gap (read again when the window changes size). */
+  private touchGap(): number {
+    if (this.gapAt !== window.innerWidth) { this.gapAt = window.innerWidth; this.gapPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hs-gap')) || 0; }
+    return this.gapPx;
   }
 
   private updateOcclusion(now: number) {

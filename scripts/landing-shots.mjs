@@ -1,4 +1,5 @@
-// Product shots for the landing page (overview/index.html), taken from the real build in dist/: node scripts/landing-shots.mjs
+// Product shots for the landing page (overview/index.html), taken from the real build in dist/ (run `npm run build` first): node scripts/landing-shots.mjs
+// ONE script for every interface picture of the page, EN and TR; rerun it after a merge so the pictures always show the current build.
 // Writes public/overview/img/<name>-<lang>.webp for en and tr. Desktop shots are 1440x900 resized to 1200 wide; the AR shot is an
 // Android phone viewport with navigator.xr.isSessionSupported answered "yes" (headless Chromium has no AR), so the real AR chooser shows.
 import { chromium } from 'playwright';
@@ -46,7 +47,8 @@ try {
     await ph.goto(`${server.url}#lang=${lang}`);
     await ready(ph); await ph.waitForTimeout(1200);
     await ph.evaluate(() => document.getElementById('btn-inspect').click()); await settle(ph, 2200);
-    try { await ph.locator('#btn-ar').tap({ timeout: 4000 }); await ph.waitForTimeout(1200); } catch (e) { log.push(`ar ${lang}: ${String(e).split('\n')[0]}`); }
+    // the phone dock keeps rare tools behind More: open it, then AR (the AR chooser opens as a sheet)
+    try { if (!(await ph.locator('#btn-ar').isVisible())) { await ph.locator('#btn-more').tap({ timeout: 4000 }); await ph.waitForTimeout(500); } await ph.locator('#btn-ar').tap({ timeout: 4000 }); await ph.waitForTimeout(1200); } catch (e) { log.push(`ar ${lang}: ${String(e).split('\n')[0]}`); }
     await save(ph, 'ar', lang, 560, 82);
     await m.close();
   }

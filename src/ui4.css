@@ -1,0 +1,235 @@
+/* ==========================================================================================================================
+   Design polish (loaded last): a calm desktop dock whose icons all carry a word and whose rare tools sit behind More, the language
+   switch in the header, the phone dock on a phone held sideways, a headline in the first frame, a clearer header column, equal
+   Parts | Configure tabs, a readable first-hint card and Help, touch targets that do not overlap. Look unchanged: dark graphite,
+   one green accent, the condensed headline face, thin lines. Nothing here adds gradients, glows or rounded corners.
+   ========================================================================================================================== */
+
+/* ---------- the UI's texts are not text to select: a drag on the intro or the dock must not paint a selection box ---------- */
+#intro, #top, #controls, #sheet, #tour, #hint, #story-invite, #hs-panel .card-head, .hs-dot, #airflow-legend { -webkit-user-select: none; user-select: none; }
+#hs-panel p, #info-body, #info-tagline, #about-body, .quote, #share, .ecfg, .card-specs, #credit, .credit { -webkit-user-select: text; user-select: text; }
+
+/* ---------- intro: headline and one sentence are in the first painted frame, the rest fades in beside them ---------- */
+body[data-mode='intro'] #intro { opacity: 1; visibility: visible; z-index: 55; transition: none; }
+body[data-state='ready'][data-mode='intro'] #intro { transition-delay: 0s; }
+/* (not while the language swaps: that fade is the soft crossfade of body.lang-swap) */
+body:not(.lang-swap) .intro-body > .intro-title, body:not(.lang-swap) .intro-body > .intro-line { opacity: 1 !important; translate: 0 0 !important; transition: none !important; }
+.intro-title { text-wrap: balance; }
+.intro-line { font-size: 17px; line-height: 1.5; max-width: 44ch; color: var(--text-2); text-wrap: pretty; }
+/* chips and buttons keep their space from the first frame (nothing moves when they arrive) and fade in once the viewer is ready */
+#intro .intro-products { min-height: 44px; align-content: center; }
+body[data-mode='intro'] #intro .intro-body > .intro-products, body[data-mode='intro'] #intro .intro-body > .intro-actions { opacity: 0; visibility: hidden; translate: 0 var(--shift); transition: opacity var(--dur) var(--ease), translate var(--dur-move) var(--ease), visibility 0s linear var(--dur); }
+body[data-state='ready'][data-mode='intro'] #intro .intro-body > .intro-products { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0.08s, 0.08s, 0s; }
+body[data-state='ready'][data-mode='intro'] #intro .intro-body > .intro-actions { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0.16s, 0.16s, 0s; }
+#intro .intro-actions { margin-top: var(--s2); }
+#intro .intro-products-label { font-size: 13px; color: var(--muted); }
+/* the language switch of the intro: two words, the active one underlined */
+.intro-lang button { min-width: 44px; height: 44px; }
+
+/* ---------- header: language, Share, Help and the quote request, in that order, each with its word ---------- */
+#top .top-actions { align-items: center; gap: var(--s2); }
+#top .top-actions > .lang { height: 40px; padding: 0 var(--s3) 0 0; margin-right: var(--s1); border-right: 1px solid var(--line); gap: 0; align-items: center; }
+#top .top-actions > .lang button { min-width: 40px; height: 40px; font-size: 13px; letter-spacing: 0.02em; }
+#top .top-actions > .lang button::after { left: 8px; right: 8px; bottom: 5px; }
+@media (min-width: 721px) {
+  #top .btn.tool { font-size: 14px; height: 40px; padding: 0 var(--s3); gap: var(--s2); }
+  #top .btn.tool .lbl { display: inline; }
+  #top .btn.tool::after { left: var(--s3); right: var(--s3); bottom: 4px; }
+  .quote-btn { height: 40px; font-size: 14px; }
+  #btn-help .l-short, .quote-btn .l-short { display: none; }
+  #btn-help .l-long, .quote-btn .l-long { display: inline; }
+}
+@media (max-width: 720px) { #btn-help .l-short { display: none; } }
+/* below 1280 px the two longest words take their short form (Help, Quote): the header keeps every word and still fits beside Studio | Hangar */
+@media (min-width: 721px) and (max-width: 1279px) {
+  html:not([data-embed='1']) #btn-help { width: auto; padding: 0 var(--s3); }
+  html:not([data-embed='1']) #btn-help .l-long, html:not([data-embed='1']) .quote-btn .l-long { display: none; }
+  html:not([data-embed='1']) #btn-help .l-short, html:not([data-embed='1']) .quote-btn .l-short { display: inline; }
+  html:not([data-embed='1']) #btn-help .lbl, html:not([data-embed='1']) #btn-share .lbl { display: inline; }
+  html:not([data-embed='1']) #btn-share { width: auto; }
+  html:not([data-embed='1']) .quote-btn .ic { display: none; }
+}
+/* a tablet held upright (721-900 px): the header is tight, so Share and Help keep only their icon (name = title), EN/TR and the quote stay with words */
+@media (min-width: 721px) and (max-width: 900px) {
+  html:not([data-embed='1']) #top .top-actions { gap: var(--s1); }
+  html:not([data-embed='1']) #top #btn-share .lbl, html:not([data-embed='1']) #top #btn-help .lbl { display: none; }
+  html:not([data-embed='1']) #top #btn-share, html:not([data-embed='1']) #top #btn-help { width: 40px; padding: 0; }
+  html:not([data-embed='1']) #top .top-actions > .lang { padding-right: var(--s2); margin-right: 0; }
+  html:not([data-embed='1']) #top .top-actions > .lang button { min-width: 34px; }
+}
+/* the header's left column: title, then the product chips, then (below) the parts panel, each with air around it and a clear order */
+html:not([data-embed='1']) #top .brand { padding-bottom: var(--s2); }
+html:not([data-embed='1']) .brand-chips { margin-top: var(--s3); gap: var(--s2); }
+html:not([data-embed='1']) #title { line-height: 1.02; }
+@media (min-width: 721px) { html:not([data-embed='1']) #top { padding-top: max(28px, var(--safe-t)); } }
+@media (min-width: 721px) and (max-height: 500px) { html:not([data-embed='1']) #top { padding-top: max(10px, var(--safe-t)); } }
+
+/* ---------- desktop dock: [Explode slider + Explode all] | [Normal X-ray Cutaway] | [Airflow] [Dimensions] [Guided tour] | [More] ---------- */
+html[data-dock='desk']:not([data-embed='1']) #controls { padding: var(--s3) var(--s5); }
+html[data-dock='desk']:not([data-embed='1']) #controls .row { gap: var(--s5); }
+html[data-dock='desk']:not([data-embed='1']) .explode-group { flex: 1 1 340px; min-width: 260px; gap: var(--s4); }
+html[data-dock='desk']:not([data-embed='1']) .slider-label { font-size: 14px; min-width: 0; color: var(--text-2); }
+html[data-dock='desk']:not([data-embed='1']) #explode-out { font-size: 14px; min-width: 3em; }
+html[data-dock='desk']:not([data-embed='1']) .buttons { flex: none; gap: var(--s1); padding-left: var(--s5); }
+html[data-dock='desk']:not([data-embed='1']) .view-group { order: 20; padding-right: var(--s3); margin-right: var(--s2); border-right: 1px solid var(--line); }
+html[data-dock='desk']:not([data-embed='1']) .view-seg button { height: 40px; padding: 0 var(--s3); font-size: 14px; }
+html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool { flex-direction: row; justify-content: center; height: 40px; min-width: 0; max-width: none; padding: 0 var(--s3); gap: var(--s2); font-size: 14px; }
+html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool .ic { width: 20px; height: 20px; }
+html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool .lbl { display: inline; max-width: none; min-width: 0; font-size: 14px; line-height: 1.2; -webkit-line-clamp: unset; overflow: visible; text-align: left; white-space: nowrap; }
+html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool::after { left: var(--s3); right: var(--s3); bottom: 3px; }
+html[data-dock='desk']:not([data-embed='1']) #btn-explode { flex: none; min-width: 0; }
+html[data-dock='desk']:not([data-embed='1']) #btn-explode .lbl { min-width: 6.6em; text-align: left; }
+html[data-dock='desk']:not([data-embed='1']) #btn-tour .l-short { display: none; }
+html[data-dock='desk']:not([data-embed='1']) #btn-tour .l-long { display: inline; }
+html[data-dock='desk']:not([data-embed='1']) #btn-more { display: inline-flex; margin-left: var(--s2); border-left: 1px solid var(--line); border-radius: 0; padding-left: var(--s4); }
+html[data-dock='desk']:not([data-embed='1']) #btn-more[aria-expanded='true'] { color: var(--text); }
+html[data-dock='desk']:not([data-embed='1']) #btn-more[aria-expanded='true']::after { opacity: 1; }
+html[data-dock='desk']:not([data-embed='1']) #btn-viewmenu, html[data-dock='desk'] #btn-panel-done, html[data-dock='desk']:not([data-embed='1']) #btn-help-more { display: none; }
+/* the engine panel (thrust and section) opens above the bar; its toggle lives in More */
+/* More: a short list above the bar, each tool with its icon and its word */
+html[data-dock='desk']:not([data-embed='1']) #more-panel {
+  position: absolute; right: var(--s5); bottom: calc(100% + var(--s2)); z-index: 14; width: 248px; padding: var(--s2); gap: 2px;
+  display: none; flex-direction: column; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+html[data-dock='desk']:not([data-embed='1']) #more-panel:not([hidden]) { display: flex; }
+html[data-dock='desk']:not([data-embed='1']) #more-panel .btn.tool { width: 100%; justify-content: flex-start; height: 44px; padding: 0 var(--s3); gap: var(--s3); border: 0; }
+html[data-dock='desk']:not([data-embed='1']) #more-panel .btn.tool::after { left: var(--s3); right: auto; width: 20px; bottom: 5px; }
+@media (hover: hover) and (pointer: fine) { html[data-dock='desk']:not([data-embed='1']) #more-panel .btn.tool:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); } }
+/* narrower windows: the slider keeps 140 px or more, the tour takes its short word, nothing loses its word */
+@media (min-width: 721px) and (max-width: 1279px) {
+  html[data-dock='desk']:not([data-embed='1']) #controls { width: calc(100vw - 32px); padding: var(--s3) var(--s4); }
+  html[data-dock='desk']:not([data-embed='1']) #controls .row { gap: var(--s3); }
+  html[data-dock='desk']:not([data-embed='1']) .explode-group { flex: 1 1 220px; min-width: 190px; gap: var(--s3); }
+  html[data-dock='desk']:not([data-embed='1']) .slider { min-width: 80px; gap: var(--s2); }
+  html[data-dock='desk']:not([data-embed='1']) .buttons { padding-left: var(--s3); }
+  html[data-dock='desk']:not([data-embed='1']) #btn-tour .l-long { display: none; }
+  html[data-dock='desk']:not([data-embed='1']) #btn-tour .l-short { display: inline; }
+  html[data-dock='desk']:not([data-embed='1']) #controls .btn.tool { padding: 0 var(--s2); }
+  html[data-dock='desk']:not([data-embed='1']) .view-seg button { padding: 0 var(--s2); }
+  html[data-dock='desk']:not([data-embed='1']) #btn-more { padding-left: var(--s3); margin-left: var(--s1); }
+  html[data-dock='desk']:not([data-embed='1']) #more-panel { right: var(--s4); }
+}
+/* the narrowest desktop windows and a portrait tablet: the slider takes its own row above the tools */
+@media (min-width: 721px) and (max-width: 1019px) and (min-height: 501px) {
+  html[data-dock='desk']:not([data-embed='1']) #controls .row { flex-wrap: wrap; row-gap: var(--s2); }
+  html[data-dock='desk']:not([data-embed='1']) .explode-group { flex: 1 1 100%; }
+  html[data-dock='desk']:not([data-embed='1']) .buttons { flex: 1 1 100%; padding-left: 0; border-left: 0; justify-content: space-between; }
+  html[data-dock='desk']:not([data-embed='1']) #btn-more { margin-left: 0; }
+}
+
+/* ---------- Parts | Configure: two equal tabs, Configure with an icon ---------- */
+.panel-head:has(.ptabs) { padding: 0; min-height: 48px; }
+.ptabs { margin-left: 0; gap: 0; flex: 1 1 auto; align-self: stretch; }
+.ptabs button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 48px; padding: 0 var(--s3); font-size: 14px; font-weight: 600; letter-spacing: 0.01em; color: var(--text-2); border-right: 1px solid var(--line); }
+.ptabs button .ic { width: 18px; height: 18px; }
+.ptabs button[aria-selected='true'] { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.ptabs button::after { left: 0; right: 0; bottom: -1px; }
+.panel-head:has(.ptabs) .collapse { margin: 0 var(--s1); flex: none; }
+.panel-head:has(.ptabs) .ptabs button:first-child { border-right: 1px solid var(--line); }
+.panel-head:has(.ptabs) .ptabs button:last-child { border-right: 0; }
+@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { .ptabs button { padding: 0 var(--s2); font-size: 13px; min-height: 40px; } .ptabs button .ic { display: none; } }
+/* the first pump visit: one quiet line above the list (shown once, gone when Configure is opened) */
+.cfg-hint { margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border-left: 2px solid var(--accent); font-size: 13px; line-height: 1.4; color: var(--text-2); }
+
+/* ---------- the first hint after Inspect: a small readable card above the dock, one sentence and a button ---------- */
+#story-invite {
+  display: flex; align-items: center; gap: var(--s3); width: max-content; max-width: min(640px, calc(100vw - 24px)); padding: var(--s2) var(--s2) var(--s2) var(--s4);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  font-size: 15px; font-weight: 400; line-height: 1.35; color: var(--text); cursor: default;
+  bottom: calc(var(--ctl-bottom) + var(--ctl-h) + 52px);
+}
+#story-invite .invite-text { flex: 1 1 auto; min-width: 0; text-wrap: pretty; }
+#story-invite .invite-go { flex: none; height: 40px; padding: 0 var(--s4); font-size: 14px; }
+#story-invite .invite-x { flex: none; width: 40px; height: 40px; }
+@media (max-width: 720px) {
+  #story-invite { display: flex; left: var(--s2); right: var(--s2); width: auto; max-width: none; margin-inline: 0; flex-wrap: wrap; row-gap: var(--s2); padding: var(--s3) var(--s2) var(--s3) var(--s3); bottom: calc(var(--ctl-bottom) + var(--ctl-h) + 14px); }
+  #story-invite .invite-text { flex: 1 1 100%; font-size: 14px; }
+  #story-invite .invite-go { flex: 1 1 auto; height: 44px; }
+  #story-invite .invite-x { width: 44px; height: 44px; }
+}
+@media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) { #story-invite { display: none; } }
+html[data-embed='1'] #story-invite { display: none !important; }
+
+/* ---------- Help: 14 px, short rows, only the input kind the device has (both side by side when it has both) ---------- */
+#help { width: min(460px, calc(100vw - 24px)); padding: var(--s4) var(--s5) var(--s4); }
+#help h2 { font-family: var(--label); font-size: 14px; font-weight: 600; letter-spacing: 0.01em; text-transform: none; color: var(--text-2); margin-bottom: var(--s3); }
+#help h3 { font-family: var(--label); font-size: 14px; font-weight: 600; letter-spacing: 0.01em; text-transform: none; color: var(--accent-text); margin: 0 0 var(--s2); }
+#help li { grid-template-columns: 8.5em 1fr; font-size: 14px; line-height: 1.4; padding: 4px 0; gap: var(--s3); min-height: 30px; align-items: baseline; color: var(--text-2); }
+#help .chip { font-family: var(--label); font-size: 13px; font-weight: 500; padding: 2px 8px; white-space: normal; }
+#help section + section { margin-top: var(--s3); padding-top: var(--s3); }
+#help [data-help='touch'] { display: none; }
+#help [data-help='mouse'] { display: block; }
+@media (any-pointer: coarse) { #help [data-help='touch'] { display: block; order: -1; margin-top: 0; padding-top: 0; border-top: 0; } }
+@media (any-pointer: coarse) and (not (any-pointer: fine)) { #help [data-help='mouse'] { display: none; } }
+/* a device with both a mouse and a touch screen: the two lists side by side */
+@media (any-pointer: coarse) and (any-pointer: fine) and (min-width: 900px) {
+  #help { width: min(900px, calc(100vw - 48px)); display: grid !important; grid-template-columns: 1fr 1fr; column-gap: var(--s6); align-content: start; }
+  #help > h2, #help > .help-about { grid-column: 1 / -1; }
+  #help section { margin: 0 !important; padding: 0 !important; border: 0 !important; order: 0; }
+  #help [data-help='touch'] { order: 1; }
+}
+@media (max-width: 720px) { #help { padding: calc(var(--s4) + 6px) var(--s4) calc(var(--s4) + var(--safe-b)); } #help li { grid-template-columns: 7.5em 1fr; } }
+
+/* ---------- phone hotspots: 24 px to look at, 40 px or more to touch, and the touch areas of two points never overlap (--hs-gap, hotspots.ts) ---------- */
+:root { --hs-gap: 0px; }
+@media (max-width: 720px) {
+  :root { --hs-gap: 44px; }
+  .hs-dot::before { inset: -8px; }
+}
+
+/* ---------- a phone held sideways (a touch screen with little height): the phone dock, every control reachable ---------- */
+@media (min-width: 721px) and (pointer: coarse) and (max-height: 500px) {
+  html[data-dock='phone'] #controls { left: var(--s2); right: var(--s2); width: auto; transform: none; padding: var(--s1) var(--s2); }
+  html[data-dock='phone'] #controls .row { display: flex; align-items: center; gap: var(--s1); min-height: 52px; }
+  html[data-dock='phone'] .explode-group { display: contents; }
+  html[data-dock='phone'] #controls .btn.tool { flex: 1 1 0; min-width: 0; height: 52px; padding: 0 2px; flex-direction: column; justify-content: center; gap: 2px; font-size: 13px; line-height: 1.1; }
+  html[data-dock='phone'] #controls .btn.tool .ic { width: 20px; height: 20px; }
+  html[data-dock='phone'] #controls .btn.tool .lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  html[data-dock='phone'] #controls .btn.tool::after { left: 14px; right: 14px; bottom: 2px; }
+  html[data-dock='phone'] #btn-explode { order: 5; flex: 1 1 0; width: auto; }
+  html[data-dock='phone'] #btn-explode .lbl { min-width: 0; text-align: center; }
+  html[data-dock='phone'] #controls .buttons { order: 10; flex: 4 1 0; display: flex; gap: var(--s1); padding: 0; border: 0; overflow: visible; min-width: 0; }
+  html[data-dock='phone'] #controls .buttons > .btn { flex: 1 1 0; }
+  html[data-dock='phone'] #btn-viewmenu, html[data-dock='phone'] #btn-more { display: inline-flex; }
+  html[data-dock='phone'] #btn-viewmenu { order: 20; } html[data-dock='phone'] #btn-tour { order: 50; } html[data-dock='phone'] #btn-dims { order: 38; } html[data-dock='phone'] #btn-more { order: 999; }
+  html[data-dock='phone'] #btn-tour .l-long { display: none; } html[data-dock='phone'] #btn-tour .l-short { display: inline; }
+  html[data-dock='phone'] #btn-viewmenu[aria-expanded='true'], html[data-dock='phone'] #btn-more[aria-expanded='true'], html[data-dock='phone'] #btn-explode[aria-expanded='true'] { color: var(--text); }
+  html[data-dock='phone'] #btn-viewmenu[aria-expanded='true']::after, html[data-dock='phone'] #btn-more[aria-expanded='true']::after, html[data-dock='phone'] #btn-explode[aria-expanded='true']::after { opacity: 1; }
+  html[data-dock='phone'] .view-group { display: none; }
+  html[data-dock='phone'] .slider { display: none; }
+  html[data-dock='phone'] #controls[data-panel='explode'] #btn-explode, html[data-dock='phone'] #controls[data-panel='explode'] .buttons, html[data-dock='phone'] #controls[data-panel='view'] #btn-explode, html[data-dock='phone'] #controls[data-panel='view'] .buttons > .btn { display: none; }
+  html[data-dock='phone'] #controls[data-panel='explode'] .slider { display: flex; flex: 1 1 auto; order: 1; align-items: center; gap: var(--s3); padding: 0 var(--s2); min-width: 0; }
+  html[data-dock='phone'] #controls[data-panel='explode'] .slider-label { display: block; min-width: 0; font-size: 13px; }
+  html[data-dock='phone'] #controls[data-panel='explode'] #explode { height: 44px; }
+  html[data-dock='phone'] #controls[data-panel='explode'] #explode-out { font-size: 13px; min-width: 3em; }
+  html[data-dock='phone'] #controls[data-panel='explode'] #btn-panel-done, html[data-dock='phone'] #controls[data-panel='view'] #btn-panel-done { display: inline-flex; order: 30; flex: none; width: 76px; height: 44px; flex-direction: row; background: var(--accent-fill); color: var(--accent-ink); border-radius: var(--radius); font-weight: 600; }
+  html[data-dock='phone'] #controls[data-panel='explode'] #btn-panel-done::after, html[data-dock='phone'] #controls[data-panel='view'] #btn-panel-done::after { display: none; }
+  html[data-dock='phone'] #controls[data-panel='view'] .buttons { display: flex; flex: 1 1 auto; order: 1; }
+  html[data-dock='phone'] #controls[data-panel='view'] .view-group { display: flex; flex: 1 1 auto; border: 0; padding: 0; margin: 0; }
+  html[data-dock='phone'] #controls[data-panel='view'] .view-seg { flex: 1 1 auto; width: 100%; }
+  html[data-dock='phone'] #controls[data-panel='view'] .view-seg button { flex: 1 1 0; height: 44px; font-size: 14px; }
+  html[data-dock='phone'] #controls[data-panel='view'] #btn-inside { display: none; }
+  /* More: the same labelled grid, wider, above the bar */
+  html[data-dock='phone'] #more-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 14; padding: var(--s2); gap: var(--s1); grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+  html[data-dock='phone'] #more-panel:not([hidden]) { display: grid; }
+  html[data-dock='phone'] #more-panel .btn.tool { flex-direction: row; justify-content: flex-start; height: 44px; padding: 0 var(--s3); gap: var(--s2); border: 1px solid var(--line); }
+  html[data-dock='phone'] #more-panel .btn.tool .lbl { display: block; white-space: normal; overflow: visible; line-height: 1.15; text-align: left; }
+  html[data-dock='phone'] #more-panel .btn.tool::after { left: var(--s3); right: var(--s3); }
+  html[data-dock='phone'] #more-panel .lang { grid-column: 1 / -1; display: flex; width: auto; background: none; padding: 0; gap: var(--s1); border: 0; overflow: visible; }
+  html[data-dock='phone'] #more-panel .lang button { display: grid; place-items: center; flex: 1 1 0; min-width: 0; width: auto; height: 44px; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; text-align: center; color: var(--text-2); }
+  html[data-dock='phone'] #more-panel .lang button[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent-fill); }
+  html[data-dock='phone'] #more-panel .lang button::after { display: none; }
+  html[data-dock='phone'] #more-panel .more-product { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s3); }
+  html[data-dock='phone'] #more-panel .more-product .seg button { height: 44px; font-size: 14px; }
+  /* the header keeps its words short here: Share and Help are icons (title = name); the quote request keeps "Quote" */
+  html[data-dock='phone']:not([data-embed='1']) #top .btn.tool .lbl { display: none; }
+  html[data-dock='phone']:not([data-embed='1']) #top .btn.tool { width: 40px; padding: 0; }
+  html[data-dock='phone']:not([data-embed='1']) #top .quote-btn { width: auto; padding: 0 var(--s3); }
+  html[data-dock='phone']:not([data-embed='1']) #top .quote-btn .lbl, html[data-dock='phone']:not([data-embed='1']) #top .quote-btn .l-short { display: inline; }
+  html[data-dock='phone']:not([data-embed='1']) #top .quote-btn .l-long { display: none; }
+}
+
+/* ---------- reduced motion keeps what it had: the new pieces only fade ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .intro-body > .intro-products, .intro-body > .intro-actions { transition-duration: 0.01s !important; }
+}

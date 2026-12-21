@@ -241,8 +241,8 @@
       "id": "compressor_ip",
       "node": "compressor_ip",
       "name": {
-        "en": "Low-pressure compressor (booster)",
-        "tr": "Alçak basınç kompresörü (booster)"
+        "en": "Intermediate-pressure compressor",
+        "tr": "Orta basınç kompresörü"
       },
       "category": 3,
       "spool": "lp",
@@ -649,8 +649,8 @@
         "tr": "Kompresör"
       },
       "body": {
-        "en": "Axial compressor stages raise the core air pressure step by step. The low-pressure block turns with the fan; the high-pressure block runs on its own, faster shaft.",
-        "tr": "Eksenel kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Alçak basınç bloğu fanla birlikte döner; yüksek basınç bloğu kendi, daha hızlı mili üzerinde çalışır."
+        "en": "Axial compressor stages raise the core air pressure step by step. In the real engine the intermediate-pressure and high-pressure blocks each run on their own shaft, the high-pressure one faster.",
+        "tr": "Eksenel kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Gerçek motorda orta basınç ve yüksek basınç blokları ayrı millerde döner, yüksek basınç bloğu daha hızlıdır."
       },
       "view": {
         "position": [
@@ -713,8 +713,8 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas expands through the turbine stages and drives the shafts: the high-pressure turbine drives the high-pressure compressor, the low-pressure turbine drives the fan.",
-        "tr": "Sıcak gaz türbin kademelerinde genişleyerek milleri döndürür: yüksek basınç türbini yüksek basınç kompresörünü, alçak basınç türbini fanı sürer."
+        "en": "The hot gas expands through the turbine stages and drives the shafts: the high-pressure turbine drives the high-pressure compressor, the rest of the turbine drives the intermediate-pressure compressor and the fan.",
+        "tr": "Sıcak gaz türbin kademelerinde genişleyerek milleri döndürür: yüksek basınç türbini yüksek basınç kompresörünü, türbinin geri kalanı orta basınç kompresörünü ve fanı sürer."
       },
       "view": {
         "position": [
@@ -915,7 +915,7 @@
     }
   ],
   "about": {
-    "model": {"en": "The 3D model is a third-party approximation of the Rolls-Royce Trent XWB, not Rolls-Royce data. The figures in the \"Real engine\" blocks describe the real engine and come from Rolls-Royce and EASA documents linked on each card; they are not measured on the model. Thrust is the net take-off rating (5 minutes).", "tr": "3B model, Rolls-Royce Trent XWB'nin üçüncü tarafça hazırlanmış bir yaklaşımıdır; Rolls-Royce verisi değildir. \"Gerçek motor\" bloklarındaki değerler gerçek motoru anlatır, her kartta bağlantısı verilen Rolls-Royce ve EASA belgelerinden alınmıştır; model üzerinde ölçülmemiştir. İtki, net kalkış değeridir (5 dakika)."},
+    "model": {"en": "The 3D model is a third-party approximation of the Rolls-Royce Trent XWB, not Rolls-Royce data. The figures in the \"Real engine\" blocks describe the real engine and come from Rolls-Royce and EASA documents linked on each card; they are not measured on the model. Thrust is the net take-off rating (5 minutes). The model simplifies the shafts: the fan, the intermediate-pressure compressor and the low-pressure turbine turn together on one, the high-pressure parts faster on another, while the real engine has three shafts.", "tr": "3B model, Rolls-Royce Trent XWB'nin üçüncü tarafça hazırlanmış bir yaklaşımıdır; Rolls-Royce verisi değildir. \"Gerçek motor\" bloklarındaki değerler gerçek motoru anlatır, her kartta bağlantısı verilen Rolls-Royce ve EASA belgelerinden alınmıştır; model üzerinde ölçülmemiştir. İtki, net kalkış değeridir (5 dakika). Model milleri sadeleştirir: fan, orta basınç kompresörü ve alçak basınç türbini bir milde birlikte, yüksek basınç parçaları daha hızlı bir milde döner; gerçek motorda üç mil vardır."},
     "what": {
       "en": "A high-bypass turbofan: orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust.",
       "tr": "Yüksek bypass oranlı bir turbofan: döndürün, parçalarına ayırın, naselin içini görün ve havayı fandan egzoza kadar izleyin."
@@ -1002,7 +1002,7 @@
     ],
     "performanceNote": {
       "en": "Measured on 11 Dec 2026 with headless Chromium on a Windows PC with an NVIDIA RTX 3060 (Direct3D 11), cache off, network emulated at 10 Mbps down, 5 Mbps up and 40 ms round trip, median of 3 runs, the model served with brotli like a real host. 'Ready' means the model is drawn and the intro is usable. The simulated phone is a 390x844 screen at pixel ratio 3 with the CPU slowed 4x, not a real phone.",
-      "tr": "11 Aralık 2026'da, NVIDIA RTX 3060 ekran kartlı (Direct3D 11) bir Windows bilgisayarda başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası, model gerçek bir barındırıcı gibi brotli ile sunuldu. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Telefon vekili, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir."
+      "tr": "11 Aralık 2026'da, NVIDIA RTX 3060 ekran kartlı (Direct3D 11) bir Windows bilgisayarda başsız (headless) Chromium ile ölçüldü: önbellek kapalı, ağ 10 Mbps indirme, 5 Mbps yükleme ve 40 ms gidiş-dönüş olarak taklit edildi, 3 çalıştırmanın ortancası, model gerçek bir barındırıcı gibi brotli ile sunuldu. 'Hazır', modelin çizildiği ve girişin kullanılabildiği an demektir. Benzetilen telefon, işlemcisi 4 kat yavaşlatılmış, piksel oranı 3 olan 390x844 bir ekrandır; gerçek telefon değildir."
     }
   },
   "categories": [
@@ -1644,9 +1644,17 @@
         ],
         "regime": "idle",
         "duration": 9,
+        "view": {
+          "position": [-11.5, 4.4, 7.8],
+          "target": [0.5, 0, 0]
+        },
+        "phoneView": {
+          "position": [-16, 6, 11],
+          "target": [0.5, 0, 0]
+        },
         "state": {
           "explode": 0,
-          "viewMode": "normal",
+          "viewMode": "xray",
           "airflow": true,
           "play": true,
           "section": 0,
@@ -1666,6 +1674,14 @@
         ],
         "regime": "cruise",
         "duration": 9,
+        "view": {
+          "position": [-5, 6.5, 12.5],
+          "target": [2.2, 0, 0]
+        },
+        "phoneView": {
+          "position": [-4, 9, 17],
+          "target": [2.2, 0, 0]
+        },
         "state": {
           "explode": 0,
           "viewMode": "normal",
@@ -1733,8 +1749,8 @@
           "spool": true
         },
         "caption": {
-          "en": "The turbines take energy from the hot gas. Two shafts carry it forward to turn the fan and the compressor.",
-          "tr": "Türbinler sıcak gazdan enerji alır. İki mil bu enerjiyi öne taşıyarak fanı ve kompresörü döndürür."
+          "en": "The turbines take energy from the hot gas. Shafts carry it forward to turn the fan and the compressors.",
+          "tr": "Türbinler sıcak gazdan enerji alır. Miller bu enerjiyi öne taşıyarak fanı ve kompresörleri döndürür."
         }
       },
       {

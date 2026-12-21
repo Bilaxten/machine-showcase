@@ -85,7 +85,7 @@ try {
     }
     if (want.has('tr')) {
       await A(() => window.__showcase.app.hotspots.close?.());
-      await page.click('#controls .lang button[data-lang="tr"]');
+      await page.click('.lang:not(.intro-lang) button[data-lang="tr"]');
       await page.waitForTimeout(1200);
       await shot('09-tr');
     }

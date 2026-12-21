@@ -8,7 +8,7 @@ const t2 = {
     quoteSubject: 'Quote request: {product}', quoteBodyHead: 'Hello, I would like a quote for {product}.', quotePartLine: 'Part: {part}', quoteLinkLine: 'The view I was looking at: {link}',
     quoteClose: 'Close',
     seeInside: 'See inside', seeInsideTip: 'See through the casing', viewSegLabel: 'View mode',
-    more: 'More', moreLabel: 'More controls', done: 'Done', explodeScrub: 'Explode', explodeDone: 'Done', dimsShort: 'Dims',
+    more: 'More', moreLabel: 'More controls', done: 'Done', explodeScrub: 'Explode', explodeDone: 'Done', dimsShort: 'Sizes',
     tourGuided: 'Guided tour', tourShort: 'Tour', tourStepOf: '{n} of {total}', sheetExpand: 'Show more', sheetCollapse: 'Show less',
     hintDone: 'Got it', shareClose: 'Close', viewShort: 'View',
     creditLine: 'Model credit',
@@ -19,9 +19,10 @@ const t2 = {
     helpAbout: 'Help & about', embedShare: 'Embed on your site', techDetails: 'Technical details',
     spinName: 'Spin', stateOn: 'on', stateOff: 'off', scene: 'Scene',
     tabParts: 'Parts', tabConfigure: 'Configure', partOf: 'Part of {group}',
+    tourStart: 'Start the tour', cfgHint: 'Motor, base and paint can be changed under Configure.', helpShort: 'Help',
   },
   tr: {
-    quoteDefault: 'Teklif iste', quoteTitle: 'Teklif iste', quoteProduct: 'Ürün', quotePart: 'Parça', quoteLink: 'Görünüm linki', quoteWhole: 'Ürünün tamamı',
+    quoteDefault: 'Teklif iste', quoteTitle: 'Teklif iste', quoteProduct: 'Ürün', quotePart: 'Parça', quoteLink: 'Görünüm bağlantısı', quoteWhole: 'Ürünün tamamı',
     quoteDemo: 'Kendi ürününüzde bu düğme, şu bilgilerle doldurulmuş teklif formunuzu ya da bir e-posta taslağı açar:',
     quoteSubject: 'Teklif isteği: {product}', quoteBodyHead: 'Merhaba, {product} için teklif almak istiyorum.', quotePartLine: 'Parça: {part}', quoteLinkLine: 'Baktığım görünüm: {link}',
     quoteClose: 'Kapat',
@@ -34,9 +35,10 @@ const t2 = {
     configure: 'Yapılandır', configureTitle: 'Yapılandır', configureLabel: 'Bu ürünü yapılandır', configureClose: 'Kapat', configureYours: 'Yapılandırmanız', configureReset: 'Sıfırla', configureOptions: 'Seçenekler',
     switchProduct: 'Ürünü değiştir', switchLabel: 'Ürün', switchNow: 'Gösterilen', sampleProducts: '{n} örnek ürün',
     quoteShort: 'Teklif', quoteSetup: 'Bu yapılandırma için teklif iste',
-    helpAbout: 'Yardım ve hakkında', embedShare: 'Sitenize göm', techDetails: 'Teknik ayrıntılar',
+    helpAbout: 'Yardım ve bilgi', embedShare: 'Sitenize göm', techDetails: 'Teknik ayrıntılar',
     spinName: 'Dönüş', stateOn: 'açık', stateOff: 'kapalı', scene: 'Sahne',
     tabParts: 'Parçalar', tabConfigure: 'Yapılandır', partOf: '{group} grubunun parçası',
+    tourStart: 'Turu başlat', cfgHint: 'Motor, taban ve boya Yapılandır sekmesinde değişir.', helpShort: 'Yardım',
   },
 } as const;
 

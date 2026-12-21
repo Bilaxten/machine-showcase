@@ -1,5 +1,6 @@
 import { productLabel } from './labels';
-import { tv } from '../i18n';
+import { tu, tv } from '../i18n';
+import { tn } from '../i18n2';
 import type { App, StoryApi } from './context';
 import { modeOf, readHash } from './dom';
 import type { Player } from './storyPlayer';
@@ -23,17 +24,29 @@ export function installStory(app: App): StoryApi {
   const invite = document.createElement('div');
   invite.id = 'story-invite'; invite.hidden = true;
   invite.setAttribute('role', 'status');
+  // one sentence, a button that starts the tour and a way to dismiss it
+  const inviteText = document.createElement('span');
+  inviteText.className = 'invite-text';
+  const inviteGo = document.createElement('button');
+  inviteGo.type = 'button'; inviteGo.className = 'btn cta fill sm invite-go';
+  const inviteX = document.createElement('button');
+  inviteX.type = 'button'; inviteX.className = 'icon-btn invite-x';
+  inviteX.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  invite.append(inviteText, inviteGo, inviteX);
   document.body.append(invite);
 
   const setText = () => {
-    invite.textContent = productLabel(app.product, 'storyInvite', app.lang, tv('storyInvite', app.lang)).replace('{s}', String(seconds));
+    inviteText.textContent = productLabel(app.product, 'storyInvite', app.lang, tv('storyInvite', app.lang)).replace('{s}', String(seconds));
+    inviteGo.textContent = tn('tourStart', app.lang);
+    inviteX.setAttribute('aria-label', tu('close', app.lang));
   };
   setText();
   bus.on('lang', setText);
 
   // the entry is the Guided tour button (control bar) and the T key: the story is its first chapter
   const start = (opts?: { atEnd?: boolean }) => { dismiss(); void load().then((p) => p.start(opts)); };
-  invite.addEventListener('click', () => app.modes.startTour());
+  inviteGo.addEventListener('click', () => app.modes.startTour());
+  inviteX.addEventListener('click', () => dismiss());
 
   // ---- invitation: one quiet line, gone on the first interaction ------------------------------
   let inviteTimer = 0;

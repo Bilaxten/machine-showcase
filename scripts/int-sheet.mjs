@@ -53,7 +53,7 @@ try {
     await snap(page, '4-pump-factory-normal', 'pump, Factory, water in the real pipes (Normal)');
     // legend vs worker at this size, EN then TR (the longer labels)
     for (const lang of ['tr', 'en']) {
-      await page.locator(`#controls .lang button[data-lang="${lang}"]`).click().catch(() => {});
+      await page.locator(`.lang:not(.intro-lang) button[data-lang="${lang}"]`).click().catch(() => {});
       await page.waitForTimeout(900);
       const ov = await S(page, () => {
         const l = document.getElementById('airflow-legend').getBoundingClientRect();

@@ -8,11 +8,14 @@ import type { App } from './context';
 export function installHelpMenu(app: App) {
   const btn = app.el.btnHelp;
   const label = btn.querySelector<HTMLElement>('.lbl')!;
+  // the long word ("Help & about") on a wide window, the short one ("Help") where the header is tight (src/ui4.css)
+  label.innerHTML = '<span class="l-long"></span><span class="l-short"></span>';
   const x = document.getElementById('help-x') as HTMLButtonElement | null;
   const about = document.getElementById('btn-about') as HTMLButtonElement | null;
   const paint = () => {
     const s = tn('helpAbout', app.lang);
-    label.textContent = s;
+    label.querySelector('.l-long')!.textContent = s;
+    label.querySelector('.l-short')!.textContent = tn('helpShort', app.lang);
     btn.setAttribute('aria-label', s);
     btn.title = `${s} (?)`;
   };
