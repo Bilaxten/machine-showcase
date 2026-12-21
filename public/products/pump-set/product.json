@@ -1366,11 +1366,11 @@
       },
       "factory": {
         "ports": {
-          "suction": { "at": [0.806, 0.3, 0], "dir": [1, 0, 0], "flangeR": 0.1, "flangeT": 0.024, "pipeR": 0.05, "boltCircle": 0.08, "bolts": 8, "boltPhase": 0 },
-          "discharge": { "at": [0.6, 0.626, 0], "dir": [0, 1, 0], "flangeR": 0.082, "flangeT": 0.022, "pipeR": 0.04, "boltCircle": 0.063, "bolts": 4, "boltPhase": 0.7854 }
+          "suction": { "at": [0.804, 0.3, 0], "dir": [1, 0, 0], "flangeR": 0.1, "flangeT": 0.024, "pipeR": 0.05, "boltCircle": 0.08, "bolts": 8, "boltPhase": 0.3927 },
+          "discharge": { "at": [0.6, 0.624, 0], "dir": [0, 1, 0], "flangeR": 0.082, "flangeT": 0.022, "pipeR": 0.04, "boltCircle": 0.0625, "bolts": 4, "boltPhase": 0.7854 }
         },
         "terminals": { "m1": [-0.236, 0.483, -0.07], "m2": [-0.266, 0.483, -0.07], "m3": [-0.308, 0.514, -0.07] },
-        "anchors": { "x": [-0.8, -0.16, 0.3, 0.68], "z": 0.235 }
+        "anchors": { "x": [-0.8, -0.16, 0.3, 0.695], "z": 0.172 }
       }
     }
   ],

@@ -16,7 +16,7 @@
 import { ColorUtils, Document, NodeIO } from '@gltf-transform/core';
 import { KHRMaterialsVariants, KHRMaterialsClearcoat, KHRMaterialsSpecular, ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import sharp from 'sharp';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -378,7 +378,7 @@ const volute = part('volute_casing');
   add(volute, rev([[0.6505, 0.043], [0.6505, 0.060], [0.660, 0.074], [0.668, 0.067, 's'], [0.690, 0.060, 's'], [0.738, 0.0555, 's'], [0.7785, 0.055], [0.7785, 0.043], [0.6505, 0.043]], { seg: 56 }), 'paint_blue');
   add(volute, rev([[0.632, 0.0482], [0.632, 0.0574], [0.650, 0.0574], [0.650, 0.0482], [0.632, 0.0482]], { seg: 48 }), 'bronze');                       // replaceable wear ring
   // discharge nozzle (DN50, vertical)
-  add(volute, rev([[yTop - 0.042, 0.0375], [yTop - 0.042, 0.0452], [yTop - 0.034, 0.0463, 's'], [0.560, 0.0463, 's'], [0.5985, 0.0455], [0.5985, 0.034], [yTop - 0.042, 0.0375]], { axis: 'y', cx: X_PUMP, seg: 48 }), 'paint_blue');
+  add(volute, rev([[yTop - 0.042, 0.0375], [yTop - 0.042, 0.0450], [yTop - 0.006, 0.0453], [yTop + 0.004, 0.0459, 's'], [0.560, 0.0459, 's'], [0.5985, 0.0455], [0.5985, 0.034], [yTop - 0.042, 0.0375]], { axis: 'y', cx: X_PUMP, seg: 48 }), 'paint_blue');
   // rim where the bracket bolts on (the cover sits clamped between the two)
   add(volute, rev([[0.534, 0.1275], [0.534, 0.180], [0.536, 0.182], [0.550, 0.182], [0.553, 0.179], [0.556, 0.174], [0.556, 0.1275], [0.534, 0.1275]], { seg: 72 }), 'paint_blue');
   // drain plug at the lowest point of the spiral, on the open side
@@ -399,9 +399,19 @@ const volute = part('volute_casing');
   // the crotch between the beginning of the spiral and the outlet is filled with metal: a thick web with a hollow, rounded edge, so the
   // outlet grows out of the casing instead of standing behind it
   {
-    const P0c = [0.040, 0.556], P1c = [0.146, 0.412], C = [0.050, 0.462], edge = Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t; return [0, 1].map((k) => u * u * P0c[k] + 2 * u * t * C[k] + t * t * P1c[k]); });
-    const poly = [...edge, [0.110, 0.400], [0.060, 0.440], [0.030, 0.470], [0.030, 0.556]];
-    add(volute, prismX(poly, X_PUMP - 0.026, X_PUMP + 0.026, 0.014, 4), 'paint_blue');
+    const P0c = [0.040, 0.574], P1c = [0.160, 0.402], C = [0.055, 0.468], back = [[0.0395, 0.573], [0.040, 0.510], [0.046, 0.474], [0.080, 0.440], [0.120, 0.414], [0.157, 0.4]];
+    const N = 28, M = 14, half = 0.030, ring = [], lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, u = 1 - t, E = [0, 1].map((k) => u * u * P0c[k] + 2 * u * t * C[k] + t * t * P1c[k]), q = t * (back.length - 1), b = Math.min(back.length - 2, Math.floor(q)), B = lerp(back[b], back[b + 1], q - b), deep = 0.62, w = half * (1 - 0.35 * t * t);
+      const loop = Array.from({ length: M + 1 }, (_, k) => { const f = (k / M - 0.5) * Math.PI, [z, y] = lerp(E, B, deep * (1 - Math.cos(f))); return [X_PUMP + w * Math.sin(f), y, z]; });
+      loop.push([X_PUMP + w, B[1], B[0]], [X_PUMP - w, B[1], B[0]]);
+      ring.push(loop);
+    }
+    const L = M + 3, pos = [], tri = (...v) => v.forEach((x) => pos.push(...x));
+    for (let i = 0; i < N; i++) for (let k = 0; k < L; k++) { const a = ring[i][k], b = ring[i][(k + 1) % L], c = ring[i + 1][(k + 1) % L], d = ring[i + 1][k]; tri(a, c, b); tri(a, d, c); }
+    for (let k = 1; k < L - 1; k++) { tri(ring[0][0], ring[0][k], ring[0][k + 1]); tri(ring[N][0], ring[N][k + 1], ring[N][k]); }
+    const web = new THREE.BufferGeometry(); web.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); web.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+    add(volute, toCreasedNormals(web, 0.7), 'paint_blue');
   }
   // gauge tapping on the discharge nozzle
   add(volute, [rev([[0.036, 0.0], [0.036, 0.0135], [0.053, 0.0125], [0.055, 0.011], [0.055, 0.0]], { axis: 'z', cx: X_PUMP, cy: 0.546, seg: 20 })], 'paint_blue');
@@ -432,7 +442,7 @@ const suctionFlange = part('suction_flange');
 const dischargeFlange = part('discharge_flange');
 {
   const y1 = 0.6205, t = 0.0215, ax = { axis: 'y', cx: X_PUMP };
-  add(dischargeFlange, rev([[0.570, 0.0456], [0.570, 0.0466], [0.586, 0.0495, 's'], [0.595, 0.056, 's'], [0.5995, 0.063], [0.602, 0.063], [0.602, 0.0456], [0.570, 0.0456]], { ...ax, seg: 48 }), 'paint_blue');
+  add(dischargeFlange, rev([[0.562, 0.0440], [0.574, 0.0466], [0.586, 0.0495, 's'], [0.595, 0.056, 's'], [0.5995, 0.063], [0.602, 0.063], [0.602, 0.0440], [0.562, 0.0440]], { ...ax, seg: 48 }), 'paint_blue');
   add(dischargeFlange, flange(y1 - t, y1, 0.0825, 0.034, 4, 0.0625, 0.0092, { axis: 'y' }), 'paint_blue');
   add(dischargeFlange, disc(y1 - 0.0005, y1 + 0.0035, 0.051, { ch: 0.0006, hole: 0.0342, ...ax, seg: 52 }), 'steel_machined');
   const at = ringOf(4, (a) => [X_PUMP + 0.0625 * Math.cos(a), 0.0625 * Math.sin(a)], Math.PI / 4);
