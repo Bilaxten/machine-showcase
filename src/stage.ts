@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, Box3, CanvasTexture, Color, DirectionalLight, EquirectangularReflectionMapping, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
-  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLRenderer,
+  VSMShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, SRGBColorSpace, Vector3, WebGLCubeRenderTarget, WebGLRenderer,
 } from 'three';
 import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -186,6 +186,8 @@ export class Stage {
   private shadowTick = 0;
   /** Resolves when the studio environment map is in place (the first frame must not show unlit metal). */
   readonly envReady: Promise<void>;
+  /** Kept so that a rebuild fills the same texture: the room floors hold on to it too. */
+  private envTarget: WebGLCubeRenderTarget | null = null;
 
   constructor(container: HTMLElement, product: Product) {
     const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -204,6 +206,9 @@ export class Stage {
     this.scene.environmentIntensity = ENV_INTENSITY;
     this.scene.environmentRotation.y = ENV_TURN;
     this.envReady = this.loadEnvironment(renderer);
+    // A browser may drop the GPU memory of a tab in the background. three uploads models and images again, but the environment map was
+    // drawn on the GPU and comes back empty (black metal), so it is made again.
+    renderer.domElement.addEventListener('webglcontextrestored', () => { void this.loadEnvironment(renderer); });
     const key = new DirectionalLight(0xffffff, KEY_INTENSITY);
     key.position.copy(KEY_DIR).multiplyScalar(10);
     key.castShadow = true;
@@ -747,7 +752,8 @@ export class Stage {
         }
         tex.mapping = EquirectangularReflectionMapping;
         performance.mark('sc:env-hdr');
-        this.scene.environment = pmrem.fromEquirectangular(tex).texture;
+        this.envTarget = pmrem.fromEquirectangular(tex, this.envTarget);
+        this.scene.environment = this.envTarget.texture;
         tex.dispose();
       } catch (err) {
         console.warn('studio environment not available, using the fallback room', err);
