@@ -178,9 +178,10 @@ async function boot() {
 
   // ---- go -----------------------------------------------------------------------------------
   const deep = readHash();
-  const startFree = !!embed || ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section', 'dims'].some((k) => deep.has(k));
+  const startFree = !!embed || ['hotspot', 'explode', 'tour', 'view', 'airflow', 'section', 'dims', 'cam'].some((k) => deep.has(k));
   el.body.dataset.mode = startFree ? 'free' : 'intro';
   hotspots.visible = startFree;
+  el.header.inert = !startFree;
   stage.autoRotate = !startFree;
   app.text.setText();
   app.framing.updateInsets();

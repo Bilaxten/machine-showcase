@@ -71,9 +71,18 @@ export function installCards(app: App): CardsApi {
     ta.remove();
     return ok;
   };
+  let cam: Promise<typeof import('./cam')> | undefined;
+  const loadCam = () => (cam ??= import('./cam'));
+  app.bus.on('mode', (m) => { if (m === 'free') void loadCam(); }); // ready before the first Copy (a clipboard write must follow the press closely)
   const viewLink = async () => {
     app.url.flushHash(); // the link carries the state on screen, not the one 150 ms ago
-    return location.href;
+    // the camera goes into this copy of the address only; a tour step sets its own
+    if (modeOf() !== 'free') return location.href;
+    const { camOf } = await loadCam();
+    const u = new URL(location.href), h = new URLSearchParams(u.hash.slice(1));
+    h.set('cam', camOf(app));
+    u.hash = h.toString().replace(/%2C/g, ',');
+    return u.href;
   };
   const copyLink = async () => {
     const url = await viewLink();
@@ -271,7 +280,7 @@ export function installCards(app: App): CardsApi {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     if (!hotspots.openId || modeOf() !== 'free' || app.about.isOpen) return;
-    if ((e.target as HTMLElement).closest('input, textarea, select, [role="tab"]')) return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, [role="tab"], #stage')) return;
     e.preventDefault();
     step(e.key === 'ArrowRight' ? 1 : -1);
   });

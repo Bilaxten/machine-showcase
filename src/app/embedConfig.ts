@@ -3,6 +3,7 @@ import { t, type Lang } from '../types';
 import { Modal } from '../ui';
 import type { App } from './context';
 import { DEFAULT_TOOLS, EMBED_TOOLS, type EmbedTool } from './embed';
+import { baseSearch } from './peer';
 
 /** What the dialog lets the visitor choose; the address and the snippet are built from it. */
 interface Options {
@@ -24,6 +25,10 @@ const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, M
 /** The address of the embedded viewer: only the options that differ from the defaults. */
 export function embedUrl(app: App, o: Options): string {
   const p = new URLSearchParams({ embed: '1' });
+  // the product of this page, and the setup chosen on it (the configurator's code, read from the hash like any link's)
+  const product = new URLSearchParams(baseSearch).get('product');
+  if (product) p.set('product', app.product.id);
+  const cfg = app.config?.code ? `#cfg=${app.config.code}` : '';
   if (o.lang !== 'en') p.set('lang', o.lang);
   if (o.accent) p.set('accent', o.accent.slice(1));
   if (o.env !== 'studio') p.set('env', o.env);
@@ -32,7 +37,7 @@ export function embedUrl(app: App, o: Options): string {
   if (tools.join() !== DEFAULT_TOOLS.filter((x) => offered(app).includes(x)).join()) p.set('tools', tools.join(','));
   if (o.story) p.set('story', '1');
   if (o.transparent) p.set('bg', 'transparent');
-  return `${location.origin}${location.pathname}?${p.toString().replace(/%2C/g, ',')}`;
+  return `${location.origin}${location.pathname}?${p.toString().replace(/%2C/g, ',')}${cfg}`;
 }
 
 /** The copy-ready snippet. */

@@ -89,6 +89,7 @@ export function installUrl(app: App): UrlApi {
     const hs = h.get('hotspot');
     if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();
+    if (h.has('cam')) (await import('./cam')).applyCam(app, h.get('cam'));
   };
   // through app.url so modules that wrap applyHash (environment: #env=wing) see hash changes too
   // a link pasted into this tab is a whole state of its own: the viewer goes back to how it opens, then the link's keys apply on top
