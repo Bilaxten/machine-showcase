@@ -10,7 +10,7 @@ export async function smokeIdeas({ newContext, check, url, ready, settle, watch 
     // hold the model back, so "before the canvas" is a state the test can look at
     // the model is held until the check has looked at the still (a gate, not a timer: a slow machine cannot let it finish first)
     let release; const gate = new Promise((r) => { release = r; });
-    await page.route('**/model.glb', async (route) => { await gate; await route.continue(); });
+    await page.route('**/model*.glb', async (route) => { await gate; await route.continue(); }); // the light model too: it loads first
     await page.goto(`${url}#lang=en`);
     await page.waitForFunction(() => { const i = document.querySelector('#loader .poster img'); return i && i.complete && i.naturalWidth > 0 && getComputedStyle(i).opacity === '1'; }, null, { timeout: 8000 }).catch(() => {});
     const early = await S(page, () => { const i = document.querySelector('#loader .poster img'); const r = i?.getBoundingClientRect(); return { src: i?.dataset.still, w: i?.naturalWidth, vis: !!i && getComputedStyle(i).opacity === '1' && r.width >= innerWidth - 1 && r.height >= innerHeight - 1, state: document.body.dataset.state, live: !!window.__showcase, bar: !!document.querySelector('#loader #progress') }; });
