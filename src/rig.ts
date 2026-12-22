@@ -906,7 +906,8 @@ export class Rig {
   }
 
   private liftSize() {
-    if (!this.restRadius) this.restRadius = this.bounds().getBoundingSphere(new Sphere()).radius;
+    // not bounds(): with doors that box plans without the lifts and asks for this size again
+    if (!this.restRadius) this.restRadius = new Box3().setFromObject(this.root).getBoundingSphere(new Sphere()).radius;
     return this.restRadius * LIFT_FRAC;
   }
 

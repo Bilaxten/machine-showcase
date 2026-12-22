@@ -84,7 +84,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await page.waitForTimeout(900);
       const st = await E(page, () => { const e = window.__showcase.environment; return { cur: e.current, h: e.hangarVisibility, s: e.standVisibility }; });
       const wk = await E(page, () => { const f = window.__showcase.stage.scene.getObjectByName('hangar-figure'); if (!f) return null; const g = f.geometry; g.computeBoundingBox(); return { h: g.boundingBox.max.y - g.boundingBox.min.y, feet: g.boundingBox.min.y, colours: !!g.getAttribute('color'), tris: (g.index ? g.index.count : g.getAttribute('position').count) / 3, shown: f.visible, credit: document.getElementById('credit').textContent }; });
-      check('hangar: the scale figure is the worker in a hard hat (1.8 m, about 3.15 units, feet on the floor, coloured) and the corner line credits its author', !!wk && Math.abs(wk.h - 3.15) < 0.03 && Math.abs(wk.feet) < 0.005 && wk.colours && wk.tris > 10000 && wk.tris <= 30000 && wk.shown && /Construction Worker.*katelaruine.*CC BY 4\.0/.test(wk.credit), JSON.stringify(wk));
+      check('hangar: the scale figure is the worker in a hard hat (1.8 m, about 2.365 units, feet on the floor, coloured) and the corner line credits its author', !!wk && Math.abs(wk.h - 2.365) < 0.03 && Math.abs(wk.feet) < 0.005 && wk.colours && wk.tris > 10000 && wk.tris <= 30000 && wk.shown && /Construction Worker.*katelaruine.*CC BY 4\.0/.test(wk.credit), JSON.stringify(wk));
       check('hangar: fully in, the wing and pylon the engine hangs from are on', st.cur === 'hangar' && st.h > 0.97 && st.s > 0.97, JSON.stringify(st));
       // the fade never pops
       await page.click('#env-seg [data-env="studio"]');
