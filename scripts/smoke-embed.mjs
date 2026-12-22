@@ -194,7 +194,7 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await page.click('#btn-viewlink');
       await page.click('#vl-embed');
       await page.waitForSelector('#embed-config.open');
-      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#vl-embed .lbl')) === 'Sitenize göm' && (await page.textContent('#ecfg-title')) === "Showroom'u sitenize gömün" && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
+      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#vl-embed .lbl')) === 'Siteye göm' && (await page.textContent('#ecfg-title')) === "Showroom'u sitenize gömün" && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
       await page.keyboard.press('Escape');
       await page.click('#btn-viewlink');
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#vl-png')]);

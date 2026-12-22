@@ -35,7 +35,7 @@ const t2 = {
     configure: 'Yapılandır', configureTitle: 'Yapılandır', configureLabel: 'Bu ürünü yapılandır', configureClose: 'Kapat', configureYours: 'Yapılandırmanız', configureReset: 'Sıfırla', configureOptions: 'Seçenekler',
     switchProduct: 'Ürünü değiştir', switchLabel: 'Ürün', switchNow: 'Gösterilen', sampleProducts: '{n} örnek ürün',
     quoteShort: 'Teklif', quoteSetup: 'Bu yapılandırma için teklif iste',
-    helpAbout: 'Yardım ve bilgi', embedShare: 'Sitenize göm', techDetails: 'Teknik ayrıntılar',
+    helpAbout: 'Yardım ve bilgi', embedShare: 'Siteye göm', techDetails: 'Teknik ayrıntılar',
     spinName: 'Dönüş', stateOn: 'açık', stateOff: 'kapalı', scene: 'Sahne',
     tabParts: 'Parçalar', tabConfigure: 'Yapılandır', partOf: '{group} grubunun parçası',
     tourStart: 'Turu başlat', cfgHint: 'Motor, taban ve boya Yapılandır sekmesinde değişir.', helpShort: 'Yardım',
