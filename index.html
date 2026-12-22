@@ -59,6 +59,25 @@
           });
         })();
       }
+      /* 'light' on a phone GPU that is too small for the finished surfaces (README "Light tier"): the light model stays and gets plain, cheap surfaces.
+         Decided once, before any model byte is asked for, so the look never changes under the visitor. In this order: ?gpu=light|full (tests), what
+         this device measured on an earlier visit (src/app/loop.ts), the name of the GPU, the memory. Mice and Apple devices are never asked. */
+      function tier() {
+        var q = /[?&]gpu=(light|full)/.exec(location.search), n = '', mem = navigator.deviceMemory || 8, s, g, x;
+        if (q) return q[1];
+        if (!matchMedia('(pointer: coarse)').matches) return 'full';
+        try { s = JSON.parse(localStorage.getItem('sc-gpu')); if (s && Date.now() - s.t < 12096e5) return s.v; } catch (err) {}
+        if (/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)) return 'full';
+        try {
+          g = document.createElement('canvas').getContext('webgl');
+          x = g.getExtension('WEBGL_debug_renderer_info');
+          n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+          g.getExtension('WEBGL_lose_context').loseContext();
+        } catch (err) {}
+        /* Mali-G52 MC2 and its like: two or three small cores; Adreno up to the 61x; PowerVR before the D series */
+        if (/Mali-(4\d\d|T\d|G3|G5[127](?! M[CP]([4-9]|1\d))|G7[12] M[CP][1-3]\b)|Adreno[^\d]*([2-5]\d\d|6[01]\d|70\d)\b|PowerVR.*(Rogue|SGX|BX)/i.test(n)) return 'light';
+        return mem <= 2 || (mem <= 4 && !/Mali|Adreno|PowerVR|Xclipse|Immortalis/i.test(n)) ? 'light' : 'full';
+      }
       /* the product name is the first thing on screen after the poster */
       function paintName(p) {
         var nm = document.getElementById('loader-name'), q = /[#?&]lang=(tr|en)\b/.exec(location.hash + location.search), tr = q ? q[1] === 'tr' : /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
@@ -85,7 +104,14 @@
             try { new PerformanceObserver(function (l, o) { o.disconnect(); fire(); }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch (x) { fire(); }
             setTimeout(fire, 1200); /* a browser that reports no such entry, or a hidden tab: never wait longer than this */
           });
-          function full() { return painted.then(function () { return fetch(dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }); }).then(function (r) { return pull(ok(r, pm.m)); }); }
+          e.light = pm.l ? dir + (pm.d ? pm.d + '?v=' + pm.dv : pm.l + '?v=' + pm.lv) : ''; /* the light tier's final model: a middle one where the build made it, else the light one itself */
+          e.tier = painted.then(function () { return (document.documentElement.dataset.gpu = e.light ? tier() : 'full'); });
+          function full() {
+            return e.tier.then(function (t) {
+              if (t === 'light' && !pm.d) return e.lite; /* one download, nothing to swap */
+              return fetch(t === 'light' ? e.light : dir + pm.m + '?v=' + pm.v, { cache: 'force-cache' }).then(function (r) { return pull(ok(r, pm.m)); });
+            });
+          }
           e.lite = pm.m && pm.l ? painted.then(function () { return fetch(dir + pm.l + '?v=' + pm.lv, { cache: 'force-cache', priority: 'high' }); }).then(function (r) { return ok(r, pm.l).arrayBuffer(); }) : null;
           if (e.lite) e.lite.catch(function () {});
           e.glb = !pm.m ? Promise.resolve(null) : slow && e.lite ? e.lite.then(full, full) : full();

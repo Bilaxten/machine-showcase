@@ -125,6 +125,9 @@ node scripts/build-ar.mjs turbofan        # the AR files, plain materials, fan 3
 - The coloured faces of the cutaway travel as outlines (`extras.cuts` on the part node) and are built by `src/look/cut.ts`: blue low pressure, teal intermediate, gold high pressure, brick red static walls.
 - Surfaces (paint, brushed metal, perforated lining, heat colours) are computed in `src/look/surface.ts`, loaded with the full model; the light model carries plain numbers and vertex colours instead.
 
+- Nothing in `src/look` may block the page: `applyLook` stays under 100 ms at 4x CPU slowdown (marks `sc:look-start`, `sc:look-end`). What takes longer is measured at build time, like the pump's corner shade: `scripts/model/pump-shade.mjs` writes `src/look/pump-shade.json` (27 kB on the way, loaded only with the pump) through `scripts/make-lite.mjs`.
+- Parts dimmed round an open card draw only their front faces (`Rig.settleSides`): GPU culling only, no other shader.
+
 Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 + z^2); every part group node sits at the origin, so rotating a group about X spins it on the axis, and explode moves it along X.
 
 ## Second product: centrifugal pump set (`?product=pump-set`)
@@ -256,6 +259,15 @@ A cold open shows a live model after the first ~120 kB instead of after the whol
 - **What waits for the full model:** Save PNG (`app.lod.whenFull`). Everything else works on the proxy and keeps working across the swap. The soft-switch peer reports ready only after its own swap.
 - **Data Saver / 2g:** the proxy is fetched first and the full model starts only after it (the proxy gets the whole link); both are still fetched, since the viewer needs the full model for close-ups. **Embeds** use the same path.
 - **Adding a product:** `npm run build` makes its lite file; check the sizes it prints (target 80 to 130 kB over the wire) and that the silhouette holds (`node scripts/smoke-lite.mjs` also runs the swap).
+
+## Light tier (weak phone GPUs)
+
+The finished look (surface code, clear coat, 0.4 M triangles) is too much for small phone GPUs such as the Mali-G52 MC2. They get the same viewer with cheaper drawing; phones that can afford it, tablets and desktops are not touched.
+
+- **Who gets it** (`index.html`, `tier`; decided once, after the first paint and before any model byte is requested, so nothing changes under the visitor): `?gpu=light` or `?gpu=full` forces it; then what this device measured on an earlier visit (`localStorage` `sc-gpu`, 14 days); then, on touch devices that are not Apple's, the GPU's name (Mali-4xx/T/G3x/G51/G52/small G57/G71/G72, Adreno up to 61x and 70x, PowerVR Rogue and BX) or 2 GB of memory. The result is `<html data-gpu>` and `__showcase.gpu`. The scroll story always uses the full look.
+- **Found out late** (`src/app/loop.ts`, `src/app/lod.ts` `lighten`): a touch device with another name that stays slower than 24 fps for five seconds after the resolution step gets the light tier while it runs, through the same part swap as the proxy, never while a finger is down, the camera flies or the machine opens. It is remembered.
+- **What it draws:** the turbofan keeps `model-lite.glb` (76,000 triangles; the full model is never downloaded), the pump set gets `model-mid.glb` (45,000 triangles, from the same script as the lite file, `mid` in `scripts/model/lite-pump-set.mjs`). `src/look/light.ts` shortens three.js' lighting for every lit material on the page, rooms included, draws the cowl's lines once into a texture with the full surface's own code, leaves `discard` out of the shader while there is no section, draws solid parts before the room (its floor is then not shaded behind the machine), draws ghosts one-sided and colours the section (`src/look/engine-cuts.json`, written by `scripts/make-lite.mjs`). `Stage.lightShadow` quarters the shadow map and its blur.
+- **Test:** `node scripts/smoke-light.mjs`.
 
 ## Merged build (speed + flow + factory)
 

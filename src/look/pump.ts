@@ -1,52 +1,27 @@
 import { Color, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGBAFormat, RGFormat, RepeatWrapping, UnsignedByteType, Vector3, type MeshPhysicalMaterial, type Object3D } from 'three';
 import { lookHook } from '../rig';
-import { CUT } from './cut';
+import { tone } from './cut';
 import { addToSection, setCutUniform, stepSection } from './section';
 import { addSurface, EXTRA, uniforms } from './surface';
 
 /**
- * Pump surfaces. Where dirt gathers and where paint wears is not painted by hand: the assembled set is dropped into a small grid once, blurred
- * at two radii, and the shader reads how much metal stands in front of each point (corner) while the bend of the surface marks its edges.
+ * Pump surfaces. Where dirt gathers and where paint wears is not painted by hand: the assembled set was dropped into a small grid once, blurred
+ * at two radii (scripts/model/pump-shade.mjs), and the shader reads how much metal stands in front of each point (corner) while the bend of
+ * the surface marks its edges.
  */
-const CELL = 0.012;
 const vol = { uVol: { value: null as Data3DTexture | null }, uV0: { value: new Vector3() }, uV1: { value: new Vector3(1, 1, 1) } };
 
-function occupancy(meshes: Mesh[]) {
-  const lo = new Vector3(1e9, 1e9, 1e9), hi = new Vector3(-1e9, -1e9, -1e9), a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3();
-  const pos: Float32Array[] = meshes.map((m) => { const at = m.geometry.attributes.position, out = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { p.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld); lo.min(p); hi.max(p); p.toArray(out, i * 3); } return out; });
-  lo.subScalar(CELL * 7); hi.addScalar(CELL * 7);
-  const nx = Math.ceil((hi.x - lo.x) / CELL), ny = Math.ceil((hi.y - lo.y) / CELL), nz = Math.ceil((hi.z - lo.z) / CELL), n = nx * ny * nz;
-  let g = new Float32Array(n), t = new Float32Array(n);
-  meshes.forEach((m, k) => {
-    const P = pos[k], ix = m.geometry.index, cnt = ix ? ix.count : P.length / 3;
-    for (let i = 0; i < cnt; i += 3) {
-      a.fromArray(P, (ix ? ix.getX(i) : i) * 3); b.fromArray(P, (ix ? ix.getX(i + 1) : i + 1) * 3); c.fromArray(P, (ix ? ix.getX(i + 2) : i + 2) * 3);
-      b.sub(a); c.sub(a);
-      const s = Math.max(1, Math.ceil(Math.max(b.length(), c.length(), p.copy(b).sub(c).length()) / (CELL * 0.7)));
-      for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) {
-        p.copy(a).addScaledVector(b, u / s).addScaledVector(c, v / s).sub(lo).divideScalar(CELL);
-        g[(p.x | 0) + nx * ((p.y | 0) + ny * (p.z | 0))] = 1;
-      }
-    }
-  });
-  const blur = (step: number, len: number, rad: number) => { // running box along one axis
-    const w = 1 / (2 * rad + 1);
-    for (let i = 0; i < n; i++) if (Math.floor(i / step) % len === 0) {
-      let sum = 0;
-      for (let k = 0; k <= rad; k++) sum += g[i + k * step];
-      for (let k = 0; k < len; k++) { t[i + k * step] = sum * w; if (k + rad + 1 < len) sum += g[i + (k + rad + 1) * step]; if (k - rad >= 0) sum -= g[i + (k - rad) * step]; }
-    }
-    [g, t] = [t, g];
-  };
-  const pass = (r: number) => { blur(1, nx, r); blur(nx, ny, r); blur(nx * ny, nz, r); };
-  const out = new Uint8Array(n * 2);
-  pass(1); pass(1);
-  for (let i = 0; i < n; i++) out[i * 2] = Math.min(255, g[i] * 400);
-  pass(3); pass(2);
-  for (let i = 0; i < n; i++) out[i * 2 + 1] = Math.min(255, g[i] * 700);
+/** The grid's file (its layout: scripts/model/pump-shade.mjs). Without it the surfaces simply have no corners. */
+export async function loadShade(): Promise<void> {
+  if (vol.uVol.value) return;
+  const text = await import('./pump-shade.json').then((m) => atob(m.default.grid), () => '');
+  const raw = Uint8Array.from(text, (c) => c.charCodeAt(0)), view = new DataView(raw.buffer), size = [1, 1, 1];
+  if (text) { size.forEach((_, k) => { size[k] = view.getUint16(k * 2, true); }); for (const [v, o] of [[vol.uV0.value, 8], [vol.uV1.value, 20]] as const) v.set(view.getFloat32(o, true), view.getFloat32(o + 4, true), view.getFloat32(o + 8, true)); }
+  const [nx, ny, nz] = size, n = nx * ny * nz, out = new Uint8Array(n * 2);
+  if (text) for (let c = 0; c < 2; c++) for (let i = 0, left = 0; i < n; i++) { if (i % nx === 0) left = 0; out[i * 2 + c] = left = (left + raw[32 + c * n + i]) & 255; }
   const tex = new Data3DTexture(out, nx, ny, nz);
   tex.format = RGFormat; tex.type = UnsignedByteType; tex.minFilter = tex.magFilter = LinearFilter; tex.unpackAlignment = 1; tex.needsUpdate = true;
-  vol.uVol.value = tex; vol.uV0.value.copy(lo); vol.uV1.value.set(nx, ny, nz).multiplyScalar(CELL);
+  vol.uVol.value = tex;
 }
 
 /** Fine grain (paint skin, sand-cast skin): a small tiling normal map made here, laid on along the main axis of the surface. */
@@ -119,33 +94,17 @@ const SET: Record<string, { k: string; c?: [number, number, number]; r?: number;
   guard_mesh: { k: 'psheet', c: [0.56, 0.235, 0.006] },
 };
 
-/** Cut faces: castings and frames brick red, the turning group blue, bronze stays bronze, bolts and bearings grey (the engine's colours). */
-const TURNS = /^(shaft|impeller|coupling|coupling_hub_pump)$/;
-function tone(mat: string, part: string): [string, string, number] | null {
-  if (mat === 'plastic_black' && /^(shaft|casing_cover)$/.test(part)) return ['seal', CUT.ip, 6]; // the two rings of the shaft seal
-  if (/^(guard_|nameplate|mark)/.test(mat)) return null;
-  if (mat === 'bronze') return ['bronze', CUT.hp, 2];
-  if (mat === 'rubber' || mat === 'plastic_black') return ['soft', '#2f3238', 4];
-  if (mat === 'fastener') return ['bolt', CUT.fixed, 5];
-  if (mat === 'rotor_steel' || TURNS.test(part)) return ['turn', CUT.lp, 3];
-  if (mat === 'cast_iron' && part === 'motor') return ['core', CUT.core, 1];
-  return ['cast', CUT.shell, 0];
-}
-
 export function pumpLook(root: Object3D): void {
   root.updateMatrixWorld(true);
   for (const [k, g] of Object.entries(SURF)) { addSurface(k, g); EXTRA[k] = HEAD; }
   Object.assign(uniforms, vol, { uGrain: { value: grain() } });
-  const meshes: Mesh[] = [], mats = new Set<MeshStandardMaterial>();
+  const mats = new Set<MeshStandardMaterial>();
   root.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;
     m.userData.space = new Matrix4().copy(m.matrixWorld);
-    let top: Object3D = m; while (top.parent && top.parent !== root) top = top.parent;
-    if (!/__(m1|m3|b2)$/.test(`${top.name}`)) meshes.push(m); // the parts of the default configuration
     mats.add(m.material as MeshStandardMaterial);
   });
-  occupancy(meshes);
   const mid = (n: string) => { const o = root.getObjectByName(n), p = new Vector3(), lo = new Vector3(1e9, 1e9, 1e9), hi = new Vector3(-1e9, -1e9, -1e9); o?.traverse((x) => { const m = x as Mesh; if (!m.isMesh) return; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; for (const v of [b.min, b.max]) { p.copy(v).applyMatrix4(m.matrixWorld); lo.min(p); hi.max(p); } }); return lo.add(hi).multiplyScalar(0.5); };
   const s = mid('shaft'), d = mid('discharge_flange');
   for (const mat of mats) {

@@ -17,7 +17,7 @@ export const uniforms = {
 /** Phones and tablets draw fewer terms: cheap noise, no perforation. The same test as the rest of the viewer (src/stage.ts). */
 const LOW = window.matchMedia('(pointer: coarse)').matches;
 
-const COMMON = /* glsl */`
+export const COMMON = /* glsl */`
 varying vec3 vP; varying vec3 vLkW; uniform vec4 uM; uniform vec4 uEnv; uniform float uShell;
 vec3 lkBr; float lkAn; float lkAo; vec3 lkW; vec3 lkN;
 float lkHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -59,7 +59,7 @@ float lkOpen(vec3 N) { // the same for the diffuse light
 `;
 
 /** Each surface edits: c colour, ro roughness, me metalness, h height (model units), lkBr/lkAn brush direction and strength, lkAo occlusion. */
-const KINDS: Record<string, string> = {
+export const KINDS: Record<string, string> = {
   cowl: /* glsl */`
     float xr = P.x + 0.045 * P.y * (1.0 - smoothstep(-4.8, -3.7, P.x));
     if (!lkFr) { c = vec3(0.115, 0.150, 0.125) * (0.8 + 0.4 * lkNoise(P * 3.0)); ro = 0.65; me = 0.0; float rib = lkLine(mod(P.x + 0.2, 0.42) - 0.21, 0.02, px) * step(0.97, uShell); c *= 1.0 + 1.2 * rib; }

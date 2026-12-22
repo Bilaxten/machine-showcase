@@ -7,7 +7,7 @@ import type { Product } from './types';
 export type Progress = (fraction: number) => void;
 
 /** Handles the inline script in index.html starts before any module code runs (see there). */
-export interface Early { base: string; id?: string; product?: Promise<Product>; glb?: Promise<ArrayBuffer | null>; lite?: Promise<ArrayBuffer> | null; loaded: number; total: number }
+export interface Early { base: string; id?: string; product?: Promise<Product>; glb?: Promise<ArrayBuffer | null>; lite?: Promise<ArrayBuffer> | null; /** weak GPU or not, and the model file of the light tier (index.html) */ tier?: Promise<string>; light?: string; loaded: number; total: number }
 
 type GLTF = import('three/examples/jsm/loaders/GLTFLoader.js').GLTF;
 
@@ -49,7 +49,7 @@ function glbExtensions(buf: ArrayBuffer): string {
 }
 
 /** What loadModel hands back: the scene to build the viewer on, and (when that is the lite proxy) the promise of the full one. */
-export interface Loaded { root: Group; lite: boolean; full?: Promise<Group | null> }
+export interface Loaded { root: Group; lite: boolean; full?: Promise<Group | null>; /** The light tier's model, for a device that turns out too slow (src/app/lod.ts). */ light?: () => Promise<Group | null> }
 
 /**
  * Returns the model scene. A GLB is parsed by a lazily imported GLTFLoader with the Meshopt decoder; Draco and KTX2 (and their wasm)
@@ -83,11 +83,13 @@ export async function loadModel(product: Product, base: string, renderer: import
   fullBuf.then(() => { fullIn = true; }, () => undefined);
   const liteBuf = own && early!.lite ? early!.lite.catch(() => null) : null;
 
-  // surfaces, extra geometry and cut faces of the full model: fetched beside it, a failure leaves the plain model
-  const look = import('./look/index').catch(() => null);
+  // surfaces, extra geometry and cut faces of the full model: fetched beside it, a failure leaves the plain model. The light tier has its own, for every model it shows
+  const tier = (own && early!.tier) || Promise.resolve('full');
+  const lightLook = () => import('./look/light').then((m) => m.applyLight).catch(() => null);
+  const look = tier.then((t) => (t === 'light' ? lightLook() : import('./look/index').then((m) => m.applyLook).catch(() => null)));
 
   /** Parses one GLB into a scene (shared by the proxy and the full model); only the full model gets its surfaces and cut faces (src/look). */
-  const parse = async (buffer: ArrayBuffer, isFull = false): Promise<Group> => {
+  const parse = async (buffer: ArrayBuffer, isFull = false, own = look): Promise<Group> => {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const json = glbExtensions(buffer);
@@ -107,10 +109,12 @@ export async function loadModel(product: Product, base: string, renderer: import
     const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
     disposables.forEach((d) => d.dispose());
     expandRings(gltf.scene);
-    const styled = isFull && (await look)?.applyLook(gltf.scene as Group);
+    const styled = (isFull || (await tier) === 'light') && await (await own)?.(gltf.scene as Group, renderer);
     if (!styled) tuneMaterials(gltf.scene);
     return gltf.scene as Group;
   };
+
+  const light = own && early!.light ? () => fetchBuffer(early!.light!, () => undefined).then((b) => parse(b, true, lightLook())).catch(() => null) : undefined;
 
   // the proxy is used only when it is in first: a full model that is already there (a warm visit) is shown as it is
   let lite: ArrayBuffer | null = null;
@@ -129,12 +133,12 @@ export async function loadModel(product: Product, base: string, renderer: import
     performance.mark('sc:parse-end');
     onProgress(1);
     const full = fullBuf.then((b) => parse(b, true)).catch((err) => { console.error(err); return null; });
-    return { root, lite: true, full };
+    return { root, lite: true, full, light };
   }
   const buffer = await fullBuf.finally(() => window.clearInterval(poll));
   performance.mark('sc:parse-start');
   const root = await parse(buffer, true);
   performance.mark('sc:parse-end');
   onProgress(1);
-  return { root, lite: false };
+  return { root, lite: false, light };
 }

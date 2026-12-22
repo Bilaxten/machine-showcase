@@ -15,6 +15,14 @@ function merged(meshes) {
   return [...by.values()];
 }
 
+/** Section faces for the light tier (src/look/light.ts), drawn along the light model's own lines: part node -> strips, as in `extras.cuts`. */
+export function engineCuts() {
+  const out = {}, r = (line) => line.flatMap(([x, y]) => [+x.toFixed(3), +y.toFixed(3)]);
+  const walk = (g) => { if (g.cuts.length) out[g.name] = g.cuts.map((c) => ({ c: c.c, k: c.k, a: r(c.a), b: r(c.b) })); for (const d of g.doors ?? []) walk(d); };
+  for (const g of buildEngine('lite')) walk(g);
+  return out;
+}
+
 export function engineDocument(quality = 'full') {
   const lite = quality === 'lite', doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene('turbofan'), made = new Map();
   doc.getRoot().setDefaultScene(scene);

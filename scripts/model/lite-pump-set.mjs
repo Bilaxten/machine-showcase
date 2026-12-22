@@ -1,3 +1,11 @@
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pumpShade } from './pump-shade.mjs';
+
 // The light pump set in the colours of the finished one (src/look/pump.ts). The paint materials keep their names, the configurator recolours
 // them; every material is final here: the viewer draws the numbers as they are.
 const SET = {
@@ -11,7 +19,9 @@ const SET = {
   guard_yellow: { c: [0.56, 0.235, 0.006], m: 0, r: 0.36 },
   guard_mesh: { c: [0.56, 0.235, 0.006], m: 0, r: 0.36 },
 };
-export default (kit, doc) => {
+/** The light tier stays on its model, and the light pump is too coarse for that: a middle one, near half the triangles of the full set. */
+export const mid = { ratio: 0.5, error: 0.004, keepBelow: 300, quantize: 13 };
+export default (kit, doc, level) => {
   for (const m of doc.getRoot().listMaterials()) {
     const n = m.getName(), s = SET[n], cast = n.endsWith('_cast'), coat = m.getExtension('KHR_materials_clearcoat');
     if (s?.c) m.setBaseColorFactor([...s.c, 1]);
@@ -42,7 +52,7 @@ export default (kit, doc) => {
   const read = (V, p, nor, o) => { const q = p.map((x, k) => (x + nor[k] * o - lo[k]) / CELL - 0.5), b = q.map(Math.floor), f = q.map((x, k) => x - b[k]); let s = 0; for (let c = 0; c < 8; c++) { const i = [c & 1, (c >> 1) & 1, c >> 2], m = b.map((x, k) => Math.min(N[k] - 1, Math.max(0, x + i[k]))); s += V[m[0] + nx * m[1] + nxy * m[2]] * i.reduce((w, x, k) => w * (x ? f[k] : 1 - f[k]), 1); } return s; };
   const ss = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   // only the parts of the first picture: the other motors and the skid appear on a click, long after the full model
-  kit.bake(/^(volute|bearing|motor__m2|base_frame__b1)/, (p, nor) => {
+  kit.bake(level === 'mid' ? /./ : /^(volute|bearing|motor__m2|base_frame__b1)/, (p, nor) => {
     if (!nor) return [1, 1, 1];
     const corner = ss(0.34, 0.95, read(near, p, nor, 0.02)), room = ss(0.12, 0.66, read(far, p, nor, 0.055));
     const k = (1 - 0.5 * corner) * (1 - 0.3 * room) * (1 - 0.3 * corner);
@@ -50,3 +60,14 @@ export default (kit, doc) => {
     return [q, q, q];
   });
 };
+
+/** The full surfaces' corner shade (pump-shade.mjs), measured again only when the model or the measuring changes. */
+export async function data(root) {
+  const model = readFileSync(join(root, 'public/products/pump-set/model.glb')), file = 'src/look/pump-shade.json';
+  const of = createHash('sha1').update(model).update(readFileSync(join(root, 'scripts/model/pump-shade.mjs'))).digest('hex').slice(0, 16);
+  const old = existsSync(join(root, file)) ? JSON.parse(readFileSync(join(root, file), 'utf8')) : null;
+  if (old?.of === of) return { [file]: old };
+  await MeshoptDecoder.ready;
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(new Uint8Array(model));
+  return { [file]: { of, grid: pumpShade(doc).toString('base64') } };
+}

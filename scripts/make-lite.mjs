@@ -12,6 +12,9 @@
 // scripts/model/lite-kit.mjs (plain materials + vertex colours, no JavaScript in the page). It runs on the simplified meshes.
 // A generated product exports `source()` (its own light document) and `key()` (what that depends on) instead: nothing is simplified then.
 //
+// A product whose light model is too coarse to stay on screen exports `mid` (settings): the same recipe then also writes model-mid.glb, the model
+// weak phones keep (README "Light tier"). `data()` returns further files that tier needs, by path.
+//
 // The source hash lives in the lite GLB itself (top-level `extras.liteOf`), so there is no sidecar file to forget. Runs in `prebuild`.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
@@ -19,7 +22,7 @@ import { compactPrimitive, createTransform, dedup, meshopt, prune, quantize, reo
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { liteKit } from './model/lite-kit.mjs';
@@ -50,12 +53,12 @@ function liteOf(file) {
 }
 
 /** meshopt simplification of one primitive; 'Permissive' lets edges collapse across normal/UV seams, 'Prune' drops tiny loose parts (sheet-metal models are full of both). */
-function simplifyPrim(d, prim, ratio) {
+function simplifyPrim(d, prim, ratio, error) {
   const pos = prim.getAttribute('POSITION'), idx = prim.getIndices();
   const pa = new Float32Array(pos.getCount() * 3), v = [0, 0, 0];
   for (let i = 0; i < pos.getCount(); i++) { pos.getElement(i, v); pa.set(v, i * 3); }
   const target = Math.floor((ratio * idx.getCount()) / 3) * 3;
-  const [dst] = MeshoptSimplifier.simplify(new Uint32Array(idx.getArray()), pa, 3, target, SETTINGS.error, ['Permissive', 'Prune']);
+  const [dst] = MeshoptSimplifier.simplify(new Uint32Array(idx.getArray()), pa, 3, target, error, ['Permissive', 'Prune']);
   prim.setIndices(d.createAccessor().setType('SCALAR').setArray(dst).setBuffer(idx.getBuffer()));
   compactPrimitive(prim);
 }
@@ -85,9 +88,19 @@ function pool(d) {
 const ids = readdirSync(productsDir).filter((d) => existsSync(join(productsDir, d, 'model.glb')) && (!only.length || only.includes(d)));
 let io;
 for (const id of ids) {
-  const src = join(productsDir, id, 'model.glb'), out = join(productsDir, id, 'model-lite.glb');
-  const hash = await sourceHash(src, id), own = await look(id);
-  if (!force && existsSync(out) && liteOf(out) === hash) { console.log(`lite ${id}: up to date (${kb(statSync(out).size)})`); continue; }
+  const own = await look(id);
+  await build(id, own, 'lite', SETTINGS);
+  if (own?.mid) await build(id, own, 'mid', { ...SETTINGS, ...own.mid });
+  for (const [file, value] of Object.entries((await own?.data?.(root)) ?? {})) {
+    const text = `${JSON.stringify(value)}\n`, path = join(root, file);
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) { writeFileSync(path, text); console.log(`lite ${id}: ${file} ${kb(text.length)}`); }
+  }
+}
+
+async function build(id, own, level, set) {
+  const src = join(productsDir, id, 'model.glb'), out = join(productsDir, id, `model-${level}.glb`);
+  const hash = await sourceHash(src, id);
+  if (!force && existsSync(out) && liteOf(out) === hash) { console.log(`${level} ${id}: up to date (${kb(statSync(out).size)})`); return; }
   if (!io) {
     await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
     io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -99,9 +112,9 @@ for (const id of ids) {
     for (const mesh of d.getRoot().listMeshes()) {
       for (const prim of mesh.listPrimitives()) {
         const n = (prim.getIndices()?.getCount() ?? 0) / 3;
-        if (n > SETTINGS.keepBelow) {
-          const ratio = Math.min(1, Math.max(SETTINGS.ratio, SETTINGS.floorTris / n));
-          simplifyPrim(d, prim, ratio);
+        if (n > set.keepBelow) {
+          const ratio = Math.min(1, Math.max(set.ratio, set.floorTris / n));
+          simplifyPrim(d, prim, ratio, set.error);
         }
         // lit and coloured like the full model (same attributes, so the same shader programs): positions, normals, UVs, colours; nothing else
         for (const sem of prim.listSemantics()) if (!['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'].includes(sem)) prim.setAttribute(sem, null);
@@ -113,7 +126,7 @@ for (const id of ids) {
   else await doc.transform(dedup(), weld(), lite);
   if (own?.default) {
     const kit = liteKit(doc);
-    await own.default(kit, doc);
+    await own.default(kit, doc, level);
     kit.finish();
   }
   await doc.transform(
@@ -123,8 +136,8 @@ for (const id of ids) {
     ...(own?.source
       ? [quantize({ quantizePosition: 14, quantizeNormal: 8, quantizationVolume: 'scene', pattern: /^[A-Z]/ }), pool, prune({ keepExtras: true }),
         (d) => { d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); }]
-      : [meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 })]),
+      : [meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: set.quantize, quantizeNormal: 8, quantizeTexcoord: 10 })]),
   );
   await io.write(out, doc);
-  console.log(`lite ${id}: ${kb(statSync(src).size)} ${Math.round(before)} tris -> ${kb(statSync(out).size)} ${Math.round(tris())} tris (${out})`);
+  console.log(`${level} ${id}: ${kb(statSync(src).size)} ${Math.round(before)} tris -> ${kb(statSync(out).size)} ${Math.round(tris())} tris (${out})`);
 }

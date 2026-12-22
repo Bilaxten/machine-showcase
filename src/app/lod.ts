@@ -20,6 +20,8 @@ export interface LodApi {
   whenFull(cb: () => void): void;
   /** Called by the swap (or by the boot when there is no proxy). */
   settle(full: boolean): void;
+  /** Set when the device may still move to the light tier; src/app/loop.ts calls it once, when the finished surfaces turn out too slow. */
+  lighten?: () => void;
 }
 
 export function createLod(lite: boolean): LodApi {
@@ -107,4 +109,23 @@ export async function swapToFull(app: App, full: Promise<Group | null>): Promise
     console.error(err);
     lod.settle(false);
   }
+}
+
+/**
+ * Light tier, found out late: the GPU's name said nothing (index.html `tier`), the frame times did. The light tier's model goes in the same way
+ * the full one did, at a moment when nobody drags, flies or opens the machine, and the device remembers it for its next visits.
+ */
+export async function lighten(app: App, light: () => Promise<Group | null>): Promise<void> {
+  const { stage, rig } = app;
+  let held = 0;
+  const down = (e: PointerEvent) => { if (e.type === 'pointerdown' || e.buttons) held = 1; }, up = () => { held = 0; };
+  for (const t of ['pointerdown', 'pointermove'] as const) addEventListener(t, down, true); // a finger that is down already shows by its moves
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up, true);
+  const root = await light();
+  while (held || stage.tweening || rig.exploding) await new Promise((r) => setTimeout(r, 250));
+  if (!root) return;
+  await swapToFull(app, Promise.resolve(root));
+  stage.lightShadow();
+  document.documentElement.dataset.gpu = 'light';
+  try { localStorage.setItem('sc-gpu', JSON.stringify({ v: 'light', t: Date.now() })); } catch { /* private mode: measured again next time */ }
 }
