@@ -1,6 +1,16 @@
 // Smoke checks for story mode, operating regimes and the section cut (hooked from smoke.mjs, runs on the built site).
 //   Called as smokeStory({ newContext, url, check, watch, ready, out }).
 
+/** Pixels in the cut colour of the static walls (brick red, src/look/cut.ts) in the middle of the viewer. */
+async function redPixels(page) {
+  const { default: sharp } = await import('sharp');
+  const { data, info } = await sharp(await page.screenshot({ clip: { x: 360, y: 120, width: 1000, height: 650 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let n = 0;
+  // red by hue, not by one exact value: the faces are shaded and hatched, and thin strips are blended at their edges
+  for (let i = 0; i < data.length; i += info.channels) { const [r, g, b] = [data[i], data[i + 1], data[i + 2]]; if (r > 70 && r > 1.6 * g && r > 1.6 * b && Math.abs(g - b) < 22) n++; }
+  return n;
+}
+
 export async function smokeStory({ newContext, url, check, watch, ready, out }) {
   const ctx = await newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -66,14 +76,10 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     const sec = await app(() => ({ t: window.__showcase.rig.sectionT, d: window.__showcase.rig.cut.value.w, calls: window.__showcase.stage.renderer.info.render.calls, hash: location.hash, out: document.querySelector('#engine-dock output').textContent }));
     check('section: the slider moves a clipping plane through the model and shows the cut', sec.t === 0.55 && sec.d < 100 && sec.out === '55%', JSON.stringify(sec));
     // the engine's cut faces are flat strips of its own (src/look/cut.ts), in brick red for the static walls: look for that red in the picture
-    const { default: sharp } = await import('sharp');
-    const red = async () => {
-      const { data, info } = await sharp(await page.screenshot({ clip: { x: 360, y: 120, width: 800, height: 600 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      let n = 0;
-      for (let i = 0; i < data.length; i += info.channels) if ([[143, 63, 54], [168, 96, 74]].some((c) => c.every((v, k) => Math.abs(data[i + k] - v) <= 8))) n++;
-      return n;
-    };
-    const redCut = await red();
+    // in X-ray (the open card's view) a cut face is see-through: look at it in Normal
+    await app(() => window.__showcase.rig.setViewMode('normal', true));
+    await page.waitForTimeout(700);
+    const redCut = await redPixels(page);
     check('section: cut faces are drawn (the red cut colour is in the picture)', redCut > 500, `${redCut} red pixels`);
     check('section: kept in the URL hash', /section=55/.test(sec.hash), sec.hash);
     await page.screenshot({ path: `${out}desktop-story-section.png` });
@@ -178,16 +184,16 @@ export async function smokeStory({ newContext, url, check, watch, ready, out }) 
     await ctx.close();
   }
 
-  // the pump set: its cut faces are cap meshes
+  // the pump set draws its cut faces too
   const ctxP = await newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   try {
     const pp = await ctxP.newPage();
     watch(pp);
     await pp.goto(`${url}?product=pump-set#section=55`);
     await ready(pp);
-    await pp.waitForFunction(() => window.__showcase.rig.caps.some((c) => c.visible), null, { timeout: 8000 }).catch(() => {});
-    const n = await pp.evaluate(() => window.__showcase.rig.caps.filter((c) => c.visible).length);
-    check('section: pump set: cut faces are drawn (the cap meshes switch on)', n > 0, `${n} caps`);
+    await pp.waitForTimeout(2500);
+    const n = await redPixels(pp);
+    check('section: pump set: cut faces are drawn (the red cut colour is in the picture)', n > 2000, `${n} red pixels`);
   } finally {
     await ctxP.close();
   }

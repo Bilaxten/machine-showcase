@@ -50,7 +50,8 @@ export async function smokeBehaviour({ newContext, check, url, ready, settle, wa
     await open(ids[2]);
     await pg.mouse.move(520, 700); await pg.mouse.down(); await pg.mouse.move(640, 740, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(1500);
     const before = await cam(pg);
-    await pg.locator('.hs-close').click(); await idle(pg);
+    if (await pg.evaluate(() => !!window.__showcase.openHotspot)) await pg.locator('.hs-close').click(); // the drag may have hidden the part, which closes its card by itself
+    await idle(pg);
     const after = await cam(pg);
     check('a hand-moved camera stays where it is when the card closes', before.every((v, k) => Math.abs(v - after[k]) < 0.05), JSON.stringify([before, after]));
     await pg.keyboard.press('e'); await idle(pg); await pg.waitForTimeout(1500);

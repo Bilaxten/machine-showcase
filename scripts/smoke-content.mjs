@@ -76,8 +76,9 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     const about = await page.evaluate(() => [...document.querySelectorAll('#about .kv > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]));
       const kb = (stats.jsGzip / 1024).toFixed(1);
     // the developer figures are one line under the table, not rows
-    const devLine = (await page.evaluate(() => document.querySelector('#about .about-dev')?.textContent ?? '')).split(' · ');
-    const dev = (re) => devLine.find((x) => re.test(x))?.split(': ').pop() ?? '';
+    const devLine = await page.evaluate(() => document.querySelector('#about .about-dev')?.textContent ?? '');
+    // a label may carry " · live" itself, so the value is the first figure after the label's colon
+    const dev = (re) => devLine.match(new RegExp(`(?:${re.source})[^:]*:\\s*([\\d.,]+)`, 'i'))?.[1] ?? '';
     check('content: About shows the initial JavaScript size of this build', dev(/JavaScript \(gzip\)/i).replace(',', '.').startsWith(kb), `${dev(/JavaScript \(gzip\)/i)} vs ${kb}`);
     const geo = await page.evaluate(() => { let t = 0; for (const m of window.__showcase.rig.allMeshes) { const g = m.geometry; t += (g.index ? g.index.count : g.attributes.position.count) / 3; } return Math.round(t); });
     check('content: About model geometry is counted from the loaded model', dev(/geometry|geometrisi/i).replace(/\D/g, '').startsWith(String(geo)), `${dev(/geometry|geometrisi/i)} vs ${geo}`);

@@ -429,9 +429,10 @@ try {
   await page.waitForTimeout(1000);
   const fill60 = await S(page, () => window.__showcase.maxPartFill());
   const r60 = await S(page, () => window.__showcase.modelRect());
+  const s60 = await S(page, () => window.__showcase.silhouetteRect()); // the drawn outline: the box of turned cowl doors is far too large
   check('explode slider moves parts', Math.abs((await S(page, () => window.__showcase.explode)) - 0.6) < 0.01);
   check('at 60 % no part fills the screen', fill60 < 1, `fill ${fill60.toFixed(2)}`);
-  check('at 60 % the whole model is still in view', r60.l >= 0 && r60.r <= 1440 && r60.t >= 0 && r60.b <= 900, JSON.stringify(r60));
+  check('at 60 % the whole model is still in view', s60.l >= 0 && s60.r <= 1440 && s60.t >= 0 && s60.b <= 900, JSON.stringify(s60));
   await page.locator('#explode').fill('100');
   await page.waitForTimeout(1000);
   const fill100 = await S(page, () => window.__showcase.maxPartFill());

@@ -73,6 +73,7 @@ export async function run({ browser, server, check, problems }) {
     await page.waitForFunction(() => !window.__showcase.busy);
     await page.waitForTimeout(1500);
     const { default: sharp } = await import('sharp');
+    await page.addStyleTag({ content: '.hs-dot { display: none !important; }' }); // the numbered dots sit in the window
     for (const v of [10, 20]) {
       await S((v) => {
         const { stage } = window.__showcase;
@@ -80,6 +81,14 @@ export async function run({ browser, server, check, problems }) {
         stage.camera.position.set(0, 0.5, 24); stage.controls.target.set(0, -0.3, 0); stage.controls.update();
       }, v);
       await page.waitForTimeout(1200);
+      // rotors, vanes and struts stand between the window and the wall, and the cut faces draw their own red lines in it: only the
+      // nacelle stays for this picture (layers, so nothing the viewer does per frame brings them back)
+      await S(() => {
+        const { app, stage } = window.__showcase;
+        for (const [id, part] of app.rig.parts) if (!id.startsWith('nacelle')) part.obj.traverse((o) => o.layers.set(31));
+        stage.scene.traverse((o) => { if (o.name === 'cut_face') o.layers.set(31); });
+      });
+      await page.waitForTimeout(300);
       const clip = await S(() => {
         const { stage } = window.__showcase;
         const m = stage.scene.getObjectByName('fan_case_liner'); // the inner duct wall the cut opens a window onto

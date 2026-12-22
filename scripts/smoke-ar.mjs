@@ -218,7 +218,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       await page.locator('#btn-about').click();
       await page.waitForTimeout(500);
       const txt = await page.locator('#about-body').innerText();
-      check('ar About: the credits section lists AR (real size or 50 cm, generic model)', /AR\s*[\r\n\t ]+.*4\.483 m.*50 cm/s.test(txt), txt.slice(txt.indexOf('AR'), txt.indexOf('AR') + 120));
+      check('ar About: the credits section lists AR (real size or 50 cm, generic model)', /AR\s*[\r\n\t ]+.*8\.28 m.*50 cm/s.test(txt), txt.slice(txt.indexOf('AR'), txt.indexOf('AR') + 120));
     } finally { await ctx.close(); }
   }
 }

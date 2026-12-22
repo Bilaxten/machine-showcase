@@ -664,8 +664,8 @@
         "tr": "Kompresör"
       },
       "body": {
-        "en": "Compressor stages raise the core air pressure step by step. The intermediate block does not turn with the fan, it has its own shaft. The high-pressure block has a third one and turns faster, the other way.",
-        "tr": "Kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Orta basınç bloğu fanla birlikte dönmez, kendi mili vardır. Yüksek basınç bloğu üçüncü bir milde, daha hızlı ve ters yönde döner."
+        "en": "Compressor stages raise the core air pressure step by step. The intermediate and high-pressure blocks do not turn with the fan: each has its own shaft, and the high-pressure one turns faster, the other way.",
+        "tr": "Kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Orta ve yüksek basınç blokları fanla birlikte dönmez; her birinin kendi mili vardır, yüksek basınç bloğu daha hızlı ve ters yönde döner."
       },
       "view": {
         "position": [
@@ -720,8 +720,8 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas turns three turbines on three shafts. The high-pressure turbine (1 stage) drives the high-pressure compressor (6 stages). The intermediate turbine (2 stages) drives the intermediate compressor (8 stages). The low-pressure turbine (6 stages) drives the fan.",
-        "tr": "Sıcak gaz üç ayrı mildeki üç türbini döndürür. Yüksek basınç türbini (1 kademe) yüksek basınç kompresörünü (6 kademe) sürer. Orta basınç türbini (2 kademe) orta basınç kompresörünü (8 kademe), alçak basınç türbini (6 kademe) ise fanı sürer."
+        "en": "The hot gas turns three turbines on three shafts. The high-pressure turbine (1 stage) and the intermediate turbine (2 stages) each drive their own compressor, and the low-pressure turbine (6 stages) drives the fan.",
+        "tr": "Sıcak gaz üç ayrı mildeki üç türbini döndürür. Yüksek basınç türbini (1 kademe) ve orta basınç türbini (2 kademe) kendi kompresörlerini, alçak basınç türbini (6 kademe) ise fanı sürer."
       },
       "view": {
         "position": [
