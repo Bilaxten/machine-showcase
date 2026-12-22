@@ -6,6 +6,8 @@ import { fogify } from './fog';
 import { canvas, merge, shade, strip } from '../hangar-parts/shared';
 import type { FactoryPort } from '../../types';
 
+/** The stop station's post: behind the motor's end, out of the picture's front from every view the room allows (factory.ts, fence). */
+export const STOP = { x: -1.75, z: -1.35 };
 /** Height (plinth top = 0) and depth of the common discharge header on the back wall, and its radius: both pumps tee into it. */
 export const HY = 1.312, HZ = -2.95, HR = 0.075;
 
@@ -314,9 +316,9 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     const nut = cyl(V(tx, ty, tz - 0.026), V(tx, ty, tz - 0.04), 0.0235, 6);
     const cm = toMesh([tube], conduitM, -2);
     const gm = toMesh([gland, nut], steelM, -2);
-    const run = [V(cx, 0.115, cz), V(cx, 0.06, cz), V(cx, 0.012, cz), V(cx - 0.045, -0.006, cz), V(cx - 0.12, -0.006, cz), V(-1.0, -0.006, cz), V(-1.075, -0.006, cz), V(-1.115, -0.02, cz), V(-1.12, floor + 0.05, cz), V(-1.125, floor + 0.018, cz - 0.02), V(-1.16, floor + 0.014, cz - 0.06), V(-1.33, floor + 0.014, -0.53), V(-1.358, floor + 0.022, -0.548), V(-1.362, floor + 0.07, -0.55), V(-1.362, 0.5, -0.55), V(-1.362, 0.81, -0.55)];
+    const run = [V(cx, 0.115, cz), V(cx, 0.06, cz), V(cx, 0.012, cz), V(cx - 0.045, -0.006, cz), V(cx - 0.12, -0.006, cz), V(-1.0, -0.006, cz), V(-1.075, -0.006, cz), V(-1.115, -0.02, cz), V(-1.12, floor + 0.05, cz), V(-1.125, floor + 0.018, cz - 0.02), V(-1.16, floor + 0.014, cz - 0.06), V(STOP.x + 0.02, floor + 0.014, STOP.z + 0.14), V(STOP.x - 0.038, floor + 0.022, STOP.z + 0.072), V(STOP.x - 0.042, floor + 0.07, STOP.z + 0.07), V(STOP.x - 0.042, 0.5, STOP.z + 0.07), V(STOP.x - 0.042, 0.81, STOP.z + 0.07)];
     const fb = toMesh([new TubeGeometry(new CatmullRomCurve3(run, false, 'centripetal'), o.coarse ? 44 : 64, 0.0125, 7, false), cyl(V(cx, 0.128, cz), V(cx, 0.095, cz), 0.0185, 10),
-      ...[-0.62, -0.95].filter((x) => x < cx - 0.1).map((x) => new BoxGeometry(0.022, 0.006, 0.062).translate(x, 0.0075, cz)), new BoxGeometry(0.05, 0.006, 0.02).translate(-1.345, 0.3, -0.537)], boxM, -2);
+      ...[-0.62, -0.95].filter((x) => x < cx - 0.1).map((x) => new BoxGeometry(0.022, 0.006, 0.062).translate(x, 0.0075, cz)), new BoxGeometry(0.05, 0.006, 0.02).translate(STOP.x - 0.025, 0.3, STOP.z + 0.083)], boxM, -2);
     for (const m of [cm, gm, fb]) { m.visible = false; m.name = `conduit-${id}`; objects.push(m); variants.push({ key: `motor-${id}`, kind: 'motor', value: id, mesh: m }); }
   }
   if (!o.plain) {

@@ -37,7 +37,7 @@ export function installKeys(app: App): void {
     s.theta += turn;
     s.phi = MathUtils.clamp(s.phi + tilt, 0.05, controls.maxPolarAngle);
     s.radius = MathUtils.clamp(s.radius * zoom, controls.minDistance, controls.maxDistance);
-    stage.hold(new Vector3().setFromSpherical(s).add(t), t.clone(), zoom !== 1);
+    stage.hold(new Vector3().setFromSpherical(s).add(t), t.clone(), zoom !== 1, true);
   });
 
   const section = document.createElement('section');

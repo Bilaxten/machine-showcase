@@ -26,6 +26,8 @@ const thick = (x: number) => 5 * 0.14 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3
 const camberAt = (x: number) => 0.025 * 4 * x * (1 - x);
 /** Height of the lower skin at chord position x (0-1) of station z. */
 const lowAt = (x: number, z: number) => midAt(z) + (camberAt(x) - thick(x) * 0.85 - (x - 0.3) * SET) * chordAt(z);
+/** Where the point x, z (units of R from the engine's axis) lies: how far before the leading edge, how far behind the trailing edge, and the lowest skin of that station over the axis. */
+export const wingOver = (x: number, z: number) => ({ ahead: leAt(z) - x, behind: x - leAt(z) - chordAt(z), low: lowAt(0.3, z) });
 /** Cosine-spaced chord positions: dense at both edges. */
 const cos = (i: number, n: number) => 0.5 - 0.5 * Math.cos((Math.PI * i) / n);
 const { smoothstep, lerp } = MathUtils;
@@ -161,8 +163,6 @@ export interface WingParts {
   materials: MeshStandardMaterial[];
   /** The ones that may be drawn opaque once fully faded in. */
   solid: MeshStandardMaterial[];
-  /** What fades as one thing when it stands before the engine (clear.ts): the wing with its fairings, the pylon, the body. */
-  pieces: Mesh[][];
 }
 
 /**
@@ -185,5 +185,5 @@ export function buildWing(o: { R: number; yc: number; exit: number; coarse: bool
   for (const m of [wing, fair, pylon, body]) { m.frustumCulled = false; m.renderOrder = -2; m.castShadow = false; group.add(m); }
   group.scale.setScalar(R);
   group.position.set(0, o.yc, 0);
-  return { group, materials: [wingMat, pylonMat, bodyMat], solid: [wingMat, pylonMat, bodyMat], pieces: [[wing, fair], [pylon], [body]] };
+  return { group, materials: [wingMat, pylonMat, bodyMat], solid: [wingMat, pylonMat, bodyMat] };
 }

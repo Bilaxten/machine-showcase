@@ -64,10 +64,10 @@ export interface EnvironmentApi {
 /** Wide 3/4 shot in the hangar: low and ahead of the inlet, so the floor, the stand, the scale figure and the door read behind the engine. */
 export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0.1, 0] };
 
-/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how far the real shadow on the floor gives way to the painted contact shadow, closed and opened (an opened machine throws a new shape, so its real shadow leads; the factory's pump stands on a plinth: its real shadow always leads). gap: how high over the floor the camera stops. */
-const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; openGround: number; gap: number }> = {
-  hangar: { exposure: -0.06, env: 0.02, ground: 0.86, openGround: 0.3, gap: 0.9 },
-  factory: { exposure: -0.16, env: -0.32, ground: 0.12, openGround: 0.12, gap: 0.13 },
+/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how far the real shadow on the floor gives way to the painted contact shadow, closed and opened (an opened machine throws a new shape, so its real shadow leads; the factory's pump stands on a plinth: its real shadow always leads). */
+const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; openGround: number }> = {
+  hangar: { exposure: -0.06, env: 0.02, ground: 0.86, openGround: 0.3 },
+  factory: { exposure: -0.16, env: -0.32, ground: 0.12, openGround: 0.12 },
 };
 /** Upright screens (the fitted home view): how much further out the factory's camera stands, so the discharge riser is not cut by the top edge. */
 const FACTORY_WIDEN = 1.0;
@@ -97,6 +97,7 @@ export function installEnvironment(app: App): EnvironmentApi {
   let current: EnvId = 'studio';
   let hVis = 0; // hangar room
   let hTarget = 0;
+  let glides = false; // the camera comes from a view of the visitor's, not from the home view
   let sVis = 0; // what the product hangs on (wing and pylon, pipework): gives way when the product comes apart
   let bare = 0; // the engine without its cowls (casing off, x-ray): eased
   const waiting: (() => void)[] = [];
@@ -304,7 +305,8 @@ export function installEnvironment(app: App): EnvironmentApi {
   const step = (dt: number) => {
     // the room, the worker and the contact shadows stay in every view; only what the product hangs on (the hangar's wing and pylon, the factory's
     // pipework) gives way, and only while the product comes apart, because the parts move through it
-    const hGoal = hangar ? hTarget : 0;
+    // after a view only the studio allows, the room shows itself once the camera has all but glided to where nothing is in the way
+    const hGoal = hangar && !(glides && hVis === 0 && dt && stage.fence && stage.fence.outside(stage) > 0.2) ? hTarget : 0;
     const sGoal = hGoal * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18));
     const before = hVis;
     const kh = reducedMotion() ? 1 : Math.min(0.3, 1 - Math.exp(-dt * HANGAR_FADE_RATE));
@@ -322,17 +324,15 @@ export function installEnvironment(app: App): EnvironmentApi {
     if (hangar) {
       hangar.group.visible = hVis > 0.004 || hGoal > 0;
       hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
-      // what stands between the camera and the machine goes, and the camera stays inside the walls (hangar-parts/clear.ts)
+      // what stands before a machine taken apart goes (hangar-parts/clear.ts); a closed one is only seen from where nothing does (range.ts)
       if (hVis > 0) hangar.clear.step(before < 0.5 ? 0 : dt, stage, rig.explodeT);
       hangar.setOpacity(hVis, sVis);
       if ('setOpened' in hangar) hangar.setOpened(bare, MathUtils.smoothstep(rig.explodeT, 0, 1), movedBy);
       if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
-      stage.room = hVis > 0.5 ? hangar.clear.hold : undefined;
-      stage.floorGap = hVis > 0.5 ? look.gap : 0;
     }
     const open = Math.max(0.6 * bare, MathUtils.smoothstep(rig.explodeT, 0, 0.5));
     stage.setGroundStrength(1 - MathUtils.lerp(look.ground, look.openGround, open) * hVis);
-    if (hVis === hGoal && sVis === sGoal) resolveWaiting(); // settled (the explode rule may hold a part at 0: the switch is still done)
+    if (hVis === hTarget && sVis === sGoal) resolveWaiting(); // settled (the explode rule may hold a part at 0: the switch is still done)
   };
   bus.on('frame', ({ dt }) => step(dt));
 
@@ -434,6 +434,8 @@ export function installEnvironment(app: App): EnvironmentApi {
     stage.homeWiden = id === 'factory' ? FACTORY_WIDEN : 1; // upright screens: the riser and the wall entry stay in frame
     stage.setHomePose(pose);
     const flight = flies ? stage.resetView(instant) : Promise.resolve();
+    glides = !flies;
+    if (changed) stage.setFence(id === 'studio' ? undefined : hangar!.fence, instant);
     if (changed) bus.emit('env', id);
     if (instant) {
       hVis = hTarget; sVis = hTarget;

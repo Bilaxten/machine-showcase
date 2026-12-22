@@ -3,13 +3,13 @@ import type { Stage } from '../../stage';
 
 /** Things that can fade on their own, 4 per uniform vector; 0 is "never fades" (and what a mesh without the attribute reads). */
 const MAX = 96;
-/** Share of the sight lines to the machine a thing may cover before it goes. It comes back at half of that, after a short wait. */
-const SHARE = 0.07, WAIT = 0.9, FADE = 0.16;
+/** Share of the sight lines to the machine a thing may cover before it goes. It comes back at half of that, after a wait; both ways slowly. */
+const SHARE = 0.07, WAIT = 1.6, FADE = 0.45;
 /** Corners and middle of the picture: what stands right in front of the lens goes too, whether or not it covers the machine. */
 const LENS = [-0.7, 0, 0.7].flatMap((x) => [-0.7, 0, 0.7].map((y) => [x, y]));
 
 /**
- * Keeps the machine in sight in a room. Everything that may come between the camera and the machine is entered with `add`; its triangles are
+ * Keeps a machine that is taken apart in sight in a room (a closed one is only seen from where nothing stands before it: range.ts; nothing runs then). Everything that may come between the camera and the machine is entered with `add`; its triangles are
  * written into a coarse grid, touching ones as one thing (a merged mesh holds many: stairs, cabinets, a pipe run). While the view changes, sight lines run from
  * the camera to the machine's surface, a third of them each frame; what they meet fades out whole and is then not drawn at all, so it leaves nothing in the depth buffer either.
  *
@@ -36,12 +36,11 @@ export class ClearView {
   private ghosts: { mesh: Mesh; of: Material; items: Set<number> }[] = [];
   private twin = new Map<Material, Material>();
   private p = new Vector3();
-  private d = new Vector3();
-  private want = 0;
-  private last = 0;
+  /** Everything stands in full and the machine is closed: nothing to do. */
+  private idle = false;
 
-  /** @param hall the room's inside @param space where the camera may be (both world space) @param cell size of a grid cell */
-  constructor(private hall: Box3, private space: Box3, private cell: number) {
+  /** @param hall the room's inside (world space) @param cell size of a grid cell */
+  constructor(private hall: Box3, private cell: number) {
     hall.expandByScalar(cell); // what stands exactly on the floor or at a wall is inside the grid
     const s = hall.getSize(new Vector3()).divideScalar(cell);
     this.n = [Math.ceil(s.x) + 1, Math.ceil(s.y) + 1, Math.ceil(s.z) + 1];
@@ -178,12 +177,16 @@ export class ClearView {
 
   /** One frame: `amount` is the explode amount; `dt` 0 or a hidden room: everything takes its place at once. */
   step(dt: number, stage: Stage, amount: number) {
+    const apart = amount > 0.001;
+    if (!apart && this.idle) return;
     const { camera } = stage, at = Math.round(amount * 10) / 10, all = stage.surfaceAt!(at), { k, away, share } = this, [h0, h1, h2] = this.hits;
     const key = `${at}|${all.length}`;
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld.compose(camera.position, camera.quaternion, camera.scale)).invert());
-    if (!dt || key !== this.seenFor || !this.m.equals(this.view)) { this.left = 3; this.seenFor = key; this.view.copy(this.m); }
+    if (!apart) { this.left = 0; this.seenFor = ''; for (const h of this.hits) h.fill(0); away.fill(0); }
+    else if (!dt || key !== this.seenFor || !this.m.equals(this.view)) { this.left = 3; this.seenFor = key; this.view.copy(this.m); }
     for (; this.left > 0; this.left--) { this.cast(stage, all); if (dt) { this.left--; break; } }
     let moved = !dt;
+    this.idle = !apart;
     for (let i = 1; i < this.count; i++) {
       const hit = h0[i] + h1[i] + h2[i], was = k[i];
       if (hit > share[i]) away[i] = WAIT;
@@ -191,7 +194,7 @@ export class ClearView {
       const to = away[i] > 0 ? 0 : 1, by = dt ? dt / FADE : 1;
       if (was === to) continue;
       k[i] = Math.min(1, Math.max(0, was + (to ? by : -by)));
-      moved = true;
+      moved = true; this.idle = false;
     }
     for (const g of this.ghosts) {
       (g.mesh.material as Material).opacity = g.of.opacity;
@@ -200,18 +203,6 @@ export class ClearView {
       for (const i of g.items) if (k[i] > 0 && k[i] < 1) g.mesh.visible = true;
     }
   }
-
-  /** Keeps the camera inside the room: it slides in along its own line of sight where a wall, the roof or the floor is nearer, and out again after it. */
-  hold = (cam: Vector3, tgt: Vector3) => {
-    const d = this.d.copy(cam).sub(tgt), r = d.length(), { min, max } = this.space;
-    let far = Infinity;
-    for (const a of ['x', 'y', 'z'] as const) if (d[a]) far = Math.min(far, Math.max(0.2, ((d[a] > 0 ? max : min)[a] - tgt[a]) * r / d[a]));
-    // `want`: the distance the visitor had before a wall shortened it; zooming in from there starts anew
-    this.want = this.last && r > this.last * 0.999 ? Math.max(this.want, r) : r;
-    const to = Math.min(this.want, far);
-    this.last = to < this.want ? to : 0;
-    if (Math.abs(to - r) > 1e-5) cam.copy(tgt).addScaledVector(d, to / r);
-  };
 
   dispose() { for (const m of this.twin.values()) m.dispose(); }
 }

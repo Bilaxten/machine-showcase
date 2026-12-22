@@ -1,7 +1,7 @@
 import {
   BoxGeometry, BufferGeometry, Curve, CylinderGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
 } from 'three';
-import { HR, HZ } from './pipework';
+import { HR, HZ, STOP } from './pipework';
 import { shade, strip } from '../hangar-parts/shared';
 
 /**
@@ -448,7 +448,7 @@ export function dressingSteps(o: DressingOptions): (() => BufferGeometry[])[] {
   const fl = o.floor, wz = o.wallZ;
   const ceil = 3.6;
   return [
-    () => { const k = new Kit(o.coarse); stopStation(k, -1.32, -0.62, fl); roofSteel(k, ceil, wz); hoist(k, ceil); sump(k, fl); return k.list; },
+    () => { const k = new Kit(o.coarse); stopStation(k, STOP.x, STOP.z, fl); roofSteel(k, ceil, wz); hoist(k, ceil); sump(k, fl); return k.list; },
     () => { const k = new Kit(o.coarse); headers(k, fl, wz, o.headerY); electrical(k, fl, wz); services(k, fl, 8); return k.list; },
     () => { const k = new Kit(o.coarse); tools(k, fl, wz); return k.list; },
   ];

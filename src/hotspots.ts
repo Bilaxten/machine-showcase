@@ -289,6 +289,8 @@ export class Hotspots {
         dir.set(-0.1, (dir.y / yz) * 0.995, (dir.z / yz) * 0.995).normalize();
       }
     }
+    // in a room the part is framed from where the camera may stand
+    if (this.stage.fence) { const at = c0.clone().addScaledVector(dir, new Vector3().fromArray(view.position).distanceTo(new Vector3().fromArray(view.target)) * this.stage.frameScale()); this.stage.fence.limit(at, c0, t); dir = at.sub(c0).normalize(); }
     const pts = boxCorners(box);
     const c = c0.clone().add(this.stage.silhouetteShift(pts, dir, c0));
     let dist = this.stage.fitPointsDistance(pts, dir, FRAME_FILL, c) / this.stage.frameScale();

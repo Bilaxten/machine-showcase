@@ -6,12 +6,13 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ClearView } from './hangar-parts/clear';
 import { fogify } from './hangar-parts/fog';
+import { Fence, between, inside } from './hangar-parts/range';
 import { glossFloor } from './hangar-parts/gloss';
 import { buildOutside } from './hangar-parts/outside';
 import { buildGround } from './hangar-parts/ground';
 import { bootShadow, clothShade, figureGeometry, loadFigure } from './hangar-parts/figure';
 import { buildProps, loadProps, type PropGeos } from './hangar-parts/props';
-import { buildWing } from './hangar-parts/wing';
+import { buildWing, wingOver } from './hangar-parts/wing';
 import { buildCradle, type PostDef } from './hangar-parts/cradle';
 import type { RoomPaint } from './room-paint/client';
 import { paintJob, type Job } from './room-paint/run';
@@ -62,8 +63,10 @@ export interface Hangar {
   floorY: number;
   /** room: floor, walls, roof, figure, the engine's contact shadow (0-1). stand: the wing and the pylon with their shadow (0-1). */
   setOpacity(room: number, stand: number): void;
-  /** Fades what comes between the camera and the engine, and keeps the camera inside the hall. */
+  /** Fades what comes between the camera and the engine in pieces. */
   clear: ClearView;
+  /** The views the closed engine is seen from without anything in the way. */
+  fence: Fence;
   /** The opened engine: bare 0-1 (without its cowls: the pylon's mounts show), apart 0-1 (exploded: the floor stand), at: how far a part has moved along x (undefined: hidden). */
   setOpened(bare: number, apart: number, at: (part: string) => number | undefined): void;
   /** The scale figure shows (on) or stays away (a narrow screen would cut it in half). */
@@ -171,7 +174,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   clothShade(figMat, metresPerUnit);
   room.push(figMat);
   const bodyGeo = figureGeometry(o.figure, h);
-  const figX = xb + 2.6, figZ = 3.5;
+  const figX = 14.5, figZ = -6.5; // behind the exhaust on the far side: off every line of sight to the engine, clear of its parts when it comes apart, never close to a camera
   const fig = mk(bodyGeo, figMat, -2, false);
   fig.name = 'hangar-figure';
   fig.position.set(figX, 0, figZ);
@@ -331,16 +334,27 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   room.push(...ground.solid, ...ground.shadows);
 
   await pause();
-  // the hall from floor to roof; the camera stays off the walls and under the crane
+  // the hall from floor to roof
   const inHall = (x: number, y0: number, y1: number, z0: number, z1: number) => new Box3(new Vector3(X0 + x, y0, Z0 + z0), new Vector3(X1 - x, y1, Z1 - z1)).translate(group.position);
-  const clear = new ClearView(inHall(0, 0, CEIL, 0, 0), inHall(2, 0.8, 27, 1.5, 2), 0.5);
-  for (const [i, p] of wing.pieces.entries()) clear.add(p, true, i === 1 ? 0.3 : undefined); // the pylon stays while it covers little: it carries the engine
+  const clear = new ClearView(inHall(0, 0, CEIL, 0, 0), 0.5), { degToRad, lerp, smoothstep } = MathUtils;
+  // The camera (world units, scripts/room-range.mjs). Ahead of the wing it may rise; from the wing's leading edge on it passes well under the skin, which
+  // comes down towards the body, and stops short of the body. With the engine apart wing and body are gone and the hall is the limit.
+  const fence = new Fence({
+    yaw: [degToRad(-130), degToRad(80)],
+    far: (yaw, t, open) => inside(yaw, t, lerp(lerp(-34, -42, smoothstep(yaw, -1.7, -1.4)), -48, open), lerp(27, 32, open), -21, lerp(26, 45, open)),
+    tilt: (yaw, d, t, open) => {
+      const x = t.x + d * Math.sin(yaw), z = t.z + d * Math.cos(yaw), wing = wingOver(x / R, z / R), skin = group.position.y + yc + wing.low * R - 1.5 - 0.07 * Math.max(0, z);
+      const roof = lerp(lerp(skin, Math.max(skin, 1.9 - 0.09 * z), smoothstep(wing.behind * R, 2, 7)), 20, Math.max(open, smoothstep(wing.ahead * R, 4, 11)));
+      const [low, high] = between(floorY + 0.9, roof, d, t);
+      return [low, Math.min(high, degToRad(lerp(lerp(30, 12, smoothstep(t.x, 1, 5)), 30, open)))]; // aimed at the exhaust: lower, the pylon runs over it
+    },
+  });
   clear.add([fig], true);
   await pause();
   clear.add(ground.inside);
   clear.add(lamps);
   for (const m of ground.shade) clear.shade(m);
-  clear.shade(blob, fig); clear.shade(wingAo, wing.pieces[0][0]);
+  clear.shade(blob, fig);
 
   const standSet = new Set<Object3D>(standObjs);
   // Lit surfaces with no alpha in their maps are drawn opaque once fully faded in: blending the full-screen floor and the
@@ -370,7 +384,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   setOpacity(0, 0);
 
   return {
-    group, floorY, setOpacity, clear,
+    group, floorY, setOpacity, clear, fence,
     setOpened(bare, apart, at) {
       const moved = Math.abs(bare - bareK) + Math.abs(apart - apartK) > 1e-4;
       bareK = bare; apartK = apart;

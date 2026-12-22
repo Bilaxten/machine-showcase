@@ -6,6 +6,7 @@ import { MOUSE, TOUCH } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
 import { lightRoom, relight } from './studioEnv';
+import type { Fence } from './app/hangar-parts/range';
 
 /** Studio lighting: the soft boxes of src/studioEnv.ts, plus a plain directional key (its shadow) and rim. */
 const ENV_INTENSITY = 1.0;
@@ -333,7 +334,7 @@ export class Stage {
   }
 
   /** The camera is put somewhere by hand (a shared link, a key press): held like a drag's, until the next framing. */
-  hold(position: Vector3, target: Vector3, distanceSet = true) {
+  hold(position: Vector3, target: Vector3, distanceSet = true, step = false) {
     this.cancelCamera();
     this.homeActive = this.focused = this.autoRotate = false;
     this.zoomed ||= distanceSet;
@@ -341,18 +342,29 @@ export class Stage {
     this.userUntil = performance.now() + USER_TAIL_MS;
     this.heldDist = position.distanceTo(target);
     this.resizeLimits();
-    this.setPose(position, target);
+    if (!step) this.fence?.limit(position, target, this.finalAmount?.() ?? 0);
+    this.setPose(position, target, step);
   }
 
-  /** A room's own rules for the camera: how high over the floor it stops, and a last step per frame that keeps it inside the walls. */
-  floorGap = 0;
-  room?: (camera: Vector3, target: Vector3) => void;
+  /** The views a room allows (src/app/hangar-parts/range.ts); none in the studio. */
+  fence?: Fence;
+  /** Entering a room: a camera that stands outside its range glides in, and a flight under way is planned again. */
+  setFence(fence: Fence | undefined, instant = false) {
+    this.fence = fence;
+    fence?.place();
+    if (!fence) return;
+    if (this.move) { this.move.to = undefined; this.move.k = 0; }
+    else if (fence.outside(this) > 1e-3) {
+      const t = this.controls.target.clone(), off = this.camera.position.clone().sub(t).divideScalar(this.frameScale());
+      void this.applyView({ position: off.add(t).toArray(), target: t.toArray() }, instant);
+    }
+  }
 
   /** The visitor's orbit stops at floor level: the lowest the camera may look up from is the ground plane under the model. */
   private floorPolar() {
     const floor = this.shadow?.position.y ?? this.box.min.y;
     const d = this.camera.position.distanceTo(this.controls.target) || 1;
-    return Math.min(MAX_POLAR, Math.acos(MathUtils.clamp((floor + Math.max(d * 0.02, this.floorGap) - this.controls.target.y) / d, -1, 1)));
+    return Math.min(MAX_POLAR, Math.acos(MathUtils.clamp((floor + d * 0.02 - this.controls.target.y) / d, -1, 1)));
   }
 
   get autoRotate() { return this.controls.autoRotate; }
@@ -582,8 +594,9 @@ export class Stage {
   /** An authored pose as it sits on this screen: same target and direction, distance scaled by `frameScale`. */
   private poseOf(view: View): { position: Vector3; target: Vector3 } {
     const target = new Vector3().fromArray(view.target);
-    const off = new Vector3().fromArray(view.position).sub(target).multiplyScalar(this.frameScale());
-    return { position: target.clone().add(off), target };
+    const position = new Vector3().fromArray(view.position).sub(target).multiplyScalar(this.frameScale()).add(target);
+    this.fence?.limit(position, target, this.finalAmount?.() ?? 0);
+    return { position, target };
   }
 
   /**
@@ -683,7 +696,8 @@ export class Stage {
   }
 
   /** Puts the camera at a pose and clears anything OrbitControls still had queued (damping, wheel zoom), so nothing drifts on. */
-  private setPose(position: Vector3, target: Vector3) {
+  private setPose(position: Vector3, target: Vector3, step = false) {
+    if (!step) this.fence?.place();
     this.camera.position.copy(position);
     this.controls.target.copy(target);
     const c = this.controls as unknown as { _sphericalDelta?: Spherical; _panOffset?: Vector3; _scale?: number };
@@ -782,10 +796,13 @@ export class Stage {
     m.k = Math.min(1, m.k + Math.min(MAX_STEP, dt) / m.seconds);
     const e = ease.camera(m.k); // one curve for every move; peak speed 1.9x the mean, so a flight starts and ends softly and never whips
     const { from, to, turn } = m as Required<Move>;
-    const d0 = from.off.length(), d1 = to.position.distanceTo(to.target);
-    const tgt = from.target.clone().lerp(to.target, e);
-    const dir = from.off.clone().normalize().applyQuaternion(new Quaternion().slerp(turn, e));
-    this.setPose(tgt.clone().addScaledVector(dir, d0 + (d1 - d0) * e), tgt);
+    if (this.fence) { const p = this.fence.fly(from, to, e, this.currentAmount?.() ?? 0); this.setPose(p.position, p.target); }
+    else {
+      const d0 = from.off.length(), d1 = to.position.distanceTo(to.target);
+      const tgt = from.target.clone().lerp(to.target, e);
+      const dir = from.off.clone().normalize().applyQuaternion(new Quaternion().slerp(turn, e));
+      this.setPose(tgt.clone().addScaledVector(dir, d0 + (d1 - d0) * e), tgt);
+    }
     // the free area (a panel opening with the move) slides on the same clock
     const g = this.insetsGoal, fi = from.insets;
     const mix = (k: keyof Insets) => fi[k] + (g[k] - fi[k]) * e;
@@ -835,6 +852,7 @@ export class Stage {
       const need = MathUtils.lerp(needAt(i), needAt(i + 1), f) * (this.easing() ? 1 : MathUtils.clamp(u / 0.1, 0, 1));
       if (d < need) pose.position.copy(pose.target).addScaledVector(dir, need);
     }
+    this.fence?.limit(pose.position, pose.target, s);
     this.setPose(pose.position, pose.target);
   }
 
@@ -1029,7 +1047,7 @@ export class Stage {
       // made up over the next ones instead of in a leap, and a steadily slow device still turns at the right speed
       this.turnDt += (dt - this.turnDt) * 0.12;
       const turn = this.turnDt;
-      if (this.controls.autoRotate) { this.turnT += turn; const k = Math.min(1, this.turnT / 1.4); this.controls.autoRotateSpeed = AUTO_TURN * k * k * (3 - 2 * k); }
+      if (this.controls.autoRotate) { this.turnT += turn; const k = Math.min(1, this.turnT / 1.4); this.controls.autoRotateSpeed = AUTO_TURN * k * k * (3 - 2 * k) * (this.fence?.swing(turn) ?? 1); }
       this.controls.maxPolarAngle = this.floorPolar();
       this.controls.update(turn);
       if (user || !this.homeActive) this.easeStep(dt);
@@ -1037,8 +1055,8 @@ export class Stage {
       // the damping of a pan can outlast the user tail, also into a home or explode framing that starts meanwhile: every
       // camera but a part focus stays clamped (those framings aim inside the bounds, so for them the clamp is a no-op)
       else if (!this.focused) this.clampTarget();
+      this.fence?.step(this, dt, this.zoomed);
     }
-    this.room?.(this.camera.position, this.controls.target);
     if (this.shadowTick === 0 || this.shadowStirs?.() !== false) { if (this.shadowTick++ % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true; }
     this.renderer.render(this.scene, this.camera);
   }

@@ -7,6 +7,7 @@ import { dressingSteps } from './factory-parts/dressing';
 import { fogify } from './factory-parts/fog';
 import { ClearView } from './hangar-parts/clear';
 import { glossFloor } from './hangar-parts/gloss';
+import { Fence, between, inside } from './hangar-parts/range';
 import { buildPipework, HY } from './factory-parts/pipework';
 import { signTexture, signs } from './factory-parts/signs';
 import { loadStandby } from './factory-parts/standby';
@@ -63,8 +64,10 @@ export interface Factory {
   flowPaths: { suction: number[][]; discharge: number[][] };
   /** 0-1: how much of the water flow is showing. The pipes then turn see-through (Normal) or stay as faint ghosts (X-ray, Cutaway) so the water reads inside them. */
   setFlow(v: number): void;
-  /** Fades what comes between the camera and the pump, and keeps the camera inside the room. */
+  /** Fades what comes between the camera and the pump in pieces. */
   clear: ClearView;
+  /** The views the closed pump is seen from without anything in the way. */
+  fence: Fence;
   triangles: number;
   dispose(): void;
 }
@@ -302,14 +305,18 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   tris += pipes.triangles;
   pipes.setConfig(o.choices);
   await pause();
-  const inRoom = (e: number, y0: number, y1: number) => new Box3(new Vector3(X0 + e, fl + y0, Z0 + e * 0.9), new Vector3(X1 - e, fl + y1, Z1 - e)).translate(group.position);
-  const clear = new ClearView(inRoom(0, 0, WALL_H), inRoom(0.5, 0.24, WALL_H - 0.4), 0.08);
+  const clear = new ClearView(new Box3(new Vector3(X0, fl, Z0), new Vector3(X1, fl + WALL_H, Z1)).translate(group.position), 0.08);
+  // the camera (metres, scripts/room-range.mjs): between the stop station at the motor's end and the suction pipe, under the lamps, short of the second bay
+  const RAD = Math.PI / 180, y0 = group.position.y;
+  const fence = new Fence({
+    yaw: [-80 * RAD, 50 * RAD],
+    far: (yaw, t) => inside(yaw, t, -5.8, 4, -3, 7.6),
+    tilt: (_, d, t) => { const [low, high] = between(y0 + fl + 0.45, y0 + 2.35, d, t); return [low, Math.min(high, 46 * RAD)]; },
+  });
   clear.add([fig], true);
   if (second) clear.add([second], true);
-  clear.add(pipes.objects as Mesh[]);
-  await pause();
   clear.add(lamps); clear.add(things);
-  clear.shade(feet); clear.shade(blob, fig);
+  clear.shade(blob, fig);
 
   // ---- fading: the room (r) with the mannequin stays in every view; the stand (pipework) gives way only while the pump comes apart ----
   const standSet = new Set<Object3D>(standObjs);
@@ -342,7 +349,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   setOpacity(0, 0);
 
   return {
-    group, floorY: box.min.y, clear, setOpacity, triangles: tris,
+    group, floorY: box.min.y, clear, fence, setOpacity, triangles: tris,
     showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     setConfig(choices) { pipes.setConfig(choices); base = choices.base === 'b2' ? 'b2' : 'b1'; setOpacity(lastR, lastS); },
     flowPaths: {

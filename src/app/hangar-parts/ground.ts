@@ -143,15 +143,15 @@ export function buildGround(o: GroundOptions): GroundBuild {
     inn.put(toolBox(true, rgb(0x3a3e44)), -41.2, -13.4, 0.5, [0.9, 0.7, 0.5]);
   };
   const inside2 = () => {
-    // seen from behind the engine: a second tool corner to the left-front, a docking stand with cabinet and trolley to the right-front
+    // seen from the engine's front: a second tool corner to the left-front, a docking stand with cabinet and trolley to the right, off the visitor's round (hangar.ts, fence)
     corner(-59, 4, 0, 1.25, 1.3, rgb(0x7a3430));
-    inn.put(dockStand(), 21, 22, 0.4, [4.4, 2.4], 0, 1.15, 1.15);
-    inn.put(rollerCabinet(rgb(0x3a3e44), 6), 13.5, 24.5, 0.4 + Math.PI, [0.7, 1.0, 0.5], 0, 1.2, 1.2);
-    inn.put(toolCart(rgb(0x7a3430)), 15.5, 15.5, 0.9, [0.6, 1.0, 0.5], 0, 1.2, 1.2);
-    inn.put(toolBox(false, rgb(0x8c7a30)), 17.5, 19.5, 0.2, [0.5, 0.6, 0.4], 0, 1.2, 1.2);
+    inn.put(dockStand(), 38, 22, 0.4, [4.4, 2.4], 0, 1.15, 1.15);
+    inn.put(rollerCabinet(rgb(0x3a3e44), 6), 30.5, 24.5, 0.4 + Math.PI, [0.7, 1.0, 0.5], 0, 1.2, 1.2);
+    inn.put(toolCart(rgb(0x7a3430)), 32.5, 15.5, 0.9, [0.6, 1.0, 0.5], 0, 1.2, 1.2);
+    inn.put(toolBox(false, rgb(0x8c7a30)), 34.5, 19.5, 0.2, [0.5, 0.6, 0.4], 0, 1.2, 1.2);
     if (!coarse) {
       for (const [x, z, y] of [[54.7, 3.6, 1.6], [59.3, 3.6, 1.5]] as const) inn.put(chock(), x, z, y, [0.5, 0.3, 0.45]);
-      for (const [x, z] of [[24, -3], [41, -5], [26, 17], [14, 31], [-45.5, 33], [-45.5, 12]] as const) inn.put(trafficCone(), x, z, 0, [0.4, 0.4, 0.45]);
+      for (const [x, z] of [[24, -3], [41, -5], [43, 17], [31, 31], [-45.5, 33], [-45.5, 12]] as const) inn.put(trafficCone(), x, z, 0, [0.4, 0.4, 0.45]);
     }
   };
 
