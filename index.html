@@ -80,7 +80,7 @@
       }
       /* the product name is the first thing on screen after the poster */
       function paintName(p) {
-        var nm = document.getElementById('loader-name'), tr = /(^|[#&])lang=tr/.test(location.hash) || (!/(^|[#&])lang=en/.test(location.hash) && /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''));
+        var nm = document.getElementById('loader-name'), q = /[#?&]lang=(tr|en)\b/.exec(location.hash + location.search), tr = q ? q[1] === 'tr' : /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
         if (nm && !nm.textContent) {
           nm.textContent = (p.brand && p.brand.name) || (p.title && (tr ? p.title.tr || p.title.en : p.title.en)) || '';
           nm.className = 'name on';
@@ -227,7 +227,7 @@
     /* The headline is in the first painted frame, over the poster: the two texts below are the viewer's own default intro (src/i18n.ts,
        a smoke check keeps them equal). The language is picked as in the product name above. The chips and the buttons arrive with the viewer. */
     (function () {
-      var h = location.hash, tr = /(^|[#&])lang=tr/.test(h) || (!/(^|[#&])lang=en/.test(h) && /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || ''));
+      var q = /[#?&]lang=(tr|en)\b/.exec(location.hash + location.search), tr = q ? q[1] === 'tr' : /^tr/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
       document.getElementById('intro-title').textContent = tr ? 'Makinenizi 3B gösterin' : 'Show your machine in 3D';
       document.getElementById('intro-line').textContent = tr ? 'Makine üreticileri için etkileşimli 3B vitrin: makineyi döndürün, parçalarına ayırın, içini görün, içindeki akışı izleyin.' : 'An interactive 3D showcase for machine makers: orbit a machine, take it apart, see through it and follow the flow inside.';
     })();
@@ -360,7 +360,7 @@
   </footer>
 
   <div id="help" class="popover" role="dialog" data-sheet="phone" hidden>
-    <button type="button" class="icon-btn share-x help-x" id="help-x" data-i18n-aria="close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="icon-btn pop-x help-x" id="help-x" data-i18n-aria="close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 data-i18n="helpTitle"></h2>
     <button type="button" id="btn-about" class="help-about" aria-haspopup="dialog">
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>

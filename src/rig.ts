@@ -9,7 +9,7 @@ export const lookHook: {
   /** Adds a surface shader to a material whose `userData.look` names one, on top of the rig's own changes. */
   patch?: (sh: Parameters<Material['onBeforeCompile']>[0], kind: string, mesh: Mesh) => void;
   /** Colour of a mesh's flat cut face, null = none. */
-  cap?: (m: Mesh, part: string, spool?: string, cut?: { value: Vector4 }) => string | null;
+  cap?: (m: Mesh, part: string, spool: string | undefined, cut: { value: Vector4 }) => string | null;
   /** Every frame: explode amount, section amount, opacity of the outer shell. */
   tick?: (explode: number, section: number, shell: number) => void;
   /** Light tier (src/look/light.ts): variant of the program, compiling the variants ahead, and solid parts first also while a section is on. */
@@ -55,6 +55,30 @@ const GHOST = 0.22;
 const LIFT_FRAC = 0.055;
 interface LiftState { k: number; goal: number; dir: Vector3 | null; wait: number }
 
+/** A door of a part: the node that swings, by how many degrees, about which hinge. */
+interface Door { node: Object3D; deg: number; hinge: Vector3 }
+/** A part at rest, for the framing: the way it travels in a full explode, its box, its place, and its sampled points (one set for the body, one per door). */
+interface Rest { way: Vector3; box: Box3; at: Matrix4; thin: boolean; sets: { pts: Vector3[]; door?: Door }[] }
+
+/** Directions in which the outside of a part is looked for: so close to each other that a fit moves by at most 0.4 % of the part's radius. */
+const LOOKS = 600;
+/** The points of a set that lie furthest out in some direction: they alone decide a fit, the middle of a silhouette and a screen rectangle. */
+function outside(pts: Vector3[]): Vector3[] {
+  const n = pts.length, a = new Float32Array(n * 3), keep = new Set<number>(), dir = new Vector3();
+  if (n < 100) return pts;
+  pts.forEach((p, i) => p.toArray(a, i * 3));
+  for (let k = -6; k < LOOKS; k++) {
+    // the six axis directions first (a box stays exact), then an even spiral over the sphere
+    if (k < 0) dir.set(0, 0, 0).setComponent((k + 6) >> 1, k & 1 ? 1 : -1);
+    else dir.setFromSphericalCoords(1, Math.acos(1 - (2 * k + 1) / LOOKS), k * 2.399963);
+    const { x, y, z } = dir;
+    let best = -Infinity, at = 0;
+    for (let i = 0, j = 0; i < n; i++, j += 3) { const d = a[j] * x + a[j + 1] * y + a[j + 2] * z; if (d > best) { best = d; at = i; } }
+    keep.add(at);
+  }
+  return [...keep].map((i) => pts[i]);
+}
+
 interface Anim { def: AnimDef; obj: Object3D; mover: Mover; phase: number }
 
 export interface Part {
@@ -94,12 +118,13 @@ export class Rig {
 
   private movers = new Map<Object3D, Mover>();
   /** Parts that open instead of only sliding: child nodes with `extras.door` (degrees, hinge y and z) swing about the x axis as their part explodes. */
-  private doors = new Map<string, { node: Object3D; deg: number; hinge: Vector3 }[]>();
+  private doors = new Map<string, Door[]>();
   private anims: Anim[] = [];
   private maxOrder = 0;
   private dur: number;
   private stagger: number;
-  private reverse = false;
+  /** The parts come back in the order they left, so on the way back the same amount is another arrangement. */
+  reverse = false;
   private explodeTween?: Tween;
   private ghostTween?: Tween;
   private ghostMeshes: Mesh[] = [];
@@ -227,6 +252,7 @@ export class Rig {
       this.anims.push({ def, obj, mover: this.mover(obj), phase: 0 });
     }
     this.applyPositions();
+    this.warmFit(2500);
   }
 
   /** Registers a part's node with everything that tracks meshes: the explode mover, heat share, view-mode fades, tints, draw order. */
@@ -281,6 +307,7 @@ export class Rig {
       this.fadeMeshes.delete(m); this.isoOn.delete(m); this.lit.delete(m);
     }
     this.lifts.delete(part.def.id);
+    this.rest.delete(part.def.id);
   }
 
   /**
@@ -324,13 +351,14 @@ export class Rig {
 
   /** After parts were swapped: everything derived from the old geometry is measured again, explode, fades, section, isolation and highlight are put back. */
   private settleSwap() {
-    this.samples = undefined; this.restRadius = 0; this.sectionBox.makeEmpty();
+    this.restRadius = 0; this.sectionBox.makeEmpty();
     this.applyPositions();
     this.fadeLoose();
     this.refresh(true);
     if (this.sectionT > 0) this.setSection(this.sectionT);
     if (this.isoParts.size) this.isolate(this.isoParts);
     if (this.litParts.size) this.highlight(this.litParts);
+    this.warmFit(400);
   }
 
   /**
@@ -410,6 +438,12 @@ export class Rig {
   seeThrough(partId: string): boolean {
     const m = this.parts.get(partId)?.meshes[0];
     return !!m && this.targetAlpha(m, this.viewMode) < 0.5;
+  }
+
+  /** True while the view mode leaves the part out altogether (the casing in Casing off). */
+  removed(partId: string): boolean {
+    const m = this.parts.get(partId)?.meshes[0];
+    return !!m && this.targetAlpha(m, this.viewMode) < 0.02;
   }
 
   /** True when a rotate animation spins this node about its own origin. */
@@ -507,87 +541,108 @@ export class Rig {
     return q.setPosition(d.hinge.clone().sub(d.hinge.clone().applyMatrix4(q)));
   }
 
+  /**
+   * What the framing plans with, measured once per part node, assembled and unspun: its box, how far it travels and its surface sample.
+   * Every explode step only moves these; measuring the meshes again at each step cost an iPad 10 ms a frame.
+   */
+  private rest = new Map<string, Rest>();
+  /** Goes up when the background pass has thinned the samples: a kept surface set is then worth reading again. */
+  fitRev = 0;
+  private fitTimer = 0;
+
+  private restOf(id: string): Rest {
+    let r = this.rest.get(id);
+    if (r) return r;
+    const { obj } = this.parts.get(id)!, m = this.movers.get(obj), doors = this.doors.get(id) ?? [], parent = obj.parent;
+    const pos = obj.position.clone(), turn = obj.quaternion.clone();
+    if (m) { obj.position.copy(m.base); obj.quaternion.copy(m.baseQuat); }
+    for (const d of doors) this.swing(id, d, 0).decompose(d.node.position, d.node.quaternion, d.node.scale);
+    obj.updateWorldMatrix(true, true);
+    const way = m && parent ? parent.localToWorld(m.base.clone().addScaledVector(m.axis, m.distance)).sub(parent.localToWorld(m.base.clone())) : new Vector3();
+    const v = new Vector3();
+    const take = (top: Object3D, skip: Object3D[]) => {
+      const pts: Vector3[] = [];
+      top.traverse((o) => {
+        if (skip.includes(o.parent!) || o.name === 'cut_face') return;
+        const mesh = o as Mesh;
+        const pa = mesh.isMesh ? mesh.geometry?.getAttribute('position') : undefined;
+        if (!pa) return;
+        const step = Math.max(1, Math.floor(pa.count / 300));
+        for (let i = 0; i < pa.count; i += step) pts.push(v.fromBufferAttribute(pa, i).applyMatrix4(mesh.matrixWorld).clone());
+      });
+      return pts;
+    };
+    const at = obj.matrixWorld.clone(), back = at.clone().invert();
+    r = {
+      way, box: new Box3().setFromObject(obj), at, thin: false,
+      sets: [{ pts: take(obj, doors.map((d) => d.node)) }, ...doors.map((door) => ({ door, pts: take(door.node, []).map((p) => p.applyMatrix4(back)) }))], // a door's points: closed, in the part's space
+    };
+    this.rest.set(id, r);
+    obj.position.copy(pos); obj.quaternion.copy(turn);
+    for (const d of doors) this.swing(id, d, this.explodeT).decompose(d.node.position, d.node.quaternion, d.node.scale);
+    obj.updateWorldMatrix(false, true);
+    return r;
+  }
+
+  /** In the background, a part at a time: only the points on a part's outside stay in its sample (no others ever decide a fit). */
+  private warmFit(wait: number) {
+    clearTimeout(this.fitTimer);
+    this.fitTimer = window.setTimeout(() => {
+      for (const id of this.parts.keys()) {
+        const r = this.restOf(id);
+        if (r.thin) continue;
+        for (const s of r.sets) s.pts = outside(s.pts);
+        r.thin = true;
+        this.warmFit(30);
+        return;
+      }
+      this.fitRev++;
+    }, wait);
+  }
+
   /** World-space offset of a part from its assembled position at explode amount `t` (0..1). */
   displacementAt(partId: string, t: number): Vector3 {
     const part = this.parts.get(partId);
     const m = part && this.movers.get(part.obj);
-    if (!part || !m || !part.obj.parent) return new Vector3();
-    const parent = part.obj.parent;
-    const at = m.base.clone().addScaledVector(m.axis, m.distance * this.progress(m, clamp01(t)));
-    return parent.localToWorld(at).sub(parent.localToWorld(m.base.clone()));
+    return m ? this.restOf(partId).way.clone().multiplyScalar(this.progress(m, clamp01(t))) : new Vector3();
   }
 
-  /** Bounding box of a part as it will be at explode amount `t`. */
+  /** Bounding box of a part as it will be at explode amount `t` (without the selection lift: the poses and the free-area checks do not depend on it). */
   partBox(partId: string, t = this.explodeT): Box3 {
-    const part = this.parts.get(partId);
-    if (!part) return new Box3();
-    if (this.doors.has(partId)) return new Box3().setFromPoints(this.sampled().filter((s) => s.id === partId).flatMap((s) => this.moved(s, t)));
-    // the selection lift is a presentation: framing plans without it, so the poses and the free-area checks do not depend on it
-    return this.bounds(part.obj).translate(this.displacementAt(partId, t).sub(this.displacementAt(partId, this.explodeT)).sub(this.liftWorld(partId)));
+    if (!this.parts.has(partId)) return new Box3();
+    if (this.doors.has(partId)) return new Box3().setFromPoints(this.moved(partId, t));
+    return this.restOf(partId).box.clone().translate(this.displacementAt(partId, t));
   }
 
   /** Bounding box of the whole model as it will be at explode amount `t`. */
   boxAt(t: number): Box3 {
     const box = new Box3();
     for (const id of this.parts.keys()) { box.union(this.partBox(id, t)); }
-    return box.isEmpty() ? this.bounds() : box;
+    return box.isEmpty() ? new Box3().setFromObject(this.root) : box;
   }
-
-  private samples?: { id: string; t0: number; pts: Vector3[]; door?: { deg: number; hinge: Vector3 }; at?: Matrix4 }[];
 
   /**
    * Sample of the model's real surface points (world space) as it will be at explode amount `t`: the camera fits the
    * silhouette with these instead of the bounding box, which is far taller than a round, tapering engine seen from above.
    */
-  surfaceAt(t: number): Vector3[] { return this.sampled().flatMap((s) => this.moved(s, t)); }
+  surfaceAt(t: number): Vector3[] { return [...this.parts.keys()].flatMap((id) => this.moved(id, t)); }
 
-  private sampled() {
-    if (!this.samples) {
-      const v = new Vector3();
-      const take = (id: string, top: Object3D, skip: Object3D[]) => {
-        const pts: Vector3[] = [];
-        top.updateWorldMatrix(true, true);
-        top.traverse((o) => {
-          if (skip.includes(o.parent!) || o.name === 'cut_face') return;
-          const m = o as Mesh;
-          const pa = m.isMesh ? m.geometry?.getAttribute('position') : undefined;
-          if (!pa) return;
-          const step = Math.max(1, Math.floor(pa.count / 300));
-          for (let i = 0; i < pa.count; i += step) pts.push(v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld).clone());
-        });
-        return { id, t0: this.explodeT, pts };
-      };
-      this.samples = [...this.parts.entries()].flatMap(([id, part]) => {
-        const doors = this.doors.get(id) ?? [];
-        return [take(id, part.obj, doors.map((d) => d.node)), ...doors.map((door) => {
-          const s = take(id, door.node, []), at = part.obj.matrixWorld.clone(), back = at.clone().multiply(this.swing(id, door, s.t0)).invert();
-          for (const p of s.pts) p.applyMatrix4(back); // as the closed door, in the part's space
-          return { ...s, door, at };
-        })];
-      });
-    }
-    return this.samples;
+  private moved(id: string, t: number): Vector3[] {
+    const r = this.restOf(id), d = this.displacementAt(id, t);
+    return r.sets.flatMap((s) => {
+      const m = s.door ? r.at.clone().multiply(this.swing(id, s.door, t)) : null;
+      return s.pts.map((p) => { const q = p.clone(); if (m) q.applyMatrix4(m); return q.add(d); });
+    });
   }
 
-  private moved(s: NonNullable<Rig['samples']>[number], t: number): Vector3[] {
-    const d = this.displacementAt(s.id, t).sub(this.displacementAt(s.id, s.t0)), m = s.door ? s.at!.clone().multiply(this.swing(s.id, s.door, t)) : null;
-    return s.pts.map((p) => { const q = p.clone(); if (m) q.applyMatrix4(m); return q.add(d); });
+  /** Boxes the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
+  obstacleBoxes(t = this.explodeT): Box3[] {
+    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => this.partBox(id, t));
   }
 
   /** Bounding sphere of a part as it will be at explode amount `t`. */
-  /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
-  obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {
-    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
-  }
-
   partSphere(partId: string, t = this.explodeT): Sphere {
-    const part = this.parts.get(partId);
-    if (!part) return new Sphere();
-    if (this.doors.has(partId)) return this.partBox(partId, t).getBoundingSphere(new Sphere());
-    const sph = this.bounds(part.obj).getBoundingSphere(new Sphere());
-    sph.center.sub(this.liftWorld(partId));
-    sph.center.add(this.displacementAt(partId, t)).sub(this.displacementAt(partId, this.explodeT));
-    return sph;
+    return this.parts.has(partId) ? this.partBox(partId, t).getBoundingSphere(new Sphere()) : new Sphere();
   }
 
   // ---- part animations ---------------------------------------------------------------------
@@ -1094,8 +1149,8 @@ export class Rig {
   // ---- measuring ---------------------------------------------------------------------------
 
   bounds(obj: Object3D = this.root): Box3 {
-    // the box of a turned door's box is far too large: with doors, the box of the sampled points
-    return this.doors.size && obj === this.root && this.explodeT > 0 ? this.boxAt(this.explodeT) : new Box3().setFromObject(obj);
+    // taken apart, the whole model is its parts' boxes at rest, moved: nothing is measured again while the slider runs
+    return obj === this.root && this.explodeT > 0 ? this.boxAt(this.explodeT) : new Box3().setFromObject(obj);
   }
 }
 

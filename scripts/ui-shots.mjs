@@ -51,7 +51,7 @@ try {
     await shot('07-dims');
     await page.evaluate(() => window.__showcase.app.dimensions.set(false));
     // share and help
-    if (tag === 'after') await page.locator('#btn-share').click();
+    if (tag === 'after') await page.locator('#btn-viewlink').click();
     else await page.evaluate(() => window.__showcase.app.share.toggleFrom(document.querySelector('#btn-about')));
     await page.waitForTimeout(900);
     await shot('05-share');

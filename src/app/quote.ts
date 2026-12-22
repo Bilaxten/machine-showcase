@@ -85,7 +85,7 @@ export function installQuote(app: App): QuoteApi {
   const dl = document.createElement('dl');
   dl.className = 'kv quote-kv';
   const x = document.createElement('button');
-  x.type = 'button'; x.className = 'icon-btn share-x';
+  x.type = 'button'; x.className = 'icon-btn pop-x';
   x.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   el.dataset.sheet = 'phone';
   el.append(title, x, note, dl);

@@ -14,7 +14,9 @@ export function installControls(app: App): ControlsApi {
   const closeForExplode = (refit: boolean) => {
     if (!hotspots.openId || tour.state === 'active') return;
     app.pinned = null;
-    hotspots.close(refit);
+    hotspots.close();
+    hotspots.giveBack(false);
+    if (refit) stage.refitWhole();
     app.parts.syncPartButtons();
     app.parts.restoreHighlight();
     if (isMobile() && sheet.open && sheet.tab === 'info') sheet.setOpen(false);
@@ -28,7 +30,7 @@ export function installControls(app: App): ControlsApi {
     app.text.updateButtons();
   };
   /** One view-mode control: Full -> X-ray -> Casing off -> Full (only the modes this product has). */
-  const cycleView = () => { rig.setViewMode(viewModes[(viewModes.indexOf(rig.viewMode) + 1) % viewModes.length]); if (tour.state === 'idle' && !app.story.active) stage.refitWhole(); };
+  const cycleView = () => { rig.setViewMode(viewModes[(viewModes.indexOf(rig.viewMode) + 1) % viewModes.length]); hotspots.forget(); if (tour.state === 'idle' && !app.story.active) stage.refitWhole(); };
   const toggleMotion = () => { rig.playing = !rig.playing; app.text.updateButtons(); };
   /** One tour control: starts the tour; while a tour is open (running or paused) it restarts it at step 1. The popup's End tour closes it. */
   const toggleTour = () => { if (tour.state === 'idle' && !app.story.active) app.modes.startTour(); else app.modes.endTour(); };

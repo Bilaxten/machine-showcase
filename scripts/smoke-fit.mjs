@@ -92,11 +92,11 @@ function audit() {
   if (t && shown(t)) for (const n of textNodes(t)) { title.lines = Math.max(title.lines, lines(n)); title.broken.push(...brokenWords(n)); }
 
   // 3: a button that should show text but shows none. Icon-only buttons are listed; everything else with a label must render it
-  const ICON_ONLY = '.icon-btn, .icon-only, #sheet-handle, .top-actions .btn, #tour button, .hs-dot, .card-share, .share-x, .help-x, .cfg-x, .cat-toggle, .row-toggle, #part-list .sub-btn, .tech-toggle, #tour-prev, #tour-next, #tour-exit, .hs-x, .card-close, .collapse';
+  const ICON_ONLY = '.icon-btn, .icon-only, #sheet-handle, .top-actions .btn, #tour button, .hs-dot, .card-viewlink, .pop-x, .help-x, .cfg-x, .cat-toggle, .row-toggle, #part-list .sub-btn, .tech-toggle, #tour-prev, #tour-next, #tour-exit, .hs-x, .card-close, .collapse';
   for (const b of document.querySelectorAll('button, [role="tab"]')) {
     if (!shown(b) || !inView(b.getBoundingClientRect()) || b.matches(ICON_ONLY)) continue;
     // only where the design names every control: the menus, sheets, panels and cards, and the dock where it has labels (a phone, an iPad); the desktop dock keeps some icon-only tools on purpose
-    if (!b.closest('#help, #share, #more-panel, #product-menu, #cfg-panel, #sheet, #hs-panel, #quote, #about, .popover') && !(b.closest('#controls') && (matchMedia('(max-width: 720px)').matches || matchMedia('(min-width: 721px) and (max-width: 1179px) and (pointer: coarse)').matches))) continue;
+    if (!b.closest('#help, #viewlink, #more-panel, #product-menu, #cfg-panel, #sheet, #hs-panel, #quote, #about, .popover') && !(b.closest('#controls') && (matchMedia('(max-width: 720px)').matches || matchMedia('(min-width: 721px) and (max-width: 1179px) and (pointer: coarse)').matches))) continue;
     const hasText = textNodes(b).some((n) => rangeRect(n).width > 0);
     if (!hasText) empty.push(`${name(b)} (aria-label "${b.getAttribute('aria-label') ?? ''}")`);
   }
@@ -162,7 +162,7 @@ export async function smokeFit({ newContext, check, url, ready, settle, watch })
     await look(page, 'part card');
     await page.evaluate(() => window.__showcase.app.hotspots.close()); await page.waitForTimeout(600);
     // the product switch is the chip row under the title now (looked at with every other state of the page); no menu to open
-    if (await clickAny(page, ['#btn-share'])) { await look(page, 'share', 500); await esc(page); }
+    if (await clickAny(page, ['#btn-viewlink'])) { await look(page, 'share', 500); await esc(page); }
     if (await clickAny(page, ['#btn-help'])) { await look(page, 'help menu', 500); await esc(page); }
     else if (sz.touch && sz.w < 720 && await clickAny(page, ['#btn-more'])) {
       await look(page, 'more', 500);

@@ -47,7 +47,7 @@ try {
           if (v.mobile) { await page.evaluate(() => window.__showcase.hotspots.close()); await page.waitForTimeout(900); }
           const info = page.locator('#tab-info').first();
           if (v.mobile && await info.isVisible().catch(() => false)) { await info.click(); await page.waitForTimeout(500); }
-          for (const sel of ['#btn-share', '#btn-share-sheet', '#btn-share-dock']) {
+          for (const sel of ['#btn-viewlink', '#btn-viewlink-sheet', '#btn-viewlink-dock']) {
             const l = page.locator(sel).first();
             if (await l.isVisible().catch(() => false)) { await l.click(); await page.waitForTimeout(700); break; }
           }

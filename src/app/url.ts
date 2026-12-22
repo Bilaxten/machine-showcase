@@ -58,6 +58,7 @@ export function installUrl(app: App): UrlApi {
   const applyStart = (instant = false) => {
     const st = product.start ?? {};
     if (tour.state !== 'idle') tour.stop();
+    hotspots.forget();
     rig.cancelExplode();
     if (rig.explodeT !== 0) rig.setExplode(0);
     if (app.section.value > 0) void app.section.set(0, instant);
@@ -80,7 +81,9 @@ export function installUrl(app: App): UrlApi {
     if (wantLang !== app.lang) { app.lang = wantLang; applyI18n(app.lang); app.text.setText(); }
     const view = h.get('view');
     const wantView: ViewMode | undefined = isViewMode(view) && app.viewModes.includes(view) ? view : undefined; // a mode the product lacks (a link from another product) is ignored
-    if (wantView) rig.setViewMode(wantView, instant);
+    const hs = h.get('hotspot');
+    // with a card in the link the view belongs to the card (it is set as it opens), so closing it leads back to the view the viewer opens in
+    if (wantView && (!hs || hs === hotspots.openId || !hotspots.defOf(hs))) rig.setViewMode(wantView, instant);
     if (h.has('airflow')) void app.airflow.set(h.get('airflow') === '1');
     const ex = Number(h.get('explode'));
     if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
@@ -96,7 +99,6 @@ export function installUrl(app: App): UrlApi {
     const tourStep = Number(h.get('tour'));
     if (h.has('tour') && Number.isInteger(tourStep) && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
     if (h.get('tour') === '0' && app.story.has) { app.modes.startTour(); return; }
-    const hs = h.get('hotspot');
     if (hs && hs !== hotspots.openId) await hotspots.open(hs, { instant, view: wantView, explode: h.has('explode') && Number.isFinite(ex) ? ex : undefined });
     else if (!hs && hotspots.openId) hotspots.close();
     if (h.has('cam')) (await import('./cam')).applyCam(app, h.get('cam'));

@@ -13,20 +13,15 @@ export function installFraming(app: App): FramingApi {
   hotspots.modelRect = modelRect;
 
   // camera moves plan against the model as it will be when the running explode ends, and keep the camera until it has
-  // measured once per explode amount: a fresh measure differs every frame by the spinning parts and would nudge the home pose
-  // one cache for both: the move's goal (explodeGoal) and the home auto-framing (the current amount) must read the same box
-  // for the same amount, or the camera lands on a pose that the auto-framing then nudges by the spin of the parts
-  const boxAtCache = new Map<number, ReturnType<typeof rig.boxAt>>();
-  stage.boxAt = (t) => {
-    const k = Math.round(t * 1000);
-    let box = boxAtCache.get(k);
-    if (!box) { if (boxAtCache.size > 64) boxAtCache.clear(); box = rig.boxAt(t); boxAtCache.set(k, box); }
-    return box.clone();
-  };
+  // landed. The move's goal (explodeGoal) and the home auto-framing (the current amount) read the same box for the same amount:
+  // the rig measures each part once, unspun, and from then on only moves it
+  stage.boxAt = (t) => rig.boxAt(t);
   stage.finalBounds = () => stage.boxAt!(rig.explodeGoal);
   const surfaceCache = new Map<number, ReturnType<typeof rig.surfaceAt>>();
+  let surfaceRev = rig.fitRev;
   stage.surfaceAt = (t) => {
-    const k = Math.round(t * 1000);
+    if (surfaceRev !== rig.fitRev) { surfaceRev = rig.fitRev; surfaceCache.clear(); }
+    const k = Math.round(t * 1000) + (rig.reverse ? 2000 : 0); // apart and back together are two arrangements
     let pts = surfaceCache.get(k);
     if (!pts) { if (surfaceCache.size > 16) surfaceCache.clear(); pts = rig.surfaceAt(t); surfaceCache.set(k, pts); }
     return pts;
@@ -44,7 +39,7 @@ export function installFraming(app: App): FramingApi {
     const box = rig.bounds();
     stage.setBounds(box, first);
     stage.updateShadow(box);
-    stage.obstacles = rig.obstacleSpheres();
+    stage.obstacles = rig.obstacleBoxes();
   };
 
   const rect = (el: HTMLElement) => el.getBoundingClientRect();
@@ -70,7 +65,9 @@ export function installFraming(app: App): FramingApi {
       const note = document.getElementById('dims-caption');
       if (mode === 'free' && note && !note.hidden) bottom = Math.max(bottom, h - note.offsetTop + 4);
       if (!mobile && mode === 'free') {
-        if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
+        // the Configure panel stands in the same place and is wider
+        const side = (document.body.dataset.cfg && document.getElementById('cfg-panel')) || partsPanel;
+        if (!partsPanel.classList.contains('collapsed')) left = side.offsetLeft + side.offsetWidth + 8;
       }
     }
     // the side panel starts under the header block (a wrapped title or credit line, a narrow tablet) and ends above the control bar; it scrolls inside.
@@ -84,7 +81,7 @@ export function installFraming(app: App): FramingApi {
   };
 
   /** The model's geometry changed (configurator): forget the measured boxes and samples, then measure again. */
-  const invalidate = () => { boxAtCache.clear(); surfaceCache.clear(); reframe(); };
+  const invalidate = () => { surfaceCache.clear(); reframe(); };
 
   return { modelRect, reframe, updateInsets, invalidate };
 }

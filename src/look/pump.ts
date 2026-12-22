@@ -1,4 +1,4 @@
-import { Color, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGBAFormat, RGFormat, RepeatWrapping, UnsignedByteType, Vector3, type MeshPhysicalMaterial, type Object3D, type Vector4 } from 'three';
+import { Color, Data3DTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RGBAFormat, RGFormat, RepeatWrapping, UnsignedByteType, Vector3, type MeshPhysicalMaterial, type Object3D } from 'three';
 import { lookHook } from '../rig';
 import { tone } from './cut';
 import { addToSection, setCutUniform, stepSection } from './section';
@@ -119,8 +119,8 @@ export function pumpLook(root: Object3D): void {
     mat.userData = { ...mat.userData, look: kind, m: [s.y, s.z, d.x, d.z] };
   }
   // cut faces: own hook instead of the rig's back-face caps, because the pump's castings overlap
-  const patch = lookHook.patch, tick = lookHook.tick;
-  lookHook.patch = (sh, kind, m) => { setCutUniform(sh.uniforms.uCut as { value: Vector4 }); patch?.(sh, kind, m); };
-  lookHook.cap = (m, part, _spool, cut) => { setCutUniform(cut); /* a link with #section= gets here before the first shader does */ const x = tone((m.material as MeshStandardMaterial).name, part); if (x) addToSection(m, x[0], x[1], x[2]); return null; };
+  const tick = lookHook.tick;
+  // the cut comes from the rig, not from a compiled shader: a link with a section cuts before the first one is there
+  lookHook.cap = (m, part, _spool, cut) => { setCutUniform(cut); const x = tone((m.material as MeshStandardMaterial).name, part); if (x) addToSection(m, x[0], x[1], x[2]); return null; };
   lookHook.tick = (explode, section, shell) => { tick?.(explode, section, shell); uniforms.uEnv.value.z *= 1 - 0.4 * section; stepSection(section); };
 }

@@ -111,9 +111,9 @@ export async function smokeBehaviour({ newContext, check, url, ready, settle, wa
     check('Escape closes the Request a quote popover', !(await shown('#quote')));
     await pg.keyboard.press('t');
     await pg.waitForFunction(() => window.__showcase.app.story.active, null, { timeout: 10000 }).catch(() => {});
-    await pg.locator('#btn-share').click(); await pg.waitForTimeout(400);
+    await pg.locator('#btn-viewlink').click(); await pg.waitForTimeout(400);
     await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
-    check('Escape with Share open during the story closes Share and leaves the story playing', !(await shown('#share')) && (await pg.evaluate(() => window.__showcase.app.story.active)));
+    check('Escape with Share open during the story closes Share and leaves the story playing', !(await shown('#viewlink')) && (await pg.evaluate(() => window.__showcase.app.story.active)));
     await pg.keyboard.press('Escape'); await pg.waitForTimeout(600);
     check('the next Escape ends the story', !(await pg.evaluate(() => window.__showcase.app.story.active)));
     // flushHash: the link carries the state on screen at once, without a wait

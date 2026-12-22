@@ -17,6 +17,8 @@ import { partition, rollerCabinet, toolBox, toolCart, toolWall, workbench } from
  */
 export interface Ground {
   objects: Object3D[];
+  /** What stands inside the hall, merged (clear.ts tells its things apart). */
+  inside: Mesh[];
   /** Lit vertex-coloured material (opaque once the room has faded in) and the shadow material (always blended). */
   solid: MeshStandardMaterial[];
   shadows: MeshBasicMaterial[];
@@ -157,7 +159,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
       mesh(out.solidGeo(), solid, -7); mesh(out.shadeGeo(), shadow, -7.2);
       mesh(inn.solidGeo(), solid, -5); mesh(inn.shadeGeo(), shadow, -3.5);
       const t = objects.reduce((n, ob) => n + ((ob as Mesh).material === solid ? tris((ob as Mesh).geometry) : 0), 0);
-      return { objects, solid: [solid], shadows: [shadow], triangles: t };
+      return { objects, inside: objects.filter((ob) => (ob as Mesh).material === solid && ob.renderOrder === -5) as Mesh[], solid: [solid], shadows: [shadow], triangles: t };
     },
   };
 }

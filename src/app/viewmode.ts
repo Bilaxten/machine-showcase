@@ -25,7 +25,7 @@ export function installViewMode(app: App) {
   for (const b of buttons) {
     const mode = b.dataset.view as ViewMode;
     b.hidden = !viewModes.includes(mode);
-    b.addEventListener('click', () => { rig.setViewMode(mode); if (app.tour.state === 'idle' && !app.story.active) app.stage.refitWhole(); });
+    b.addEventListener('click', () => { rig.setViewMode(mode); app.hotspots.forget(); if (app.tour.state === 'idle' && !app.story.active) app.stage.refitWhole(); });
   }
   group.hidden = viewModes.length < 2;
 

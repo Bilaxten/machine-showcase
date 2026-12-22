@@ -48,10 +48,10 @@ try {
     check(`${id}: the full model is never downloaded`, !files.includes('model.glb'), files.join(', '));
     await page.waitForTimeout(3000); // the shader variants are made ahead 0.9 s after the start
     const run = await page.evaluate(async () => {
-      const s = window.__showcase, wait = (ms) => new Promise((r) => setTimeout(r, ms)), prog = () => s.stage.renderer.info.programs.length, out = {};
+      const s = window.__showcase, wait = (ms) => new Promise((r) => setTimeout(r, ms)), keys = () => s.stage.renderer.info.programs.map((p) => p.cacheKey), out = {}; // the machine's own programs carry the rig's key; a room getting ready in the background does not count
       s.app.url.applyStart(true); await wait(600);
-      out.idle = s.triangles; out.before = prog();
-      await s.app.section.set(0.6, true); await wait(400); out.section = prog(); out.cut = s.rig.sectionT; await s.app.section.set(0, true);
+      out.idle = s.triangles; const had = new Set(keys());
+      await s.app.section.set(0.6, true); await wait(400); const added = keys().filter((k) => !had.has(k)); out.machine = added.filter((k) => /dim3/.test(k)).length; out.other = added.length - out.machine; out.had = [...had].filter((k) => /dim3/.test(k)).length; out.cut = s.rig.sectionT; await s.app.section.set(0, true);
       s.rig.setViewMode('xray', true); await wait(300); out.ghost = s.ghost;
       if (s.rig.hasCasing) { s.rig.setViewMode('casingoff', true); await wait(300); }
       s.rig.setViewMode('normal', true); s.rig.setExplode(1); await wait(300); out.explode = s.explode; s.rig.setExplode(0);
@@ -59,7 +59,7 @@ try {
       return out;
     });
     check(`${id}: inside the triangle budget`, run.idle > 5000 && run.idle < budget, `${run.idle} of ${budget}`);
-    check(`${id}: the first section compiles no machine shader`, run.cut > 0.5 && run.section - run.before <= 1, `${run.before} programs, ${run.section} with the cut`); // 1: the coloured cut faces, or the caps
+    check(`${id}: the first section compiles no machine shader`, run.cut > 0.5 && run.had > 0 && run.machine === 0, `${run.had} machine programs before, ${run.machine} new, ${run.other} others`);
     check(`${id}: X-ray, explode and a card work`, run.ghost < 0.5 && run.explode === 1 && !!run.card, JSON.stringify(run));
     check(`${id}: no console errors`, !errors.length, errors.slice(0, 2).join(' | '));
     await ctx.close();

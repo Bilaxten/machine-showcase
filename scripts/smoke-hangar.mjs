@@ -165,8 +165,8 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       check('hangar: the contact shadow lies on the hangar floor, below the engine (not touching it)', ground.floor !== null && ground.floor < ground.engineMin - 0.5, JSON.stringify(ground));
 
       // Save PNG keeps working
-      await page.click('#btn-share');
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#share-png')]);
+      await page.click('#btn-viewlink');
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#vl-png')]);
       const path = await dl.path();
       const { readFileSync } = await import('node:fs');
       const buf = readFileSync(path);
@@ -277,8 +277,8 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
     try {
       await d.go();
       await d.page.click('#btn-inspect');
-      await d.page.click('#btn-share');
-      await d.page.click('#share-embed');
+      await d.page.click('#btn-viewlink');
+      await d.page.click('#vl-embed');
       await d.page.waitForSelector('#embed-config:not([hidden]) [data-f=env] .seg button[data-v=hangar]', { timeout: 6000 });
       const labels = await E(d.page, () => [...document.querySelectorAll('#embed-config [data-f=env] .seg button')].map((b) => b.textContent).join('|'));
       await d.page.click('#embed-config [data-f=env] .seg button[data-v=hangar]');

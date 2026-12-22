@@ -81,7 +81,7 @@ try {
         await page.waitForTimeout(400);
       }
       // 5 Share popover (with Embed)
-      if (await clickAny(page, ['#btn-share'])) {
+      if (await clickAny(page, ['#btn-viewlink'])) {
         await page.waitForTimeout(700);
         await shot(page, '05-share');
         await page.keyboard.press('Escape');

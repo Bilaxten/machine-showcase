@@ -150,9 +150,9 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(page);
       await page.click('#btn-inspect');
       await page.waitForTimeout(1500);
-      await page.click('#btn-share');
-      check('configurator: Embed is an item of the Share popover (no header button of its own)', (await visible(page, '#share-embed')) && !(await page.locator('#btn-embed').count()));
-      await page.click('#share-embed');
+      await page.click('#btn-viewlink');
+      check('configurator: Embed is an item of the Share popover (no header button of its own)', (await visible(page, '#vl-embed')) && !(await page.locator('#btn-embed').count()));
+      await page.click('#vl-embed');
       await page.waitForSelector('#embed-config.open');
       const code = () => page.inputValue('#embed-config .ecfg-code');
       const first = await code();
@@ -191,13 +191,13 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       // TR strings
       await page.click('.lang:not(.intro-lang) button[data-lang="tr"]');
       await page.waitForTimeout(900);
-      await page.click('#btn-share');
-      await page.click('#share-embed');
+      await page.click('#btn-viewlink');
+      await page.click('#vl-embed');
       await page.waitForSelector('#embed-config.open');
-      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#share-embed .lbl')) === 'Sitenize göm' && (await page.textContent('#ecfg-title')) === "Showroom'u sitenize gömün" && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
+      check('configurator: Turkish strings (item, title, Copy)', (await page.textContent('#vl-embed .lbl')) === 'Sitenize göm' && (await page.textContent('#ecfg-title')) === "Showroom'u sitenize gömün" && (await page.textContent('#embed-config .ecfg-copy')) === 'Kopyala');
       await page.keyboard.press('Escape');
-      await page.click('#btn-share');
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#share-png')]);
+      await page.click('#btn-viewlink');
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#vl-png')]);
       check('png: Save PNG in the Share popover of the normal page saves a view too', /^turbofan-[a-z0-9-]+\.png$/.test(dl.suggestedFilename()), dl.suggestedFilename());
     } finally { await ctx.close(); }
     const mctx = await newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -208,11 +208,11 @@ export async function smokeEmbed({ newContext, url, check, watch, ready }) {
       await ready(mp);
       await mp.tap('#btn-inspect');
       await mp.waitForTimeout(1200);
-      const where = await mp.evaluate(() => ({ share: document.getElementById('btn-share').parentElement.className, shareShown: getComputedStyle(document.getElementById('btn-share')).display !== 'none', embHeader: document.getElementById('btn-embed') ? 'present' : 'none', over: document.documentElement.scrollWidth > innerWidth }));
+      const where = await mp.evaluate(() => ({ share: document.getElementById('btn-viewlink').parentElement.className, shareShown: getComputedStyle(document.getElementById('btn-viewlink')).display !== 'none', embHeader: document.getElementById('btn-embed') ? 'present' : 'none', over: document.documentElement.scrollWidth > innerWidth }));
       check('phone: Share is the header icon (Embed is an item of its sheet), the bar keeps its five buttons, no overflow', where.share === 'top-actions' && where.shareShown && where.embHeader === 'none' && !where.over, JSON.stringify(where));
-      await mp.tap('#btn-share');
+      await mp.tap('#btn-viewlink');
       await mp.waitForTimeout(300);
-      await mp.tap('#share-embed');
+      await mp.tap('#vl-embed');
       await mp.waitForSelector('#embed-config.open');
       const o = await mp.evaluate(() => { const c = document.querySelector('#embed-config .modal-card'); const st = document.querySelector('#embed-config .ecfg-stage').getBoundingClientRect(), sc = document.querySelector('#embed-config .ecfg-scaler').getBoundingClientRect(); return { x: c.scrollWidth > c.clientWidth + 1, inside: sc.left >= st.left && sc.right <= st.right + 0.5 }; });
       check('phone: the configurator fits the screen without sideways scrolling, the preview fits its box', !o.x && o.inside, JSON.stringify(o));

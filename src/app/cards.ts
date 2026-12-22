@@ -198,8 +198,8 @@ export function installCards(app: App): CardsApi {
       copy.addEventListener('click', () => { void copyLink(); });
     } else {
       // Share: an icon button that opens the same popover as the header (link, PNG, QR code)
-      copy.className = 'btn sm card-share icon-only';
-      copy.dataset.popoverFor = 'share';
+      copy.className = 'btn sm card-viewlink icon-only';
+      copy.dataset.popoverFor = 'viewlink';
       copy.setAttribute('aria-haspopup', 'dialog');
       copy.setAttribute('aria-label', tx('shareLabel', lang));
       copy.title = tx('shareLabel', lang);

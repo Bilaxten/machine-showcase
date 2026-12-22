@@ -49,7 +49,7 @@ try {
       await shot('06-airflow-hot');
       if (tag === 'after') {
         await page.evaluate(() => window.__showcase.app.airflow.set(false)); await page.waitForTimeout(300);
-        const trig = v.mobile ? ['#tab-info', '#btn-share-sheet'] : ['#btn-share'];
+        const trig = v.mobile ? ['#tab-info', '#btn-viewlink-sheet'] : ['#btn-viewlink'];
         for (const s of trig) await page.locator(s).first().click();
         await page.waitForTimeout(900);
         await shot('07-share');

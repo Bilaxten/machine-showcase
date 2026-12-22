@@ -56,7 +56,7 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     const bad = await page.evaluate(() => [...document.querySelectorAll('button, [role="tab"]')].filter((e) => e.offsetParent !== null && !['manipulation', 'none'].includes(getComputedStyle(e).touchAction)).map((e) => e.id || e.className));
     check('polish touch: every visible button has touch-action manipulation (no double-tap zoom)', bad.length === 0, bad.join(','));
     await page.locator('#tab-info').tap(); await page.waitForTimeout(600);
-    const vis = await page.evaluate(() => { const b = document.getElementById('btn-share'), r = b?.getBoundingClientRect(); const q = document.getElementById('btn-quote-sheet'), qr = q?.getBoundingClientRect(); return { ok: !!b && r.height >= 44 && r.width >= 44 && r.right <= innerWidth && r.top >= 0 && !!q && qr.height >= 44 && qr.bottom <= innerHeight, r: r && [Math.round(r.top), Math.round(r.bottom), innerHeight], open: window.__showcase.sheetOpen }; });
+    const vis = await page.evaluate(() => { const b = document.getElementById('btn-viewlink'), r = b?.getBoundingClientRect(); const q = document.getElementById('btn-quote-sheet'), qr = q?.getBoundingClientRect(); return { ok: !!b && r.height >= 44 && r.width >= 44 && r.right <= innerWidth && r.top >= 0 && !!q && qr.height >= 44 && qr.bottom <= innerHeight, r: r && [Math.round(r.top), Math.round(r.bottom), innerHeight], open: window.__showcase.sheetOpen }; });
     check('polish phone: Share is a 44 px header icon and the Request a quote button sits in the sheet Info tab (44 px, in view)', vis.ok, JSON.stringify(vis));
     await ctx.close();
   }
@@ -87,8 +87,8 @@ export async function smokePolish({ newContext, check, url, ready, settle, watch
     const ctx = await newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage(); watch(page);
     await page.goto(url); await ready(page); await page.locator('#btn-inspect').click(); await settle(page, 600);
-    await page.locator('#btn-share').click();
-    await page.locator('#share-embed').click();
+    await page.locator('#btn-viewlink').click();
+    await page.locator('#vl-embed').click();
     await page.waitForSelector('#embed-config .ecfg-code', { timeout: 6000 });
     const code = await page.inputValue('#embed-config .ecfg-code');
     const note = await page.locator('#embed-config .ecfg-note').innerText();

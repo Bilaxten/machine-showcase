@@ -86,6 +86,13 @@ export function installStory(app: App): StoryApi {
   };
   bus.on('mode', (m) => { if (m !== 'intro') offer(); });
   bus.on('story', (on) => { app.text.updateButtons(); if (on) dismiss(); });
+  // a visitor who takes the machine apart, cuts it, opens a card or changes the room has found the way: the offer goes (or never comes) and stays away
+  let settled = false;
+  const found = () => { if (settled || modeOf() === 'intro') return; settled = true; if (invited) dismiss(); invited = true; };
+  bus.on('explode', (x) => { if (x > 0) found(); });
+  bus.on('section', (x) => { if (x > 0) found(); });
+  bus.on('hotspot', (id) => { if (id) found(); });
+  bus.on('env', found);
 
   return {
     has,

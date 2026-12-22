@@ -18,7 +18,7 @@ const QR_PX = 136;
 export function installShare(app: App) {
   if (document.documentElement.dataset.embed === '1') return;
   const svg = (inner: string) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
-  const mk = (id: string, icon: string, cls = 'share-item') => {
+  const mk = (id: string, icon: string, cls = 'vl-item') => {
     const b = document.createElement('button');
     b.type = 'button'; b.id = id; b.className = cls;
     b.innerHTML = `${svg(icon)}<span class="lbl"></span>`;
@@ -27,36 +27,36 @@ export function installShare(app: App) {
 
   // the popover
   const el = document.createElement('div');
-  el.id = 'share'; el.className = 'popover share'; el.setAttribute('role', 'dialog'); el.hidden = true;
+  el.id = 'viewlink'; el.className = 'popover viewlink'; el.setAttribute('role', 'dialog'); el.hidden = true;
   const title = document.createElement('h2');
   const list = document.createElement('div');
-  list.className = 'share-list';
-  const native = mk('share-native', SHARE_ICON), copy = mk('share-copy', LINK_ICON), png = mk('share-png', PNG_ICON), embed = mk('share-embed', EMBED_ICON, 'share-item share-embed');
+  list.className = 'vl-list';
+  const native = mk('vl-native', SHARE_ICON), copy = mk('vl-copy', LINK_ICON), png = mk('vl-png', PNG_ICON), embed = mk('vl-embed', EMBED_ICON, 'vl-item vl-embed');
   const touchShare = typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
   native.hidden = !touchShare;
   list.append(native, copy, png, embed);
   // a phone cannot scan itself: the code is for desktop and large screens, and on a phone it is neither drawn nor loaded
   const phone = matchMedia('(max-width: 720px)');
   const qrBox = document.createElement('div');
-  qrBox.className = 'share-qr';
+  qrBox.className = 'vl-qr';
   const qr = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  qr.id = 'share-qr'; qr.setAttribute('role', 'img');
+  qr.id = 'vl-qr'; qr.setAttribute('role', 'img');
   qr.setAttribute('width', String(QR_PX)); qr.setAttribute('height', String(QR_PX));
   qrBox.append(qr);
   const x = document.createElement('button');
-  x.type = 'button'; x.className = 'icon-btn share-x';
+  x.type = 'button'; x.className = 'icon-btn pop-x';
   x.innerHTML = svg('<path d="M6 6l12 12M18 6L6 18"/>');
   el.append(title, x, list, qrBox);
   el.dataset.sheet = 'phone'; // phones: it opens as a bottom sheet (CSS), desktop and tablet keep the small popover
   document.body.append(el);
 
   // the triggers: header (desktop, tablet), engine row and Info tab (phone), card
-  const header = mk('btn-share', SHARE_ICON, 'btn tool');
-  header.setAttribute('aria-haspopup', 'dialog'); header.setAttribute('aria-expanded', 'false'); header.setAttribute('aria-controls', 'share');
+  const header = mk('btn-viewlink', SHARE_ICON, 'btn tool');
+  header.setAttribute('aria-haspopup', 'dialog'); header.setAttribute('aria-expanded', 'false'); header.setAttribute('aria-controls', 'viewlink');
   document.querySelector('.top-actions')?.insertBefore(header, document.getElementById('btn-help'));
   const pop = new Popover(el, header);
   pop.width = 264;
-  header.dataset.popoverFor = 'share';
+  header.dataset.popoverFor = 'viewlink';
 
   x.addEventListener('click', () => pop.close(true));
   const paint = () => {
