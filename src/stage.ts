@@ -276,8 +276,9 @@ export class Stage {
     });
     this.controls.addEventListener('end', () => {
       this.dragging = false;
-      if (hand && !this.move && hand.pos.distanceTo(this.camera.position) + hand.tgt.distanceTo(this.controls.target) < 1e-3) { this.focused = hand.focused; this.homeActive = hand.home; }
-      else { this.handMoves++; if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS; }
+      const still = !!hand && hand.pos.distanceTo(this.camera.position) + hand.tgt.distanceTo(this.controls.target) < 1e-3;
+      if (hand && still && !this.move) { this.focused = hand.focused; this.homeActive = hand.home; }
+      else { if (!still) this.handMoves++; if (!this.move) this.userUntil = performance.now() + USER_TAIL_MS; }
       hand = undefined;
     });
     // OrbitControls are disabled during a move, so they report no input: any press, wheel or touch on the canvas ends

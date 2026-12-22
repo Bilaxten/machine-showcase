@@ -15,6 +15,8 @@ const ARROW = 8, BARB = 3, GAP = 4, OVER = 6;
 const MIN_LEN = 36;
 /** Where along the line the label may sit, in order of preference. */
 const SPOTS = [0.5, 0.36, 0.64, 0.24, 0.76, 0.14, 0.86];
+/** Offsets of the label from its line (across it, along it), in order of preference; 1 = must stay clear of the other lines. */
+const TRIES = [[0, 0, 1], [-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [0, 0, 0], [-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0]];
 /** Things on screen the labels must not cover. */
 const AVOID = '.hs-dot, #cfg-panel, #hs-panel.open, #parts-panel, #controls, #top, #airflow-legend, #hover-label, #sheet, #tour, #story-card, #hint, #dims-caption, #credit, #quote, #more-panel';
 
@@ -212,7 +214,13 @@ export function installDimensions(app: App): DimensionsApi {
     let drawn = 0, offScreen = false;
     collect(now);
     const taken: Rect[] = [...avoid];
-    for (const p of parts) {
+    const lines = parts.map((p) => [scr(tmpA.copy(p.a).add(p.q)), scr(tmpB.copy(p.b).add(p.q))]);
+    /** A label over another dimension's line reads as that one's. */
+    const crosses = (r: Rect, own: number) => lines.some(([a, b], i) => i !== own && [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].some((k) => {
+      const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k;
+      return x > r.l - 4 && x < r.r + 4 && y > r.t - 4 && y < r.b + 4;
+    }));
+    for (const [n, p] of parts.entries()) {
       tmpA.copy(p.a).add(p.q); tmpB.copy(p.b).add(p.q);
       const [ax, ay, okA] = scr(p.a), [bx, by, okB] = scr(p.b), [qax, qay, okQa] = scr(tmpA), [qbx, qby, okQb] = scr(tmpB);
       const dx = qbx - qax, dy = qby - qay, len = Math.hypot(dx, dy);
@@ -236,12 +244,15 @@ export function installDimensions(app: App): DimensionsApi {
       if (!p.w) { p.label.style.visibility = 'hidden'; const r = p.label.getBoundingClientRect(); p.w = r.width; p.h = r.height; }
       let placed: Rect | null = null, px = 0, py = 0;
       // on the line first; when something is in the way all along it (a phone held sideways), just above or below it
-      for (const lift of [0, -1, 1]) for (const s of SPOTS) {
+      // first clear of the other lines, beside its own line if need be; only when that leaves nothing, across one
+      const steep = Math.abs(dy) > Math.abs(dx);
+      for (const [across, along, clear] of TRIES) for (const s of SPOTS) {
         if (placed) break;
+        const side = steep ? across : along, lift = steep ? along : across;
         // a label that would cross the screen edge is pushed back inside (it still sits on its line, it only shifts along the edge)
-        const x = Math.min(innerWidth - 6 - p.w / 2, Math.max(6 + p.w / 2, qax + dx * s)), y = Math.min(innerHeight - 6 - p.h / 2, Math.max(6 + p.h / 2, qay + dy * s + lift * (p.h + 6)));
+        const x = Math.min(innerWidth - 6 - p.w / 2, Math.max(6 + p.w / 2, qax + dx * s + side * (p.w / 2 + 8))), y = Math.min(innerHeight - 6 - p.h / 2, Math.max(6 + p.h / 2, qay + dy * s + lift * (p.h + 6)));
         const r: Rect = { l: x - p.w / 2, t: y - p.h / 2, r: x + p.w / 2, b: y + p.h / 2 };
-        if (!taken.some((o) => hit(r, o))) { placed = r; px = x; py = y; }
+        if (!taken.some((o) => hit(r, o)) && !(clear && crosses(r, n))) { placed = r; px = x; py = y; }
       }
       if (placed) { drawn++; taken.push(placed); p.label.style.visibility = 'visible'; p.label.style.transform = `translate(${(px - p.w / 2).toFixed(1)}px, ${(py - p.h / 2).toFixed(1)}px)`; }
       else p.label.style.visibility = 'hidden';

@@ -109,11 +109,12 @@ export function createPlayer(app: App): Player {
     if (tour.state !== 'idle') tour.stop();
     if (modeOf() === 'intro') { app.url.applyStart(true); }
     saved = {
-      explode: rig.explodeGoal, view: rig.viewMode, section: app.section.value, regime: regimes.current, airflow: app.airflow.on,
+      explode: rig.explodeGoal, view: hotspots.ownView, section: app.section.value, regime: regimes.current, airflow: app.airflow.on,
       playing: rig.playing, overlay: rig.overlay,
     };
     active = true; paused = false;
     hotspots.close();
+    hotspots.forget();
     app.modes.hideHint();
     if (app.sheet.open) app.sheet.setOpen(false);
     app.modes.setMode('tour');

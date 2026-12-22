@@ -166,8 +166,12 @@ const ex = {
 export type ExKey = keyof (typeof ex)['en'];
 export const tx = (key: ExKey, lang: Lang): string => ex[lang][key];
 
-/** The language a visitor gets without `lang` in the address: Turkish when the browser's first language is Turkish, else English. */
+/** The query as the page was opened with it: the address is rewritten while the other product shows. */
+const search = typeof location === 'undefined' ? '' : location.search;
+/** The language a visitor gets without `lang` in the hash: the query's (`?lang=tr`), else Turkish when the browser's first language is Turkish, else English. */
 export function defaultLang(): Lang {
+  const q = /[?&]lang=(tr|en)\b/.exec(search);
+  if (q) return q[1] as Lang;
   const l = ((typeof navigator !== 'undefined' && (navigator.languages?.[0] ?? navigator.language)) || '').toLowerCase();
   return l.startsWith('tr') ? 'tr' : 'en';
 }

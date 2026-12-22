@@ -1,4 +1,5 @@
 import { tn } from '../i18n2';
+import { isMobile } from '../ui';
 import type { App } from './context';
 
 /**
@@ -35,5 +36,6 @@ export function installHelpMenu(app: App) {
   const load = () => { keys ??= import('./keys').then((m) => m.installKeys(app), () => { keys = undefined; }); };
   view.addEventListener('focus', load);
   const open = app.help.open.bind(app.help);
-  app.help.open = () => { load(); open(); };
+  // a phone: the whole width, or a strip of the header's green button looks out beside it
+  app.help.open = () => { load(); app.help.width = isMobile() ? 720 : 340; open(); };
 }

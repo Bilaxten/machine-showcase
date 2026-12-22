@@ -173,6 +173,7 @@ export function installParts(app: App): PartsApi {
     // an inner part is hidden behind the casing: take the casing off so the focus shows it; a casing part comes back
     const def = rig.parts.get(id)?.def;
     if (app.pinned && def && rig.hasCasing) {
+      hotspots.remember();
       if (def.casing && rig.viewMode === 'casingoff') rig.setViewMode('normal');
       else if (!def.casing && !def.ghost && rig.viewMode === 'normal') rig.setViewMode('casingoff');
     }
@@ -182,7 +183,7 @@ export function installParts(app: App): PartsApi {
     restoreHighlight();
     rig.isolate(new Set(app.pinned ? [app.pinned] : [])); // the pinned part stands out; the others ghost (an open card's own set takes over in hotspots.open)
     if (isMobile() && sheet.open) sheet.setOpen(false);
-    if (!app.pinned) { stage.refitWhole(); return; }
+    if (!app.pinned) { hotspots.giveBack(); return; }
     // the camera frames the part itself (3/4 angle, in the free area) and its group's card stays open, the other pins step aside
     const hsId = categoryOf(id);
     if (hsId && product.hotspots.some((h) => h.id === hsId)) { void hotspots.open(hsId, { frame: id }); return; }

@@ -406,6 +406,12 @@ export class Rig {
     return !!m && this.targetAlpha(m, this.viewMode) < 0.5;
   }
 
+  /** True while the view mode leaves the part out altogether (the casing in Casing off). */
+  removed(partId: string): boolean {
+    const m = this.parts.get(partId)?.meshes[0];
+    return !!m && this.targetAlpha(m, this.viewMode) < 0.02;
+  }
+
   /** True when a rotate animation spins this node about its own origin. */
   spins(obj: Object3D): boolean { return this.anims.some((a) => a.obj === obj && a.def.type === 'rotate'); }
 
