@@ -31,7 +31,7 @@ try {
     // "see inside, follow the air": the viewer opens in Normal, so both are asked for, and the picture waits until the fade is over
     // and the streamlines are really drawn and running (the layer is a lazy chunk)
     await page.evaluate(() => { window.__showcase.rig.setViewMode('xray'); void window.__showcase.app.airflow.set(true); });
-    await page.waitForFunction(() => { const s = window.__showcase, a = s.airflow; return s.viewMode === 'xray' && s.ghost < 0.5 && a.on && a.loaded && a.flow > 0.9; }, null, { timeout: 20000 });
+    await page.waitForFunction(() => { const s = window.__showcase, a = s.airflow; return s.viewMode === 'xray' && s.ghost < 0.5 && a.on && a.loaded && a.lines > 0; }, null, { timeout: 20000 });
     await settle(page, 2200);
     await save(page, 'xray', lang, 1200);
     await page.evaluate(() => window.__showcase.rig.setViewMode('normal')); await settle(page);
