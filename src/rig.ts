@@ -9,7 +9,7 @@ export const lookHook: {
   /** Adds a surface shader to a material whose `userData.look` names one, on top of the rig's own changes. */
   patch?: (sh: Parameters<Material['onBeforeCompile']>[0], kind: string, mesh: Mesh) => void;
   /** Colour of a mesh's flat cut face, null = none. */
-  cap?: (m: Mesh, part: string, spool?: string) => string | null;
+  cap?: (m: Mesh, part: string, spool: string | undefined, cut: { value: Vector4 }) => string | null;
   /** Every frame: explode amount, section amount, opacity of the outer shell. */
   tick?: (explode: number, section: number, shell: number) => void;
 } = {};
@@ -842,7 +842,7 @@ export class Rig {
   private capTones = new Map<string, ShaderMaterial>();
   private addCap(m: Mesh) {
     if (!this.capMat) return;
-    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool) : undefined;
+    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool, this.cut) : undefined;
     if (tone === null) return;
     let mat = this.capMat;
     if (tone) {
