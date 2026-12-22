@@ -80,7 +80,7 @@ Text fields (`L` below) are either a string or `{ "en": "...", "tr": "..." }`. V
 |---|---|
 | `brand` | `{ "name": string }`. Maker name, shown above the product name and on the loader. |
 | `title`, `tagline` | `L`. Product name and the one-line value statement shown on the intro. |
-| `model` | `{ "src": "model.glb", "round"?: string[] }` (relative to the product folder) or `{ "procedural": "placeholder-gearbox" }`. `round` lists node names of outer-shell meshes to smooth at load time (every name must exist in the GLB): the full model only, not the lite proxy; each triangle is split in four twice (once on touch screens) with the new points on the curve the vertex normals describe, no extra download (`src/roundShell.ts`). |
+| `model` | `{ "src": "model.glb" }` (relative to the product folder) or `{ "procedural": "placeholder-gearbox" }`. |
 | `credit` | `{ "text": L, "url"?: string, "title"?, "author"?, "license"?: { name, url }, "modified"?: L }`. With `title`, `author` and `license` the header shows `"<title>" by <author> · <licence>` (TR `"<title>" — <author> · <licence>`) under the title, the title linked to `url` and the licence to its page; with only `author` and `license` it shows "Model by <author> · <licence>" and the About modal the full credit with the source link and the modified note; always fill in author and licence. |
 | `camera` | `position`, `target`, `fov?`, `minDistance?`, `maxDistance?`. Start view. |
 | `explode` | `{ "duration"?: s, "stagger"?: s }`. Defaults 1.4 s and 0.06 s per order step. |
@@ -112,17 +112,18 @@ Model prep rules: name every explodable part as its own node, put pivots on the 
 
 ## The turbofan model
 
-`public/products/turbofan/model.glb` is made from a public Sketchfab model (credit under the product title, in the About modal and in `product.json`) by a reproducible pipeline; the raw download stays outside the repo.
+`public/products/turbofan/model.glb` is generated from code after the proportions of a public Sketchfab model (credit under the product title, in the About modal and in `product.json`) and published pictures of the Trent XWB: 22 fan blades, three shafts, 20 fuel nozzles, walls with real thickness.
 
 ```sh
-node scripts/model/make-turbofan.mjs <raw-dir>     # raw-dir: folder with scene.gltf + scene.bin
+node scripts/model/make-turbofan.mjs      # model.glb + engine-geometry.json
+node scripts/make-lite.mjs turbofan       # model-lite.glb, from the same definition with fewer steps
+node scripts/build-ar.mjs turbofan        # the AR files, plain materials, fan 3.00 m
 ```
 
-1. `scripts/model/build-turbofan.mjs` reads the raw scene, which holds three copies of the engine at different Z offsets. Layer A holds every unique mesh; each mesh of the other two layers is matched to an exact twin in A (vertex hash plus position) and dropped (about 370k duplicate triangles). Layer A is moved so the engine axis runs along +X through the origin, world transforms are baked, meshes are grouped under part nodes and given neutral PBR materials (no textures). Rules, names and materials live in `scripts/model/turbofan-map.mjs`; the engine-to-wing pylon is left out on purpose (its source meshes are `drop` rules, and so are the engine mount lugs); one source mesh (the core cowl) is cut by triangle centroid x into compressor casing tube, combustion chamber shell and turbine casing (`splits`). Flat-shaded parts (blades, vanes, drums) are stored without normals, smooth skins (cone) get smooth normals first, so simplification stays clean. The nacelle's outer meshes are rounded at load time (`model.round`, `src/roundShell.ts`): each triangle is split in four twice (the 2048-triangle lip once, phones once less), the new points on the curve the vertex normals describe, shared edges averaged so parts meet without cracks; no extra download, about 13 ms once, and the full model goes from 243,957 to about 267,000 triangles (the lite proxy is not rounded).
-2. `scripts/optimize-model.mjs ... --simplify-map scripts/model/turbofan-simplify.json` welds, simplifies per mesh (fan blades and cones are left alone) and Meshopt-compresses.
-3. `engine-geometry.json` is written next to the model: axis, per-part x ranges and radii, and the flow-path radii the planned airflow animation builds on.
-
-Check the result with `node scripts/model/render.mjs <model.glb> <out-dir> --views 3q,side,front,top,xray,cut,fan,compressor,turbine`.
+- `scripts/model/turbofan/engine.mjs` is the definition: one list of parts, walls (a line and a thickness), blade rows, pipes. `kit.mjs` holds the shapes, `materials.mjs` the colours of the full and the light model, `document.mjs` writes the file.
+- A piece that stands n times round the axis is stored once (`extras.rings` on the node, or the vertex attribute `_RING`); `src/rings.ts` makes the copies at load, `scripts/model/rings.mjs` does the same for the tools.
+- The coloured faces of the cutaway travel as outlines (`extras.cuts` on the part node) and are built by `src/look/cut.ts`: blue low pressure, teal intermediate, gold high pressure, brick red static walls.
+- Surfaces (paint, brushed metal, perforated lining, heat colours) are computed in `src/look/surface.ts`, loaded with the full model; the light model carries plain numbers and vertex colours instead.
 
 Engine space: axis along +X through the origin (inlet at -X), radius = sqrt(y^2 + z^2); every part group node sits at the origin, so rotating a group about X spins it on the axis, and explode moves it along X.
 
@@ -189,7 +190,7 @@ API for a picker (`src/app/configurator.ts`): `parseConfig(def, code)` returns t
 ## Information cards, specs and the control dock
 
 - **Card** (`src/app/cards.ts`, `src/hotspots.ts`): on desktop it is docked at the right edge, the framing keeps the model out of that strip; on phones it is the sheet's Info tab (the sheet, with its tabs, is at most about 35 % of the window height). Arrows in the card and the left / right keys step through the information points (wrapping around; during the tour they step the tour).
-- **`specs`** in `product.json`: `{ key, value, unit?, source, hotspot? }`. `hotspot` puts the line on that card only. Every line needs a `source` URL (the build fails without one). The turbofan only states what is counted in its own model (`node scripts/model/count-parts.mjs`: 22 fan blades, 36 outlet guide vanes, 36 high-pressure turbine blades, each checked for an even angular pitch); it is a generic model, so there are no thrust, bypass-ratio or speed figures.
+- **`specs`** in `product.json`: `{ key, value, unit?, source, hotspot? }`. `hotspot` puts the line on that card only. Every line needs a `source` URL (the build fails without one). The turbofan only states what is counted in its own model (`scripts/model/turbofan/engine.mjs`: 22 fan blades, 36 outlet guide vanes, 36 high-pressure turbine blades); it is a generic model, so there are no thrust, bypass-ratio or speed figures.
 - **`cta`**: `{ label, href }`. An `http(s)` href opens in a new tab, `mailto:` opens the mail client. An href that starts with `#` (the demo setting) opens an inline note instead: in a real deployment the button goes to the manufacturer's sales contact set here.
 - **Copy link**: copies the page address with the URL hash state (open point, explode, view, language).
 - **Dock buttons**: a module adds its button to the control bar with `app.dock.add({ id, icon, label: { en, tr }, key?, order?, onClick })` (`src/app/dock.ts`). `icon` is the inner markup of a 24x24 stroke icon. Built-in buttons sit at order 10-50 (Play, View, Airflow, Reset, Tour); the default 100 puts yours after them. On phones the dock shows icons only, 44 px each, and scrolls sideways beyond about seven buttons. Install the module after the `app.cards = installCards(app)` line in `src/main.ts`; `app.dock.setPressed(id, on)` and `setHidden(id, hidden)` drive the state.

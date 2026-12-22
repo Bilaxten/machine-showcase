@@ -344,19 +344,18 @@ try {
   check('six hotspots on the air path, all buttons', (await S(page, () => window.__showcase.hotspotCount)) === 6 && ids.join() === 'fan,bypass,compressor,combustor,turbine,exhaust', ids.join());
   check('every part and animation node of the turbofan exists', await S(page, () => {
     const { rig } = window.__showcase;
-    return rig.parts.size === 18 && ['fan', 'spinner', 'shafts', 'turbine_lp', 'compressor_ip', 'compressor_hp', 'turbine_hp', 'ogv', 'compressor_case', 'core_case_front', 'combustor_case', 'turbine_case'].every((id) => rig.parts.has(id)) && !rig.parts.has('bypass_duct') && !rig.parts.has('fan_case') && rig.hasAnimations && rig.hasGhost && rig.hasExplode;
+    return rig.parts.size === 19 && ['fan', 'spinner', 'shafts', 'turbine_lp', 'compressor_ip', 'compressor_hp', 'turbine_hp', 'turbine_ip', 'ogv', 'compressor_case', 'core_case_front', 'combustor_case', 'turbine_case'].every((id) => rig.parts.has(id)) && !rig.parts.has('bypass_duct') && !rig.parts.has('fan_case') && rig.hasAnimations && rig.hasGhost && rig.hasExplode;
   }));
   const prod = await page.evaluate(() => fetch(new URL('products/turbofan/product.json', location.href)).then((r) => r.json()));
   const speed = (node) => prod.animations.find((a) => a.node === node)?.speed;
-  check('two spools: LP parts turn at 8, HP parts at 14, nothing else spins', ['spinner', 'fan', 'compressor_ip', 'shafts', 'turbine_lp'].every((n) => speed(n) === 8) && ['compressor_hp', 'turbine_hp'].every((n) => speed(n) === 14) && prod.animations.length === 7, prod.animations.map((a) => `${a.node}:${a.speed}`).join(' '));
-  check('the texts never say the MODEL has three spools; the one honest simplification sentence (real engine: three shafts) is in about.model, EN and TR', !/three[- ]spool|three shafts|three-shaft|üç eş|üç mil|üç makara/i.test(JSON.stringify(prod.hotspots) + JSON.stringify(prod.parts)) && /three shafts/i.test(JSON.stringify(prod.about?.model?.en ?? prod.about?.model)) && /üç mil|üç eksen/i.test(JSON.stringify(prod.about?.model?.tr ?? prod.about?.model)));
+  check('three shafts: low pressure turns at 8, intermediate at 11, high pressure at 14 the other way, nothing else spins', ['spinner', 'fan', 'shafts', 'turbine_lp'].every((n) => speed(n) === 8) && ['compressor_ip', 'turbine_ip'].every((n) => speed(n) === 11) && ['compressor_hp', 'turbine_hp'].every((n) => speed(n) === -14) && prod.animations.length === 8, prod.animations.map((a) => `${a.node}:${a.speed}`).join(' '));
+  check('the spool colours follow the three shafts, no thrust reverser claim', ['fan:lp', 'turbine_lp:lp', 'compressor_ip:ip', 'turbine_ip:ip', 'compressor_hp:hp', 'turbine_hp:hp'].every((q) => prod.parts.find((p) => p.id === q.split(':')[0])?.spool === q.split(':')[1]) && !/thrust reverser/i.test(JSON.stringify(prod.hotspots) + JSON.stringify(prod.parts)));
   check('six categories in airflow order, every part has one', prod.categories.length === 6 && prod.parts.every((p) => p.category >= 1 && p.category <= 6));
   check('model parts are in the right groups', await S(page, () => {
     const g = (id, mesh) => !!window.__showcase.rig.parts.get(id)?.obj.getObjectByName(mesh);
-    return g('compressor_hp', 'hp_shaft_outer') && g('compressor_case', 'casing_rings') && !window.__showcase.rig.parts.has('mounts') && !window.__showcase.rig.parts.has('pylon') && g('turbine_case', 'turbine_casing') && g('combustor_case', 'combustor_outer_casing') && g('core_case_front', 'compressor_casing_tube') && g('turbine_lp', 'lp_spacer_rings') && !g('combustor', 'flange_brackets')
-      // audit fixes: the slot-closing stripe stays in the inlet cowl, the duct liner exists, static bearing parts do not spin with the LP shaft, the LP shaft's aft drum turns with the LP turbine
-      && g('nacelle_inlet', 'inlet_stripe') && g('nacelle_inlet', 'fan_case_liner') && g('nacelle_inlet', 'inlet_top_panel')
-      && g('bearings', 'front_bearing_key') && !g('shafts', 'front_bearing_key') && g('turbine_lp', 'lp_shaft_aft_drum');
+    return g('compressor_hp', 'hp_shaft') && g('compressor_case', 'casing_rings') && !window.__showcase.rig.parts.has('mounts') && !window.__showcase.rig.parts.has('pylon') && g('turbine_case', 'turbine_casing') && g('combustor_case', 'combustor_outer_casing') && g('core_case_front', 'compressor_casing_tube') && g('turbine_lp', 'lp_turbine_drum') && g('turbine_ip', 'ip_turbine_disc') && g('combustor', 'fuel_nozzles')
+      // the lip and the liners stay with the inlet cowl, the static bearing does not spin with the shaft, the outlet vanes and their rings are one part
+      && g('nacelle_inlet', 'inlet_lip') && g('nacelle_inlet', 'fan_case_liner') && g('bearings', 'front_bearing') && !g('shafts', 'front_bearing') && g('ogv', 'fan_case_ring') && g('ogv', 'outlet_guide_vanes');
   }));
   await page.locator('.hs-dot[data-id="fan"]').click();
   await page.waitForFunction(() => document.getElementById('hs-panel').classList.contains('open'), null, { timeout: 5000 });
@@ -565,8 +564,9 @@ try {
   await page.waitForTimeout(200);
   const pick = await S(page, () => {
     const m = window.__showcase.modelRect();
-    for (let y = m.t + 20; y < m.b - 10; y += 14) for (let x = m.l + 20; x < m.r - 10; x += 14) {
+    for (let y = m.t + 20; y < m.b - 10; y += 6) for (let x = m.l + 20; x < m.r - 10; x += 6) {
       const id = window.__showcase.partAt(x, y);
+      // (a fine grid: little more than the exhaust cone shows past the closed nacelle)
       // a point with margin: the same part 8 px around it, so a pixel of camera drift cannot lose it
       if (id && !['nacelle_inlet', 'nacelle_aft', 'pylon'].includes(id) && document.elementFromPoint(x, y)?.tagName === 'CANVAS' && [[8, 0], [-8, 0], [0, 8], [0, -8]].every(([dx, dy]) => window.__showcase.partAt(x + dx, y + dy) === id)) return { x, y, id };
     }
@@ -903,7 +903,7 @@ try {
   check('airflow costs well under 1 ms of main-thread time per frame', a0.cpuMs < 1, `${a0.cpuMs.toFixed(3)} ms`);
   const legendText = await af.locator('#airflow-legend').innerText();
   check('legend has two swatches, cool air and hot gas', /cool air/i.test(legendText) && /hot gas/i.test(legendText), legendText.replace(/\s+/g, ' '));
-  check('nacelle is a metallic finish', await S(af, () => ['nacelle_inlet', 'nacelle_aft'].every((id) => window.__showcase.rig.parts.get(id).meshes.filter((m) => m.name !== 'inlet_inner_barrel' && m.name !== 'fan_case_liner').every((m) => m.material.metalness > 0.9 && m.material.color.r < 0.45))));
+  check('white painted cowl with a bright metal lip', await S(af, () => { const m = (n) => window.__showcase.rig.allMeshes.find((x) => x.name === n)?.material; return ['inlet_skin', 'fan_cowl'].every((n) => m(n).metalness === 0 && m(n).color.r > 0.45) && m('inlet_lip').metalness === 1; }));
   check('blade materials are double sided (fan not sparse with the casing off)', await S(af, () => ['fan_blades', 'hp_blades', 'lp_turbine_drum'].every((n) => { const m = window.__showcase.rig.allMeshes.find((x) => x.name === n); return m && m.material.side === 2; })));
   await af.screenshot({ path: `${out}airflow-1-normal.png` });
   // the lines really travel: two frames a moment apart differ over the canvas

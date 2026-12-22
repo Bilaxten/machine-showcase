@@ -1,4 +1,4 @@
-import { BackSide, Color, CubeCamera, DoubleSide, HalfFloatType, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLCubeRenderTarget, type WebGLRenderer } from 'three';
+import { BackSide, Color, CubeCamera, DoubleSide, HalfFloatType, LinearFilter, Mesh, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLCubeRenderTarget, type WebGLRenderer } from 'three';
 
 /**
  * The light the metal mirrors, made in code: a dark room with a few soft boxes that have clear edges and dark gaps between them. Polished
@@ -21,6 +21,7 @@ export const ENVS: Record<EnvName, EnvDef> = {
       { at: [-7.4, 1.0, 3.4], size: [1.5, 6.2], col: 0xf3f6ff, k: 4.6 },         // upright strip for the inlet lip
       { at: [-7.6, 2.2, -4.2], size: [2.6, 4.6], col: 0xffe9cf, k: 2.6 },
       { at: [0.5, -0.9, 9.5], size: [13, 0.7], col: 0xcfe0ff, k: 1.7 },          // low, thin line along the side
+      { at: [-3.0, -4.6, 5.0], size: [13, 4.2], col: 0xb9c2d0, k: 0.75 },        // the lit floor in front: keeps the underside of a polished lip from going black
       { at: [8.4, 2.6, -2.6], size: [2.2, 4.8], col: 0xe4edff, k: 3.0 },
     ],
   },
@@ -40,6 +41,10 @@ export const ENVS: Record<EnvName, EnvDef> = {
   },
 };
 
+const drawn = new Map<EnvName, WebGLCubeRenderTarget>();
+/** After a lost graphics context: draws every room that was in use again, into the same textures. */
+export function relight(renderer: WebGLRenderer): void { for (const [name, target] of drawn) lightRoom(renderer, name, target); }
+
 /** Draws one of the rooms above into a small cube and prefilters it; `target` is refilled when given, so whoever holds its texture keeps it. */
 export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLCubeRenderTarget | null = null): WebGLCubeRenderTarget {
   const def = ENVS[name], scene = new Scene();
@@ -53,17 +58,22 @@ export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLC
   scene.add(sky);
   const plane = new PlaneGeometry(1, 1);
   for (const p of def.panels) {
-    const m = new Mesh(plane, new MeshBasicMaterial({ side: DoubleSide, toneMapped: false }));
-    (m.material as MeshBasicMaterial).color.set(p.col).multiplyScalar(p.k);
+    // soft edges: a hard one shows the steps of the small map on polished metal
+    const m = new Mesh(plane, new ShaderMaterial({
+      side: DoubleSide, transparent: true, depthWrite: false, uniforms: { c: { value: c(p.col, p.k) }, s: { value: new Vector2(...p.size) } },
+      vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 q; uniform vec3 c; uniform vec2 s; void main(){ vec2 e = min(q, 1.0 - q) * s, w = min(vec2(0.32), s * 0.3); e = smoothstep(vec2(0.0), w, e); gl_FragColor = vec4(c, e.x * e.y); }',
+    }));
     m.position.set(...p.at); m.scale.set(p.size[0], p.size[1], 1); m.lookAt(0, 0, 0);
     if (name !== 'studio' && p.at[1] > 4) m.rotation.set(Math.PI / 2, 0, 0); // lamps hang level under the roof
     scene.add(m);
   }
-  const cube = new WebGLCubeRenderTarget(256, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
+  const cube = new WebGLCubeRenderTarget(window.matchMedia('(pointer: coarse)').matches ? 256 : 512, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
   new CubeCamera(0.1, 100, cube).update(renderer, scene);
   const pmrem = new PMREMGenerator(renderer);
   const out = pmrem.fromCubemap(cube.texture, target as never) as unknown as WebGLCubeRenderTarget;
   pmrem.dispose(); cube.dispose(); plane.dispose();
-  scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); } });
+  scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } });
+  drawn.set(name, out);
   return out;
 }

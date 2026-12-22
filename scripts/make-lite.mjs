@@ -10,11 +10,12 @@
 //
 // A product can give its light model the colours of its look: scripts/model/lite-<id>.mjs exports `default (kit, doc)` and paints and bakes with
 // scripts/model/lite-kit.mjs (plain materials + vertex colours, no JavaScript in the page). It runs on the simplified meshes.
+// A generated product exports `source()` (its own light document) and `key()` (what that depends on) instead: nothing is simplified then.
 //
 // The source hash lives in the lite GLB itself (top-level `extras.liteOf`), so there is no sidecar file to forget. Runs in `prebuild`.
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { compactPrimitive, createTransform, dedup, meshopt, prune, reorder, textureCompress, weld } from '@gltf-transform/functions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { compactPrimitive, createTransform, dedup, meshopt, prune, quantize, reorder, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
@@ -22,9 +23,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { liteKit } from './model/lite-kit.mjs';
+import { ringTriangles } from './model/rings.mjs';
 
 /** Bump when the settings below change: it is part of the hash, so every lite model is rebuilt once. */
-const SETTINGS = { v: 4, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
+const SETTINGS = { v: 5, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const productsDir = join(root, 'public/products');
@@ -34,9 +36,10 @@ const only = args.filter((a) => !a.startsWith('--'));
 const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
 
 const lookFile = (id) => join(root, `scripts/model/lite-${id}.mjs`);
-const sourceHash = (file, id) => {
+const look = async (id) => (existsSync(lookFile(id)) ? import(pathToFileURL(lookFile(id)).href) : null);
+const sourceHash = async (file, id) => {
   const h = createHash('sha1').update(readFileSync(file)).update(JSON.stringify(SETTINGS));
-  if (existsSync(lookFile(id))) h.update(readFileSync(lookFile(id))).update(readFileSync(join(root, 'scripts/model/lite-kit.mjs')));
+  if (existsSync(lookFile(id))) h.update(readFileSync(lookFile(id))).update(readFileSync(join(root, 'scripts/model/lite-kit.mjs'))).update((await look(id)).key?.() ?? '');
   return h.digest('hex').slice(0, 16);
 };
 function liteOf(file) {
@@ -57,18 +60,40 @@ function simplifyPrim(d, prim, ratio) {
   compactPrimitive(prim);
 }
 
+/** One pool of points for all meshes of a generated model: every accessor costs a quarter kilobyte of file header, more than many small parts
+ *  weigh. Runs on quantised data that shares one volume, right before the file is compressed; src/rings.ts takes the pool apart again. */
+function pool(d) {
+  const root = d.getRoot(), buffer = root.listBuffers()[0], prims = [], out = { POSITION: [], NORMAL: [], COLOR_0: [], _RING: [] };
+  let base = 0;
+  const type = {};
+  for (const node of root.listNodes()) for (const p of node.getMesh()?.listPrimitives() ?? []) {
+    const n = p.getAttribute('POSITION').getCount();
+    for (const [k, list] of Object.entries(out)) {
+      const a = p.getAttribute(k);
+      if (a) { type[k] ??= a; for (const x of a.getArray()) list.push(x); } else if (k === 'COLOR_0') for (let i = 0; i < n * 3; i++) list.push(255); else for (let i = 0; i < n; i++) list.push(node.getExtras().rings ?? 1);
+    }
+    p.setIndices(d.createAccessor().setType('SCALAR').setArray(Uint16Array.from(p.getIndices().getArray(), (i) => i + base)).setBuffer(buffer));
+    base += n; prims.push(p);
+  }
+  if (base > 65535) throw new Error('make-lite: the point pool needs 32-bit indices');
+  for (const [k, list] of Object.entries(out)) {
+    const like = type[k], a = d.createAccessor().setType(like?.getType() ?? 'SCALAR').setArray(new (like?.getArray().constructor ?? Uint8Array)(list)).setNormalized(like?.getNormalized() ?? false).setBuffer(buffer);
+    for (const p of prims) p.setAttribute(k, a);
+  }
+}
+
 const ids = readdirSync(productsDir).filter((d) => existsSync(join(productsDir, d, 'model.glb')) && (!only.length || only.includes(d)));
 let io;
 for (const id of ids) {
   const src = join(productsDir, id, 'model.glb'), out = join(productsDir, id, 'model-lite.glb');
-  const hash = sourceHash(src, id);
+  const hash = await sourceHash(src, id), own = await look(id);
   if (!force && existsSync(out) && liteOf(out) === hash) { console.log(`lite ${id}: up to date (${kb(statSync(out).size)})`); continue; }
   if (!io) {
     await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
     io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   }
-  const doc = await io.read(src);
-  const tris = () => doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
+  const doc = own?.source ? own.source() : await io.read(src);
+  const tris = () => doc.getRoot().listNodes().reduce((n, x) => n + ringTriangles(x), 0);
   const before = tris();
   const lite = createTransform('lite', (d) => {
     for (const mesh of d.getRoot().listMeshes()) {
@@ -84,16 +109,21 @@ for (const id of ids) {
     }
     d.getRoot().setExtras({ liteOf: hash });
   });
-  await doc.transform(dedup(), weld(), lite);
-  if (existsSync(lookFile(id))) {
+  if (own?.source) { await doc.transform(weld()); doc.getRoot().setExtras({ liteOf: hash }); }
+  else await doc.transform(dedup(), weld(), lite);
+  if (own?.default) {
     const kit = liteKit(doc);
-    await (await import(pathToFileURL(lookFile(id)).href)).default(kit, doc);
+    await own.default(kit, doc);
     kit.finish();
   }
   await doc.transform(
     prune({ keepExtras: true }),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [SETTINGS.texture, SETTINGS.texture], quality: 70 }),
-    reorder({ encoder: MeshoptEncoder, target: 'size' }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 }),
+    reorder({ encoder: MeshoptEncoder, target: 'size' }),
+    ...(own?.source
+      ? [quantize({ quantizePosition: 14, quantizeNormal: 8, quantizationVolume: 'scene', pattern: /^[A-Z]/ }), pool, prune({ keepExtras: true }),
+        (d) => { d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); }]
+      : [meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: SETTINGS.quantize, quantizeNormal: 8, quantizeTexcoord: 10 })]),
   );
   await io.write(out, doc);
   console.log(`lite ${id}: ${kb(statSync(src).size)} ${Math.round(before)} tris -> ${kb(statSync(out).size)} ${Math.round(tris())} tris (${out})`);

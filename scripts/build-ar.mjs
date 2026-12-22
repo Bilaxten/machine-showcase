@@ -10,9 +10,9 @@
 //                   <= 10 materials, one mesh per material, <= ~100k triangles, +Y up, 1 unit = 1 m.
 //   engine.usdz     for iOS AR Quick Look, made from that GLB by Blender (scripts/model/ar-usdz.py, headless): Y up, metersPerUnit 1.
 //
-// What it does to the model: bakes the node transforms, merges the meshes per material (13 -> 8 materials, the metal look of the
-// viewer: src/materials.ts finishes), simplifies to the triangle budget, scales to the real overall length (ar.lengthM, EASA TCDS E.111:
-// 4.483 m), centres it on x/z and puts the product on a light two-cradle transport stand whose floor plane is y = 0.
+// What it does to the model: takes the plain version of a generated product (scripts/model/ar-<id>.mjs, `source()`), otherwise model.glb; bakes the
+// node transforms, merges the meshes per material, simplifies to the triangle budget, scales to the length of the size (ar.lengthM; the engine's real
+// size is the one that gives its fan the certified 3.00 m), centres it on x/z and puts it on a two-cradle transport stand whose floor plane is y = 0.
 // The CC BY credit travels in glTF asset.copyright (and, via a custom property, in the USDZ).
 //
 // Blender: $BLENDER, else C:\Users\ugury\Tools\blender-5.3.1\blender.exe (needed only for the USDZ step).
@@ -23,7 +23,7 @@ import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -34,18 +34,8 @@ const product = JSON.parse(readFileSync(join(dir, 'product.json'), 'utf8'));
 if (!product.ar?.sizes?.length) { console.error(`build-ar: ${id}/product.json has no "ar.sizes"`); process.exit(2); }
 const REAL = product.ar.sizes[0].lengthM; // the first size is the real one: the stand's parts are authored in metres for it and scaled for the others
 
-/** Source materials folded into one, so the file stays at or under 10 materials (name -> name it becomes). */
-const MERGE = {
-  pipe_steel: 'steel_brushed', shaft_steel: 'steel_brushed', compressor_alloy: 'steel_brushed',
-  spinner_dark: 'dark_metal', exhaust_matte: 'dark_metal', turbine_drum: 'turbine_blue',
-};
-/** The viewer's metal finish (src/materials.ts): same numbers, so the AR object reads like the page. */
-const FINISH = {
-  nacelle_alu: { roughness: 0.42, metalness: 1 }, panel_grey: { roughness: 0.56 }, steel_brushed: { roughness: 0.5 },
-  titanium: { roughness: 0.36 }, compressor_alloy: { roughness: 0.4 }, pipe_steel: { roughness: 0.46 },
-};
-const ROUGHNESS_FLOOR = 0.3;
-const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const plain = join(root, `scripts/model/ar-${id}.mjs`);
+const own = existsSync(plain) ? await import(pathToFileURL(plain).href) : null;
 
 await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
@@ -54,14 +44,13 @@ async function buildSize(ar) {
   const k = ar.lengthM / REAL; // stand dimensions scale with the engine
   const outGlb = resolve(dir, ar.glb), outUsdz = resolve(dir, ar.usdz);
   mkdirSync(dirname(outGlb), { recursive: true });
-  const doc = await io.read(join(dir, product.model.src));
+  const doc = own ? own.source() : await io.read(join(dir, product.model.src));
   const R = doc.getRoot();
   await doc.transform(dequantize());
   const scene = R.getDefaultScene() ?? R.listScenes()[0];
 
   // ---- 1. bake world transforms and merge per (merged) material ---------------------------------------------------------------
   const groups = new Map(); // material -> { pos: number[], nor: number[], idx: number[] }
-  const materialOf = (name) => R.listMaterials().find((m) => m.getName() === (MERGE[name] ?? name));
   for (const node of R.listNodes()) {
     const mesh = node.getMesh();
     if (!mesh) continue;
@@ -70,7 +59,7 @@ async function buildSize(ar) {
     if (Math.abs(sx - sy) > 1e-3 * sx || Math.abs(sx - sz) > 1e-3 * sx) throw new Error(`non-uniform scale on node ${node.getName()}`);
     const det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
     for (const prim of mesh.listPrimitives()) {
-      const mat = materialOf(prim.getMaterial()?.getName());
+      const mat = prim.getMaterial();
       if (!mat) throw new Error(`no material for ${mesh.getName()}`);
       const g = groups.get(mat) ?? { pos: [], nor: [], idx: [] };
       groups.set(mat, g);
@@ -158,21 +147,9 @@ async function buildSize(ar) {
     rootNode.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(P)));
     return P;
   };
-  const finish = (mat) => {
-    const f = FINISH[mat.getName()];
-    if (mat.getMetallicFactor() >= 0.5) {
-      mat.setRoughnessFactor(Math.max(f?.roughness ?? mat.getRoughnessFactor(), ROUGHNESS_FLOOR));
-      if (f?.metalness !== undefined) mat.setMetallicFactor(f.metalness);
-      const c = mat.getBaseColorFactor(), mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
-      if ((mx + mn) / 2 < 0.2) { // very dark metals never go fully black (as in the viewer): lerp 35 % toward #3a3d44
-        const t = [0x3a, 0x3d, 0x44].map((v) => srgbToLinear(v / 255));
-        mat.setBaseColorFactor([c[0] + (t[0] - c[0]) * 0.35, c[1] + (t[1] - c[1]) * 0.35, c[2] + (t[2] - c[2]) * 0.35, 1]);
-      }
-    }
-  };
   const used = new Set(groups.keys());
   for (const m of R.listMaterials()) if (!used.has(m)) m.dispose();
-  for (const [mat, g] of groups) { finish(mat); prim(g, mat, mat.getName(), true); }
+  for (const [mat, g] of groups) prim(g, mat, mat.getName(), true);
   const standMat = doc.createMaterial('stand_paint').setBaseColorFactor([0.045, 0.05, 0.055, 1]).setMetallicFactor(0.2).setRoughnessFactor(0.6);
   prim(stand, standMat, 'transport_stand', false);
 
@@ -187,7 +164,7 @@ async function buildSize(ar) {
 
   // ---- 5. metadata ------------------------------------------------------------------------------------------------------------
   const c = product.credit;
-  const copyright = `"${c.title}" by ${c.author}, ${c.license.name} (${c.license.url}). ${c.modified.en} ${ar.lengthM === REAL ? `Scaled to the real overall length (${REAL} m, EASA TCDS E.111)` : `Tabletop model: scaled to an overall length of ${ar.lengthM} m (the real engine is ${REAL} m, EASA TCDS E.111)`}; the model is generic and not built to real scale.`;
+  const copyright = `"${c.title}" by ${c.author}, ${c.license.name} (${c.license.url}). ${c.modified.en} ${ar.lengthM === REAL ? `Real size: scaled so that the fan has its certified diameter, 3.00 m (EASA TCDS E.111)` : `Tabletop model: scaled to an overall length of ${ar.lengthM} m (the real engine is ${REAL} m, EASA TCDS E.111)`}; the model is generic and not built to real scale.`;
   const asset = R.getAsset();
   asset.generator = 'machine-showcase scripts/build-ar.mjs';
   asset.copyright = copyright;

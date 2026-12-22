@@ -42,7 +42,7 @@ export interface PartDef {
   /** Tint (hex) the part takes on in the x-ray and casing-off views, so a shell reads as a chamber. */
   tint?: string;
   /** Spool the part belongs to: tinted blue (lp) or orange (hp) by the spool colour overlay. */
-  spool?: 'lp' | 'hp' | 'static';
+  spool?: 'lp' | 'ip' | 'hp' | 'static';
   /** Opacity of a static part while the spool colour overlay is on, so the turning parts stand out. */
   overlayFade?: number;
   /** Names of this part's meshes that fade out as soon as the engine is exploded (the model gives them nothing to hang on). */
@@ -370,8 +370,7 @@ export interface Product {
   brand?: { name: string };
   title: L;
   tagline: L;
-  /** `round`: names of the shell meshes to smooth when the full model has loaded (each triangle split in four, twice, along the curve the normals describe; src/roundShell.ts). */
-  model: { src?: string; procedural?: string; round?: string[] };
+  model: { src?: string; procedural?: string };
   /**
    * Model attribution. `text` is the free-form line (fallback); with `author` and `license` the viewer
    * header shows "Model by <author> · <licence>" as links and the About modal the full credit.

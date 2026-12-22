@@ -1,7 +1,7 @@
 import { Group } from 'three';
 import { tuneMaterials } from './materials';
 import { buildPlaceholder } from './placeholder';
-import { roundShell } from './roundShell';
+import { expandRings } from './rings';
 import type { Product } from './types';
 
 export type Progress = (fraction: number) => void;
@@ -86,8 +86,8 @@ export async function loadModel(product: Product, base: string, renderer: import
   // surfaces, extra geometry and cut faces of the full model: fetched beside it, a failure leaves the plain model
   const look = import('./look/index').catch(() => null);
 
-  /** Parses one GLB into a scene (shared by the proxy and the full model); only the full model gets its shell rounded (`model.round`). */
-  const parse = async (buffer: ArrayBuffer, round = false): Promise<Group> => {
+  /** Parses one GLB into a scene (shared by the proxy and the full model); only the full model gets its surfaces and cut faces (src/look). */
+  const parse = async (buffer: ArrayBuffer, isFull = false): Promise<Group> => {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const json = glbExtensions(buffer);
@@ -106,12 +106,8 @@ export async function loadModel(product: Product, base: string, renderer: import
     }
     const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
     disposables.forEach((d) => d.dispose());
-    const styled = round && (await look)?.applyLook(gltf.scene as Group);
-    if (round && !styled && product.model.round?.length) {
-      performance.mark('sc:round-start');
-      roundShell(gltf.scene, product.model.round, window.matchMedia('(pointer: coarse)').matches ? 1 : 2); // one level on a phone: a quarter of the triangles
-      performance.mark('sc:round-end');
-    }
+    expandRings(gltf.scene);
+    const styled = isFull && (await look)?.applyLook(gltf.scene as Group);
     if (!styled) tuneMaterials(gltf.scene);
     return gltf.scene as Group;
   };
