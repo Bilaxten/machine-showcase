@@ -22,6 +22,8 @@ export interface Ground {
   /** Lit vertex-coloured material (opaque once the room has faded in) and the shadow material (always blended). */
   solid: MeshStandardMaterial[];
   shadows: MeshBasicMaterial[];
+  /** The shadows inside the hall. */
+  shade: Mesh[];
   triangles: number;
 }
 export interface GroundOptions { mpu: number; coarse: boolean; doorX: number; doorW: number; doorH: number; z0: number }
@@ -159,7 +161,7 @@ export function buildGround(o: GroundOptions): GroundBuild {
       mesh(out.solidGeo(), solid, -7); mesh(out.shadeGeo(), shadow, -7.2);
       mesh(inn.solidGeo(), solid, -5); mesh(inn.shadeGeo(), shadow, -3.5);
       const t = objects.reduce((n, ob) => n + ((ob as Mesh).material === solid ? tris((ob as Mesh).geometry) : 0), 0);
-      return { objects, inside: objects.filter((ob) => (ob as Mesh).material === solid && ob.renderOrder === -5) as Mesh[], solid: [solid], shadows: [shadow], triangles: t };
+      return { objects, inside: objects.filter((ob) => (ob as Mesh).material === solid && ob.renderOrder === -5) as Mesh[], solid: [solid], shadows: [shadow], shade: objects.filter((ob) => (ob as Mesh).material === shadow && ob.renderOrder === -3.5) as Mesh[], triangles: t };
     },
   };
 }

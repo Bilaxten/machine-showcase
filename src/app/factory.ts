@@ -309,6 +309,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   clear.add(pipes.objects as Mesh[]);
   await pause();
   clear.add(lamps); clear.add(things);
+  clear.shade(feet); clear.shade(blob, fig);
 
   // ---- fading: the room (r) with the mannequin stays in every view; the stand (pipework) gives way only while the pump comes apart ----
   const standSet = new Set<Object3D>(standObjs);
@@ -336,7 +337,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
     for (const m of stand) fade(m, pipeMats.has(m) ? pOp : s);
     for (const ch of group.children) ch.visible = ch === pipeGroup ? pOp > 0.004 : standSet.has(ch) ? s > 0.004 : ch === fig || ch === blob ? figOn && r > 0.004 : r > 0.004;
     for (const [id, m] of Object.entries(beds)) if (id !== base) m.visible = false;
-    fill.intensity = 2.1 * r; manOn.value = figOn ? r : 0;
+    fill.intensity = 2.1 * r; manOn.value = figOn ? r * clear.amount(fig) : 0;
   };
   setOpacity(0, 0);
 
