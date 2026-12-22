@@ -892,8 +892,8 @@
     },
     {
       "key": {
-        "en": "Suction flange bolts",
-        "tr": "Emiş flanşı cıvataları"
+        "en": "Suction flange bolt holes",
+        "tr": "Emiş flanşı cıvata delikleri"
       },
       "value": 8,
       "note": {
@@ -906,8 +906,8 @@
     },
     {
       "key": {
-        "en": "Discharge flange bolts",
-        "tr": "Basma flanşı cıvataları"
+        "en": "Discharge flange bolt holes",
+        "tr": "Basma flanşı cıvata delikleri"
       },
       "value": 4,
       "note": {

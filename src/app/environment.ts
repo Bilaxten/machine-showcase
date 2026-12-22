@@ -43,9 +43,9 @@ export interface EnvironmentApi {
   readonly roomVisibility: number;
   /** Starts the background load of the hangar (idempotent; skipped on a metered connection, in an embed without the environment tool, and for a product without a hangar). Resolves when it is ready. Main calls it once the first frame has faded in. */
   preload(): Promise<void>;
-  /** 0-1: how much of the hangar room is drawn right now (the transport stand fades on its own rules: explode, view modes). */
+  /** 0-1: how much of the hangar room is drawn right now (the wing gives way on its own rule: explode). */
   readonly hangarVisibility: number;
-  /** 0-1: how much of the hangar's transport stand is drawn (it gives way to explode, casing off and, partly, x-ray). */
+  /** 0-1: how much of what the product hangs on is drawn (the hangar's wing and pylon, the factory's pipework): it gives way only while the product is apart. */
   readonly standVisibility: number;
   /** The environment the viewer shows now (the target while a fade runs). */
   readonly current: EnvId;
@@ -64,10 +64,10 @@ export interface EnvironmentApi {
 /** Wide 3/4 shot in the hangar: low and ahead of the inlet, so the floor, the stand, the scale figure and the door read behind the engine. */
 export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0.1, 0] };
 
-/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how strongly the contact shadow stays (the factory's pump stands on a plinth: its shadow is the main grounding). */
-const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; explodedGround: number }> = {
-  hangar: { exposure: 0, env: 0.06, ground: 0.86, explodedGround: 0.5 },
-  factory: { exposure: -0.08, env: -0.32, ground: 0.12, explodedGround: 0.25 },
+/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how far the real shadow on the floor gives way to the painted contact shadow, closed and opened (an opened machine throws a new shape, so its real shadow leads; the factory's pump stands on a plinth: its real shadow always leads). */
+const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; openGround: number }> = {
+  hangar: { exposure: -0.06, env: 0.02, ground: 0.86, openGround: 0.3 },
+  factory: { exposure: -0.16, env: -0.32, ground: 0.12, openGround: 0.12 },
 };
 /** Upright screens (the fitted home view): how much further out the factory's camera stands, so the discharge riser is not cut by the top edge. */
 const FACTORY_WIDEN = 1.0;
@@ -99,7 +99,8 @@ export function installEnvironment(app: App): EnvironmentApi {
   let current: EnvId = 'studio';
   let hVis = 0; // hangar room
   let hTarget = 0;
-  let sVis = 0; // hangar wing, mannequin and contact shadows (they give way to explode and the view modes)
+  let sVis = 0; // what the product hangs on (wing and pylon, pipework): gives way when the product comes apart
+  let bare = 0; // the engine without its cowls (casing off, x-ray): eased
   const waiting: (() => void)[] = [];
 
   // an upright screen (tablet, phone): the wide shot stands about 10 % further out, so the wing does not jam against the top edge
@@ -247,7 +248,7 @@ export function installEnvironment(app: App): EnvironmentApi {
       box: box0, standH: 0.65 / (hangarDef?.metresPerUnit ?? 1.5 / R), mounts, metresPerUnit: hangarDef?.metresPerUnit ?? 1.5 / R,
       coarse: isMobile() || window.matchMedia('(pointer: coarse)').matches,
       anisotropy: Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()),
-      envMap: roomEnv(), figure, props, fill, paint,
+      envMap: roomEnv(), figure, props, fill, paint, posts: hangarDef?.stand?.posts, hangers: hangarDef?.stand?.hangers,
     }, breathe);
     paint.dispose(); // the textures are here: the worker is not needed any more
     performance.mark('hangar:built');
@@ -297,14 +298,22 @@ export function installEnvironment(app: App): EnvironmentApi {
   // a lost graphics context takes the picture inside the light map with it: draw it again into the same target, every material keeps its texture
   stage.renderer.domElement.addEventListener('webglcontextrestored', () => { if (roomTarget) roomTarget = lightRoom(stage.renderer, roomId ?? 'hangar', roomTarget); });
   const studioLight = stage.scene.environment;
+  /** How far a part has moved along x; undefined while it is not drawn (its saddle on the stand goes with it). */
+  const movedBy = (id: string): number | undefined => {
+    const p = rig.parts.get(id);
+    return p && p.meshes.some((m) => m.visible) ? p.obj.position.x : undefined;
+  };
   const step = (dt: number) => {
-    // the room stays in every view mode and when exploded; what hangs on the product (the hangar's wing and pylon, the factory's pipework), the figure and the contact shadows give way
+    // the room, the worker and the contact shadows stay in every view; only what the product hangs on (the hangar's wing and pylon, the factory's
+    // pipework) gives way, and only while the product comes apart, because the parts move through it
     const hGoal = hangar ? hTarget : 0;
-    const sGoal = hGoal * (rig.viewMode === 'casingoff' ? 0 : rig.viewMode === 'xray' ? 0.3 : 1) * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18)) * (1 - MathUtils.smoothstep(app.section?.value ?? 0, 0.02, 0.12));
+    const sGoal = hGoal * (1 - MathUtils.smoothstep(rig.explodeT, 0.02, 0.18));
     const before = hVis;
     const kh = reducedMotion() ? 1 : Math.min(0.3, 1 - Math.exp(-dt * HANGAR_FADE_RATE));
     hVis += (hGoal - hVis) * kh;
     if (Math.abs(hGoal - hVis) < 0.004) hVis = hGoal;
+    const bareGoal = rig.viewMode === 'normal' ? 0 : 1;
+    bare = Math.abs(bareGoal - bare) < 0.004 ? bareGoal : bare + (bareGoal - bare) * kh;
     sVis += (sGoal - sVis) * kh;
     // a camera above the wing's plane sees it as a ghost: it never hides the engine from an orbit that goes over the top
     const above = MathUtils.smoothstep(stage.camera.position.y - center.y, 1.2 * R, 1.75 * R);
@@ -318,6 +327,7 @@ export function installEnvironment(app: App): EnvironmentApi {
       hangar.group.visible = hVis > 0.004 || hGoal > 0;
       hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
       hangar.setOpacity(hVis, sVis, 1 - (1 - ABOVE_OPACITY) * above);
+      if ('setOpened' in hangar) hangar.setOpened(bare, MathUtils.smoothstep(rig.explodeT, 0, 1), movedBy);
       if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
       // the floor is a floor: an orbiting camera slides along it instead of passing through
       if (hVis > 0.5) {
@@ -329,9 +339,9 @@ export function installEnvironment(app: App): EnvironmentApi {
         } else if (cam.y < hangar.floorY + 0.9) cam.y = hangar.floorY + 0.9;
       }
     }
-    // the hangar's contact shadow is a wide, very soft one (the tight occlusion is painted under the engine and fades with the wing); it also fades as the engine comes apart
-    stage.setGroundStrength((1 - look.ground * hVis) * (1 - look.explodedGround * hVis * MathUtils.smoothstep(rig.explodeT, 0, 0.5)));
-    if (hVis === hGoal && sVis === sGoal) resolveWaiting(); // settled (the explode / cowls-off rules may hold a part at 0: the switch is still done)
+    const open = Math.max(0.6 * bare, MathUtils.smoothstep(rig.explodeT, 0, 0.5));
+    stage.setGroundStrength(1 - MathUtils.lerp(look.ground, look.openGround, open) * hVis);
+    if (hVis === hGoal && sVis === sGoal) resolveWaiting(); // settled (the explode rule may hold a part at 0: the switch is still done)
   };
   bus.on('frame', ({ dt }) => step(dt));
 

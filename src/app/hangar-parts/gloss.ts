@@ -14,7 +14,7 @@ export interface Gloss {
   /** Distance over which the reflections fade out. */
   fade: number;
   /** A mirrored nacelle: a body of revolution along x. Its middle (world), half length, largest radius, and its colour in the room's light. */
-  body?: { at: Vector3; half: number; radius: number; shade: [number, number, number] };
+  body?: { at: Vector3; half: number; radius: number; shade: [number, number, number]; size?: Vector2 };
   /** The worker standing on the floor: where (world x, z), units per metre. Shown with the body. */
   man?: { at: Vector2; unit: number };
   /** The room's walls in the coat: a soft sheen that grows as the view flattens. */
@@ -30,7 +30,7 @@ export function glossFloor(m: MeshStandardMaterial, g: Gloss): MeshStandardMater
     before.call(m, s, r);
     Object.assign(s.uniforms, {
       gGrid: { value: new Vector3(g.x0, g.dx, g.nx - 1) }, gHalf: { value: new Vector2(...g.half) }, gY: { value: g.y }, gCol: { value: new Vector3(...g.colour) }, gFade: { value: g.fade },
-      gAt: { value: g.body?.at ?? new Vector3() }, gSize: { value: new Vector2(g.body?.half ?? 1, g.body?.radius ?? 1) }, gShade: { value: new Vector3(...(g.body?.shade ?? [0, 0, 0])) }, gOn: g.bodyOn ?? { value: 0 }, gManOn: g.manOn ?? { value: 0 }, gSheen: { value: new Vector3(...g.sheen) }, gMan: { value: new Vector3(g.man?.at.x ?? 0, g.man?.at.y ?? 0, g.man?.unit ?? 1) },
+      gAt: { value: g.body?.at ?? new Vector3() }, gSize: { value: g.body?.size ?? new Vector2(g.body?.half ?? 1, g.body?.radius ?? 1) }, gShade: { value: new Vector3(...(g.body?.shade ?? [0, 0, 0])) }, gOn: g.bodyOn ?? { value: 0 }, gManOn: g.manOn ?? { value: 0 }, gSheen: { value: new Vector3(...g.sheen) }, gMan: { value: new Vector3(g.man?.at.x ?? 0, g.man?.at.y ?? 0, g.man?.unit ?? 1) },
     });
     s.vertexShader = 'varying vec3 vGw;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = `varying vec3 vGw; uniform vec3 gGrid, gCol, gAt, gShade, gSheen, gMan; uniform vec2 gHalf, gSize; uniform float gY, gOn, gManOn, gFade;
@@ -50,7 +50,7 @@ export function glossFloor(m: MeshStandardMaterial, g: Gloss): MeshStandardMater
         float R = gSize.y * (0.90 + 0.10 * smoothstep(-1.0, -0.5, u) - 0.34 * smoothstep(0.1, 1.0, u)), b = 0.05 + 0.10 * tb * (0.35 + roughnessFactor);
         float hit = gOn * (1.0 - smoothstep(R - b, R + b, q)) * smoothstep(-1.0 - b * 0.7, -1.0 + b * 0.7, u) * (1.0 - smoothstep(1.0 - b * 0.7, 1.0 + b * 0.7, u));
         float up = (c2.x - d2.x / sqrt(dd) * sqrt(max(R * R - q * q, 0.0))) / R;
-        vec3 skin = gShade * mix(0.22, 1.0, smoothstep(-0.95, 0.75, up)) * mix(1.0, 1.5, smoothstep(-0.86, -0.97, u));
+        vec3 skin = gShade * mix(0.62, 1.0, smoothstep(-0.95, 0.75, up)) * mix(1.0, 1.5, smoothstep(-0.86, -0.97, u));
         add = mix(add, skin, hit); outgoingLight *= 1.0 - 0.30 * hit;` : ''}
         ${g.man ? `
         { vec2 e = gMan.xy - vGw.xz, u2 = r.xz / max(length(r.xz), 1e-4); float s2 = max(dot(e, u2), 0.0), y = s2 * r.y / max(length(r.xz), 1e-4) / gMan.z, d = length(e - u2 * s2) / gMan.z, bl = 0.02 + 0.10 * y;

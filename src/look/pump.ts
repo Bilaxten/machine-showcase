@@ -122,6 +122,7 @@ const SET: Record<string, { k: string; c?: [number, number, number]; r?: number;
 /** Cut faces: castings and frames brick red, the turning group blue, bronze stays bronze, bolts and bearings grey (the engine's colours). */
 const TURNS = /^(shaft|impeller|coupling|coupling_hub_pump)$/;
 function tone(mat: string, part: string): [string, string, number] | null {
+  if (mat === 'plastic_black' && /^(shaft|casing_cover)$/.test(part)) return ['seal', CUT.ip, 6]; // the two rings of the shaft seal
   if (/^(guard_|nameplate|mark)/.test(mat)) return null;
   if (mat === 'bronze') return ['bronze', CUT.hp, 2];
   if (mat === 'rubber' || mat === 'plastic_black') return ['soft', '#2f3238', 4];
@@ -155,7 +156,7 @@ export function pumpLook(root: Object3D): void {
     if (set?.r) mat.roughness = set.r;
     if (set?.me !== undefined) mat.metalness = set.me;
     const coat = mat as MeshPhysicalMaterial;
-    if (coat.isMeshPhysicalMaterial && /^paint/.test(mat.name)) { const base = mat.name === 'paint_base'; coat.clearcoat = base ? 0.04 : cast ? 0.32 : 0.2; coat.clearcoatRoughness = cast ? 0.2 : 0.22; coat.specularIntensity = base ? 0.45 : cast ? 0.8 : 0.6; }
+    if (coat.isMeshPhysicalMaterial && /^paint/.test(mat.name)) { const base = mat.name === 'paint_base'; coat.clearcoat = base ? 0 : cast ? 0.32 : 0.2; coat.clearcoatRoughness = cast ? 0.2 : 0.22; coat.specularIntensity = base ? 0.45 : cast ? 0.8 : 0.6; }
     mat.userData = { ...mat.userData, look: kind, m: [s.y, s.z, d.x, d.z] };
   }
   // cut faces: own hook instead of the rig's back-face caps, because the pump's castings overlap

@@ -18,8 +18,7 @@ export const dressingFeet: Foot[] = [
   { x: 3.25, z: 0, rx: 1.6, rz: 0.85, a: 0.5 }, // standby plinth
   { x: 4.63, z: 0, rx: 0.3, rz: 0.3, a: 0.5 }, // its suction collar
   { x: 3.9, z: -0.72, rx: 0.24, rz: 0.24, a: 0.4 }, { x: 3.9, z: -2.3, rx: 0.24, rz: 0.24, a: 0.4 }, // its pipe supports
-  { x: 0.6, z: -0.72, rx: 0.24, rz: 0.24, a: 0.4 }, { x: 0.6, z: -2.3, rx: 0.24, rz: 0.24, a: 0.4 }, // the duty line's
-  { x: 1.0, z: 0, rx: 0.22, rz: 0.22, a: 0.45 }, { x: 4.3, z: 0, rx: 0.22, rz: 0.22, a: 0.45 }, // the stands under the suction runs
+  { x: 4.3, z: 0, rx: 0.22, rz: 0.22, a: 0.45 }, // the stand under its suction run
   { x: -1.32, z: -0.62, rx: 0.2, rz: 0.2, a: 0.45 }, // stop station
   { x: 5.7, z: -2.85, rx: 1.15, rz: 0.7, a: 0.5 }, // motor control centre
   { x: 7.2, z: -2.4, rx: 0.9, rz: 0.9, a: 0.5 }, // tank
@@ -34,7 +33,11 @@ export const dressingFeet: Foot[] = [
 ];
 
 
-export interface FloorArgs { suction: number; discharge: number }
+/** The duty pump's own lines: these pools are a mesh of their own (src/app/factory.ts), because the lines give way when the pump comes apart. */
+export const lineFeet = (suction: number): Foot[] => [
+  { x: 0.6, z: -0.72, rx: 0.24, rz: 0.24, a: 0.4 }, { x: 0.6, z: -2.3, rx: 0.24, rz: 0.24, a: 0.4 },
+  { x: 1.0, z: 0, rx: 0.22, rz: 0.22, a: 0.45 }, { x: suction + 0.53, z: 0, rx: 0.3, rz: 0.3, a: 0.55 },
+];
 
 /** Wall: concrete block to 1.15 m, steel cladding above, and (back wall) a high band of dim windows. Painted in metres from the floor. */
 export function paintWall(mk: Mk, w: number, windows: boolean): Surface {
@@ -60,15 +63,16 @@ export function paintWall(mk: Mk, w: number, windows: boolean): Surface {
     g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(X(x), 0, Math.max(1, s * 0.02), Y(bh));
     g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(X(x) + s * 0.09, 0, Math.max(1, s * 0.03), Y(bh));
   }
-  // columns: a steel stanchion every 4 m, the wall's structure
-  for (let x = -6; x <= 6; x += 4) {
-    g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(X(x) - s * 0.14, 0, s * 0.28, h);
-    g.fillStyle = 'rgba(190,198,208,0.07)'; g.fillRect(X(x) - s * 0.14, 0, Math.max(1, s * 0.012), h);
-  }
   // the paint of the block wall: a darker grey-green skirt people cannot dirty, a bright line above it
   g.fillStyle = 'rgba(46,72,66,0.5)'; g.fillRect(0, Y(0.92), w, Y(0) - Y(0.92)); g.fillStyle = 'rgba(214,218,220,0.22)'; g.fillRect(0, Y(0.945), w, Math.max(1, s * 0.022));
   // a dado stripe at the foot
   g.fillStyle = 'rgba(150,114,28,0.3)'; g.fillRect(0, Y(0.16), w, Y(0.1) - Y(0.16));
+  // columns: a steel stanchion every 4 m, the wall's structure
+  for (let x = -6; x <= 6; x += 4) {
+    g.fillStyle = '#525a62'; g.fillRect(X(x) - s * 0.14, 0, s * 0.28, h); // lighter than the wall: a dark band reads as the shadow of something that is not there
+    g.fillStyle = 'rgba(16,20,25,0.5)'; g.fillRect(X(x) - s * 0.105, 0, s * 0.21, h); g.fillStyle = '#464d55'; g.fillRect(X(x) - s * 0.09, 0, s * 0.18, h);
+    g.fillStyle = 'rgba(214,220,226,0.16)'; g.fillRect(X(x) - s * 0.14, 0, Math.max(1, s * 0.012), h);
+  }
   if (windows) {
     // a high ribbon of windows (dim dusk daylight): glass, thin mullions, a sill and a faint spill down the wall
     const m0 = 1.8, m1 = 2.5, bay = 1.5;
@@ -140,8 +144,7 @@ function wear(g: ReturnType<Mk>['g'], s: number, X: (x: number) => number, Z: (z
 }
 
 /** Epoxy floor: mottled base, saw-cut joints, the keep-clear line and walkway lines, contact darkening, pools of light, falloff. */
-/** `a`: the pump's ports and terminal boxes (x of the suction and discharge ports, x and z of each terminal), which the floor darkens round. */
-export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
+export function paintFloor(mk: Mk, w: number): Surface {
   const h = Math.round((w * (Z1 - Z0)) / (X1 - X0));
   const { c, g } = mk(w, h);
   const s = w / (X1 - X0);
@@ -173,7 +176,6 @@ export function paintFloor(mk: Mk, w: number, a: FloorArgs): Surface {
     g.save(); g.shadowColor = `rgba(0,0,0,${a2})`; g.shadowBlur = b * 2 * s; g.shadowOffsetX = 9000; g.fillStyle = '#000';
     g.fillRect(X(-1.05) - 9000, Z(-0.39), 2.0 * s, 0.78 * s); g.restore();
   }
-  soft(a.suction + 0.53, 0, 0.3, 0.3, 0.55);
   for (const f of dressingFeet) soft(f.x, f.z, f.rx, f.rz, f.a);
   // the keep-clear line round the pump, in worn yellow, and two walkway lines in front of it
   g.strokeStyle = 'rgba(176,134,30,0.52)'; g.lineWidth = Math.max(2, 0.07 * s);

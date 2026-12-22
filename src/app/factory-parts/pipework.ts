@@ -82,6 +82,12 @@ const hex = (a: Vector3, b: Vector3, r: number) => { const g = cyl(a, b, r, 6); 
 const headsOn = (c: Vector3, dir: Vector3, rc: number, n: number, phase: number, r: number, h: number) =>
   ring(c, dir, rc, n, phase).map((p) => hex(p, p.clone().addScaledVector(dir, h), r));
 
+/** The bolts of a joint on the pump's side: heads behind the pump's flange (thickness t) and shanks through its empty holes (the nuts sit on the pipe's flange). */
+const flangeBolts = (at: Vector3, d: Vector3, t: number, p: FactoryPort): BufferGeometry[] => {
+  const back = at.clone().addScaledVector(d, -t);
+  return ring(back, d, p.boltCircle, p.bolts, p.boltPhase ?? 0).flatMap((q) => [hex(q, q.clone().addScaledVector(d, -0.0125), 0.0135), cyl(q, q.clone().addScaledVector(d, t), 0.0079, 6, true)]);
+};
+
 /** A circular arc of a pipe: starts at p0 heading d0, turns towards d1 (perpendicular) with centreline radius rb. */
 class Arc3 extends Curve<Vector3> {
   constructor(private p0: Vector3, private d0: Vector3, private d1: Vector3, private rb: number) { super(); }
@@ -172,6 +178,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
     const s = o.suction, d = V(...s.dir), at = V(...s.at), t = s.flangeT, R = s.pipeR + 0.012, RF = 0.112, down = V(0, -1, 0);
     P.push(disc(at, d, s.flangeR, t, seg));
     ST.push(...heads(at.clone().addScaledVector(d, t), d, s.boltCircle, s.bolts, s.boltPhase ?? 0, 0.0095, 0.012));
+    if (!o.plain) ST.push(...flangeBolts(at, d, 0.0225, s));
     let x = t;
     const low = R - s.pipeR, c = (k: number) => at.clone().addScaledVector(d, k).addScaledVector(Y, -low); // the wider pipe hangs lower: flat side up
     P.push(loft(d, [[at.clone().addScaledVector(d, x - 0.002), s.pipeR], [at.clone().addScaledVector(d, x + 0.012), s.pipeR], [c(x + 0.078), R], [c(x + 0.09), R]], seg));
@@ -214,6 +221,7 @@ export function buildPipework(o: PipeworkOptions): Pipework {
   let k = 0;
   P.push(disc(dat, dd, dsc.flangeR, dsc.flangeT, seg)); k += dsc.flangeT; // on the pump's flange: nuts on its far face
   ST.push(...heads(yAt(k), dd, dsc.boltCircle, dsc.bolts, dsc.boltPhase ?? 0, 0.0095, 0.012));
+  if (!o.plain) ST.push(...flangeBolts(dat, dd, 0.0215, dsc));
   P.push(loft(dd, [[yAt(k - 0.002), dsc.pipeR], [yAt(k + 0.01), dsc.pipeR], [yAt(k + 0.056), rd], [yAt(k + 0.066), rd]], seg)); weld(yAt(k + 0.001), dd, dsc.pipeR + 0.002); k += 0.066; weld(yAt(k), dd, rd);
   P.push(cyl(yAt(k), yAt(k + 0.054), rd, seg, true));
   const gaugeC = yAt(k + 0.027); k += 0.054; weld(yAt(k - 0.001), dd, rd);

@@ -583,6 +583,18 @@ export class Rig {
 
   // ---- part animations ---------------------------------------------------------------------
 
+  private shadeKey = '';
+  private shadeRest = 0;
+  /** Whether the machine's shadow may differ from the last frame's: a part moved, faded, came or went (and one second after that), or a turning part stands in the open. Inside the closed casing the rotors throw none. */
+  shadowStirs(): boolean {
+    let seen = 0;
+    for (const m of this.allMeshes) if (m.visible) seen = (seen * 31 + m.id) % 1000003;
+    const key = `${this.explodeT.toFixed(4)}|${seen}`;
+    if (key !== this.shadeKey) { this.shadeKey = key; this.shadeRest = 60; }
+    if (this.playing && (this.explodeT > 0 || this.viewMode !== 'normal')) return true;
+    return this.shadeRest > 0 && this.shadeRest-- > 0;
+  }
+
   update(dt: number) {
     this.syncHighlight(dt);
     this.stepIsolation(dt);
@@ -753,7 +765,7 @@ export class Rig {
   /**
    * Longitudinal section: a plane parallel to the engine axis (+X) that removes the half of the model facing the viewer's
    * default side (+Z). `t` 0 = no cut, 1 = the plane passes through the axis (a half cutaway); in between it slides in from
-   * beyond the outer casing, so the cut first slices the nacelle, then the core. Cut faces are drawn as flat caps (see `buildCaps`).
+   * the model's front face, so the cut first slices the outer casing, then the core. Cut faces are drawn as flat caps (see `buildCaps`).
    */
   setSection(t: number) {
     t = clamp01(t);
@@ -761,9 +773,10 @@ export class Rig {
     this.fadeLoose();
     if (t <= 0) { this.cut.value.set(0, 0, 1, 1e5); this.updateCaps(); return; }
     if (this.sectionBox.isEmpty()) this.sectionBox.copy(this.bounds());
-    const c = this.sectionBox.getCenter(new Vector3()), size = this.sectionBox.getSize(new Vector3());
-    const r = size.z / 2; // across the cut itself: the height would leave the first quarter of the slider empty on a tall machine
-    this.cut.value.set(0, 0, 1, c.z + r * 1.02 * (1 - t));
+    // the shaft axis is z = 0 in every model: the cut ends on it (a hair in front), whatever stands out on one side of the machine, and it
+    // starts at the model's own front, so the first step of the slider already cuts
+    const r = Math.max(0, this.sectionBox.max.z);
+    this.cut.value.set(0, 0, 1, r * (0.0015 + 1.0185 * (1 - t)));
     if (!this.caps.length) this.buildCaps();
     this.updateCaps();
   }

@@ -81,7 +81,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       check('hangar: the engine on its stand is not running: airflow off and the rotor still on entering (it was on before)', before.air && before.play && !parked.air && !parked.play, JSON.stringify({ before, parked }));
       check('hangar: a short message says that the airflow is off', await E(page, () => /airflow is off/.test(document.body.innerText)));
       check('hangar: the Hangar button is pressed, the URL says env=hangar', (await E(page, () => document.querySelector('#env-seg [data-env="hangar"]').getAttribute('aria-pressed'))) === 'true' && await page.waitForFunction(() => location.hash.includes('env=hangar'), null, { timeout: 2000 }).then(() => true, () => false));
-      await E(page, () => window.__showcase.rig.setViewMode('normal', true)); // Inspect opens in x-ray (the stand is dimmed there: checked below)
+      await E(page, () => window.__showcase.rig.setViewMode('normal', true)); // Inspect opens in x-ray (the wing stays there: checked below)
       await page.waitForTimeout(900);
       const st = await E(page, () => { const e = window.__showcase.environment; return { cur: e.current, h: e.hangarVisibility, s: e.standVisibility }; });
       const wk = await E(page, () => { const f = window.__showcase.stage.scene.getObjectByName('hangar-figure'); if (!f) return null; const g = f.geometry; g.computeBoundingBox(); return { h: g.boundingBox.max.y - g.boundingBox.min.y, feet: g.boundingBox.min.y, colours: !!g.getAttribute('color'), tris: (g.index ? g.index.count : g.getAttribute('position').count) / 3, shown: f.visible, credit: document.getElementById('credit').textContent }; });
@@ -136,22 +136,25 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       console.log(`     fps (x-ray + airflow): studio ${fS}, hangar ${fH}`);
       check('hangar: frames stay near display speed (within 10 % of the studio in the same view, and >= 24 fps on this machine; on an engine that draws the studio below 40 fps: within 20 % and >= 70 % of 24)', fS < 40 ? fH >= fS * 0.8 && fH >= 16.8 : fH >= fS * 0.9 && fH >= 24, `studio ${fS}, hangar ${fH}`);
 
-      // x-ray stays readable: the see-through engine keeps its contrast against the hangar, the stand dims
+      // x-ray stays readable: the see-through engine keeps its contrast against the hangar; the wing it hangs from stays (nothing hovers)
+      const seen = () => E(page, () => { const g = window.__showcase.stage.scene.getObjectByName('environment-hangar'), c = g.getObjectByName('hangar-cradle').children; return { man: g.getObjectByName('hangar-figure').visible, mounts: c[0].visible, rails: c[1].visible, saddles: c.slice(2).filter((o) => o.visible).length, shadow: +window.__showcase.stage.floor.material.opacity.toFixed(3) }; });
       const clip = { x: 520, y: 280, width: 560, height: 360 };
       const xr = await spread(await page.screenshot({ clip }));
       const standX = await E(page, () => window.__showcase.environment.standVisibility);
-      check('hangar: x-ray with airflow stays readable (contrast in the engine region, the stand dims to 30 %)', xr > 25 && Math.abs(standX - 0.3) < 0.05, `spread ${xr.toFixed(1)}, stand ${standX}`);
+      check('hangar: x-ray with airflow stays readable (contrast in the engine region), the wing and pylon stay', xr > 25 && standX > 0.97, `spread ${xr.toFixed(1)}, stand ${standX}`);
       await E(page, () => window.__showcase.rig.setViewMode('casingoff', true));
       await idle(page, 900);
       const co = await E(page, () => { const e = window.__showcase.environment; return { h: e.hangarVisibility, s: e.standVisibility }; });
-      check('hangar: casing off keeps the hangar and removes the stand', co.h > 0.97 && co.s === 0, JSON.stringify(co));
+      const coS = await seen();
+      check('hangar: casing off keeps the wing, the worker and a floor shadow; two mounts carry the bare engine', co.h > 0.97 && co.s > 0.97 && coS.man && coS.mounts && !coS.rails && coS.shadow > 0.15, JSON.stringify({ ...co, ...coS }));
       await E(page, () => window.__showcase.rig.setViewMode('normal', true));
       await idle(page, 700);
-      check('hangar: back to the full view brings the stand back', (await E(page, () => window.__showcase.environment.standVisibility)) > 0.97);
+      check('hangar: back to the full view keeps the wing', (await E(page, () => window.__showcase.environment.standVisibility)) > 0.97);
       await E(page, () => window.__showcase.rig.animateExplode(1));
       await idle(page, 1600);
       const ex = await E(page, () => { const e = window.__showcase.environment; return { h: e.hangarVisibility, s: e.standVisibility, ex: window.__showcase.explode }; });
-      check('hangar: exploded, the room stays and the stand makes room', ex.h > 0.97 && ex.s === 0 && ex.ex > 0.95, JSON.stringify(ex));
+      const exS = await seen();
+      check('hangar: exploded, the wing makes room, the floor stand carries five parts, the worker and the floor shadow stay', ex.h > 0.97 && ex.s === 0 && ex.ex > 0.95 && exS.man && !exS.mounts && exS.rails && exS.saddles === 5 && exS.shadow > 0.2, JSON.stringify({ ...ex, ...exS }));
       const exShot = await spread(await page.screenshot({ clip: { x: 300, y: 250, width: 800, height: 400 } }));
       check('hangar: the exploded engine is readable against the floor (contrast)', exShot > 25, `spread ${exShot.toFixed(1)}`);
       await E(page, () => window.__showcase.rig.animateExplode(0));
@@ -159,7 +162,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
 
       // ground shadow sits on the hangar floor, not under the engine
       const ground = await E(page, () => { const s = window.__showcase; const g = s.environment; const box = s.rig.bounds(); let y = null; s.stage.scene.traverse((o) => { if (o.receiveShadow && o.isMesh && o.position) y = o.position.y; }); return { floor: y, engineMin: box.min.y, h: g.hangarVisibility }; });
-      check('hangar: the contact shadow lies on the hangar floor, below the stand (not under the engine)', ground.floor !== null && ground.floor < ground.engineMin - 0.5, JSON.stringify(ground));
+      check('hangar: the contact shadow lies on the hangar floor, below the engine (not touching it)', ground.floor !== null && ground.floor < ground.engineMin - 0.5, JSON.stringify(ground));
 
       // Save PNG keeps working
       await page.click('#btn-share');
