@@ -274,7 +274,8 @@ html[data-embed='1'] #story-invite { display: none !important; }
 @media (min-width: 721px) and (max-width: 1100px) {
   #parts-panel .panel-head:has(.ptabs) { padding-right: 0; }
   .ptabs { gap: 0; min-width: 0; }
-  .ptabs button { min-width: 0; padding: 0 5px; }
+  .ptabs button { flex: 1 1 auto; min-width: 0; padding: 0 5px; }
+  .ptabs button .ic { display: none; }
   .ptabs button::after { left: 5px; right: 5px; }
   html:not([data-embed='1']) body[data-hotspot]:not([data-hotspot='']) #airflow-legend { left: calc(50% - 44px); }
 }
