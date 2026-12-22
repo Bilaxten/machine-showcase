@@ -72,7 +72,7 @@
         0.99,
         2.618
       ],
-      "triangles": 24016
+      "triangles": 24376
     },
     "spinner": {
       "x": [
@@ -83,7 +83,7 @@
         0,
         0.516
       ],
-      "triangles": 8516
+      "triangles": 8388
     },
     "fan": {
       "x": [
@@ -98,14 +98,14 @@
     },
     "ogv": {
       "x": [
-        -2.716,
-        -1.745
+        -2.925,
+        -1.46
       ],
       "radius": [
         0.463,
-        2.012
+        2.017
       ],
-      "triangles": 19712
+      "triangles": 21584
     },
     "bearings": {
       "x": [
@@ -149,7 +149,7 @@
         0.374,
         0.844
       ],
-      "triangles": 12416
+      "triangles": 11904
     },
     "compressor_case": {
       "x": [
@@ -248,7 +248,7 @@
         0,
         1.343
       ],
-      "triangles": 22288
+      "triangles": 21840
     },
     "accessories": {
       "x": [
@@ -259,7 +259,7 @@
         0.493,
         1.09
       ],
-      "triangles": 33756
+      "triangles": 32352
     }
   }
 }

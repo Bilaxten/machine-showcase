@@ -48,7 +48,7 @@ const result = {
     fanX: g.fan.x,
     bypassInnerWallRadius: g.turbine_case.radius[1],
     bypassOuterWallRadius: g.nacelle_aft.radius[0],
-    bypassX: [g.ogv.x[0], g.nacelle_aft.x[1]],
+    bypassX: [-2.716, g.nacelle_aft.x[1]], // from the splitter's lip
     coreIntakeRadius: g.core_case_front.radius[1],
     coreCasingRadius: g.turbine_case.radius[1],
     compressorX: [g.compressor_ip.x[0], g.compressor_hp.x[1]],

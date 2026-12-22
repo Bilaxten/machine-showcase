@@ -3,6 +3,9 @@ import { Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderM
 /** Colours of the cut faces: static shells in brick red, the shafts in three related tones (low pressure blue, intermediate teal, high pressure gold). */
 export const CUT = { shell: '#8f3f36', core: '#a8604a', lp: '#3f73b3', ip: '#4f9c97', hp: '#d09a3c', fixed: '#6d7480' };
 
+/** Tone a wall takes where the plane only grazes it (a thin red patch in the middle of a casing would look like a stray line): the skin's own. */
+const SKIN: Record<string, string> = { [CUT.shell]: '#85878a', [CUT.core]: '#8f7d62' };
+
 /** A section face: two lines of x, r pairs with the wall between them. `k` 1 = the wall leans with the inlet. */
 interface Strip { k: number; a: number[]; b: number[] }
 
@@ -25,19 +28,19 @@ function cutMesh(strips: Strip[], color: string): Mesh {
   g.boundingBox = new Box3(); // empty: a box round the zeros would stretch every part to the origin
   const mat = new ShaderMaterial({
     side: DoubleSide, toneMapped: false,
-    uniforms: { uCol: { value: new Color(color) } },
-    vertexShader: `attribute vec3 aCut; uniform vec4 uCut; varying vec2 vS;
+    uniforms: { uCol: { value: new Color(color) }, uSkin: { value: new Color(SKIN[color] ?? color) } },
+    vertexShader: `attribute vec3 aCut; uniform vec4 uCut; varying vec2 vS; varying float vG;
       void main() {
         float w = min(uCut.w, 50.0), y2 = aCut.y * aCut.y - w * w, y = sign(aCut.y) * sqrt(max(y2, 0.0));
-        vec4 o = modelMatrix * vec4(aCut.x - aCut.z * 0.045 * y * (1.0 - smoothstep(-4.8, -3.7, aCut.x)), 0.0, 0.0, 1.0); vec3 transformed = vec3(0.0); vS = aCut.xy;
+        vec4 o = modelMatrix * vec4(aCut.x - aCut.z * 0.045 * y * (1.0 - smoothstep(-4.8, -3.7, aCut.x)), 0.0, 0.0, 1.0); vec3 transformed = vec3(0.0); vS = aCut.xy; vG = w / max(abs(aCut.y), 1e-3);
         vec4 p = vec4(o.x, o.y + y, w - 0.0015, 1.0);
         #include <project_vertex>
         vCutPos = p.xyz;
         gl_Position = uCut.w > 50.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * p;
       }`,
-    fragmentShader: `uniform vec3 uCol; varying vec2 vS;
+    fragmentShader: `uniform vec3 uCol, uSkin; varying vec2 vS; varying float vG;
       void main() {
-        gl_FragColor = vec4(uCol * uDim, 1.0);
+        gl_FragColor = vec4(mix(uCol, uSkin, smoothstep(0.9, 0.975, vG)) * uDim, 1.0);
         #include <colorspace_fragment>
       }`,
   });
