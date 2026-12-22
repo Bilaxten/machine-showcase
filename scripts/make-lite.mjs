@@ -26,7 +26,7 @@ import { liteKit } from './model/lite-kit.mjs';
 import { ringTriangles } from './model/rings.mjs';
 
 /** Bump when the settings below change: it is part of the hash, so every lite model is rebuilt once. */
-const SETTINGS = { v: 5, ratio: 0.1, error: 0.04, keepBelow: 120, floorTris: 80, quantize: 12, texture: 384 };
+const SETTINGS = { v: 6, ratio: 0.096, error: 0.04, keepBelow: 120, floorTris: 64, quantize: 12, texture: 384 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const productsDir = join(root, 'public/products');

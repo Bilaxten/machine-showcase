@@ -23,9 +23,9 @@ import type { FlowDef, ViewMode } from './types';
  */
 
 // ---- the pump, relative to the impeller centre (build-pump-set.mjs) -------------------------------------------------------------
-const RIN = 0.108, A0 = 0.034, A1 = 0.075, BW = 0.062, BW0 = 0.8, A1S = 0.072, RN = 0.046;
+const RIN = 0.108, A0 = 0.034, A1 = 0.075, BW = 0.046, BW0 = 0.8, A1S = 0.072, RN = 0.046;
 /** Impeller outer radius, its passage centre along the shaft, and the eye. */
-const R_IMP = 0.1, X_PASS = -0.019;
+const R_IMP = 0.1, X_PASS = 0;
 /** Suction flange face (x from the impeller centre), discharge flange face (y from the shaft), pipe radii at the flanges, and the stubs drawn beyond them. */
 const FACE_S = 0.205, FACE_D = 0.325;
 const R_SUC = 0.04, R_DIS = 0.031;
@@ -302,8 +302,8 @@ export class WaterFlow implements FlowLayer {
     cyl(0.1, r0, phi, 0, 1.05);
     cyl(0.055, r0, phi, 0, 1.2);
     // the turn into the impeller: axial at the eye, radial at the impeller's rim; the water picks up the shaft's rotation
-    const lxo = X_PASS + (rf - 0.5) * 0.03;
-    const dEntry = 0.034;
+    const lxo = X_PASS + (rf - 0.5) * 0.012;
+    const dEntry = 0.04;
     const aExit = volAngle(sE);
     // the swirl the water gains in the impeller: the way round from `phi` to the exit angle
     let sw = (aExit - phi) % (Math.PI * 2);
@@ -331,10 +331,10 @@ export class WaterFlow implements FlowLayer {
       add(rv * q.bx * 0.6, q.y + ru * q.bn * 0.6 * q.ny, q.z + ru * q.bn * 0.6 * q.nz, 1, 1);
     }
     // up through the nozzle (its cross-section position follows where the line left the volute, so the lines stay parallel) and out along the discharge stub
-    const nx = rv * R_DIS * 0.72, nz = ru * R_DIS * 0.72;
+    // (the loft's normal points to -z at its upper end, so the sign of z turns here)
+    const nx = rv * R_DIS * 0.72, nz = -ru * R_DIS * 0.72;
     const last = w[w.length - 1].p;
-    add(MathUtils.lerp(last.x, nx, 0.6), 0.23, MathUtils.lerp(last.z, nz, 0.6), 1, 0.9);
-    add(nx, 0.27, nz, 1, 1.1);
+    add(MathUtils.lerp(last.x, nx, 0.5), 0.254, MathUtils.lerp(last.z, nz, 0.5), 1, 1.05);
     add(nx, FACE_D - 0.03, nz, 1, 1.15);
     const D = this.stubD;
     for (let j = 0; j < D.c.length; j++) w.push({ p: D.c[j].clone().addScaledVector(D.n[j], nx).addScaledVector(D.b[j], nz), cf: 1, pace: 1, ins: j === 0 ? 0.45 : 0 });
@@ -408,7 +408,7 @@ export class WaterFlow implements FlowLayer {
     this.group.add(this.mesh);
   }
 
-  /** The ghost pipes (a faint glass tube round each stub) and one flow arrow on each: in on the suction side, out on the discharge side. */
+  /** The ghost pipes (a faint glass tube round each stub) and one flow arrow in each: in on the suction side, out on the discharge side. */
   private buildPipes() {
     for (const m of [...this.pipes.children] as Mesh[]) { this.pipes.remove(m); m.geometry?.dispose(); }
     this.arrowMats.length = 0;
@@ -433,15 +433,15 @@ export class WaterFlow implements FlowLayer {
       const mesh = new Mesh(g, this.pipeMat);
       mesh.frustumCulled = false; mesh.renderOrder = 19;
       this.pipes.add(mesh);
-      // arrow: a small cone beside the pipe, pointing along the flow (towards the flange on the suction side, away from it on the discharge side)
+      // arrow: a cone in the middle of the pipe, pointing along the flow (towards the flange on the suction side, away from it on the discharge side)
       const isS = stub === this.stubS;
       const j = Math.min(m - 1, Math.round((m - 1) * (isS ? 0.55 : 0.2)));
       const t = stub.c[Math.min(m - 1, j + 1)].clone().sub(stub.c[Math.max(0, j - 1)]).normalize();
       const dir = isS ? t.clone().negate() : t.clone();
-      const at = stub.c[j].clone().addScaledVector(stub.n[j], (isS ? 1 : -1) * (R_PIPE + 0.022));
+      const at = stub.c[j];
       const mat = new MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false });
       this.arrowMats.push(mat);
-      const cone = new Mesh(new ConeGeometry(0.012, 0.036, 14), mat);
+      const cone = new Mesh(new ConeGeometry(0.017, 0.044, 20), mat);
       cone.position.copy(this.world(at.x, at.y, at.z));
       cone.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir);
       cone.scale.setScalar(this.anchor.k);

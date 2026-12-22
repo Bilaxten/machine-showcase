@@ -193,6 +193,8 @@ export class Stage {
   readonly rim: DirectionalLight;
   private shadowEvery = 2;
   private shadowTick = 0;
+  /** False while nothing that throws the shadow changes: the shadow map is then left as it is (it costs as much as a third of a frame). */
+  shadowStirs?: () => boolean;
   /** Resolves when the studio environment map is in place (the first frame must not show unlit metal). */
   readonly envReady: Promise<void>;
   /** Kept so that a rebuild fills the same texture: the room floors hold on to it too. */
@@ -999,7 +1001,7 @@ export class Stage {
       // camera but a part focus stays clamped (those framings aim inside the bounds, so for them the clamp is a no-op)
       else if (!this.focused) this.clampTarget();
     }
-    if (this.shadowTick++ % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
+    if (this.shadowTick === 0 || this.shadowStirs?.() !== false) { if (this.shadowTick++ % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true; }
     this.renderer.render(this.scene, this.camera);
   }
 }

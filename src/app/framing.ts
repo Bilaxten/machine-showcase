@@ -33,6 +33,7 @@ export function installFraming(app: App): FramingApi {
   };
   stage.finalAmount = () => rig.explodeGoal;
   stage.currentAmount = () => rig.explodeT;
+  stage.shadowStirs = () => rig.shadowStirs();
   // where the bottom bar (or, in the tour, the tour bar) is drawn right now; it slides in a few frames while the insets glide for the whole flight
   stage.barLine = () => {
     const h = innerHeight, edges = [controls, tourEl].filter((el) => el.offsetHeight > 0 && !(el === controls && isMobile() && modeOf() === 'tour')).map((el) => el.getBoundingClientRect().top);
