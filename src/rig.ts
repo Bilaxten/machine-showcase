@@ -149,7 +149,6 @@ export class Rig {
   private litParts = new Set<string>();
   /** Hot-section shares per part id (product.json `hot`). */
   private hot: Record<string, number>;
-  private zeroHeat = { value: new Vector3() };
   /** Strength of the lit part's brightening: the lighting module raises it a little in the focus setup. */
   focusGain = 1;
   /** Hot-gas glow of the hot section (0-1, eased by the lighting module). */
@@ -268,7 +267,7 @@ export class Rig {
     const doors = obj.children.filter((c) => c.userData.door).map((node) => { const [deg, y, z] = node.userData.door as number[]; return { node, deg, hinge: new Vector3(0, y, z) }; });
     if (doors.length) this.doors.set(def.id, doors); else this.doors.delete(def.id);
     const hot = this.hot[def.id];
-    if (hot) for (const m of part.meshes) { const u = { value: new Vector3() }; this.heatUniform.set(m, u); this.heatShare.push({ u, w: hot }); }
+    if (hot) for (const m of part.meshes) this.heatShare.push({ u: this.heatOf(m), w: hot });
     if (def.ghost) this.ghostMeshes.push(...part.meshes);
     if (def.casing) this.casingMeshes.push(...part.meshes);
     for (const m of part.meshes) {
@@ -398,7 +397,7 @@ export class Rig {
         sh.uniforms.uLift = l;
         sh.uniforms.uCut = this.cut;
         sh.uniforms.uCapOn = capOn;
-        sh.uniforms.uHeat = this.heatUniform.get(m) ?? this.zeroHeat;
+        sh.uniforms.uHeat = this.heatOf(m);
         const rim = sh.fragmentShader.includes('vViewPosition') && sh.fragmentShader.includes('<normal_fragment_begin>')
           ? 'float rimF = 1.0 - abs(dot(normalize(normal), normalize(-vViewPosition)));\n\toutgoingLight += uLift * (0.1 + 0.55 * pow(rimF, 2.0)) * vec3(1.0, 0.98, 0.95);'
           : 'outgoingLight += uLift * 0.08;';
@@ -847,6 +846,13 @@ export class Rig {
     this.regimeHeat += (this.regimeGoal.heat - this.regimeHeat) * k;
     if (!this.regimeSettling) { this.regimeFan = this.regimeGoal.fan; this.regimeHeat = this.regimeGoal.heat; }
     this.applyHeat();
+  }
+
+  /** A mesh's own heat value, made at the first request: the full model's shaders are compiled before its parts are bound, and a stand-in read then would never be replaced. */
+  private heatOf(m: Mesh) {
+    let u = this.heatUniform.get(m);
+    if (!u) this.heatUniform.set(m, u = { value: new Vector3() });
+    return u;
   }
 
   private applyHeat() {
