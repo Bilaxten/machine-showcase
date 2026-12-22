@@ -54,9 +54,9 @@ export interface Loaded { root: Group; lite: boolean; full?: () => Promise<Group
 /**
  * Returns the model scene. A GLB is parsed by a lazily imported GLTFLoader with the Meshopt decoder; Draco and KTX2 (and their wasm)
  * are imported only when the file's JSON asks for them. `early` carries the downloads the page already started while the scripts were
- * still arriving: the full model, and the lite proxy (same node names, a tenth of the triangles) when the build made one. Whichever is
- * there first is what the viewer is built on: the proxy only when the full model is not in yet (so a warm visit never shows it), and always on
- * a touch device when the model has rings (src/rings.ts): writing those out and compiling the finished surfaces took an iPad a second more. The full
+ * still arriving: the full model, and the lite proxy (same node names, a tenth of the triangles) when the build made one. The
+ * proxy is shown first on every visit that has one, also when the full model is cached: a fast link delivers both together, and reading the full
+ * one and compiling its surfaces is what takes seconds. The full
  * model then comes with `full`, to be swapped in by src/app/lod.ts. A missing or broken proxy is simply skipped.
  */
 export async function loadModel(product: Product, base: string, renderer: import('three').WebGLRenderer, onProgress: Progress, early?: Early): Promise<Loaded> {
@@ -80,8 +80,6 @@ export async function loadModel(product: Product, base: string, renderer: import
     performance.mark('sc:glb-buffer');
     return buffer;
   })();
-  let fullIn = false; // the full model's bytes are here (a failed download does not count: the proxy then stays)
-  fullBuf.then(() => { fullIn = true; }, () => undefined);
   const liteBuf = own && early!.lite ? early!.lite.catch(() => null) : null;
 
   // surfaces, extra geometry and cut faces of the full model: fetched beside it, a failure leaves the plain model. The light tier has its own, for every model it shows
@@ -117,16 +115,9 @@ export async function loadModel(product: Product, base: string, renderer: import
 
   const light = own && early!.light ? () => fetchBuffer(early!.light!, () => undefined).then((b) => parse(b, true, lightLook())).catch(() => null) : undefined;
 
-  // the proxy is used only when it is in first: a full model that is already there (a warm visit) is shown as it is
-  let lite: ArrayBuffer | null = null;
-  if (liteBuf) {
-    await Promise.race([liteBuf, fullBuf.catch(() => new Promise<never>(() => undefined))]); // a failed full download never wins
-    // a cached full model is only some milliseconds behind the small file: give it that long, so a second visit starts on the real model
-    if (!fullIn) await Promise.race([fullBuf.catch(() => new Promise<never>(() => undefined)), new Promise((r) => setTimeout(r, 40))]);
-    await Promise.resolve();
-    if (!fullIn) lite = await liteBuf;
-    else if (window.matchMedia('(pointer: coarse)').matches) { lite = await liteBuf; if (lite && !glbExtensions(lite).includes('"rings"')) lite = null; }
-  }
+  // the proxy comes first on every visit that has one, also when the full model is already here: reading the full model and compiling its surfaces
+  // is what a first frame waits for, not its download. Only a proxy that is still missing 400 ms after the full model is given up
+  const lite = liteBuf && await Promise.race([liteBuf, fullBuf.then(() => new Promise<null>((r) => setTimeout(r, 400, null)), () => liteBuf)]);
   if (lite) {
     window.clearInterval(poll);
     performance.mark('sc:lite-buffer');

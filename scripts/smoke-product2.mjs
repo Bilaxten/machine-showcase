@@ -270,12 +270,12 @@ try {
   // switch: turbofan -> pump -> turbofan through the switcher (a fast reload that keeps the language), no console errors
   await open('');
   check('turbofan: the intro lists two sample products (chips), the header has the same two chips, Studio/Hangar tabs exist', (await S(() => document.querySelectorAll('#intro .intro-chip').length)) === 2 && (await S(() => document.querySelectorAll('#top .brand-chips .intro-chip').length)) === 2 && (await S(() => !!document.getElementById('env-seg') && !document.getElementById('env-seg').hidden)));
-  await Promise.all([page.waitForNavigation(), page.locator('#intro .intro-chip[data-product="pump-set"]').click()]);
+  await Promise.all([page.waitForURL((u) => u.searchParams.get('product') === 'pump-set'), page.locator('#intro .intro-chip[data-product="pump-set"]').click()]);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
   check('intro chip: pump set, URL has ?product=pump-set, language kept', (await S(() => location.search)) === '?product=pump-set' && (await S(() => document.documentElement.lang)) === 'en' && (await S(() => document.querySelector('#title .t-name').textContent)) === 'Centrifugal pump set');
   await page.locator('#btn-inspect').click();
   await idle();
-  await Promise.all([page.waitForNavigation(), page.locator('#top .brand-chips .intro-chip[data-product="turbofan"]').click()]);
+  await Promise.all([page.waitForURL((u) => !u.searchParams.has('product')), page.locator('#top .brand-chips .intro-chip[data-product="turbofan"]').click()]);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
   const back = await S(() => ({ search: location.search, mode: document.body.dataset.mode, parts: window.__showcase.rig.parts.size, play: document.querySelector('#btn-motion .lbl')?.textContent }));
   check('menu: back on the turbofan (no product in the URL), straight in the viewer, turbofan parts', !back.search.includes('product') && back.mode === 'free' && back.parts === 19 && /^Spin: /.test(back.play), JSON.stringify(back));

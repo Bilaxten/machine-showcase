@@ -73,7 +73,18 @@ export async function swapToFull(app: App, full: Promise<Group | null>): Promise
       for (const id of g) { const n = nodeOf(id); if (n) { rig.prepare(n); holder.add(n); } }
       await frame();
     }
-    await stage.renderer.compileAsync(holder, stage.camera, stage.scene).catch(() => undefined); // the programs exist already: same code, same parameters
+    const { renderer: gl, camera, scene } = stage;
+    // without this extension (Firefox) every shader linked before the next frame holds that frame back, all of them together for seconds: one per frame then
+    if (!gl.extensions.has('KHR_parallel_shader_compile')) {
+      const list: Object3D[] = [];
+      holder.traverse((o) => { if ((o as Mesh).isMesh) list.push(o); });
+      for (const m of list) {
+        const n = gl.info.programs!.length;
+        gl.compile(m, camera, scene);
+        if (gl.info.programs!.length > n) { await frame(); await frame(); }
+      }
+    }
+    await gl.compileAsync(holder, camera, scene).catch(() => undefined); // the programs exist already: same code, same parameters
     performance.mark('sc:full-compiled');
     const oldStash = cfg ? [...cfg.stash.values()] : [];
     const olds: Object3D[] = [];

@@ -4,7 +4,8 @@
 //  - nothing about it is visible: no loading / detail text anywhere in the page, no spinner or progress bar after the first frame;
 //  - Inspect pressed on the lite model works (explode, X-ray, a part card) and all of it is still there after the swap; Save PNG pressed
 //    early waits for the swap and then completes (the queue);
-//  - a warm visit (the full model is already cached) never shows the lite one; the pump set (variants, #cfg=) swaps the same way;
+//  - a warm visit and a fast link, where both models arrive together, start on the lite one too (compiling the full one is what takes long), and a
+//    model turned by hand and an open part card stay as they are across that early swap; the pump set (variants, #cfg=) swaps the same way;
 //  - a full model that never comes (blocked) leaves a working viewer on the lite model.
 import './deadline.mjs';
 import { chromium } from 'playwright';
@@ -108,16 +109,38 @@ try {
     await c.ctx.close();
   }
 
-  // ======================= warm visit: the full model is cached, the proxy is skipped ==================================================
+  // ======================= warm visit: the full model is cached, the proxy still comes first ===========================================
   {
     const w = await open('', { net: null, ctx: a.ctx });
     await readyLite(w.page);
     const lod = await w.page.evaluate(() => { const r = window.__rec ?? []; return { first: window.__showcase.lod, everLite: r.some((x) => x.lod === 'lite') }; });
-    check('a warm visit (full model cached) never shows the proxy', lod.first === 'full' && !lod.everLite, JSON.stringify(lod));
+    check('a warm visit (full model cached) starts on the proxy', lod.everLite, JSON.stringify(lod));
+    await full(w.page); // throws when the full model does not follow
     check('no console errors (warm)', w.errors.length === 0, w.errors.join(' | '));
     await w.page.close();
   }
   await a.ctx.close();
+
+  // ======================= fast link: both models arrive together; the swap comes while the visitor is already at work ==================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
+    await ctx.addInitScript(RECORD);
+    // `serial` in the address hides the parallel compile extension
+    await ctx.addInitScript(() => { const P = WebGL2RenderingContext.prototype, f = P.getExtension; P.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' && location.search.includes('serial') ? null : f.call(this, n); }; });
+    for (const q of ['', '?serial=1']) { // `serial`: a browser without parallel shader compiling (Firefox) links one shader per frame
+      const f = await open(q, { net: null, ctx });
+      await readyLite(f.page);
+      const was = await f.page.evaluate(() => { const s = window.__showcase, a = s.app; const lod = s.lod; document.getElementById('btn-inspect').click(); a.parts.selectPart('fan'); return { lod, open: s.openHotspot }; });
+      await f.page.mouse.move(700, 420); await f.page.mouse.down(); await f.page.mouse.move(560, 420, { steps: 6 }); await f.page.mouse.up();
+      await full(f.page);
+      await f.page.waitForTimeout(1200);
+      const r = await f.page.evaluate(() => { const s = window.__showcase, rec = window.__rec, i = rec.findIndex((x) => x.lod === 'full'), v = (from, to) => Math.max(...rec.slice(from, to).map((x, k) => Math.hypot(...x.cam.map((c, j) => c - rec[from + k - 1].cam[j])) / Math.max(7, x.t - rec[from + k - 1].t))), speed = v(Math.max(2 + rec.findLastIndex((x) => !x.cam), i - 40), i - 3), atSwap = v(i - 3, i + 5), live = rec.filter((x) => x.state === 'ready' && x.tri >= 0); return { lod: s.lod, open: s.openHotspot, speed: +speed.toFixed(4), atSwap: +atSwap.toFixed(4), blank: live.filter((x) => !x.tri).length, p: [rec[i - 1]?.p, rec[Math.min(rec.length - 1, i + 3)]?.p] }; });
+      check(`fast link${q ? ', one shader per frame' : ''}: starts on the proxy; the open card and the hand-turned view stay across the swap, no jump, no empty frame, no late shader`, was.lod === 'lite' && !!was.open && r.open === was.open && r.lod === 'full' && r.atSwap <= r.speed * 1.3 + 0.01 && r.blank === 0 && r.p[1] <= r.p[0], JSON.stringify({ was, r }));
+      check(`no console errors (fast link${q ? ', serial' : ''})`, f.errors.length === 0, f.errors.join(' | '));
+      await f.page.close();
+    }
+    await ctx.close();
+  }
 
   // ======================= pump set: variants and a configuration code ==================================================================
   {
