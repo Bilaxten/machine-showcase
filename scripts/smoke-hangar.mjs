@@ -78,7 +78,8 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       check('hangar: a click after the preload makes zero network requests', urls.length === nReq && extra === 0, `${urls.length - nReq} requests: ${urls.slice(nReq).join(' ')}, ${extra} bytes`);
       check('hangar: a click after the preload is fully visible within ~300 ms (<= 420 ms, or <= 13 frames on an engine that draws slower than 40 fps)', swMs <= 420 || (swDt > 25 && swMs <= 13.5 * swDt), `${swMs} ms, median frame ${swDt} ms`);
       const parked = await E(page, () => ({ air: window.__showcase.app.airflow.on, play: window.__showcase.rig.playing }));
-      check('hangar: the room switch does not turn airflow off: what was on stays on (air and rotor)', before.air && before.play && parked.air && parked.play, JSON.stringify({ before, parked }));
+      check('hangar: the engine on its stand is not running: airflow off and the rotor still on entering (it was on before)', before.air && before.play && !parked.air && !parked.play, JSON.stringify({ before, parked }));
+      check('hangar: a short message says that the airflow is off', await E(page, () => /airflow is off/.test(document.body.innerText)));
       check('hangar: the Hangar button is pressed, the URL says env=hangar', (await E(page, () => document.querySelector('#env-seg [data-env="hangar"]').getAttribute('aria-pressed'))) === 'true' && await page.waitForFunction(() => location.hash.includes('env=hangar'), null, { timeout: 2000 }).then(() => true, () => false));
       await E(page, () => window.__showcase.rig.setViewMode('normal', true)); // Inspect opens in x-ray (the stand is dimmed there: checked below)
       await page.waitForTimeout(900);
@@ -90,7 +91,7 @@ export async function smokeHangar({ newContext, url, check, watch, ready }) {
       await page.click('#env-seg [data-env="studio"]');
       await idle(page, 900);
       await page.waitForTimeout(400);
-      check('hangar: airflow and the rotor are still running after leaving the hangar', await E(page, () => window.__showcase.app.airflow.on && window.__showcase.rig.playing));
+      check('hangar: leaving the hangar restores airflow and the rotor as they were', await E(page, () => window.__showcase.app.airflow.on && window.__showcase.rig.playing));
       check('hangar: back to Studio empties the hangar and clears the URL', (await cur(page)) === 'studio' && (await hv(page)) === 0 && !(await E(page, () => location.hash.includes('env='))));
       const again = urls.filter((u) => /hangar|factory-worker/i.test(u)).length;
       await page.click('#env-seg [data-env="hangar"]');

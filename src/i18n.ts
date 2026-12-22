@@ -99,8 +99,8 @@ export type CardKey = keyof (typeof uiCards)['en'];
 export const tc = (key: CardKey, lang: Lang): string => uiCards[lang][key];
 // ---- environment toggle (scene package) -------------------------------------------------------
 const envUi = {
-  en: { envLabel: 'Environment', envStudio: 'Studio', envHangar: 'Hangar', envToHangar: 'Show in the hangar', envFactory: 'Factory', envToFactory: 'Show in the factory', envToStudio: 'Show in the studio' },
-  tr: { envLabel: 'Ortam', envStudio: 'Stüdyo', envHangar: 'Hangar', envToHangar: 'Hangarda göster', envFactory: 'Fabrika', envToFactory: 'Fabrikada göster', envToStudio: 'Stüdyoda göster' },
+  en: { envLabel: 'Environment', envStudio: 'Studio', envHangar: 'Hangar', envToHangar: 'Show in the hangar', envFactory: 'Factory', envToFactory: 'Show in the factory', envToStudio: 'Show in the studio', envParked: 'The engine is parked here: airflow is off' },
+  tr: { envLabel: 'Ortam', envStudio: 'Stüdyo', envHangar: 'Hangar', envToHangar: 'Hangarda göster', envFactory: 'Fabrika', envToFactory: 'Fabrikada göster', envToStudio: 'Stüdyoda göster', envParked: 'Motor hangarda çalışmıyor, hava akışı kapandı' },
 } as const;
 export type EnvKey = keyof (typeof envUi)['en'];
 export const te = (key: keyof (typeof envUi)['en'], lang: Lang): string => envUi[lang][key];
