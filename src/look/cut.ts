@@ -50,3 +50,16 @@ function cutMesh(strips: Strip[], color: string): Mesh {
 }
 
 export const addCut = (node: Object3D, strips: Strip[], color: string) => { node.add(cutMesh(strips, color)); };
+
+/** Cut faces of the pump: castings and frames brick red, the turning group blue, bronze stays bronze, bolts and bearings grey (the engine's colours). */
+const TURNS = /^(shaft|impeller|coupling|coupling_hub_pump)$/;
+export function tone(mat: string, part: string): [string, string, number] | null {
+  if (mat === 'plastic_black' && /^(shaft|casing_cover)$/.test(part)) return ['seal', CUT.ip, 6]; // the two rings of the shaft seal
+  if (/^(guard_|nameplate|mark)/.test(mat)) return null;
+  if (mat === 'bronze') return ['bronze', CUT.hp, 2];
+  if (mat === 'rubber' || mat === 'plastic_black') return ['soft', '#2f3238', 4];
+  if (mat === 'fastener') return ['bolt', CUT.fixed, 5];
+  if (mat === 'rotor_steel' || TURNS.test(part)) return ['turn', CUT.lp, 3];
+  if (mat === 'cast_iron' && part === 'motor') return ['core', CUT.core, 1];
+  return ['cast', CUT.shell, 0];
+}

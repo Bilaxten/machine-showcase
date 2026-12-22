@@ -38,7 +38,7 @@ import { installText } from './app/text';
 import { installUrl } from './app/url';
 import { Hotspots } from './hotspots';
 import { loadModel, warmLoader } from './loader';
-import { createLod, swapToFull } from './app/lod';
+import { createLod, lighten, swapToFull } from './app/lod';
 import { Rig } from './rig';
 import { Sheet } from './sheet';
 import { Stage } from './stage';
@@ -97,7 +97,8 @@ async function boot() {
   }
   const root = loaded.root;
   performance.mark(loaded.lite ? 'sc:model-lite' : 'sc:model');
-  const lod = createLod(loaded.lite);
+  const lod = createLod(loaded.lite), light = loaded.light;
+  if (document.documentElement.dataset.gpu === 'light') stage.lightShadow();
   const config = applyConfiguration(root, product, readHash().get('cfg')); // before the rig: it reads the nodes
   stage.scene.add(root);
   const rig = new Rig(root, product);
@@ -147,6 +148,7 @@ async function boot() {
     about: new Modal($('about')),
     el, bus: new Bus(), viewModes, config,
   } as App;
+  if (light) lod.lighten = () => { void lighten(app, light); };
   app.framing = installFraming(app);
   app.parts = installParts(app);
   app.text = installText(app);

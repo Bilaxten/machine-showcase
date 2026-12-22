@@ -18,6 +18,8 @@ export function installDebug(app: App) {
     get prefetched() { return prefetched(); },
     /** 'lite' while the lite proxy is what is drawn, 'full' after the swap (src/app/lod.ts). */
     get lod() { return app.lod.state; },
+    /** 'light' on a weak phone GPU (or with ?gpu=light), else 'full' (index.html `tier`). */
+    get gpu() { return document.documentElement.dataset.gpu ?? 'full'; },
     get lang() { return app.lang; },
     get mode() { return modeOf(); },
     get tour() { return { state: tour.state, index: tour.index, length: tour.length }; },

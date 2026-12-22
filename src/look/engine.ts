@@ -12,18 +12,20 @@ const SMOOTH: Record<string, number> = { inlet_lip: 0.045, fan_cowl: 0, fan_cowl
 
 /** Normals travel in 8 bits, which ripples a mirror finish. All points of one ring share a slope, so its mean over the ring is exact again. */
 function smoothRings(g: BufferGeometry, lean: number): void {
-  const P = g.attributes.position, N = g.attributes.normal, rings = new Map<string, number[]>(), keys: string[] = [];
-  const local = (i: number) => { const y = P.getY(i), z = P.getZ(i), r = Math.hypot(y, z) || 1e-9; return { c: y / r, s: z / r, r, x: P.getX(i) + lean * y }; };
-  for (let i = 0; i < P.count; i++) {
-    const { c, s, r, x } = local(i), nx = N.getX(i), nr = (N.getY(i) - lean * nx) * c + N.getZ(i) * s;
-    if (r < 0.01) { keys.push(''); continue; }
-    const k = `${Math.round(x * 250)},${Math.round(r * 250)},${Math.round(Math.atan2(nr, nx) * 2)}`, sum = rings.get(k) ?? [0, 0]; // the last number keeps the two sides of a sharp edge apart
-    sum[0] += nx; sum[1] += nr; rings.set(k, sum); keys.push(k);
+  const P = g.attributes.position, N = g.attributes.normal, n = P.count, at = new Int32Array(n).fill(-1), rings = new Map<number, number>(), sum: number[] = [], C = new Float32Array(n), S = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const y = P.getY(i), z = P.getZ(i), r = Math.sqrt(y * y + z * z);
+    if (r < 0.01) continue;
+    const c = (C[i] = y / r), s = (S[i] = z / r), nx = N.getX(i), nr = (N.getY(i) - lean * nx) * c + N.getZ(i) * s;
+    const k = ((Math.round((P.getX(i) + lean * y) * 250) + 8192) * 4096 + Math.round(r * 250)) * 16 + Math.round(Math.atan2(nr, nx) * 2) + 7; // the last number keeps the two sides of a sharp edge apart
+    let j = rings.get(k);
+    if (j === undefined) { rings.set(k, (j = sum.length)); sum.push(0, 0); }
+    sum[j] += nx; sum[j + 1] += nr; at[i] = j;
   }
-  for (let i = 0; i < P.count; i++) {
-    const sum = rings.get(keys[i]);
-    if (!sum) continue;
-    const { c, s } = local(i), l = Math.hypot(sum[0], sum[1]) || 1, nx = sum[0] / l, nr = sum[1] / l, ny = nr * c + lean * nx, nz = nr * s, q = Math.hypot(nx, ny, nz);
+  for (let i = 0; i < n; i++) {
+    const j = at[i];
+    if (j < 0) continue;
+    const l = Math.hypot(sum[j], sum[j + 1]) || 1, nx = sum[j] / l, nr = sum[j + 1] / l, ny = nr * C[i] + lean * nx, nz = nr * S[i], q = Math.sqrt(nx * nx + ny * ny + nz * nz);
     N.setXYZ(i, nx / q, ny / q, nz / q);
   }
 }

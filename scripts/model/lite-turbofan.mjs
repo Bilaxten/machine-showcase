@@ -3,9 +3,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { engineDocument } from './turbofan/document.mjs';
+import { engineCuts, engineDocument } from './turbofan/document.mjs';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'turbofan');
 /** What the light file depends on, for the up-to-date check of scripts/make-lite.mjs. */
 export const key = () => readdirSync(dir).sort().map((f) => readFileSync(join(dir, f), 'utf8')).join('');
 export const source = () => engineDocument('lite');
+/** Data the light tier's code needs beside the model: the coloured faces of the cutaway. */
+export const data = () => ({ 'src/look/engine-cuts.json': engineCuts() });

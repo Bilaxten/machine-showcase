@@ -1,4 +1,4 @@
-import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4, NoBlending, NormalBlending } from 'three';
+import { BackSide, Box3, BufferGeometry, Color, DoubleSide, FrontSide, Material, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4, NoBlending, NormalBlending, type Side } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fastRaycast } from './blockRaycast';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
@@ -9,9 +9,15 @@ export const lookHook: {
   /** Adds a surface shader to a material whose `userData.look` names one, on top of the rig's own changes. */
   patch?: (sh: Parameters<Material['onBeforeCompile']>[0], kind: string, mesh: Mesh) => void;
   /** Colour of a mesh's flat cut face, null = none. */
-  cap?: (m: Mesh, part: string, spool?: string) => string | null;
+  cap?: (m: Mesh, part: string, spool?: string, cut?: { value: Vector4 }) => string | null;
   /** Every frame: explode amount, section amount, opacity of the outer shell. */
   tick?: (explode: number, section: number, shell: number) => void;
+  /** Light tier (src/look/light.ts): variant of the program, compiling the variants ahead, and solid parts first also while a section is on. */
+  key?: () => string;
+  warm?: (compile: () => void) => void;
+  solid?: boolean;
+  /** Light tier: parts faded by a view mode (X-ray) show one wall too, not only the ones dimmed round a card. */
+  oneSided?: boolean;
 } = {};
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -374,7 +380,7 @@ export class Rig {
           .replace('#include <opaque_fragment>', `outgoingLight *= uDim;\n\t${rim}\n\toutgoingLight += uHeat;\n\t#include <opaque_fragment>`);
         if (kind) lookHook.patch?.(sh, kind, m);
       };
-      mat.customProgramCacheKey = () => `dim3${kind ?? ''}${m.geometry.attributes.ringAt ? 'r' : ''}`;
+      mat.customProgramCacheKey = () => `dim3${kind ?? ''}${m.geometry.attributes.ringAt ? 'r' : ''}${lookHook.key?.() ?? ''}`;
     }
     this.dimOf.set(m, list);
     this.liftOf.set(m, lifts);
@@ -604,6 +610,7 @@ export class Rig {
     this.stepRegime(dt);
     this.updateCaps();
     this.settleSolid();
+    this.settleSides();
     lookHook.tick?.(this.explodeT, this.sectionT, this.ghostMeshes.length ? this.alpha.get(this.ghostMeshes[0]) ?? 1 : 1);
     if (!this.playing || this.anims.length === 0) return;
     dt *= this.timeScale * this.regimeFan;
@@ -624,10 +631,28 @@ export class Rig {
    * or an outline on screen the plain order stays: both are drawn between the parts.
    */
   private settleSolid() {
-    let plain = this.sectionT > 0;
+    let plain = this.sectionT > 0 && !lookHook.solid;
     if (!plain) for (const h of this.hulls.values()) if (h.visible) { plain = true; break; }
     for (const m of this.fadeMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.blending = !plain && mat.opacity > 0.999 && !mat.alphaTest /* a perforated sheet blends at its holes */ ? NoBlending : NormalBlending;
   }
+
+  /**
+   * A dimmed part draws only the faces towards the camera: at that opacity its far walls add next to nothing, but they are half of all the
+   * layers a tablet has to blend while a card is open. Only the GPU's culling changes: the switch comes one frame after the part has reached
+   * its rest, when its see-through program (made ahead by `warmIsolation`) is already in use, and without `needsUpdate`, so nothing compiles.
+   */
+  private settleSides() {
+    for (const m of this.allMeshes) {
+      const rest = this.iso.get(m) === GHOST || !!lookHook.oneSided;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const was = this.sides.get(mat);
+        if (rest && mat.transparent && mat.opacity < 0.98) {
+          if (was === undefined) { if (mat.side === DoubleSide) this.sides.set(mat, mat.side); } else mat.side = FrontSide;
+        } else if (was !== undefined) { mat.side = was; this.sides.delete(mat); }
+      }
+    }
+  }
+  private readonly sides = new WeakMap<Material, Side>();
 
   /** Sort for the renderer's blended list: parts that `settleSolid` marked solid come first, outer before inner, near before far; then three's own order. */
   static solidFirst(a: SortItem, b: SortItem): number {
@@ -836,7 +861,7 @@ export class Rig {
   private capTones = new Map<string, ShaderMaterial>();
   private addCap(m: Mesh) {
     if (!this.capMat) return;
-    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool) : undefined;
+    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool, this.cut) : undefined;
     if (tone === null) return;
     let mat = this.capMat;
     if (tone) {
@@ -984,9 +1009,10 @@ export class Rig {
    * drivers link them in the background), so the first isolation never stalls on a shader compile. The parts end as they were.
    */
   warmIsolation(renderer: import('three').WebGLRenderer, scene: import('three').Scene, camera: import('three').Camera) {
-    const flipped: Material[] = [];
+    const flipped: Material[] = [], compile = () => { renderer.compile(scene, camera); };
+    lookHook.warm?.(compile);
     for (const m of this.allMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true; flipped.push(mat); }
-    try { renderer.compile(scene, camera); } catch { /* the first isolation compiles then */ }
+    try { compile(); lookHook.warm?.(compile); } catch { /* the first isolation compiles then */ }
     for (const mat of flipped) { mat.transparent = false; mat.needsUpdate = true; }
   }
 

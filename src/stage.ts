@@ -905,6 +905,14 @@ export class Stage {
     this.scene.traverse((o) => { const m = o as Mesh; if (m.isMesh && m !== plane && m !== floor) m.castShadow = true; });
   }
 
+  /** Light tier: a quarter of the shadow map, a shorter blur, fewer refreshes. Blurring the large map costs a small phone GPU more than drawing the machine. */
+  lightShadow() {
+    const s = this.key.shadow;
+    s.dispose(); s.map = s.mapPass = null;
+    s.mapSize.set(512, 512); s.radius = 9; s.blurSamples = 8;
+    this.shadowEvery = 4; this.shadowTick = 0;
+  }
+
   /** Strength of the floor shadows (0-1); the hangar lowers it a little. Eases are the caller's job. */
   setGroundStrength(k: number) {
     if (this.shadow) (this.shadow.material as MeshBasicMaterial).opacity = k;
