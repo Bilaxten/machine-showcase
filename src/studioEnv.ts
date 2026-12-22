@@ -45,6 +45,32 @@ const drawn = new Map<EnvName, WebGLCubeRenderTarget>();
 /** After a lost graphics context: draws every room that was in use again, into the same textures. */
 export function relight(renderer: WebGLRenderer): void { for (const [name, target] of drawn) lightRoom(renderer, name, target); }
 
+/**
+ * Mali phones (seen on a Mali-G52, Chrome 159) cannot draw into the smaller levels of a half-float cube that was allocated level by level: the
+ * blurred reflections stay garbage and the whole model turns black, white and pink. The same cube allocated in one piece is right on them.
+ * three.js allocates level by level, so while `draw` runs, such an allocation is turned into one `texStorage2D` for the whole cube.
+ */
+export function wholeCubes<T>(renderer: WebGLRenderer, draw: () => T): T {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const plain = gl.texImage2D, done = new WeakSet<WebGLTexture>();
+  const isFace = (t: number) => t >= gl.TEXTURE_CUBE_MAP_POSITIVE_X && t <= gl.TEXTURE_CUBE_MAP_NEGATIVE_Z;
+  gl.texImage2D = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+    const [target, level, format, width] = a as number[];
+    if (a.length === 9 && a[8] === null && format === gl.RGBA16F && isFace(target)) {
+      const tex = gl.getParameter(gl.TEXTURE_BINDING_CUBE_MAP) as WebGLTexture | null;
+      if (tex && done.has(tex)) return;
+      if (tex && level > 0) {
+        const size = width << level; // PMREMGenerator keeps the levels down to 8 x 8
+        gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(size) - 2, format, size, size);
+        done.add(tex);
+        return;
+      }
+    }
+    (plain as (...b: unknown[]) => void).apply(gl, a);
+  } as typeof gl.texImage2D;
+  try { return draw(); } finally { delete (gl as { texImage2D?: unknown }).texImage2D; }
+}
+
 /** Draws one of the rooms above into a small cube and prefilters it; `target` is refilled when given, so whoever holds its texture keeps it. */
 export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLCubeRenderTarget | null = null): WebGLCubeRenderTarget {
   const def = ENVS[name], scene = new Scene();
@@ -71,7 +97,7 @@ export function lightRoom(renderer: WebGLRenderer, name: EnvName, target: WebGLC
   const cube = new WebGLCubeRenderTarget(window.matchMedia('(pointer: coarse)').matches ? 256 : 512, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
   new CubeCamera(0.1, 100, cube).update(renderer, scene);
   const pmrem = new PMREMGenerator(renderer);
-  const out = pmrem.fromCubemap(cube.texture, target as never) as unknown as WebGLCubeRenderTarget;
+  const out = wholeCubes(renderer, () => pmrem.fromCubemap(cube.texture, target as never) as unknown as WebGLCubeRenderTarget);
   pmrem.dispose(); cube.dispose(); plane.dispose();
   scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } });
   drawn.set(name, out);

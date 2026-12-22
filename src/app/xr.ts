@@ -2,6 +2,7 @@ import {
   Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
   RingGeometry, Scene, CanvasTexture, SRGBColorSpace, Vector3, type Texture,
 } from 'three';
+import { wholeCubes } from '../studioEnv';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { XREstimatedLight } from 'three/examples/jsm/webxr/XREstimatedLight.js';
@@ -112,7 +113,7 @@ export async function startXr(app: App, glbUrl: string): Promise<void> {
 
     // ---- lights: a studio environment for the metal, a hemisphere and a sun; the estimate of the room replaces them when the device gives one
     pmrem = new PMREMGenerator(renderer);
-    env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    env = wholeCubes(renderer, () => pmrem!.fromScene(new RoomEnvironment(), 0.04)).texture;
     scene.environment = env; scene.environmentIntensity = 0.55;
     const hemi = new HemisphereLight(0xffffff, 0x555560, 0.9);
     const sun = new DirectionalLight(0xffffff, 1.4);

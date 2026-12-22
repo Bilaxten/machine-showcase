@@ -310,7 +310,7 @@ export class Rig {
     this.bindPart(part);
     // a spinning node inside the old one (none of the shipped products has that) follows by name
     for (const a of this.anims) { let o: Object3D | null = a.obj; while (o && o !== old) o = o.parent; if (o) { const n = next.getObjectByName(a.def.node); if (n) { a.obj = n; a.mover = this.mover(n); } } }
-    if (this.caps.length) for (const m of part.meshes) this.addCap(m);
+    if (this.capMat) for (const m of part.meshes) this.addCap(m);
     return old;
   }
 
@@ -777,7 +777,7 @@ export class Rig {
     // starts at the model's own front, so the first step of the slider already cuts
     const r = Math.max(0, this.sectionBox.max.z);
     this.cut.value.set(0, 0, 1, r * (0.0015 + 1.0185 * (1 - t)));
-    if (!this.caps.length) this.buildCaps();
+    if (!this.capMat) this.buildCaps(); // once: a look module may draw its own faces and leave `caps` empty
     this.updateCaps();
   }
 
