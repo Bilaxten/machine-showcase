@@ -58,7 +58,7 @@ export function installModes(app: App): ModesApi {
   let before: { view: ViewMode; explode: number; section: number } | undefined;
 
   const startTour = (from?: number, instant = false, handoff = false) => {
-    if (tour.state === 'idle' && !app.story.active && !handoff) before = { view: rig.viewMode, explode: rig.explodeGoal, section: app.section.value };
+    if (tour.state === 'idle' && !app.story.active && !handoff) before = { view: hotspots.ownView, explode: rig.explodeGoal, section: app.section.value };
     // no index: a paused tour resumes; otherwise the guided tour opens with its story chapter (when the product has one)
     if (from === undefined && tour.state !== 'paused' && app.story.has) { app.story.start(); return; }
     if (app.story.active) app.story.stop({ camera: false, handoff: true });
@@ -87,6 +87,7 @@ export function installModes(app: App): ModesApi {
     if (app.story.active || app.story.starting) { app.story.stop(); return; }
     tour.stop();
     hotspots.close();
+    hotspots.forget();
     const was = before;
     before = undefined;
     rig.setViewMode(was?.view ?? 'normal');

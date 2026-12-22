@@ -215,7 +215,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
     const e = a.e;
     const A = beats[a.i], B = beats[Math.min(beats.length - 1, a.i + 1)];
     const x = rig.explodeT;
-    if (Math.abs(x - fitX) > 1e-5 || !fitPts.length) {
+    if (!(Math.abs(x - fitX) <= 1e-5) || !fitPts.length) { // written this way round: `fitX` is NaN after a layout, and that must measure again
       fitPts = rig.surfaceAt(x);
       if (!fitPts.length) return; // the model is being swapped: keep the last view, try again next frame
       fitX = x; fitC = rig.boxAt(x).getCenter(new Vector3());

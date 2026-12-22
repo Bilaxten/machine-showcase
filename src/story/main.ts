@@ -181,6 +181,24 @@ async function boot() {
     return { g, line, dot, label, badge };
   });
   const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+  /** A row (0 = top) for each label: the fewest rows in which no two labels touch and no leader (it runs down from its label's row) passes through a label. */
+  function rowsOf(ids: number[], touch: (a: number, b: number) => boolean, under: (a: number, b: number) => boolean): number[] {
+    const n = ids.length, rows = ids.map(() => 0);
+    const fits = (i: number) => {
+      for (let j = 0; j < i; j++) {
+        const a = ids[i], b = ids[j];
+        if (rows[i] === rows[j] ? touch(a, b) : rows[i] > rows[j] ? under(a, b) : under(b, a)) return false;
+      }
+      return true;
+    };
+    const place = (i: number, max: number): boolean => {
+      if (i === n) return true;
+      for (rows[i] = 0; rows[i] <= max; rows[i]++) if (fits(i) && place(i + 1, max)) return true;
+      return false;
+    };
+    for (let max = 0; max < n; max++) if (place(0, max)) return rows;
+    return ids.map((_, i) => i);
+  }
   function drawMarks() {
     if (!marks.length) return;
     const st = scene?.state();
@@ -193,21 +211,22 @@ async function boot() {
     const ok = pts.map((pt) => !!pt && pt.x >= 8 && pt.x <= innerWidth - 8 && pt.y >= 8 && pt.y <= innerHeight - 8);
     // wide screens: a label row above the machine, a straight leader down from each label to its part. Labels run left to right; a label
     // that would sit on the previous one drops one row lower (closer to the machine), so no leader ever crosses a label or another leader.
-    const rowOf: number[] = [], left: number[] = [], widths: number[] = [];
+    // A label without room on its right goes to the left of its leader, over the leaders before it: then it sits above those instead.
+    const rowOf: number[] = [], flip: boolean[] = [];
     let rowsUsed = 0;
     if (!bottom) {
-      let prevRight = -1e9, prevRow = -1;
-      marks.map((_, k) => k).filter((k) => ok[k]).sort((p, q) => pts[p]!.x - pts[q]!.x).forEach((k) => {
+      const span: [number, number][] = [];
+      const shown = marks.map((_, k) => k).filter((k) => ok[k]);
+      for (const k of shown) {
         const name = lis?.[k]?.textContent ?? '';
         const lb = marks[k].label as SVGTextElement;
         if (lb.textContent !== name) lb.textContent = name;
-        widths[k] = lb.getComputedTextLength() || name.length * 7.5;
-        const x = pts[k]!.x;
-        const row = x < prevRight + 12 ? prevRow + 1 : 0;
-        rowOf[k] = row; left[k] = x;
-        prevRow = row; prevRight = x + 8 + widths[k];
-        rowsUsed = Math.max(rowsUsed, row + 1);
-      });
+        const w = lb.getComputedTextLength() || name.length * 7.5, x = pts[k]!.x;
+        flip[k] = x + 8 + w > innerWidth - 16;
+        span[k] = flip[k] ? [x - 8 - w, x - 8] : [x + 8, x + 8 + w];
+      }
+      rowsOf(shown, (p, q) => span[p][0] < span[q][1] + 12 && span[q][0] < span[p][1] + 12, (p, q) => pts[q]!.x > span[p][0] - 6 && pts[q]!.x < span[p][1] + 6)
+        .forEach((row, i) => { rowOf[shown[i]] = row; rowsUsed = Math.max(rowsUsed, row + 1); });
     }
     // the machine's box is only measured while a label is drawn: it walks every surface point, and this runs in each frame and each scroll event
     const rowGap = 26, rowTop = !rowsUsed ? 84 : Math.max(84, (scene?.box().t ?? 200) - 34 - rowGap * Math.max(0, rowsUsed - 1));
@@ -220,10 +239,9 @@ async function boot() {
       for (const n of [line, dot, lb]) n.setAttribute('display', bottom ? 'none' : 'inline');
       if (bottom) { bd.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) scale(${(0.6 + 0.4 * r).toFixed(3)})`); bd.style.opacity = r.toFixed(3); return; }
       const y1 = rowTop + rowGap * (rowOf[k] ?? 0), len = Math.max(1, pt.y - y1);
-      const flip = pt.x + 8 + widths[k] > innerWidth - 16; // no room on the right: the label goes to the left of its leader
       line.setAttribute('x1', pt.x.toFixed(1)); line.setAttribute('x2', pt.x.toFixed(1)); line.setAttribute('y1', y1.toFixed(1)); line.setAttribute('y2', pt.y.toFixed(1));
       line.style.strokeDasharray = `${(len * r).toFixed(1)} ${len.toFixed(1)}`;
-      lb.setAttribute('x', (pt.x + (flip ? -8 : 8)).toFixed(1)); lb.setAttribute('y', y1.toFixed(1)); lb.setAttribute('text-anchor', flip ? 'end' : 'start');
+      lb.setAttribute('x', (pt.x + (flip[k] ? -8 : 8)).toFixed(1)); lb.setAttribute('y', y1.toFixed(1)); lb.setAttribute('text-anchor', flip[k] ? 'end' : 'start');
       lb.style.opacity = smooth(0, 0.5, r).toFixed(3);
       dot.setAttribute('cx', pt.x.toFixed(1)); dot.setAttribute('cy', pt.y.toFixed(1));
       dot.style.opacity = smooth(0.8, 1, r).toFixed(3);

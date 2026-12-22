@@ -90,7 +90,9 @@ export function installPicking(app: App): PickingApi {
     down = null;
     if (moved || !quick) return;
     // a clean tap on the canvas
-    if (tour.state !== 'active') hotspots.close(true);
+    // the view from before the card comes back; a mouse click on a part opens the next card, which takes the camera itself
+    const id = seen ?? partAt(e.clientX, e.clientY);
+    if (tour.state !== 'active') hotspots.close(!id || e.pointerType !== 'mouse');
     if (isMobile() && sheet.open) sheet.setOpen(false);
     help.close();
     const now = performance.now();
@@ -109,7 +111,6 @@ export function installPicking(app: App): PickingApi {
       if (pose) void stage.focusView(pose);
       else void stage.resetView();
     } else {
-      const id = seen ?? partAt(e.clientX, e.clientY);
       lastTap = { x: e.clientX, y: e.clientY, t: now, part: id };
       if (e.pointerType === 'mouse') {
         // a single click on a part: focus its category, once it is clear that no second click follows

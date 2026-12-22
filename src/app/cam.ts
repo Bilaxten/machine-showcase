@@ -20,6 +20,7 @@ export function applyCam(app: App, code: string | null): void {
   const place = () => {
     const target = new Vector3(n[3], n[4], n[5]);
     app.stage.hold(new Vector3(n[0], n[1], n[2]).sub(target).multiplyScalar(app.stage.frameScale()).add(target), target);
+    app.hotspots.placed();
   };
   place();
   // a room that is still loading flies to its own wide shot when it arrives: the link's view is put back once
