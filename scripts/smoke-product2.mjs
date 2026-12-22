@@ -185,12 +185,12 @@ try {
     });
     check('factory: the suction and discharge ports of product.json sit on the pump\'s real flange faces (GLB bounds)', align.suction.along && align.suction.centred && align.discharge.along && align.discharge.centred, JSON.stringify(align));
     check('factory: pipework shown, default configuration (7.5 kW, open base): the m2 conduit and the anchor shanks', (await pipes()).shown && JSON.stringify((await pipes()).names.sort()) === JSON.stringify(['anchors-b1', 'conduit-m2', 'conduit-m2', 'conduit-m2']), JSON.stringify(await pipes()));
-    // fade: explode, x-ray, section
+    // fade: only explode takes the pipes away (the parts move through them); the worker stays in every view
     await page.locator('#explode').fill('100');
     await idle();
     await page.waitForTimeout(900);
     const ex = await state();
-    check('factory: exploding fades the pipes (stand ~0, pipework hidden) while the room stays', ex.stand < 0.03 && ex.room > 0.99 && !(await pipes()).shown, JSON.stringify(ex));
+    check('factory: exploding fades the pipes (stand ~0, pipework hidden) while the room and the worker stay', ex.stand < 0.03 && ex.room > 0.99 && !(await pipes()).shown && await S(() => window.__showcase.stage.scene.getObjectByName('factory-figure').visible), JSON.stringify(ex));
     await page.locator('#explode').fill('0');
     await idle();
     await page.waitForTimeout(900);
@@ -204,7 +204,7 @@ try {
     const co = await state();
     await S(() => window.__showcase.rig.setViewMode('normal', true));
     await page.waitForTimeout(700);
-    check('factory: x-ray ghosts the pipes (~0.3) and cutaway removes them; the room stays', xr.stand > 0.2 && xr.stand < 0.4 && co.stand < 0.03 && co.room > 0.99, `xray ${xr.stand.toFixed(2)} cutaway ${co.stand.toFixed(2)}`);
+    check('factory: x-ray and cutaway keep the pipes, the worker and the room', xr.stand > 0.97 && co.stand > 0.97 && co.room > 0.99 && await S(() => window.__showcase.stage.scene.getObjectByName('factory-figure').visible), `xray ${xr.stand.toFixed(2)} cutaway ${co.stand.toFixed(2)}`);
     // the water flow runs along the real pipes: the ghost stubs are the studio's pipes, the pipes turn see-through for the water
     await S(() => window.__showcase.app.airflow.set(true));
     await page.waitForFunction(() => window.__showcase.app.airflow.layer?.info?.ghostStubs === false, null, { timeout: 20000 }).catch(() => {});
@@ -221,7 +221,7 @@ try {
     const fc = await pipeOp();
     await S(() => window.__showcase.rig.setViewMode('normal', true));
     await page.waitForTimeout(900);
-    check('factory + water flow: X-ray and Cutaway keep the pipes as faint ghosts around the water (Cutaway without flow removes them)', fx.vis && fx.op >= 0.2 && fc.vis && fc.op >= 0.15 && fc.op < 0.3, JSON.stringify({ xray: fx, cutaway: fc }));
+    check('factory + water flow: X-ray and Cutaway keep the pipes see-through around the water', fx.vis && fx.op >= 0.2 && fx.op < 0.5 && fc.vis && fc.op >= 0.2 && fc.op < 0.5, JSON.stringify({ xray: fx, cutaway: fc }));
     await page.locator('#explode').fill('100');
     await idle();
     await page.waitForTimeout(900);

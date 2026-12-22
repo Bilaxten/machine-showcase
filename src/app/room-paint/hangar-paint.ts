@@ -184,11 +184,11 @@ export function paintFloor(mk: Mk, w: number, h: number, pools: [number, number,
 
 
 /** The soft contact shadows under the engine and the wing. R = the engine's outer radius, xa..xb = the mounts' span (units, hangar-local). */
-export function paintAo(mk: Mk, R: number, xa: number, xb: number): Surface {
+export function paintAo(mk: Mk, R: number, xa: number, xb: number, of: 'wing' | 'engine'): Surface {
   const { c: aoC, g: ag } = mk(512, Math.round((512 * AZ) / AX));
   const kx = aoC.width / AX, kz = aoC.height / AZ;
   const px = (x: number) => (x - aoX + AX / 2) * kx, pz = (z: number) => (z - aoZ + AZ / 2) * kz;
-  {
+  if (of === 'wing') {
     // the wing's shadow: its plan outline, blurred by an off-canvas shadow (works in every browser, unlike a canvas filter)
     const le = (zr: number) => 0.42 - 0.5 * zr, ch = (zr: number) => 4.2 + 0.28 * zr;
     const zs = [-7.8, -3, 0, 3, 6, 10];
@@ -198,9 +198,10 @@ export function paintAo(mk: Mk, R: number, xa: number, xb: number): Surface {
     ag.shadowColor = 'rgba(0,0,0,0.34)'; ag.shadowBlur = 5 * kx; ag.shadowOffsetX = off; ag.fillStyle = '#000';
     ag.beginPath(); outline.forEach(([x, z], i) => { const X = px(x) - off, Z = pz(z); if (i) ag.lineTo(X, Z); else ag.moveTo(X, Z); }); ag.closePath(); ag.fill();
     ag.restore();
+  } else {
     // the engine's: dense under the nacelle, soft at the edges
     const gr = ag.createRadialGradient(px(0), pz(0), 0, px(0), pz(0), R * 1.75 * kz);
-    for (let k = 0; k <= 12; k++) gr.addColorStop(k / 12, `rgba(0,0,0,${(0.86 * Math.exp(-((k / 12) ** 2) * 3.6) * (1 - (k / 12) ** 4)).toFixed(3)})`);
+    for (let k = 0; k <= 12; k++) gr.addColorStop(k / 12, `rgba(0,0,0,${(0.74 * Math.exp(-((k / 12) ** 2) * 3.6) * (1 - (k / 12) ** 4)).toFixed(3)})`);
     ag.save(); ag.translate(px(0), pz(0)); ag.scale((xb - xa + 8) / (2.9 * R), 1); ag.translate(-px(0), -pz(0)); ag.fillStyle = gr; ag.fillRect(px(0) - R * 1.75 * kz * 4, pz(0) - R * 1.75 * kz, R * 14 * kz, R * 3.5 * kz); ag.restore();
   }
   // the plane's own rim fades out, so no edge of it ever shows on the floor

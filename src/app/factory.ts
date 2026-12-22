@@ -2,6 +2,7 @@ import {
   Box3, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, Material, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dressingSteps } from './factory-parts/dressing';
 import { fogify } from './factory-parts/fog';
 import { glossFloor } from './hangar-parts/gloss';
@@ -12,7 +13,7 @@ import { bootShadow, clothShade, figureGeometry, loadFigure } from './hangar-par
 import { loadProps, type PropGeos } from './hangar-parts/props';
 import { beam, canvas, merge, shade, strip } from './hangar-parts/shared';
 import type { RoomPaint } from './room-paint/client';
-import { LAMPS, paintConcrete, PH, X0, X1, Z0, Z1, WALL_H } from './room-paint/factory-paint';
+import { LAMPS, lineFeet, paintConcrete, PH, X0, X1, Z0, Z1, WALL_H } from './room-paint/factory-paint';
 import { paintJob, type Job } from './room-paint/run';
 import type { FactoryDef } from '../types';
 
@@ -54,7 +55,7 @@ export interface Factory {
   floorY: number;
   /** World height of the plant floor (the camera never goes below it). */
   roomFloorY: number;
-  /** room: floor, walls, plinth, props (0-1). stand: pipework and the mannequin (0-1). */
+  /** room: floor, walls, plinth, props, the mannequin (0-1). stand: the pipework and its shade on the floor (0-1). */
   setOpacity(room: number, stand: number, aux?: number): void;
   showFigure(on: boolean): void;
   /** The configurator picked another choice (motor frame, baseplate). */
@@ -130,7 +131,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   // every big texture is painted off the main thread (or, without a worker, here one per step), in the order the steps below ask for them
   const { paint } = o;
   paint.request([
-    { key: 'floor', kind: 'f-floor', w: coarse ? 1024 : 2048, a: { suction: def.ports.suction.at[0], discharge: def.ports.discharge.at[0] } },
+    { key: 'floor', kind: 'f-floor', w: coarse ? 1024 : 2048 },
     { key: 'rough', kind: 'f-rough' },
     { key: 'wall-back', kind: 'f-wall', w: coarse ? 1536 : 2560, windows: true }, { key: 'wall-plain', kind: 'f-wall', w: coarse ? 1024 : 1536, windows: false },
     { key: 'concrete', kind: 'f-concrete', n: 256, light: 118 },
@@ -168,7 +169,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   };
   const wallMat = (map: Texture, ribs: Texture | null) => {
     const m = fogify(ribs
-      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.28, 0.28), roughness: 0.75, metalness: 0.15, color: 0x3a3f46, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.86, envMapIntensity: 0.12, transparent: true, depthWrite: false, side: DoubleSide })
+      ? new MeshStandardMaterial({ map, normalMap: ribs, normalScale: new Vector2(0.28, 0.28), roughness: 0.75, metalness: 0.15, color: 0x3a3f46, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 1.5, envMapIntensity: 0.12, transparent: true, depthWrite: false, side: DoubleSide })
       : new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide }));
     room.push(m); solid.add(m); return m;
   };
@@ -179,7 +180,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   mkWall(Z1 - Z0, X0, (Z0 + Z1) / 2, Math.PI / 2);
   mkWall(Z1 - Z0, X1, (Z0 + Z1) / 2, -Math.PI / 2);
   mkWall(X1 - X0, (X0 + X1) / 2, Z1, Math.PI);
-  const roofMat = fogify(new MeshBasicMaterial({ color: 0x1d2227, transparent: true, depthWrite: false, side: DoubleSide }));
+  const roofMat = fogify(new MeshBasicMaterial({ color: 0x2a3037, transparent: true, depthWrite: false, side: DoubleSide }));
   room.push(roofMat); solid.add(roofMat);
   const roof = mk(count(new PlaneGeometry(X1 - X0, Z1 - Z0)), roofMat, -6);
   roof.rotation.x = Math.PI / 2; roof.position.set((X0 + X1) / 2, fl + WALL_H, (Z0 + Z1) / 2);
@@ -255,25 +256,30 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   // ---- the scale figure: a plant worker in a hard hat (env/factory-worker.glb, built by scripts/bake-worker.mjs), 1.8 m ----
   const figMat = fogify(new MeshStandardMaterial({ vertexColors: true, color: 0xc2c8cf, roughness: 0.95, metalness: 0, transparent: true, envMapIntensity: 0.62 }));
   clothShade(figMat);
-  stand.push(figMat); solid.add(figMat);
+  room.push(figMat); solid.add(figMat);
   const bodyGeo = figureGeometry(o.figure, 1.8);
   const fig = mk(count(bodyGeo), figMat, -2);
   fig.name = 'factory-figure';
-  standObjs.push(fig);
   fig.position.set(figX, fl, figZ);
   fig.rotation.y = 0.8; // turned toward the pump and the camera
   // his shadow: tight and dark at the two boots, a faint wide one round them
   const blobMat = new MeshBasicMaterial({ map: bootShadow(), transparent: true, depthWrite: false });
-  stand.push(blobMat);
+  room.push(blobMat);
   const blob = mk(count(new PlaneGeometry(1.2, 1.2)), blobMat, -3);
   blob.rotation.set(-Math.PI / 2, 0, fig.rotation.y); blob.position.set(figX, fl + 0.003, figZ);
-  standObjs.push(blob);
 
   await pause();
   // ---- the pipework: meets the pump's own flanges ----
   const pipes = buildPipework({
     suction: def.ports.suction, discharge: def.ports.discharge, terminals: def.terminals, anchors: def.anchors, floorY: fl, wallZ: Z0, coarse,
   });
+  // the shade under its supports and at the suction pipe's collar goes with the pipes
+  const feetC = mkSmall(64, 64), feetG = feetC.g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  feetG.addColorStop(0, 'rgba(0,0,0,0.5)'); feetG.addColorStop(0.55, 'rgba(0,0,0,0.25)'); feetG.addColorStop(1, 'rgba(0,0,0,0)'); feetC.g.fillStyle = feetG; feetC.g.fillRect(0, 0, 64, 64);
+  const feetMat = new MeshBasicMaterial({ map: new CanvasTexture(feetC.c), transparent: true, depthWrite: false });
+  stand.push(feetMat);
+  const feet = mk(count(mergeGeometries(lineFeet(def.ports.suction.at[0]).map((f) => new PlaneGeometry(2 * f.rx, 2 * f.rz).rotateX(-Math.PI / 2).translate(f.x, fl + 0.003, f.z)))), feetMat, -3.5);
+  standObjs.push(feet);
   // ---- the standby set in the second bay: the same pump, the same lines, on its own plinth ----
   const BAY = 3.3;
   if (o.standby) {
@@ -297,7 +303,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   tris += pipes.triangles;
   pipes.setConfig(o.choices);
 
-  // ---- fading: the room (r) stays in every view mode; the stand (pipework, mannequin) gives way to explode, x-ray and cutaway ----
+  // ---- fading: the room (r) with the mannequin stays in every view; the stand (pipework) gives way only while the pump comes apart ----
   const standSet = new Set<Object3D>(standObjs);
   const fade = (m: MeshStandardMaterial | MeshBasicMaterial, v: number) => {
     m.opacity = v;
@@ -313,18 +319,17 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   /** Opacity of the pipework: its share of the stand, thinned while the water runs inside it (Normal), and never fully gone while it does (X-ray, Cutaway). */
   const pipeOp = (r: number, s: number) => Math.max(s * (1 - 0.62 * flowK), 0.2 * flowK * r) * (r > 0 ? 1 : 0);
   let lastR = 0, lastS = 0, figOn = true;
-  // the plinth and its grout bed go darker while the pump comes apart (a bright slab would draw the eye from the parts)
+  // the plinth and its grout bed go a little darker while the pump comes apart (a bright slab would draw the eye from the parts)
   const plinthBase = plinthMat.color.clone(), groutBase = groutMat.color.clone();
   const setOpacity = (r: number, s: number) => {
     lastR = r; lastS = s;
-    plinthMat.color.copy(plinthBase).multiplyScalar(0.3 + 0.7 * s); groutMat.color.copy(groutBase).multiplyScalar(0.3 + 0.7 * s);
+    plinthMat.color.copy(plinthBase).multiplyScalar(0.8 + 0.2 * s); groutMat.color.copy(groutBase).multiplyScalar(0.8 + 0.2 * s);
     for (const m of room) fade(m, r);
-    fade(plinthMat, r * (0.3 + 0.7 * s)); fade(groutMat, r * (0.3 + 0.7 * s));
     const pOp = pipeOp(r, s);
     for (const m of stand) fade(m, pipeMats.has(m) ? pOp : s);
-    for (const ch of group.children) ch.visible = ch === pipeGroup ? pOp > 0.004 : standSet.has(ch) ? s > 0.004 && (ch !== fig && ch !== blob || figOn) : r > 0.004;
+    for (const ch of group.children) ch.visible = ch === pipeGroup ? pOp > 0.004 : standSet.has(ch) ? s > 0.004 : ch === fig || ch === blob ? figOn && r > 0.004 : r > 0.004;
     for (const [id, m] of Object.entries(beds)) if (id !== base) m.visible = false;
-    fill.intensity = 1.0 * r; manOn.value = figOn ? s : 0;
+    fill.intensity = 2.1 * r; manOn.value = figOn ? r : 0;
   };
   setOpacity(0, 0);
 

@@ -31,7 +31,7 @@ export async function run({ browser, server, check, problems }) {
 
     await S(() => window.__showcase.rig.setViewMode('casingoff', true));
     await page.waitForTimeout(900);
-    check('scene: the wing and pylon hide in cowls-off', (await S(() => window.__showcase.environment.standVisibility)) < 0.02);
+    check('scene: the wing and pylon stay in cowls-off (the engine hangs from them)', (await S(() => window.__showcase.environment.standVisibility)) > 0.95);
     await S(() => window.__showcase.rig.setViewMode('normal', true));
     await S(() => window.__showcase.rig.setExplode(0.6));
     await page.waitForTimeout(900);

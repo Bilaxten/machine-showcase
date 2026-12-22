@@ -58,6 +58,8 @@ export function clothShade(m: MeshStandardMaterial, metres = 1) {
     s.fragmentShader = 'varying vec3 vCp; varying vec3 vCn;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 n = normalize(vCn), q = vCp * 34.0; float fold = sin(q.y * 0.9 + 2.2 * sin(q.x * 0.55) + 1.4 * sin(q.z * 0.6)) * sin(q.x * 0.4 - q.y * 0.35 + 1.7);
         float cloth = smoothstep(0.08, 0.16, vCp.y) * (1.0 - smoothstep(1.46, 1.52, vCp.y));
+        float face = smoothstep(1.47, 1.53, vCp.y) * (1.0 - smoothstep(1.645, 1.66, vCp.y)); // skin catches more light than the dark clothes
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.6 + vec3(0.30, 0.175, 0.115), face);
         diffuseColor.rgb *= mix(1.0, 0.86 + 0.16 * fold, cloth) * (0.62 + 0.38 * smoothstep(-0.7, 0.6, n.y)) * mix(0.72, 1.0, smoothstep(0.0, 0.5, vCp.y)); }`);
   };
   m.customProgramCacheKey = () => `${key}-cloth`;

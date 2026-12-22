@@ -334,7 +334,13 @@ export interface EnvironmentDef {
   /** Named camera poses of this environment (the hangar authors `hangarWide`: the wide shot). */
   poses?: Record<string, View>;
   /** Hangar: where the transport stand cradles the engine (world x on the engine axis, and the casing's outer radius there). Default: two mounts from the model's box. */
-  stand?: { mounts: { x: number; radius: number }[] };
+  stand?: {
+    mounts: { x: number; radius: number }[];
+    /** Hangar, engine without its cowls: where the pylon's mounts meet the engine. */
+    hangers?: { x: number; radius: number }[];
+    /** Hangar, exploded: the saddles of the floor stand (the part each one carries, where it touches the assembled part, its width). */
+    posts?: { part: string; x: number; radius: number; width: number }[];
+  };
   /** Hangar and factory: real metres per model unit, so the 1.8 m scale figure is the right size (default: the casing is 3 m across; the factory expects metres). */
   metresPerUnit?: number;
   /** Factory: where the room's pipework meets the product (read from the model: flange faces, bolt circles, terminal boxes). */
