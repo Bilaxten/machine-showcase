@@ -48,15 +48,16 @@ function glbExtensions(buf: ArrayBuffer): string {
   return new TextDecoder().decode(new Uint8Array(buf, 20, Math.min(view.getUint32(12, true), buf.byteLength - 20)));
 }
 
-/** What loadModel hands back: the scene to build the viewer on, and (when that is the lite proxy) the promise of the full one. */
-export interface Loaded { root: Group; lite: boolean; full?: Promise<Group | null>; /** The light tier's model, for a device that turns out too slow (src/app/lod.ts). */ light?: () => Promise<Group | null> }
+/** What loadModel hands back: the scene to build the viewer on, and (when that is the lite proxy) what reads the full one: called once the first frame is on screen, so reading it never holds that frame back. */
+export interface Loaded { root: Group; lite: boolean; full?: () => Promise<Group | null>; /** The light tier's model, for a device that turns out too slow (src/app/lod.ts). */ light?: () => Promise<Group | null> }
 
 /**
  * Returns the model scene. A GLB is parsed by a lazily imported GLTFLoader with the Meshopt decoder; Draco and KTX2 (and their wasm)
  * are imported only when the file's JSON asks for them. `early` carries the downloads the page already started while the scripts were
  * still arriving: the full model, and the lite proxy (same node names, a tenth of the triangles) when the build made one. Whichever is
- * there first is what the viewer is built on: the proxy only when the full model is not in yet (so a warm visit never shows it); the full
- * model then arrives as `full`, to be swapped in by src/app/lod.ts. A missing or broken proxy is simply skipped.
+ * there first is what the viewer is built on: the proxy only when the full model is not in yet (so a warm visit never shows it), and always on
+ * a touch device when the model has rings (src/rings.ts): writing those out and compiling the finished surfaces took an iPad a second more. The full
+ * model then comes with `full`, to be swapped in by src/app/lod.ts. A missing or broken proxy is simply skipped.
  */
 export async function loadModel(product: Product, base: string, renderer: import('three').WebGLRenderer, onProgress: Progress, early?: Early): Promise<Loaded> {
   const { src, procedural } = product.model;
@@ -89,7 +90,7 @@ export async function loadModel(product: Product, base: string, renderer: import
   const look = tier.then((t) => (t === 'light' ? lightLook() : import('./look/index').then((m) => m.applyLook).catch(() => null)));
 
   /** Parses one GLB into a scene (shared by the proxy and the full model); only the full model gets its surfaces and cut faces (src/look). */
-  const parse = async (buffer: ArrayBuffer, isFull = false, own = look): Promise<Group> => {
+  const parse = async (buffer: ArrayBuffer, isFull = false, own = look, pause?: () => Promise<void>): Promise<Group> => {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await libsReady;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const json = glbExtensions(buffer);
@@ -108,7 +109,7 @@ export async function loadModel(product: Product, base: string, renderer: import
     }
     const gltf = await new Promise<GLTF>((resolve, reject) => loader.parse(buffer, dir, resolve, reject));
     disposables.forEach((d) => d.dispose());
-    expandRings(gltf.scene);
+    await expandRings(gltf.scene, pause);
     const styled = (isFull || (await tier) === 'light') && await (await own)?.(gltf.scene as Group, renderer);
     if (!styled) tuneMaterials(gltf.scene);
     return gltf.scene as Group;
@@ -124,6 +125,7 @@ export async function loadModel(product: Product, base: string, renderer: import
     if (!fullIn) await Promise.race([fullBuf.catch(() => new Promise<never>(() => undefined)), new Promise((r) => setTimeout(r, 40))]);
     await Promise.resolve();
     if (!fullIn) lite = await liteBuf;
+    else if (window.matchMedia('(pointer: coarse)').matches) { lite = await liteBuf; if (lite && !glbExtensions(lite).includes('"rings"')) lite = null; }
   }
   if (lite) {
     window.clearInterval(poll);
@@ -132,7 +134,7 @@ export async function loadModel(product: Product, base: string, renderer: import
     const root = await parse(lite);
     performance.mark('sc:parse-end');
     onProgress(1);
-    const full = fullBuf.then((b) => parse(b, true)).catch((err) => { console.error(err); return null; });
+    const full = () => fullBuf.then((b) => parse(b, true, look, () => new Promise((r) => setTimeout(r)))).catch((err) => { console.error(err); return null; });
     return { root, lite: true, full, light };
   }
   const buffer = await fullBuf.finally(() => window.clearInterval(poll));
