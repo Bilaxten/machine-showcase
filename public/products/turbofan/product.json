@@ -939,7 +939,7 @@
       "en": "The Airflow layer is an illustration along computed paths, not a simulation. Like any high-bypass civil engine it has no afterburner, only the hot core jet and a faint heat haze.",
       "tr": "Hava akışı katmanı bir simülasyon değil, hesaplanmış yollar boyunca çizilmiş bir canlandırmadır. Her yüksek bypass oranlı sivil motor gibi art yakıcı yoktur; yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
     },
-    "performanceNote": {"en": "Download and time: measured on the live site on 18 December 2026, first visit with an empty cache, no network throttling, Chromium with a GPU, on desktop 1440×900, iPad 820×1180 and phone 390×844. A slower connection takes longer.", "tr": "İndirme ve süre: canlı sitede 18 Aralık 2026'da ölçüldü; boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium; masaüstü 1440×900, iPad 820×1180 ve telefon 390×844. Daha yavaş bağlantıda süre uzar."},
+    "performanceNote": {"en": "Download and time: measured on the live site on 18 December 2026, first visit with an empty cache, no network throttling, Chromium with a GPU, on a desktop at 1440×900, a simulated iPad at 820×1180 and a simulated phone at 390×844. A slower connection takes longer.", "tr": "İndirme ve süre: canlı sitede 18 Aralık 2026'da ölçüldü; boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium; 1440×900 masaüstü, 820×1180 benzetimli iPad ve 390×844 benzetimli telefon. Daha yavaş bağlantıda süre uzar."},
     "performance": [
       {
         "label": {

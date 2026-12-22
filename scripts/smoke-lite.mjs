@@ -64,9 +64,11 @@ try {
   await page.waitForTimeout(400);
   await page.locator('#view-seg button[data-view="xray"]').click(); // so X-ray comes after it
   await page.waitForTimeout(700);
+  const card = await page.evaluate(() => window.__showcase.openHotspot);
   await page.locator('#explode').fill('55').catch(() => undefined);
+  await page.waitForTimeout(400);
   const early = await page.evaluate(() => { const s = window.__showcase; return { lod: s.lod, view: s.viewMode, open: s.openHotspot, explode: s.explode, ghost: s.ghost }; });
-  check('Inspect works on the proxy (X-ray, part card, explode slider)', still === 'lite' && early.view === 'xray' && !!early.open, JSON.stringify(early));
+  check('Inspect works on the proxy (X-ray, part card, explode slider: it closes the card and keeps the dragged amount)', still === 'lite' && early.view === 'xray' && !!card && !early.open && Math.abs(early.explode - 0.55) < 0.02, JSON.stringify({ card, early }));
   // Save PNG pressed early: queued until the swap
   const png = page.evaluate(() => window.__showcase.app.snapshot.save().then((n) => ({ n, lod: window.__showcase.lod })));
   const pngEarly = await Promise.race([png.then(() => 'done'), new Promise((r) => setTimeout(() => r('waiting'), 150))]);

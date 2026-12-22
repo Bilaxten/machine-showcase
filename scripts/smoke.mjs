@@ -549,7 +549,7 @@ try {
   check('casing off hides exactly the inlet cowl and aft nacelle', await S(page, () => [...window.__showcase.rig.parts.values()].filter((p) => p.meshes.every((m) => !m.visible)).map((p) => p.def.id).sort().join() === 'nacelle_aft,nacelle_inlet'));
   const chamber = await S(page, () => { const r = window.__showcase.rig; const m = r.parts.get('combustor_case').meshes[0].material; return { o: m.opacity, r: m.color.r, b: m.color.b, ring: r.parts.get('combustor').meshes[0].material.opacity, core: r.parts.get('turbine_case').meshes[0].material.opacity }; });
   check('combustor reads as a chamber: warm shell at about 0.42, fuel rings solid, core casings 0.2', Math.abs(chamber.o - 0.42) < 0.03 && chamber.r > chamber.b && chamber.ring === 1 && Math.abs(chamber.core - 0.2) < 0.03, JSON.stringify(chamber));
-  check('view control reads Cutaway', (await page.locator('#view-seg').getAttribute('data-view')) === 'casingoff' && (await page.locator('#view-seg [data-view="casingoff"]').textContent()).trim() === 'Cutaway');
+  check('view control reads Casing off', (await page.locator('#view-seg').getAttribute('data-view')) === 'casingoff' && (await page.locator('#view-seg [data-view="casingoff"]').textContent()).trim() === 'Casing off');
   await page.screenshot({ path: `${out}desktop-4-casing-off.png` });
   await cycleView(page);
   await page.waitForTimeout(700);

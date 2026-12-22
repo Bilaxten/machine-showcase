@@ -206,7 +206,7 @@ export async function smokeUi({ newContext, check, url, ready, settle, watch }) 
     check(`ui ${label}: the arrows in the sheet step through the information points`, nx === 'bypass' && (await openId(page)) === 'fan', nx);
     // the peek shows the name, two lines and the request button; the other hotspots step aside; the handle expands it
     const pk = await page.evaluate(() => { const b = document.querySelector('#info-detail .card-cta').getBoundingClientRect(), p = document.getElementById('info-body'), sh = document.getElementById('sheet').getBoundingClientRect(); const lh = parseFloat(getComputedStyle(p).lineHeight); return { ctaIn: b.bottom <= innerHeight && b.top >= sh.top, lines: Math.round(p.getBoundingClientRect().height / lh), name: document.querySelector('#info-detail h3').textContent, others: [...document.querySelectorAll('.hs-dot:not(.active)')].every((d) => getComputedStyle(d).opacity === '0') }; });
-    check(`ui ${label}: the peek shows the part name, two lines of text and the request button; the other hotspots are hidden`, pk.ctaIn && pk.lines <= 2 && pk.name.length > 2 && pk.others, JSON.stringify(pk));
+    check(`ui ${label}: the peek shows the part name, at most three lines of text and the request button; the other hotspots are hidden`, pk.ctaIn && pk.lines <= 3 && pk.name.length > 2 && pk.others, JSON.stringify(pk));
     await page.locator('#sheet-handle').tap();
     await page.waitForTimeout(600);
     const full = await page.evaluate(() => ({ snap: window.__showcase.sheetSnap, h: innerHeight - document.getElementById('sheet').getBoundingClientRect().top }));

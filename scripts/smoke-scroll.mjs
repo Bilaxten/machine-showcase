@@ -139,7 +139,7 @@ try {
       check('each leader ends on a visible surface of the part it names (ray)', JSON.stringify(ends) === JSON.stringify(['fan', 'compressor_hp', 'turbine_lp']), JSON.stringify(ends));
       const geo = await page.evaluate(() => [...document.querySelectorAll('#marks > g')].map((g) => { const l = g.querySelector('line'), t = g.querySelector('.lb').getBBox(); return { x: +l.getAttribute('x1'), y1: +l.getAttribute('y1'), y2: +l.getAttribute('y2'), l: t.x, r: t.x + t.width, t: t.y, b: t.y + t.height, mid: g.querySelector('.dt').getAttribute('cy') }; }));
       let clean = geo.every((a) => a.x === +a.x && a.y2 > a.y1 && a.t >= 56);
-      for (const a of geo) for (const b of geo) if (a !== b) { if (a.x === b.x || (a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b)) clean = false; if (a.x > b.l && a.x < b.r && a.y1 + 4 > b.t && a.y1 - 4 < b.b + (b.y2 - b.y1)) clean = false; }
+      for (const a of geo) for (const b of geo) if (a !== b) { if (a.x === b.x || (a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b)) clean = false; if (a.x > b.l && a.x < b.r && a.y1 - 4 < b.b && a.y2 > b.t) clean = false; }
       check('leaders are vertical from a label row above the machine; none crosses another leader or a label', clean, JSON.stringify(geo.map((g) => [Math.round(g.x), Math.round(g.y1), Math.round(g.y2)])));
     }
     await go(page, at[0]);

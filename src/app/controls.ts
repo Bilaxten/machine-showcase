@@ -43,7 +43,8 @@ export function installControls(app: App): ControlsApi {
     void stage.resetView();
   };
 
-  slider.addEventListener('input', () => { closeForExplode(true); rig.cancelExplode(); rig.setExplode(Number(slider.value) / 100); });
+  // the value is read first: closing a card writes the slider back to the old amount
+  slider.addEventListener('input', () => { const t = Number(slider.value) / 100; closeForExplode(true); rig.cancelExplode(); rig.setExplode(t); });
   // a close-up holds while the slider is dragged (the hand is on the slider); on release the camera eases back to the whole machine
   slider.addEventListener('change', () => stage.refitWhole());
   btnExplode.addEventListener('click', toggleExplode);

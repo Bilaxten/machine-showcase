@@ -1254,6 +1254,7 @@
       {
         "id": "suction",
         "hotspot": "flanges",
+        "phoneView": { "position": [1.554, 0.893, 1.261], "target": [0.15, 0.36, 0] },
         "highlight": [
           "suction_flange"
         ],

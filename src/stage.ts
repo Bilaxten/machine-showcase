@@ -795,6 +795,16 @@ export class Stage {
       const need = this.fitBoxDistance(this.boxAt!(s), dir, 0.92, pose.target) * MathUtils.clamp(u / 0.45, 0, 1);
       if (d < need) pose.position.copy(pose.target).addScaledVector(dir, need);
     }
+    // small screens at home: between the two fits a part can swing wider than either end (the cowl doors), so the camera keeps at
+    // least the distance the silhouette needs there (blended between the tenths, whose surface points are cached)
+    if (this.homeActive && this.easing() && this.surfaceAt) {
+      const q = Math.min(1, Math.max(0, s)) * 10, i = Math.min(9, Math.floor(q)), f = q - i;
+      const dir = pose.position.clone().sub(pose.target), d = dir.length();
+      dir.normalize();
+      const needAt = (k: number) => this.fitPointsDistance(this.surfaceAt!(k / 10), dir, 0.99, pose.target);
+      const need = MathUtils.lerp(needAt(i), needAt(i + 1), f);
+      if (d < need) pose.position.copy(pose.target).addScaledVector(dir, need);
+    }
     this.setPose(pose.position, pose.target);
   }
 
