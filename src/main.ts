@@ -102,6 +102,7 @@ async function boot() {
   stage.scene.add(root);
   const rig = new Rig(root, product);
   rig.cameraAt = () => stage.goalPosition();
+  stage.renderer.setTransparentSort(Rig.solidFirst as never);
   stage.addGroundShadow();
   performance.mark('sc:compile-start');
   await stage.environmentReady();

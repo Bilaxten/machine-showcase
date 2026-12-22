@@ -1,4 +1,4 @@
-import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three';
+import { BackSide, Box3, BufferGeometry, Color, Material, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, Sphere, Vector2, Vector3, Vector4, NoBlending, NormalBlending } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fastRaycast } from './blockRaycast';
 import { T, ease, reducedMotion, tween, type Tween } from './motion';
@@ -62,6 +62,8 @@ const meshesOf = (obj: Object3D): Mesh[] => {
   obj.traverse((o) => { if ((o as Mesh).isMesh) out.push(o as Mesh); });
   return out;
 };
+
+interface SortItem { id: number; groupOrder: number; renderOrder: number; z: number; material: Material }
 
 /**
  * Everything that moves the model: explode, part animations, ghost fade, part highlight.
@@ -355,6 +357,7 @@ export class Rig {
     for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
       const u = { value: 1 }, l = { value: 0 };
       list.push(u); lifts.push(l);
+      mat.forceSinglePass = true; // three.js draws a two-sided see-through material twice a frame and looks its shader up again each time: most of the engine is one
       const kind = mat.userData.look as string | undefined;
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uDim = u;
@@ -600,6 +603,7 @@ export class Rig {
     this.stepIsolation(dt);
     this.stepRegime(dt);
     this.updateCaps();
+    this.settleSolid();
     lookHook.tick?.(this.explodeT, this.sectionT, this.ghostMeshes.length ? this.alpha.get(this.ghostMeshes[0]) ?? 1 : 1);
     if (!this.playing || this.anims.length === 0) return;
     dt *= this.timeScale * this.regimeFan;
@@ -612,6 +616,27 @@ export class Rig {
       }
     }
     this.applyPositions();
+  }
+
+  /**
+   * A fadeable part at full opacity is drawn without blending and before everything that blends (`solidFirst`), outer casings first: what
+   * they hide is then never shaded, which on a phone is most of the engine. `transparent` stays on, so no shader ever changes. With a cut
+   * or an outline on screen the plain order stays: both are drawn between the parts.
+   */
+  private settleSolid() {
+    let plain = this.sectionT > 0;
+    if (!plain) for (const h of this.hulls.values()) if (h.visible) { plain = true; break; }
+    for (const m of this.fadeMeshes) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.blending = !plain && mat.opacity > 0.999 && !mat.alphaTest /* a perforated sheet blends at its holes */ ? NoBlending : NormalBlending;
+  }
+
+  /** Sort for the renderer's blended list: parts that `settleSolid` marked solid come first, outer before inner, near before far; then three's own order. */
+  static solidFirst(a: SortItem, b: SortItem): number {
+    const sa = a.material.blending === NoBlending, sb = b.material.blending === NoBlending;
+    if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+    if (sa !== sb) return sa ? -1 : 1;
+    if (a.renderOrder !== b.renderOrder) return sa ? b.renderOrder - a.renderOrder : a.renderOrder - b.renderOrder;
+    if (a.z !== b.z) return sa ? a.z - b.z : b.z - a.z;
+    return a.id - b.id;
   }
 
   // ---- view modes --------------------------------------------------------------------------
