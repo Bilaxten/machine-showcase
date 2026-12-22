@@ -353,7 +353,7 @@ A short bilingual (TR/EN) product page for machine manufacturers, served at `<ba
 
 - Screenshots in `public/overview/img/` come from the real build: `npm run build && node scripts/landing-shots.mjs` (the AR shot fakes only the WebXR capability check, so the real AR chooser shows).
 - The contact in the **Request a demo** mailto is the address bilaxten.art already shows (`MAIL` in `overview/landing.ts`); the subject is pre-filled per language.
-- The numbers (about 1 MB, 1 to 2 s) are the measurements on the live site with the conditions in the small print; change them only after measuring again.
+- The numbers are the measurements of 22 December 2026 on the live site with the conditions in the small print; change them only after measuring again.
 - `scripts/landing-review.mjs <dir>` writes full-page shots at 1440, 820 and 390 plus a sheet; `scripts/smoke-landing.mjs` (part of `./t fast`) checks no console errors, no viewer/three.js request before the click, the mailto subject and the language toggle.
 - `scripts/publish-site.sh` sets the absolute og:url, og:image and canonical for both pages.
 

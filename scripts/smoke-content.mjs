@@ -41,8 +41,8 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     await page.click('#btn-about');
     await page.waitForTimeout(900);
     const aboutTr = await page.evaluate(() => [...document.querySelectorAll('#about .kv > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]));
-    const timesTr = aboutTr.filter((r) => /çevrilebilene|ilk kare/i.test(r[0])).map((r) => r[1]);
-    check('content: About times in Turkish use sn throughout, with a decimal comma', timesTr.length >= 2 && timesTr.every((v) => /\d,\d sn$/.test(v)), JSON.stringify(timesTr));
+    const timesTr = aboutTr.filter((r) => /3b görüntü|ilk kare/i.test(r[0])).map((r) => r[1]);
+    check('content: About times in Turkish use sn throughout, with a decimal comma', timesTr.length === 4 && timesTr.every((v) => /^\d+,\d sn( \(\d+,\d ila \d+,\d\))?$/.test(v)), JSON.stringify(timesTr));
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.__showcase.app.hotspots.open('exhaust'));
     await page.waitForTimeout(900);
@@ -82,8 +82,8 @@ export async function smokeContent({ newContext, url, check, watch, ready }) {
     check('content: About shows the initial JavaScript size of this build', dev(/JavaScript \(gzip\)/i).replace(',', '.').startsWith(kb), `${dev(/JavaScript \(gzip\)/i)} vs ${kb}`);
     const geo = await page.evaluate(() => { let t = 0; for (const m of window.__showcase.rig.allMeshes) { const g = m.geometry; t += (g.index ? g.index.count : g.attributes.position.count) / 3; } return Math.round(t); });
     check('content: About model geometry is counted from the loaded model', dev(/geometry|geometrisi/i).replace(/\D/g, '').startsWith(String(geo)), `${dev(/geometry|geometrisi/i)} vs ${geo}`);
-    const unitRows = about.filter((r) => /model you can turn|first frame/i.test(r[0])).map((r) => r[1]);
-    check('content: About times use the unit of the language (EN s)', unitRows.length >= 2 && unitRows.every((v) => /\d s$/.test(v)), JSON.stringify(unitRows));
+    const unitRows = about.filter((r) => /first 3d view|first frame/i.test(r[0])).map((r) => r[1]);
+    check('content: About times use the unit of the language (EN s)', unitRows.length === 4 && unitRows.every((v) => /^\d+\.\d s( \(\d+\.\d to \d+\.\d\))?$/.test(v)), JSON.stringify(unitRows));
     const drawn = await page.evaluate(() => document.querySelector('#about [data-live="triangles"]')?.getAttribute('title') ?? '');
     check('content: About explains (tooltip on the drawn-triangles row) why the per-frame count is higher than the model', drawn.length > 40, drawn);
     await page.keyboard.press('Escape');

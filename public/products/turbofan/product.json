@@ -967,7 +967,7 @@
       "en": "The Airflow layer is an illustration along computed paths, not a simulation. Like any high-bypass civil engine it has no afterburner, only the hot core jet and a faint heat haze.",
       "tr": "Hava akışı katmanı bir simülasyon değil, hesaplanmış yollar boyunca çizilmiş bir canlandırmadır. Her yüksek bypass oranlı sivil motor gibi art yakıcı yoktur; yalnızca sıcak çekirdek jeti ve hafif bir ısı titreşimi görünür."
     },
-    "performanceNote": {"en": "Download and time: measured on the live site on 18 December 2026, first visit with an empty cache, no network throttling, Chromium with a GPU, on a desktop at 1440×900, a simulated iPad at 820×1180 and a simulated phone at 390×844. A slower connection takes longer.", "tr": "İndirme ve süre: canlı sitede 18 Aralık 2026'da ölçüldü; boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium; 1440×900 masaüstü, 820×1180 benzetimli iPad ve 390×844 benzetimli telefon. Daha yavaş bağlantıda süre uzar."},
+    "performanceNote": {"en": "First 3D view: measured on the live site on 22 December 2026, first visit with an empty cache; median of 10 openings, with the lowest and highest. Desktop PC with an RTX 3060 on a cable, in Chrome; iPad Air 4 and Samsung Galaxy A32 on Wi-Fi, in Safari and Chrome. A slower connection takes longer.", "tr": "İlk 3B görüntü: canlı sitede 22 Aralık 2026'da ölçüldü; boş önbellekle ilk ziyaret, 10 açılışın ortancası, yanında en düşük ve en yüksek değer. RTX 3060'lı masaüstü kabloyla, Chrome'da; iPad Air 4 ve Samsung Galaxy A32 Wi-Fi ile, sırasıyla Safari'de ve Chrome'da. Daha yavaş bağlantıda süre uzar."},
     "performance": [
       {
         "label": {
@@ -978,22 +978,32 @@
       },
       {
         "label": {
-          "en": "Downloaded to reach a live 3D model",
-          "tr": "Canlı 3B modele ulaşana dek indirilen"
+          "en": "First 3D view, desktop PC",
+          "tr": "İlk 3B görüntü, masaüstü"
         },
         "value": {
-          "en": "1.07 to 1.08 MB",
-          "tr": "1,07 ila 1,08 MB"
+          "en": "1.5 s (1.4 to 1.6)",
+          "tr": "1,5 sn (1,4 ila 1,6)"
         }
       },
       {
         "label": {
-          "en": "From opening the page to a model you can turn",
-          "tr": "Sayfa açıldıktan, model çevrilebilene kadar"
+          "en": "First 3D view, iPad Air 4",
+          "tr": "İlk 3B görüntü, iPad Air 4"
         },
         "value": {
-          "en": "0.9 to 2.0 s",
-          "tr": "0,9 ila 2,0 sn"
+          "en": "0.9 s (0.9 to 1.0)",
+          "tr": "0,9 sn (0,9 ila 1,0)"
+        }
+      },
+      {
+        "label": {
+          "en": "First 3D view, Samsung A32 phone",
+          "tr": "İlk 3B görüntü, Samsung A32 telefon"
+        },
+        "value": {
+          "en": "2.3 s (2.1 to 2.7)",
+          "tr": "2,3 sn (2,1 ila 2,7)"
         }
       },
       {
