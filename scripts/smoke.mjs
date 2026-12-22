@@ -42,11 +42,15 @@ function limitClose(target, ctx) {
     }
   };
 }
-/** Runs one smoke part; a part that throws is recorded as a failure and the next part still runs, so one round gives the full list. */
+/**
+ * Runs one smoke part; a part that throws is recorded as a failure and the next part still runs, so one round gives the full list.
+ * A failure names the second of the run: an outer `timeout N` shorter than the walk (desktop: about 9 minutes) ends the browser's processes first,
+ * and that reads as "Page crashed" and "GPU process exited unexpectedly: exit_code=-1073741819" at exactly N seconds.
+ */
 async function part(name, fn) {
   try { await within(PART_MS, `part ${name}`, fn()); } catch (err) {
     console.error(err);
-    check(`part "${name}" crashed: ${String(err?.message ?? err).split('\n')[0].slice(0, 160)}`, false);
+    check(`part "${name}" crashed ${Math.round(process.uptime())} s into the run: ${String(err?.message ?? err).split('\n')[0].slice(0, 160)}`, false);
   }
 }
 /** Standard deviation of luminance over the canvas region: ~0 means a blank canvas. */
