@@ -30,6 +30,7 @@ export function installText(app: App): TextApi {
       // our own rebuild is not that author's model: the line says what it is to it
       if (c.modified) frag.append(lang === 'tr' ? 'Temel alınan model: ' : 'Based on ');
       frag.append(c.url ? link(c.url, title) : title, lang === 'tr' ? ` — ${c.author}` : ` by ${c.author}`);
+      if (c.modified) frag.append(lang === 'tr' ? ' (değiştirildi)' : ' (modified)'); // the licence asks for it
       if (c.license) frag.append(' · ', link(c.license.url, c.license.name));
     } else if (c.author) {
       frag.append(`${tu('creditBy', lang)} `, c.url ? link(c.url, c.author) : c.author);

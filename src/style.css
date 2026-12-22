@@ -802,7 +802,7 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
   transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease);
 }
 #story-invite.on { opacity: 1; translate: 0 0; pointer-events: auto; }
-body[data-story='on'] #story-invite, body[data-mode='intro'] #story-invite { display: none; }
+body[data-story='on'] #story-invite, body[data-mode='intro'] #story-invite, body:has(#help:not([hidden])) #story-invite { display: none; }
 
 #story {
   position: fixed; z-index: 12; left: 50%; bottom: var(--ctl-bottom); width: min(640px, calc(100vw - 16px)); padding: var(--s3) var(--s4) calc(var(--s4) + 2px); overflow: hidden;
