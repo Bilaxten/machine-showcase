@@ -45,7 +45,11 @@ export function installModes(app: App): ModesApi {
     app.url.applyStart();
     setMode('free');
     // the button that was pressed is gone with the intro: the keyboard goes on from the model
-    stage.renderer.domElement.focus({ preventScroll: true });
+    // (the ring shows only for somebody who came here by keyboard; a link or a script gets none until the next Tab)
+    const canvas = stage.renderer.domElement;
+    canvas.classList.toggle('quiet', !document.activeElement?.matches('button:focus-visible'));
+    canvas.addEventListener('blur', () => canvas.classList.remove('quiet'), { once: true });
+    canvas.focus({ preventScroll: true });
     void stage.resetView();
     showHint();
   };

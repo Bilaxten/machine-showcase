@@ -261,7 +261,7 @@ html[data-embed='1'] #story-invite { display: none !important; }
 /* a window with little height: the share popover keeps its three actions and drops the QR code, so nothing is cut off at the bottom */
 @media (max-height: 500px) { .share-qr { display: none !important; } }
 /* the 3D view holds the keyboard (arrows, + and -); the keys list in Help is for those who have keys */
-#stage canvas:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -3px; }
+#stage canvas:focus-visible:not(.quiet) { outline: 2px solid var(--accent-text); outline-offset: -3px; }
 @media (any-pointer: coarse) and (not (any-pointer: fine)) { #help [data-help='keys'] { display: none; } }
 @media (max-width: 720px) and (min-height: 800px) { #sheet[data-snap='peek'] #info-detail p#info-body { -webkit-line-clamp: 4; } }
 /* tablets: the narrow parts panel holds two tabs and the fold arrow, and an open card must not cover the flow legend */
