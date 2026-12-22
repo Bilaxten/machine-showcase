@@ -304,7 +304,7 @@ export async function createScene(host: HTMLElement, product: Product, base: str
   // the outlines of the named parts take 0.3 s to build on a tablet: one at a time after the model is in, not all in the frame that first shows them
   const outlined = beats.flatMap((b) => b.lit);
   const warm = () => { if (rig.warmOutline(outlined)) window.setTimeout(warm, 60); };
-  if (loaded.full) void swapToFull(stub, loaded.full).then(() => { makeTwins(); anchors.clear(); viewKey = ''; layout(at, free, portrait); shadowDirty = true; busyUntil = performance.now() + 300; request(); }).then(warm);
+  if (loaded.full) void swapToFull(stub, loaded.full()).then(() => { makeTwins(); anchors.clear(); viewKey = ''; layout(at, free, portrait); shadowDirty = true; busyUntil = performance.now() + 300; request(); }).then(warm);
   else window.setTimeout(warm, 600);
   if (hasFlow) window.setTimeout(() => void ensureLayer(), 700);
 

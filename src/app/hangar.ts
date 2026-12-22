@@ -339,6 +339,8 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   await pause();
   clear.add(ground.inside);
   clear.add(lamps);
+  for (const m of ground.shade) clear.shade(m);
+  clear.shade(blob, fig); clear.shade(wingAo, wing.pieces[0][0]);
 
   const standSet = new Set<Object3D>(standObjs);
   // Lit surfaces with no alpha in their maps are drawn opaque once fully faded in: blending the full-screen floor and the
@@ -354,7 +356,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   const setOpacity = (r: number, s: number) => {
     lastR = r; lastS = s;
     for (const m of room) fade(m, r);
-    lampMat.opacity = r; manOn.value = figOn ? r : 0;
+    lampMat.opacity = r; manOn.value = figOn ? r * clear.amount(fig) : 0;
     // the engine in the coat: the closed nacelle, the slimmer bare engine, nothing once it is in pieces
     mirrored.value = r * (1 - MathUtils.smoothstep(apartK, 0, 0.2)) * (1 - 0.45 * bareK); mirror.set(MIR.x * (1 - 0.12 * bareK), MIR.y * (1 - 0.42 * bareK));
     aoMat.opacity = r * (1 - 0.12 * bareK) * (1 - 0.3 * apartK); ao.scale.x = 1 + 0.75 * apartK;

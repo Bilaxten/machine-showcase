@@ -212,7 +212,7 @@ async function boot() {
   window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);
   installDebug(app);
   // the full model decodes in the background; its swap for the lite proxy needs the finished viewer (nothing is shown about it)
-  if (loaded.full) void swapToFull(app, loaded.full);
+  if (loaded.full) void swapToFull(app, loaded.full());
   // an embed that asked for the story starts it once the first frame is on screen
   if (embed?.story && app.story.has) app.story.start();
 }
