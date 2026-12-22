@@ -36,7 +36,7 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
   const dims = await page.evaluate(async () => (await (await fetch('products/turbofan/product.json')).json()).dimensions);
   check('dims: product.json carries length and fan diameter, each with an official source URL and a quoted passage', dims.items.length >= 2 && dims.items.every((d) => /^https:\/\/([a-z0-9-]+\.)*(rolls-royce\.com|easa\.europa\.eu)\//.test(d.source) && d.quote.length > 10 && d.sourceLabel.en && d.sourceLabel.tr && (typeof d.value === 'object' ? typeof d.value.n === 'number' && !!d.value.unit : /\d/.test(d.value))) && dims.items.some((d) => d.id === 'length') && dims.items.some((d) => d.id === 'fan'), JSON.stringify(dims.items.map((d) => [d.id, d.value])));
 
-  const off = await page.evaluate(() => ({ hidden: document.getElementById('dims').hidden, pressed: document.getElementById('btn-dims').getAttribute('aria-pressed'), label: document.querySelector('#btn-dims .lbl').textContent, hash: location.hash }));
+  const off = await page.evaluate(() => ({ hidden: document.getElementById('dims')?.hidden ?? true /* its code comes after the first picture */, pressed: document.getElementById('btn-dims').getAttribute('aria-pressed'), label: document.querySelector('#btn-dims .lbl').textContent, hash: location.hash }));
   const home = await page.evaluate(() => ({ inEngineRow: !!document.querySelector('#engine-dock #btn-dims'), inBar: !!document.querySelector('#controls .buttons #btn-dims') }));
   check('dims: off by default, a labelled toggle in the main bar (not in the engine row), no hash param', off.hidden && off.pressed === 'false' && off.label === 'Dimensions' && !off.hash.includes('dims') && !home.inEngineRow && home.inBar, JSON.stringify({ off, home }));
 

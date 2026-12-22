@@ -107,7 +107,7 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
       check('ar iPhone: one popover at a time (opening Help from More closes the AR choice)', !(await popOpen(page)) && (await page.evaluate(() => document.getElementById('help').classList.contains('open'))));
       await page.keyboard.press('Escape');
       await page.evaluate(() => document.querySelector('.lang:not(.intro-lang) button[data-lang="tr"]').click());
-      await page.waitForTimeout(700);
+      await page.waitForFunction(() => document.documentElement.lang === 'tr' && !document.body.classList.contains('lang-swap'), null, { timeout: 6000 });
       const tr = await btn(page);
       await page.locator('#btn-ar').tap();
       await page.waitForTimeout(450);
