@@ -113,7 +113,7 @@ export function installEmbed(cfg: EmbedConfig): void {
 
 /** The entry of the embed configurator is the "Embed on your site" item of the Share popover (src/app/share.ts); the dialog itself is a lazy chunk. */
 export function installEmbedEntry(app: App): void {
-  const item = document.getElementById('share-embed');
+  const item = document.getElementById('vl-embed');
   if (!item) return;
   let cfg: Promise<typeof import('./embedConfig')> | undefined;
   item.addEventListener('click', () => {

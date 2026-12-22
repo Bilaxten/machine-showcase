@@ -42,7 +42,7 @@ try {
     await save(page, 'explode', lang, 1200);
     await page.evaluate(() => { window.__showcase.rig.setExplode(0); window.__showcase.stage.resetView?.(true); }); await settle(page, 1500);
     await page.evaluate(() => window.__showcase.hotspots.open('fan')); await settle(page, 1500);
-    await page.locator('#btn-share').first().click(); await page.waitForTimeout(1200);
+    await page.locator('#btn-viewlink').first().click(); await page.waitForTimeout(1200);
     await save(page, 'share', lang, 1200);
     await ctx.close();
 

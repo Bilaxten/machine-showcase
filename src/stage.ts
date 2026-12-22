@@ -273,6 +273,8 @@ export class Stage {
     this.controls.addEventListener('start', () => {
       hand = { pos: this.camera.position.clone(), tgt: this.controls.target.clone(), focused: this.focused, home: this.homeActive };
       this.dragging = true; this.homeActive = false; this.focused = false; this.autoRotate = false; this.cancelCamera(); this.goalF = 1; this.goalShift.set(0, 0, 0);
+      // two fingers down, wherever they came down: a number marker hands its press on as a pointer only, and the canvas never sees the touch
+      if (((this.controls as unknown as { _pointers?: number[] })._pointers?.length ?? 0) > 1) this.zoomed = true;
     });
     this.controls.addEventListener('end', () => {
       this.dragging = false;

@@ -766,7 +766,7 @@ body.lang-out :is(#top .brand, #top .top-actions .lbl, #intro .intro-body > :not
 /* one active-state rule for every control: full-strength label and the 2 px accent underline (no green icons) */
 /* the Dimensions toggle: a labelled switch in the engine row, after regimes and section on desktop, its own line on phones */
 .dock-row.dock-tools { display: flex; flex-wrap: wrap; gap: var(--s2); }
-#btn-share-dock { display: none; }
+#btn-viewlink-dock { display: none; }
 .dock-toggle {
   position: relative; display: inline-flex; align-items: center; gap: var(--s2); height: 32px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius);
   background: none; color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
@@ -827,7 +827,7 @@ body[data-story='on'] #controls, body[data-story='on'] #tour, body[data-story='o
 @media (max-width: 720px) {
   #controls[data-eng='open'] #engine-dock { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s1) var(--s2) var(--s2); margin-bottom: var(--s1); }
   .dock-row { grid-template-columns: 4em minmax(0, 1fr) auto; }
-  #btn-share-dock { display: inline-flex; }
+  #btn-viewlink-dock { display: inline-flex; }
   .dock-toggle { height: 40px; }
   .seg button { height: 34px; }
   #story { left: var(--s2); width: auto; padding: var(--s2) var(--s3) calc(var(--s3) + 2px); transform: translateY(var(--shift)); }
@@ -871,7 +871,7 @@ html[data-embed='1'] #controls .btn.tool { padding: 0 var(--s3); }
 html[data-embed='1'] #controls .lbl, html[data-embed='1'] .slider-label { display: none; }
 html[data-embed='1'] #btn-env, html[data-embed='1'] #btn-story { display: inline-flex; }
 html[data-embed='1'] #controls .dock-toggle .lbl { display: inline; }
-html[data-embed='1'] #btn-share-dock { display: none; }
+html[data-embed='1'] #btn-viewlink-dock { display: none; }
 html[data-embed='1'] .explode-group { min-width: 0; }
 html[data-embed='1'] .buttons { padding-left: var(--s2); }
 html[data-embed='1'] #controls .lang { padding-left: var(--s2); }
@@ -879,23 +879,23 @@ html[data-embed='1'] #controls .lang { padding-left: var(--s2); }
 html[data-embed-bg='transparent'], html[data-embed-bg='transparent'] body { background: transparent !important; }
 
 /* ---------- Share popover (src/app/share.ts): link, PNG, QR code ---------- */
-.share { padding: var(--s3); }
-.share h2 { margin-bottom: var(--s2); }
-.share-list { display: grid; gap: 2px; }
-.share-item { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 0 var(--s2); border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.share-item .ic { flex: none; }
-.share-item[hidden] { display: none; }
-@media (hover: hover) and (pointer: fine) { .share-item:hover { background: rgba(255, 255, 255, 0.07); } }
-.share-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.share-qr { display: grid; place-items: center; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); min-height: 148px; opacity: 0; transition: opacity var(--dur) var(--ease); }
-.share-qr[data-on='1'] { opacity: 1; }
-.share-qr svg { display: block; border-radius: 4px; }
-@media (pointer: coarse), (max-width: 720px) { .share-item { min-height: 44px; } }
-#btn-share-sheet { margin-top: var(--s3); min-height: 44px; }
+.viewlink { padding: var(--s3); }
+.viewlink h2 { margin-bottom: var(--s2); }
+.vl-list { display: grid; gap: 2px; }
+.vl-item { display: flex; align-items: center; gap: var(--s2); min-height: 36px; padding: 0 var(--s2); border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.vl-item .ic { flex: none; }
+.vl-item[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) { .vl-item:hover { background: rgba(255, 255, 255, 0.07); } }
+.vl-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.vl-qr { display: grid; place-items: center; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); min-height: 148px; opacity: 0; transition: opacity var(--dur) var(--ease); }
+.vl-qr[data-on='1'] { opacity: 1; }
+.vl-qr svg { display: block; border-radius: 4px; }
+@media (pointer: coarse), (max-width: 720px) { .vl-item { min-height: 44px; } }
+#btn-viewlink-sheet { margin-top: var(--s3); min-height: 44px; }
 
 /* the "Save PNG" tool: in the header outside an embed (labelled on desktop, icon on phones), in the bar of an embed */
 /* phones: Embed and Save PNG are icons in the header; four of them squeeze the title block into more lines, so Save PNG moves to the engine row (src/app/snapshot.ts) and the title shrinks a step on the narrowest phones */
-@media (max-width: 720px) { .top-actions #btn-embed { width: 40px; padding: 0; } .top-actions #btn-embed .lbl { display: none; } .top-actions #btn-embed::after { display: none; }   .top-actions #btn-share { display: none; } }
+@media (max-width: 720px) { .top-actions #btn-embed { width: 40px; padding: 0; } .top-actions #btn-embed .lbl { display: none; } .top-actions #btn-embed::after { display: none; }   .top-actions #btn-viewlink { display: none; } }
 @media (max-width: 380px) { h1 { font-size: 20px; } }
 
 .ecfg-card { width: min(940px, 100%); }

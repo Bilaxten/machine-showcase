@@ -18,7 +18,7 @@
 }
 #btn-help .lbl { display: inline; }
 @media (max-width: 1179px) { #btn-help { width: 40px; padding: 0; } #btn-help .lbl { display: none; } }
-@media (max-width: 720px) { #btn-help, #btn-share { width: 44px; height: 44px; padding: 0; } }
+@media (max-width: 720px) { #btn-help, #btn-viewlink { width: 44px; height: 44px; padding: 0; } }
 /* phone: the quote request replaces the Help icon in the header (Help & about is in More); the product count stays in the menu */
 @media (max-width: 720px) { html:not([data-embed='1']) #top #btn-help { display: none; } }
 #help .help-about { display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s3); margin: 0 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: none; color: var(--text); font-family: var(--label); font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
@@ -65,11 +65,11 @@ html:not([data-embed='1']) #title { text-wrap: balance; overflow-wrap: normal; w
 }
 @media (max-width: 380px) { html:not([data-embed='1']) #title { font-size: 18px; } }
 
-/* Studio | Hangar (Studio | Factory): the middle column of the header, its centre the viewport's centre. The two outer columns are equal
-   (minmax(0, 1fr)), so a long title wraps inside the left one and the actions keep the right one. Measured at every width from 721 to 1920
-   (EN, TR, both products): the actions always fit beside it, so no row of its own is needed. Phones keep the dock button (hidden there). */
+/* Studio | Hangar (Studio | Factory): the middle column of the header, its centre the viewport's centre while the actions fit beside it. The
+   right column is never narrower than the actions (a tablet adds the AR button): where they need more than their half, the switch gives way to
+   the left and the title wraps in what is left. Phones keep the dock button (hidden there). */
 @media (min-width: 721px) {
-  html:not([data-embed='1']) #top:has(> #env-seg) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: var(--s4); align-items: start; }
+  html:not([data-embed='1']) #top:has(> #env-seg) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); column-gap: var(--s4); align-items: start; }
   html:not([data-embed='1']) #top:has(> #env-seg) > .brand { grid-column: 1; grid-row: 1; }
   html:not([data-embed='1']) #top:has(> #env-seg) > #env-seg { grid-column: 2; grid-row: 1; align-self: start; justify-self: center; margin: 7px 0 0; }
   html:not([data-embed='1']) #top:has(> #env-seg) > .top-actions { grid-column: 3; grid-row: 1; justify-self: end; }

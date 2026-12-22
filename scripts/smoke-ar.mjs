@@ -198,8 +198,8 @@ export async function smokeAr({ newContext, url, check, watch, ready }) {
   {
     const { ctx, page } = await open({ viewport: { width: 1440, height: 900 } });
     try {
-      await page.locator('#btn-share').click();
-      await page.locator('#share-embed').click();
+      await page.locator('#btn-viewlink').click();
+      await page.locator('#vl-embed').click();
       await page.waitForSelector('#embed-config.open .ecfg-toollist input[value=ar]', { timeout: 4000 });
       const box = page.locator('#embed-config .ecfg-toollist input[value=ar]');
       const off = !(await box.isChecked());

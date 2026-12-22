@@ -7,7 +7,7 @@
 
 /* ---------- the UI's texts are not text to select: a drag on the intro or the dock must not paint a selection box ---------- */
 #intro, #top, #controls, #sheet, #tour, #hint, #story-invite, #hs-panel .card-head, .hs-dot, #airflow-legend { -webkit-user-select: none; user-select: none; }
-#hs-panel p, #info-body, #info-tagline, #about-body, .quote, #share, .ecfg, .card-specs, #credit, .credit { -webkit-user-select: text; user-select: text; }
+#hs-panel p, #info-body, #info-tagline, #about-body, .quote, #viewlink, .ecfg, .card-specs, #credit, .credit { -webkit-user-select: text; user-select: text; }
 
 /* ---------- intro: headline and one sentence are in the first painted frame, the rest fades in beside them ---------- */
 body[data-mode='intro'] #intro { opacity: 1; visibility: visible; z-index: 55; transition: none; }
@@ -45,15 +45,19 @@ body[data-state='ready'][data-mode='intro'] #intro .intro-body > .intro-actions 
   html:not([data-embed='1']) #btn-help { width: auto; padding: 0 var(--s3); }
   html:not([data-embed='1']) #btn-help .l-long, html:not([data-embed='1']) .quote-btn .l-long { display: none; }
   html:not([data-embed='1']) #btn-help .l-short, html:not([data-embed='1']) .quote-btn .l-short { display: inline; }
-  html:not([data-embed='1']) #btn-help .lbl, html:not([data-embed='1']) #btn-share .lbl { display: inline; }
-  html:not([data-embed='1']) #btn-share { width: auto; }
+  html:not([data-embed='1']) #btn-help .lbl, html:not([data-embed='1']) #btn-viewlink .lbl { display: inline; }
+  html:not([data-embed='1']) #btn-viewlink { width: auto; }
   html:not([data-embed='1']) .quote-btn .ic { display: none; }
+  /* "View in AR" shrinks to "AR", the same in both languages (the full name stays the button's label and title) */
+  html:not([data-embed='1']) #top #btn-ar { width: auto; padding: 0 var(--s2); }
+  html:not([data-embed='1']) #top #btn-ar .lbl { font-size: 0; }
+  html:not([data-embed='1']) #top #btn-ar .lbl::after { content: 'AR'; font-size: 14px; }
 }
 /* a tablet held upright (721-900 px): the header is tight, so Share and Help keep only their icon (name = title), EN/TR and the quote stay with words */
 @media (min-width: 721px) and (max-width: 900px) {
   html:not([data-embed='1']) #top .top-actions { gap: var(--s1); }
-  html:not([data-embed='1']) #top #btn-share .lbl, html:not([data-embed='1']) #top #btn-help .lbl { display: none; }
-  html:not([data-embed='1']) #top #btn-share, html:not([data-embed='1']) #top #btn-help { width: 40px; padding: 0; }
+  html:not([data-embed='1']) #top #btn-viewlink .lbl, html:not([data-embed='1']) #top #btn-help .lbl { display: none; }
+  html:not([data-embed='1']) #top #btn-viewlink, html:not([data-embed='1']) #top #btn-help { width: 40px; padding: 0; }
   html:not([data-embed='1']) #top .top-actions > .lang { padding-right: var(--s2); margin-right: 0; }
   html:not([data-embed='1']) #top .top-actions > .lang button { min-width: 34px; }
 }
@@ -260,7 +264,7 @@ html[data-embed='1'] #story-invite { display: none !important; }
 }
 
 /* a window with little height: the share popover keeps its three actions and drops the QR code, so nothing is cut off at the bottom */
-@media (max-height: 500px) { .share-qr { display: none !important; } }
+@media (max-height: 500px) { .vl-qr { display: none !important; } }
 /* the 3D view holds the keyboard (arrows, + and -); the keys list in Help is for those who have keys */
 #stage canvas:focus-visible:not(.quiet) { outline: 2px solid var(--accent-text); outline-offset: -3px; }
 @media (any-pointer: coarse) and (not (any-pointer: fine)) { #help [data-help='keys'] { display: none; } }

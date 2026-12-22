@@ -170,31 +170,31 @@ html[data-embed='1'] #brand-name { display: none !important; }
 @media (pointer: fine) { #help [data-help='touch'] { order: 2; } }
 
 /* ---------- share: a proper bottom sheet on a phone, no QR code there ---------- */
-.share-x { display: none; }
+.pop-x { display: none; }
 @media (max-width: 720px) {
-  .share-qr { display: none !important; }
-  :is(.popover.share, .popover.cfg, .popover.quote) {
+  .vl-qr { display: none !important; }
+  :is(.popover.viewlink, .popover.cfg, .popover.quote) {
     left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 70dvh; border-radius: 14px 14px 0 0; border-width: 1px 0 0;
     padding: calc(var(--s4) + 6px) var(--s4) calc(var(--s4) + var(--safe-b)); transform-origin: 50% 100% !important; scale: 1; opacity: 1; translate: 0 100%; visibility: hidden;
     transition: translate var(--sheet-dur) var(--sheet-ease), visibility 0s linear var(--sheet-dur);
     z-index: 35;
   }
-  :is(.popover.share, .popover.cfg, .popover.quote).open { translate: 0 0; visibility: visible; transition: translate 0.32s var(--sheet-ease), visibility 0s; }
-  :is(.popover.share, .popover.cfg, .popover.quote)::before { content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-strong); }
-  :is(.popover.share, .popover.cfg, .popover.quote) h2 { font-size: 14px; color: var(--text); }
-  .share-x { display: grid; position: absolute; right: 8px; top: 12px; }
+  :is(.popover.viewlink, .popover.cfg, .popover.quote).open { translate: 0 0; visibility: visible; transition: translate 0.32s var(--sheet-ease), visibility 0s; }
+  :is(.popover.viewlink, .popover.cfg, .popover.quote)::before { content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-strong); }
+  :is(.popover.viewlink, .popover.cfg, .popover.quote) h2 { font-size: 14px; color: var(--text); }
+  .pop-x { display: grid; position: absolute; right: 8px; top: 12px; }
   .cfg-x { top: 12px; }
   .popover.quote { overflow: auto; }
   .quote h2 { margin-right: 44px; }
-  .share-item { font-size: 15px; min-height: 52px; gap: var(--s3); }
-  .share-item .ic { width: 20px; height: 20px; }
-  body:has(#share.open, #quote.open)::after { content: ''; position: fixed; inset: 0; z-index: 34; background: rgba(14, 15, 17, 0.55); pointer-events: none; animation: scrim-in 0.25s ease-out; }
-  .top-actions #btn-share { display: inline-flex !important; width: 44px; height: 44px; padding: 0; }
-  .top-actions #btn-share .lbl, .top-actions #btn-share::after { display: none; }
+  .vl-item { font-size: 15px; min-height: 52px; gap: var(--s3); }
+  .vl-item .ic { width: 20px; height: 20px; }
+  body:has(#viewlink.open, #quote.open)::after { content: ''; position: fixed; inset: 0; z-index: 34; background: rgba(14, 15, 17, 0.55); pointer-events: none; animation: scrim-in 0.25s ease-out; }
+  .top-actions #btn-viewlink { display: inline-flex !important; width: 44px; height: 44px; padding: 0; }
+  .top-actions #btn-viewlink .lbl, .top-actions #btn-viewlink::after { display: none; }
   .top-actions #btn-embed { display: none; }
 }
 @keyframes scrim-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { body:has(#share.open, #quote.open)::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body:has(#viewlink.open, #quote.open)::after { animation: none; } }
 
 /* ---------- phone: the sheet has three rests; the peek shows name, two lines and the request ---------- */
 @media (max-width: 720px) {
