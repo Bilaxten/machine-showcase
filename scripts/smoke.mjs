@@ -16,14 +16,35 @@ const out = fileURLToPath(new URL('../test-results/', import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const checks = [];
+let lastCheck = Date.now(), lastName = '(start)';
 const check = (name, ok, detail = '') => {
+  lastCheck = Date.now(); lastName = name;
   checks.push({ name, ok });
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 
+/** Hard time limits: nothing in this run may wait without an end. */
+const PART_MS = Number(process.env.SMOKE_PART_MS ?? 240000), IDLE_MS = Number(process.env.SMOKE_IDLE_MS ?? 90000), CLOSE_MS = 15000;
+const within = (ms, what, p) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`${what}: no answer in ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(t)); };
+const contexts = new Set();
+/** Which open pages still run script: a stuck one would be frozen for a visitor too. */
+async function pageStates(list = [...contexts]) {
+  const out = [];
+  for (const ctx of list) for (const p of ctx.pages()) out.push(`${p.url()} ${await within(5000, 'evaluate', p.evaluate(() => document.body.dataset.state)).then((v) => `answers (${v})`, (e) => `STUCK or gone (${String(e.message).split('\n')[0]})`)}`);
+  return out.join(' | ') || 'no open page';
+}
+/** `close()` of a page or context with a limit: a close that never ends is a failed check, and the run goes on. */
+function limitClose(target, ctx) {
+  const close = target.close.bind(target);
+  target.close = async (...a) => {
+    try { await within(CLOSE_MS, 'close', close(...a)); } catch (e) {
+      check(`close hung after "${lastName.slice(0, 120)}"`, false, `${e.message}; ${await pageStates([ctx]).catch(() => '?')}`);
+    }
+  };
+}
 /** Runs one smoke part; a part that throws is recorded as a failure and the next part still runs, so one round gives the full list. */
 async function part(name, fn) {
-  try { await fn(); } catch (err) {
+  try { await within(PART_MS, `part ${name}`, fn()); } catch (err) {
     console.error(err);
     check(`part "${name}" crashed: ${String(err?.message ?? err).split('\n')[0].slice(0, 160)}`, false);
   }
@@ -194,7 +215,15 @@ const PACE_60 = () => {
   window.cancelAnimationFrame = (k) => { queue.delete(k); };
 };
 /** New context with the 60 Hz pacing (Chromium only: Firefox and WebKit pace themselves). */
-const newContext = async (opts) => { const ctx = await browser.newContext({ locale: 'en-US', ...opts }); if (!FIREFOX && !WEBKIT) await ctx.addInitScript(PACE_60); return ctx; };
+const newContext = async (opts) => {
+  const ctx = await within(30000, 'newContext', browser.newContext({ locale: 'en-US', ...opts }));
+  contexts.add(ctx); ctx.on('close', () => contexts.delete(ctx));
+  const newPage = ctx.newPage.bind(ctx);
+  ctx.newPage = async () => { const p = await within(30000, 'newPage', newPage()); limitClose(p, ctx); return p; };
+  limitClose(ctx, ctx);
+  if (!FIREFOX && !WEBKIT) await ctx.addInitScript(PACE_60);
+  return ctx;
+};
 /** WebGL renderer string and the measured frame rate: a software rasteriser (SwiftShader) is a harness fault, not a slow app. */
 async function logGpu(page, label) {
   const g = await page.evaluate(() => new Promise((res) => {
@@ -208,6 +237,13 @@ async function logGpu(page, label) {
 
 const server = await serveDist();
 let browser, ffHome;
+// no new check for IDLE_MS: something waits without a limit (an evaluate on a stuck page); name the pages and stop
+const watchdog = setInterval(() => {
+  if (Date.now() - lastCheck < IDLE_MS) return;
+  clearInterval(watchdog);
+  setTimeout(() => process.exit(3), 30000).unref();
+  pageStates().catch(() => '?').then((s) => { console.log(`FAIL smoke hung: no check for ${IDLE_MS / 1000} s after "${lastName}" (${s})`); process.exit(3); });
+}, 2000);
 try {
   // BROWSER=firefox runs the desktop checks in Playwright's Firefox (the engine of Zen); default is Chromium with the GPU.
   browser = WEBKIT
@@ -741,7 +777,7 @@ try {
   const abPerf = await S(page, () => { const s = document.querySelectorAll('#about-body section')[1]; return { rows: s.querySelectorAll('.kv div').length, heap: /heap now|heap \(live\)/i.test(s.textContent), notes: s.querySelectorAll('p').length, dev: s.querySelector('.about-dev')?.textContent ?? '', visitor: s.querySelector('.kv').textContent }; });
   check('About: four sections 01-04 (what, performance, built with, credits), the five figures for the visitor with their method, the developer figures in one line', abNums.join() === '01,02,03,04' && (await page.locator('#about-body .chips li').count()) >= 2 && abPerf.rows === 4 && !abPerf.heap && abPerf.notes === 2 && /heap/i.test(abPerf.dev) && !/heap|drawn per frame|JavaScript/i.test(abPerf.visitor), JSON.stringify({ abNums, abPerf }));
   const ab = await S(page, () => { const b = document.getElementById('about-body'); return { links: [...b.querySelectorAll('a')].map((a) => ({ t: a.textContent, h: a.href })), text: b.textContent }; });
-  check('About credits: the source is a real hyperlink, with author, licence link and the modified note; no "not provided"', ab.links.some((l) => /Roll Royce Trent XWB/.test(l.t) && l.h.startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine')) && ab.links.some((l) => l.t === 'CC BY 4.0' && l.h === 'https://creativecommons.org/licenses/by/4.0/') && /hakai315/.test(ab.text) && /optimized/.test(ab.text) && !/not provided|verilmedi/i.test(ab.text), JSON.stringify(ab.links));
+  check('About credits: the source is a real hyperlink, with author, licence link and the modified note; no "not provided"', ab.links.some((l) => /Roll Royce Trent XWB/.test(l.t) && l.h.startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine')) && ab.links.some((l) => l.t === 'CC BY 4.0' && l.h === 'https://creativecommons.org/licenses/by/4.0/') && /hakai315/.test(ab.text) && /own rebuild/i.test(ab.text) && !/not provided|verilmedi/i.test(ab.text), JSON.stringify(ab.links));
   await page.screenshot({ path: `${out}desktop-6-about.png` });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);
@@ -1167,7 +1203,8 @@ try {
   console.error(err);
   checks.push({ name: 'smoke crashed', ok: false });
 } finally {
-  await browser?.close();
+  clearInterval(watchdog);
+  await within(CLOSE_MS, 'browser close', browser?.close() ?? Promise.resolve()).catch((e) => check('browser close hung', false, e.message));
   server.stop();
   if (ffHome) rmSync(ffHome, { recursive: true, force: true });
 }

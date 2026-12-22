@@ -77,7 +77,6 @@ const dirOf = (az: number, el: number) => {
 };
 
 export async function createScene(host: HTMLElement, product: Product, base: string, early: Early | undefined, beats: Beat[], onFirstFrame: () => void, onFrame?: () => void): Promise<SceneApi> {
-  Stage.envBase = base;
   const stage = new Stage(host, product); // throws when WebGL is not there: the page then stays with its poster and text
   stage.controls.dispose(); // the page owns the wheel and the touch: the viewer's orbit, zoom and pan are not wanted here
   const canvas = stage.renderer.domElement;

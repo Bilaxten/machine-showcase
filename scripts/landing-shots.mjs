@@ -2,6 +2,7 @@
 // ONE script for every interface picture of the page, EN and TR; rerun it after a merge so the pictures always show the current build.
 // Writes public/overview/img/<name>-<lang>.webp for en and tr. Desktop shots are 1440x900 resized to 1200 wide; the AR shot is an
 // Android phone viewport with navigator.xr.isSessionSupported answered "yes" (headless Chromium has no AR), so the real AR chooser shows.
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { mkdirSync } from 'node:fs';

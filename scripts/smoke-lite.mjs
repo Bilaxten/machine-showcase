@@ -6,6 +6,7 @@
 //    early waits for the swap and then completes (the queue);
 //  - a warm visit (the full model is already cached) never shows the lite one; the pump set (variants, #cfg=) swaps the same way;
 //  - a full model that never comes (blocked) leaves a working viewer on the lite model.
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import { speedServer } from './speed-server.mjs';
 

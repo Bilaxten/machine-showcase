@@ -27,8 +27,8 @@ const N = {
   scrollPump: { en: 'Scroll to open it', tr: 'Açmak için kaydırın' },
   // turbofan
   casing: { en: 'See through the casing', tr: 'Gövdenin içini görün' },
-  apart: { en: 'Taken apart along its axis', tr: 'Eksen boyunca parçalarına ayrıldı' },
-  apartLine: { en: 'Each part slides along the engine axis, so you can see where it sits.', tr: 'Her parça motor ekseni boyunca kayar; nerede durduğu görünür.' },
+  apart: { en: 'Taken apart', tr: 'Parçalarına ayrıldı' },
+  apartLine: { en: 'The parts move apart so you can see where each one sits. The fan cowl opens as two doors.', tr: 'Parçalar birbirinden ayrılır, her birinin yeri görünür. Fan kaportası iki kapak gibi açılır.' },
   together: { en: 'And back together', tr: 'Sonra yeniden bir arada' },
   togetherLine: { en: 'The same engine, one piece again.', tr: 'Aynı motor, yine tek parça.' },
   air: { en: 'Follow the air', tr: 'Havayı izleyin' },

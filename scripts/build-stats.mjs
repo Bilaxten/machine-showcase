@@ -6,7 +6,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { join, relative, extname, sep } from 'node:path';
 
 /** Code and data a first visit fetches before the model is usable, besides the files the HTML links (dynamic imports on the boot path). */
-const BOOT_CHUNKS = /^assets\/(GLTFLoader|meshopt_decoder|environment|HDRLoader)[-.]/;
+const BOOT_CHUNKS = /^assets\/(GLTFLoader|meshopt_decoder|environment)[-.]/;
 
 export const walk = (d) => readdirSync(d).flatMap((f) => {
   const p = join(d, f);
@@ -37,7 +37,7 @@ export function computeStats(dist) {
   const model = JSON.parse(readFileSync(join(dist, `products/${defaultProduct}/product.json`), 'utf8')).model?.src;
   const glb = model ? readFileSync(join(dist, `products/${defaultProduct}/${model}`)) : Buffer.alloc(0);
   const modelBrotli = glb.length ? brotliCompressSync(glb).length : 0;
-  const boot = files.filter((f) => BOOT_CHUNKS.test(f) && !set.has(f)).concat(existsSync(join(dist, 'env/studio.hdr')) ? ['env/studio.hdr'] : []);
+  const boot = files.filter((f) => BOOT_CHUNKS.test(f) && !set.has(f));
   const firstVisitBytes = [...set].filter((f) => existsSync(join(dist, f))).concat(boot).reduce((a, f) => a + size(dist, f).gz, 0) + glb.length; // the model as stored: hosts do not always compress .glb
   return { jsGzip, modelBytes: glb.length, modelBrotli, firstVisitBytes };
 }

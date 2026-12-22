@@ -6,6 +6,7 @@
 //  - no WebGL: poster and text panels remain, nothing throws;
 //  - the embedded story (?embed=1&mode=scroll in the host demo page): follows the host script, rejects junk messages;
 //  - no console errors. SMOKE_BROWSER=chromium|firefox|webkit picks the engine (default chromium).
+import './deadline.mjs';
 import { chromium, firefox, webkit } from 'playwright';
 import { serveDist } from './serve.mjs';
 

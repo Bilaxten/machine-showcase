@@ -1,5 +1,6 @@
 // Smoke test for the sales page (dist/overview/): loads without console errors, requests no viewer / three.js code before the visitor
 // starts the demo, the mailto carries the subject, the TR/EN toggle works, no horizontal scroll on a phone. Run `npm run build` first.
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import { serveDist } from './serve.mjs';
 

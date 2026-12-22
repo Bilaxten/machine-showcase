@@ -1,6 +1,7 @@
 // Smoke test of the second product (`?product=pump-set`) on the built site: it loads without console errors, explode and the
 // information cards work, the dimension lines show, a configuration code (#cfg=) swaps the variant nodes and the paint, and the
 // turbofan is still the default product, unchanged. Run `npm run build` first (`./t fast` does both).
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import { serveDist } from './serve.mjs';
 
@@ -277,11 +278,11 @@ try {
   await Promise.all([page.waitForNavigation(), page.locator('#top .brand-chips .intro-chip[data-product="turbofan"]').click()]);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 40000 });
   const back = await S(() => ({ search: location.search, mode: document.body.dataset.mode, parts: window.__showcase.rig.parts.size, play: document.querySelector('#btn-motion .lbl')?.textContent }));
-  check('menu: back on the turbofan (no product in the URL), straight in the viewer, turbofan parts', !back.search.includes('product') && back.mode === 'free' && back.parts === 18 && /^Spin: /.test(back.play), JSON.stringify(back));
+  check('menu: back on the turbofan (no product in the URL), straight in the viewer, turbofan parts', !back.search.includes('product') && back.mode === 'free' && back.parts === 19 && /^Spin: /.test(back.play), JSON.stringify(back));
   check('no console errors across the switches and the live configuration', errors.length === 0, errors.join(' | ').slice(0, 300));
 
   await open('');
-  check('the turbofan is still the default product', (await S(() => document.getElementById('title').textContent)).length > 0 && (await S(() => window.__showcase.rig.parts.size)) === 18 && !(await S(() => !!window.__showcase.app.config)));
+  check('the turbofan is still the default product', (await S(() => document.getElementById('title').textContent)).length > 0 && (await S(() => window.__showcase.rig.parts.size)) === 19 && !(await S(() => !!window.__showcase.app.config)));
   check('no console errors on the turbofan', errors.length === 0, errors.join(' | ').slice(0, 300));
 } finally {
   await browser.close();

@@ -56,9 +56,9 @@ const speedManifest = (): Plugin => ({
 });
 
 /**
- * The chunks the boot imports dynamically (the glTF loader and its decoder, the environment module, the HDRI loader) are discovered only
+ * The chunks the boot imports dynamically (the glTF loader and its decoder, the environment module) are discovered only
  * when the main script runs: on a slow link that is one more round trip each. Modulepreload links in index.html fetch them in parallel
- * with the main script, and the HDRI file is preloaded the same way (the stage fetches it with a plain fetch).
+ * with the main script.
  */
 const bootPreload = (): Plugin => {
   let base = './';

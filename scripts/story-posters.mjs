@@ -2,6 +2,7 @@
 // node scripts/story-posters.mjs   (needs `npm run build`; writes public/poster/story-<product>-<kind>.webp; rebuild afterwards)
 // Desktop is shot at 1440x960 (a narrow desktop aspect, so the machine's size follows the width like on every wider screen),
 // portrait at 820x1180, phone at 390x844 (2x). The page shows them with object-fit: cover.
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { serveDist } from './serve.mjs';

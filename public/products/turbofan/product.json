@@ -18,7 +18,7 @@
         "usdz": "ar/engine.usdz",
         "glb": "ar/engine-ar.glb",
         "lengthM": 8.28,
-        "label": {"en": "Real length · 4.5 m", "tr": "Gerçek uzunluk · 4,5 m"}
+        "label": {"en": "Real scale · 8.3 m", "tr": "Gerçek ölçek · 8,3 m"}
       },
       {
         "id": "table",
@@ -30,14 +30,14 @@
       }
     ],
     "note": {
-      "en": "AR shows the engine at its real overall length, 4.483 m (EASA TCDS E.111), or as a 50 cm tabletop model, on a transport stand. The model is generic: its proportions are not those of the real engine.",
-      "tr": "AR, motoru gerçek toplam uzunluğunda, 4,483 m (EASA TCDS E.111), ya da 50 cm'lik masa üstü model olarak nakliye sehpası üzerinde gösterir. Model geneldir: oranları gerçek motorunki değildir."
+      "en": "AR shows the engine with its nacelle on a transport stand: 8.28 m long, at the scale that gives the fan its certified diameter of 3.00 m (EASA TCDS E.111), or as a 50 cm tabletop model. The model is generic, not a drawing of the real engine.",
+      "tr": "AR, motoru naseliyle birlikte bir nakliye sehpasında gösterir: fan çapının onaylı 3,00 m olduğu ölçekte 8,28 m uzunluğunda (EASA TCDS E.111) ya da 50 cm'lik masa üstü model olarak. Model geneldir, gerçek motorun çizimi değildir."
     }
   },
   "credit": {
     "text": {
-      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: assembled, regrouped, given new materials, optimized.",
-      "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: birleştirildi, yeniden gruplandı, malzemeleri yenilendi, optimize edildi."
+      "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: own rebuild after the proportions of that model.",
+      "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: o modelin oranlarına göre yeniden kendimiz oluşturduk."
     },
     "url": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce",
     "title": "Roll Royce Trent XWB Engine",
@@ -48,8 +48,8 @@
       "url": "https://creativecommons.org/licenses/by/4.0/"
     },
     "modified": {
-      "en": "Assembled, regrouped, given new materials and optimized.",
-      "tr": "Birleştirildi, yeniden gruplandı, malzemeleri yenilendi ve optimize edildi."
+      "en": "Own rebuild after the proportions of that model.",
+      "tr": "O modelin oranlarına göre yeniden kendimiz oluşturduk."
     },
     "environment": {
       "env": "hangar",
@@ -390,8 +390,8 @@
       "id": "combustor",
       "node": "combustor",
       "name": {
-        "en": "Fuel manifold",
-        "tr": "Yakıt manifoldu"
+        "en": "Combustor liner and injectors",
+        "tr": "Yanma odası gömleği ve enjektörler"
       },
       "category": 4,
       "spool": "static",
@@ -518,8 +518,8 @@
       "id": "shafts",
       "node": "shafts",
       "name": {
-        "en": "Shafts",
-        "tr": "Miller"
+        "en": "Low-pressure shaft",
+        "tr": "Alçak basınç mili"
       },
       "category": 5,
       "spool": "lp",
@@ -664,8 +664,8 @@
         "tr": "Kompresör"
       },
       "body": {
-        "en": "Axial compressor stages raise the core air pressure step by step. In the real engine the intermediate-pressure and high-pressure blocks each run on their own shaft, the high-pressure one faster.",
-        "tr": "Eksenel kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Gerçek motorda orta basınç ve yüksek basınç blokları ayrı millerde döner, yüksek basınç bloğu daha hızlıdır."
+        "en": "Compressor stages raise the core air pressure step by step. The intermediate block does not turn with the fan, it has its own shaft. The high-pressure block has a third one and turns faster, the other way.",
+        "tr": "Kompresör kademeleri çekirdek havasının basıncını adım adım yükseltir. Orta basınç bloğu fanla birlikte dönmez, kendi mili vardır. Yüksek basınç bloğu üçüncü bir milde, daha hızlı ve ters yönde döner."
       },
       "view": {
         "position": [
@@ -692,8 +692,8 @@
         "tr": "Yanma odası"
       },
       "body": {
-        "en": "Fuel is injected into the compressed air and burns continuously in an annular chamber. The rings around the casing are the manifold feeding the injectors.",
-        "tr": "Yakıt, sıkıştırılmış havaya enjekte edilir ve halka biçimli bir odada sürekli yanar. Gövdeyi saran halkalar, enjektörleri besleyen manifolddur."
+        "en": "Twenty injectors spray fuel into the compressed air, and it burns continuously inside a ring-shaped liner. The rings around the casing are the manifold that feeds them.",
+        "tr": "Yirmi enjektör sıkıştırılmış havaya yakıt püskürtür; yakıt halka biçimli gömleğin içinde sürekli yanar. Gövdeyi saran halkalar, enjektörleri besleyen manifolddur."
       },
       "view": {
         "position": [
@@ -720,8 +720,8 @@
         "tr": "Türbin"
       },
       "body": {
-        "en": "The hot gas expands through the turbine stages and drives the shafts: the high-pressure turbine drives the high-pressure compressor, the rest of the turbine drives the intermediate-pressure compressor and the fan.",
-        "tr": "Sıcak gaz türbin kademelerinde genişleyerek milleri döndürür: yüksek basınç türbini yüksek basınç kompresörünü, türbinin geri kalanı orta basınç kompresörünü ve fanı sürer."
+        "en": "The hot gas turns three turbines on three shafts. The high-pressure turbine (1 stage) drives the high-pressure compressor (6 stages). The intermediate turbine (2 stages) drives the intermediate compressor (8 stages). The low-pressure turbine (6 stages) drives the fan.",
+        "tr": "Sıcak gaz üç ayrı mildeki üç türbini döndürür. Yüksek basınç türbini (1 kademe) yüksek basınç kompresörünü (6 kademe) sürer. Orta basınç türbini (2 kademe) orta basınç kompresörünü (8 kademe), alçak basınç türbini (6 kademe) ise fanı sürer."
       },
       "view": {
         "position": [
@@ -908,6 +908,7 @@
       "viewMode": "casingoff",
       "highlight": [
         "turbine_hp",
+        "turbine_ip",
         "turbine_lp"
       ],
       "time": 0.4,
@@ -929,7 +930,7 @@
     }
   ],
   "about": {
-    "model": {"en": "The 3D model is a third-party approximation of the Rolls-Royce Trent XWB, not Rolls-Royce data. The figures in the \"Real engine\" blocks describe the real engine and come from Rolls-Royce and EASA documents linked on each card; they are not measured on the model. Thrust is the net take-off rating (5 minutes). As in the real engine, the model has three shafts; the speeds shown are illustrative, not to scale.", "tr": "3B model, Rolls-Royce Trent XWB'nin üçüncü tarafça hazırlanmış bir yaklaşımıdır; Rolls-Royce verisi değildir. \"Gerçek motor\" bloklarındaki değerler gerçek motoru anlatır, her kartta bağlantısı verilen Rolls-Royce ve EASA belgelerinden alınmıştır; model üzerinde ölçülmemiştir. İtki, net kalkış değeridir (5 dakika). Gerçek motordaki gibi modelde de üç mil vardır; dönüş hızları gösterim içindir, ölçekli değildir."},
+    "model": {"en": "The 3D model is our own rebuild, after the proportions of a third-party model of the Rolls-Royce Trent XWB and published pictures. It is not Rolls-Royce data. The figures in the \"Real engine\" blocks describe the real engine and come from Rolls-Royce and EASA documents linked on each card; they are not measured on the model. Thrust is the net take-off rating (5 minutes). As in the real engine, the model has three shafts; the speeds shown are illustrative, not to scale.", "tr": "3B modeli, üçüncü tarafça hazırlanmış bir Rolls-Royce Trent XWB modelinin oranlarına ve yayımlanmış görsellere bakarak kendimiz oluşturduk. Rolls-Royce verisi değildir. \"Gerçek motor\" bloklarındaki değerler gerçek motoru anlatır, her kartta bağlantısı verilen Rolls-Royce ve EASA belgelerinden alınmıştır; model üzerinde ölçülmemiştir. İtki, net kalkış değeridir (5 dakika). Gerçek motordaki gibi modelde de üç mil vardır; dönüş hızları gösterim içindir, ölçekli değildir."},
     "what": {
       "en": "A high-bypass turbofan: orbit it, take it apart, see through the nacelle and follow the air from the fan to the exhaust.",
       "tr": "Yüksek bypass oranlı bir turbofan: döndürün, parçalarına ayırın, naselin içini görün ve havayı fandan egzoza kadar izleyin."
@@ -1083,7 +1084,7 @@
   },
   "airflow": {
     "default": false,
-    "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has no combustor liner, dome or injectors, so the orange in the chamber is a colour ramp only.",
+    "note": "Data for the airflow layer: model space, +X axis, radius = sqrt(y^2 + z^2). An illustrative overlay along computed paths, not a flow simulation; no temperature, pressure or speed figures. The model has a combustor liner and injectors; the orange in the chamber is a colour ramp only, not a flame simulation.",
     "colors": {
       "inlet": "#52b2ff",
       "bypass": "#4aa8ee",
@@ -1344,8 +1345,8 @@
       {
         "id": "length",
         "label": {"en": "Overall length", "tr": "Toplam uzunluk"},
-        "a": [-5.394, -1.2, 0],
-        "b": [5.399, -1.2, 0],
+        "a": [-3.517, -1.2, 0],
+        "b": [2.666, -1.2, 0],
         "offset": [0, -2.7, 0],
         "value": {"n": 4.483, "dp": 3, "unit": "m", "alt": {"n": 176.5, "dp": 1, "unit": "in"}},
         "source": "https://www.easa.europa.eu/en/downloads/7635/en",
@@ -1557,6 +1558,7 @@
         "view": { "position": [11.4, 5.4, 13.4], "target": [4.3, -0.1, 0], "explode": 70 }, "phoneView": { "position": [12.5, 6, 15.5], "target": [3.2, -0.1, 0], "explode": 70 },
         "highlight": [
           "turbine_hp",
+          "turbine_ip",
           "turbine_lp"
         ],
         "regime": "cruise",
@@ -1568,8 +1570,8 @@
           "spool": true
         },
         "caption": {
-          "en": "The turbines take energy from the hot gas. Shafts carry it forward to turn the fan and the compressors.",
-          "tr": "Türbinler sıcak gazdan enerji alır. Miller bu enerjiyi öne taşıyarak fanı ve kompresörleri döndürür."
+          "en": "The turbines take energy from the hot gas. Three shafts carry it forward to turn the fan and the compressors.",
+          "tr": "Türbinler sıcak gazdan enerji alır. Üç mil bu enerjiyi öne taşıyarak fanı ve kompresörleri döndürür."
         }
       },
       {

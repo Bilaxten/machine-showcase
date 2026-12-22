@@ -164,7 +164,7 @@ async function buildSize(ar) {
 
   // ---- 5. metadata ------------------------------------------------------------------------------------------------------------
   const c = product.credit;
-  const copyright = `"${c.title}" by ${c.author}, ${c.license.name} (${c.license.url}). ${c.modified.en} ${ar.lengthM === REAL ? `Real size: scaled so that the fan has its certified diameter, 3.00 m (EASA TCDS E.111)` : `Tabletop model: scaled to an overall length of ${ar.lengthM} m (the real engine is ${REAL} m, EASA TCDS E.111)`}; the model is generic and not built to real scale.`;
+  const copyright = `"${c.title}" by ${c.author}, ${c.license.name} (${c.license.url}). ${c.modified.en} ${ar.lengthM === REAL ? `Real size: scaled so that the fan has its certified diameter, 3.00 m (EASA TCDS E.111)` : `Tabletop model: scaled to an overall length of ${ar.lengthM} m (${REAL} m at fan scale, with the nacelle)`}; the model is generic and not built to real scale.`;
   const asset = R.getAsset();
   asset.generator = 'machine-showcase scripts/build-ar.mjs';
   asset.copyright = copyright;

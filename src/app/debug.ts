@@ -77,7 +77,7 @@ export function installDebug(app: App) {
     /** Largest share of the half-height of the screen that any one part covers (1 = fills it). */
     maxPartFill() {
       const tan = Math.tan((stage.camera.fov * Math.PI) / 360);
-      return Math.max(...product.parts.filter((p) => rig.parts.has(p.id)).map((p) => {
+      return Math.max(...product.parts.filter((p) => rig.parts.get(p.id)?.meshes.some((m) => m.visible)).map((p) => {
         const s = rig.partSphere(p.id);
         const d = stage.camera.position.distanceTo(s.center);
         return d <= s.radius ? 9 : s.radius / Math.sqrt(d * d - s.radius * s.radius) / tan;

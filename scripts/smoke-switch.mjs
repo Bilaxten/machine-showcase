@@ -6,6 +6,7 @@
 //  - RELOAD fallback (a low-memory device builds no peer): the poster fades in at once (<= 500 ms) and the new page takes its model
 //    from the cache (no network request) and draws it (<= 2.5 s here, generous for a loaded machine);
 //  - no console errors anywhere; Data Saver and an embed fetch nothing in the background; old ?product= URLs still open the product.
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import { serveDist } from './serve.mjs';
 

@@ -1,5 +1,3 @@
-studio.hdr: "Studio Small 03" by Poly Haven (https://polyhaven.com/a/studio_small_03), CC0, downsampled to 128x64 with scripts/make-env.mjs (the light is blurred by the prefilter anyway).
-
 Hangar environment (src/app/hangar.ts): no file here. The hangar is fully procedural (canvas-painted floor and wall textures, merged primitives), built in the browser when Hangar is first chosen, so it needs no texture or HDRI. The scale figure is the Factory's worker (factory-worker.glb, CC BY 4.0, credited under "Factory environment" below). The aircraft nose in the door opening is a hand-drawn silhouette (original).
 
 Hangar background (src/app/hangar.ts, src/app/hangar-parts/):

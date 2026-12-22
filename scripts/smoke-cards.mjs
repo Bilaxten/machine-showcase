@@ -1,6 +1,7 @@
 // Every information card of BOTH products, opened from the parts list, the dot, the "next" arrow and a direct link, on desktop and
 // phone, must still be open 3 s later (a card whose anchor sits inside its own part used to close itself after half a second).
 // Run `npm run build` first. CARDS_ONLY=pump-set,phone,list narrows it (any of product, viewport, way).
+import './deadline.mjs';
 import { chromium } from 'playwright';
 import { serveDist } from './serve.mjs';
 
@@ -63,9 +64,34 @@ async function run(product, viewport) {
   await ctx.close();
 }
 
+/** A fresh page on an exploded, casing-off deep link, then explode and click a part: no page error (a stack overflow there, fixed in f1104cc). */
+async function explodeClick() {
+  total++;
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(String(e.message ?? e)));
+  const idle = () => page.waitForFunction(() => !window.__showcase.busy, null, { timeout: 15000 }).catch(() => {});
+  try {
+    await page.goto(`${server.url}?product=turbofan#lang=en&hotspot=turbine&explode=70&view=casingoff`);
+    await page.waitForFunction(() => document.body.dataset.state === 'ready' && window.__showcase?.triangles > 0, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.documentElement.dataset.lod === 'full', null, { timeout: 60000 }).catch(() => {});
+    await idle();
+    await page.locator('#explode').fill('85');
+    await page.waitForTimeout(1500);
+    await idle();
+    await page.evaluate(() => window.__showcase.app.parts.tapPart('compressor_hp'));
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => document.querySelectorAll('#part-list > li.cat .cat-main')[0].click());
+    await page.waitForTimeout(1000);
+  } finally { await ctx.close(); }
+  if (errors.length) { failures.push(`explode then click: ${errors[0].slice(0, 160)}`); console.log(`FAIL cards: ${failures.at(-1)}`); }
+  else console.log('done cards: explode then click a part, no page error');
+}
+
 try {
   const jobs = PRODUCTS.flatMap((p) => VIEWPORTS.map((v) => () => run(p, v).catch((e) => { failures.push(`${p} ${v} crashed: ${String(e.message ?? e).split('\n')[0]}`); console.log(`FAIL cards: ${failures.at(-1)}`); })));
   await Promise.all(jobs.map((j) => j()));
+  if (PRODUCTS.includes('turbofan') && VIEWPORTS.includes('desktop')) await explodeClick().catch((e) => { failures.push(`explode then click crashed: ${String(e.message ?? e).split('\n')[0]}`); console.log(`FAIL cards: ${failures.at(-1)}`); });
 } finally { await browser.close(); server.stop(); }
 console.log(`cards: ${total - failures.length}/${total} held open for ${HOLD / 1000} s${failures.length ? `\n${failures.join('\n')}` : ''}`);
 process.exit(failures.length ? 1 : 0);
