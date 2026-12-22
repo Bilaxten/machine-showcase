@@ -153,6 +153,8 @@ export class Stage {
    */
   private ex?: { u0: number; p: Pose; a: Pose; b: Pose };
   private exS = 0;
+  /** The last explode step came while the camera was busy (a flight, or the tail of a drag or zoom), so it was not framed: the slider's release makes up for it. */
+  private exMissed = false;
   /** Until this time (ms) the next explode framing also fits the whole machine at the assembled end (Assemble after a hand-moved camera). */
   private fitAllUntil = 0;
 
@@ -631,7 +633,15 @@ export class Stage {
    * which shows the whole machine as it is (or is about to be) inside the free area. Returns false when the hand has the camera.
    */
   refitWhole(): boolean {
-    if (!this.focused) return false;
+    if (!this.focused) {
+      if (!this.exMissed || this.dragging || !this.boxAt) return false;
+      this.exMissed = false;
+      if (this.homeActive) { void this.resetView(); return true; }
+      const box = this.boxAt(this.exS), target = box.getCenter(new Vector3()), off = this.camera.position.clone().sub(this.controls.target), dir = off.clone().normalize();
+      const dist = Math.max(off.length(), this.fitBoxDistance(box, dir, 0.92, target)) / this.frameScale();
+      void this.applyView({ position: target.clone().addScaledVector(dir, dist).toArray(), target: target.toArray() });
+      return true;
+    }
     void this.resetView();
     return true;
   }
@@ -793,7 +803,8 @@ export class Stage {
   explodeFrame(s: number) {
     const prev = this.exS;
     this.exS = s;
-    if (this.focused || this.move || !this.autoOwns() || !this.boxAt) { this.ex = undefined; return; }
+    if (this.focused || this.move || !this.autoOwns() || !this.boxAt) { this.ex = undefined; this.exMissed = !this.focused && !this.dragging; return; }
+    this.exMissed = false;
     this.ex ??= this.explodeAnchors(prev);
     const { u0, p, a, b } = this.ex;
     const u = exEase(s);
@@ -806,14 +817,14 @@ export class Stage {
       const need = this.fitBoxDistance(this.boxAt!(s), dir, 0.92, pose.target) * MathUtils.clamp(u / 0.45, 0, 1);
       if (d < need) pose.position.copy(pose.target).addScaledVector(dir, need);
     }
-    // small screens at home: between the two fits a part can swing wider than either end (the cowl doors), so the camera keeps at
+    // at home: between the two fits a part can swing wider than either end (the cowl doors), so the camera keeps at
     // least the distance the silhouette needs there (blended between the tenths, whose surface points are cached)
-    if (this.homeActive && this.easing() && this.surfaceAt) {
+    if (this.homeActive && this.surfaceAt && s > 0.0005) {
       const q = Math.min(1, Math.max(0, s)) * 10, i = Math.min(9, Math.floor(q)), f = q - i;
       const dir = pose.position.clone().sub(pose.target), d = dir.length();
       dir.normalize();
       const needAt = (k: number) => this.fitPointsDistance(this.surfaceAt!(k / 10), dir, 0.99, pose.target);
-      const need = MathUtils.lerp(needAt(i), needAt(i + 1), f);
+      const need = MathUtils.lerp(needAt(i), needAt(i + 1), f) * (this.easing() ? 1 : MathUtils.clamp(u / 0.1, 0, 1));
       if (d < need) pose.position.copy(pose.target).addScaledVector(dir, need);
     }
     this.setPose(pose.position, pose.target);

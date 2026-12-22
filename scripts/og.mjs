@@ -20,7 +20,6 @@ try {
   await page.addStyleTag({ content: `
     #controls, #dims-caption, #airflow-legend, #hint, #toast, #hover-label, #sheet, #hs-panel, .top-actions, #top h1, #brand-name, #story-invite, #tour, #frame, #hotspots, #leaders { visibility: hidden !important; } /* hidden, not removed: the framing measures them */
     #top { visibility: hidden; }
-    #og-credit { position: fixed; left: 44px; bottom: 22px; z-index: 40; font-family: var(--mono); font-size: 11px; letter-spacing: .02em; color: var(--muted); }
     .hs-dot, .hs-ring { visibility: hidden !important; }
     #og { position: fixed; left: 44px; top: 56px; z-index: 40; pointer-events: none; }
     #og .eyebrow { margin: 0 0 8px; color: var(--accent-2, #2a8c5a); }
@@ -33,10 +32,6 @@ try {
     const d = document.createElement('div');
     d.id = 'og';
     d.innerHTML = '<p class="eyebrow">Etkileşimli 3B vitrin</p><h2>Makinenizi<br>3B gösterin</h2><ul><li>Hava akışı</li><li>Ölçü çizgileri</li><li>Hikâye</li><li>Bölüm kesiti</li></ul>';
-    const c = document.createElement('p');
-    c.id = 'og-credit';
-    c.textContent = 'Model: "Roll Royce Trent XWB Engine", hakai315, CC BY 4.0';
-    document.body.append(c);
     document.body.append(d);
   });
   await page.waitForTimeout(4500);

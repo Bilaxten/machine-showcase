@@ -545,9 +545,9 @@ try {
   check('casing off fades out instead of snapping', fade.some((a) => a > 0.05 && a < 0.95) && fade.at(-1) < 0.05 && fade[0] > 0.1, fade.map((a) => a.toFixed(2)).join(' '));
   await page.waitForTimeout(900);
   const cs = await S(page, () => window.__showcase.casingState());
-  check('casing off hides every outer casing group and keeps all other parts', cs.casing > 0 && cs.casingHidden === cs.casing && cs.otherHidden === 0 && (await S(page, () => window.__showcase.viewMode)) === 'casingoff', JSON.stringify(cs));
+  check('casing off hides every outer casing group and the pipework that sits on it, and keeps all other parts', cs.casing > 0 && cs.casingHidden === cs.casing && cs.otherHidden === (await S(page, () => window.__showcase.rig.parts.get('accessories').meshes.length)) && (await S(page, () => window.__showcase.viewMode)) === 'casingoff', JSON.stringify(cs));
   check('the combustor casing stays visible with the casing off', await S(page, () => window.__showcase.rig.parts.get('combustor_case').meshes.every((m) => m.visible)));
-  check('casing off hides exactly the inlet cowl and aft nacelle', await S(page, () => [...window.__showcase.rig.parts.values()].filter((p) => p.meshes.every((m) => !m.visible)).map((p) => p.def.id).sort().join() === 'nacelle_aft,nacelle_inlet'));
+  check('casing off hides exactly the inlet cowl, the aft nacelle and the pipework', await S(page, () => [...window.__showcase.rig.parts.values()].filter((p) => p.meshes.every((m) => !m.visible)).map((p) => p.def.id).sort().join() === 'accessories,nacelle_aft,nacelle_inlet'));
   const chamber = await S(page, () => { const r = window.__showcase.rig; const m = r.parts.get('combustor_case').meshes[0].material; return { o: m.opacity, r: m.color.r, b: m.color.b, ring: r.parts.get('combustor').meshes[0].material.opacity, core: r.parts.get('turbine_case').meshes[0].material.opacity }; });
   check('combustor reads as a chamber: warm shell at about 0.42, fuel rings solid, core casings 0.2', Math.abs(chamber.o - 0.42) < 0.03 && chamber.r > chamber.b && chamber.ring === 1 && Math.abs(chamber.core - 0.2) < 0.03, JSON.stringify(chamber));
   check('view control reads Casing off', (await page.locator('#view-seg').getAttribute('data-view')) === 'casingoff' && (await page.locator('#view-seg [data-view="casingoff"]').textContent()).trim() === 'Casing off');
@@ -823,7 +823,7 @@ try {
   await page.locator('#btn-about').click();
   await page.waitForTimeout(400);
   check('About is translated', (await page.locator('#about-body h3').first().textContent()).includes('Bu nedir'));
-  check('TR header credit reads "Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0', (await page.locator('#credit').innerText()).trim() === '"Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0');
+  check('TR header credit names the model it is based on, its author and the licence', (await page.locator('#credit').innerText()).trim() === 'Temel alınan model: "Roll Royce Trent XWB Engine" — hakai315 · CC BY 4.0');
   await page.keyboard.press('Escape');
   await page.locator('.lang:not(.intro-lang) button[data-lang="en"]').click();
   await langDone(page);
