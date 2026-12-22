@@ -18,14 +18,22 @@ const save = async (page, name, lang, w, q = 80) => {
   await sharp(buf).resize({ width: w }).webp({ quality: q }).toFile(`${out}${name}-${lang}.webp`);
 };
 
+const SITE = process.env.SITE ?? 'https://bilaxten.art/showroomv2/';
 const server = await serveDist();
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: [(process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=metal'), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const log = [];
 try {
   for (const lang of ['en', 'tr']) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: lang === 'tr' ? 'tr-TR' : 'en-US' });
+    // the page is opened under its public address (the QR code in the share picture carries it); every file still comes from dist/
+    await ctx.route(/^https:/, async (route) => {
+      const url = route.request().url();
+      if (!url.startsWith(SITE)) return route.abort();
+      const f = await fetch(server.url + url.slice(SITE.length));
+      return route.fulfill({ status: f.status, headers: { 'content-type': f.headers.get('content-type') ?? '' }, body: Buffer.from(await f.arrayBuffer()) });
+    });
     const page = await ctx.newPage();
-    await page.goto(`${server.url}#lang=${lang}`);
+    await page.goto(`${SITE}#lang=${lang}`);
     await ready(page); await page.waitForTimeout(1200);
     await page.evaluate(() => document.getElementById('btn-inspect').click()); await settle(page, 2200);
     // "see inside, follow the air": the viewer opens in Normal, so both are asked for, and the picture waits until the fade is over
