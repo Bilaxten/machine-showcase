@@ -39,7 +39,7 @@ export function installFraming(app: App): FramingApi {
     const box = rig.bounds();
     stage.setBounds(box, first);
     stage.updateShadow(box);
-    stage.obstacles = rig.obstacleSpheres();
+    stage.obstacles = rig.obstacleBoxes();
   };
 
   const rect = (el: HTMLElement) => el.getBoundingClientRect();
@@ -65,7 +65,9 @@ export function installFraming(app: App): FramingApi {
       const note = document.getElementById('dims-caption');
       if (mode === 'free' && note && !note.hidden) bottom = Math.max(bottom, h - note.offsetTop + 4);
       if (!mobile && mode === 'free') {
-        if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
+        // the Configure panel stands in the same place and is wider
+        const side = (document.body.dataset.cfg && document.getElementById('cfg-panel')) || partsPanel;
+        if (!partsPanel.classList.contains('collapsed')) left = side.offsetLeft + side.offsetWidth + 8;
       }
     }
     // the side panel starts under the header block (a wrapped title or credit line, a narrow tablet) and ends above the control bar; it scrolls inside.

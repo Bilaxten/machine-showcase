@@ -23,6 +23,8 @@ interface Spot {
   occludedSince: number;
   /** Left out: on top of a nearer number, or behind the machine right beside one. */
   stacked: boolean;
+  /** Its part is not there to point at: taken off by the view mode, or (a part of the outside) behind another part. */
+  covered: boolean;
   dist: number;
 }
 
@@ -67,6 +69,8 @@ export class Hotspots {
   private occCursor = 0;
   private lastOcclusion = 0;
   private openSpot: Spot | null = null;
+  /** The view as the visitor had it before a card changed it, and their own camera moves when the card opened; null: nothing to give back. */
+  private before: { view: ViewMode; explode: number; moves: number } | null = null;
   /** The open anchor has been in plain sight, at this count of the visitor's own camera moves; -1 = never (see updateOcclusion). */
   private seenAt = -1;
   private panelH = 0;
@@ -132,7 +136,7 @@ export class Hotspots {
       dot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.onHover?.(def.part); });
       dot.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.onHover?.(null); });
       this.host.appendChild(dot);
-      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, ax: 0, ay: 0, behind: false, occluded: false, occludedSince: 0, stacked: false, dist: 0 });
+      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, ax: 0, ay: 0, behind: false, occluded: false, occludedSince: 0, stacked: false, covered: false, dist: 0 });
       dot.addEventListener('wheel', (e) => { e.preventDefault(); stage.renderer.domElement.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
     });
     this.relabel();
@@ -189,7 +193,10 @@ export class Hotspots {
    */
   worldOf(s: Spot, out: Vector3): Vector3 {
     if (s.anchor) return s.anchor.getWorldPosition(out);
-    return this.rig.unspunWorld(s.obj!, s.local, out);
+    this.rig.unspunWorld(s.obj!, s.local, out);
+    // the section took the point away: the number moves back onto the cut face
+    out.z = Math.min(out.z, this.rig.cut.value.w);
+    return out;
   }
 
   /** Current world anchor of a hotspot (for tests). */
@@ -299,6 +306,8 @@ export class Hotspots {
     // switching from another callout: let the old one fade out (150 ms) before its text is replaced, so it dissolves instead of swapping
     const fading = this.panel.classList.contains('open') && !instant;
     this.hidePanel();
+    this.remember();
+    this.before!.moves = this.stage.handMoves;
     this.openSpot = spot;
     this.seenAt = -1;
     this.frameId = opts.frame ?? null; // before the card is filled: a sub-part names the card
@@ -335,9 +344,32 @@ export class Hotspots {
     this.panel.classList.add('open');
   }
 
-  /** Closes the card. `refit`: the visitor closed it (not another move taking over): a camera still on the close-up eases back to the whole machine. */
+  /** Notes the visitor's own view before a card (or a part focus) changes it; the first of a row of cards counts. */
+  remember() { this.before ??= { view: this.rig.viewMode, explode: this.rig.explodeGoal, moves: this.stage.handMoves }; }
+  /** The camera was placed by a link, not by the visitor's hand. */
+  placed() { if (this.before) this.before.moves = this.stage.handMoves; }
+  /** The visitor chose a view themself (or a reset, a link, the tour's end did): there is nothing to give back. */
+  forget() { this.before = null; }
+  /** The view mode the visitor had before the open card. */
+  get ownView() { return this.before?.view ?? this.rig.viewMode; }
+  /**
+   * The view the visitor had before the card: its mode, its explode amount, and the whole machine in the frame (`whole` false: the mode
+   * alone, the explode control moves the rest). A camera the visitor has moved since the card opened leaves everything as they put it.
+   */
+  giveBack(whole = true) {
+    const b = this.before;
+    this.before = null;
+    if (!b) { if (whole) this.stage.refitWhole(); return; }
+    if (this.stage.handMoves !== b.moves) return;
+    if (this.rig.viewMode !== b.view) this.rig.setViewMode(b.view);
+    if (!whole) return;
+    if (Math.abs(this.rig.explodeGoal - b.explode) > 0.002) void this.rig.animateExplode(b.explode);
+    void this.stage.resetView();
+  }
+
+  /** Closes the card. `refit`: the visitor closed it (not another move taking over): the view they had before it comes back. */
   close(refit = false) {
-    if (!this.openSpot) return;
+    if (!this.openSpot) { if (refit && this.before) this.giveBack(); return; }
     this.openToken++;
     this.openSpot = null;
     this.frameId = null;
@@ -346,7 +378,7 @@ export class Hotspots {
     this.rig.isolate(new Set());
     this.hidePanel();
     this.onChange?.(null);
-    if (refit) this.stage.refitWhole();
+    if (refit) this.giveBack();
   }
 
   private hidePanel() {
@@ -385,7 +417,7 @@ export class Hotspots {
     const r = this.panelRect;
     for (const s of this.spots) {
       const under = r.r > r.l && s !== this.openSpot && s.x > r.l - 14 && s.x < r.r + 14 && s.y > r.t - 14 && s.y < r.b + 14;
-      s.dot.style.visibility = s.behind || under || s.stacked ? 'hidden' : 'visible';
+      s.dot.style.visibility = s.behind || under || s.stacked || (this.out(s) && s !== this.openSpot) ? 'hidden' : 'visible';
       s.dot.classList.toggle('quiet', !!this.openSpot && s !== this.openSpot && (!!this.frameId || s.occluded));
     }
   }
@@ -405,7 +437,7 @@ export class Hotspots {
     const size = this.spots[0]?.dot.offsetWidth || 26;
     const live: Spot[] = [];
     const rank = (s: Spot) => (s === this.openSpot ? 0 : s.occluded ? 2 : 1);
-    for (const s of this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot) && !(this.frameId && s !== this.openSpot)).sort((a, b) => rank(a) - rank(b) || a.dist - b.dist)) {
+    for (const s of this.spots.filter((s) => !s.behind && (!this.out(s) || s === this.openSpot) && (!tour || s === this.openSpot) && !(this.frameId && s !== this.openSpot)).sort((a, b) => rank(a) - rank(b) || a.dist - b.dist)) {
       s.stacked = live.some((k) => Math.hypot(k.ax - s.ax, k.ay - s.ay) < size * (s.occluded ? 1 : 0.6));
       if (!s.stacked) live.push(s);
     }
@@ -432,7 +464,7 @@ export class Hotspots {
       const { top, bottom } = this.stage.insets;
       const lo = Math.max(edge, Math.min(top, h * 0.4) + 4), hi = h - Math.max(edge, Math.min(bottom, h * 0.5) - 4);
       for (const s of this.spots) {
-        if (s.behind || s.stacked || s.ax < -80 || s.ax > w + 80 || s.ay < -80 || s.ay > h + 80) continue;
+        if (s.behind || s.stacked || this.out(s) || s.ax < -80 || s.ax > w + 80 || s.ay < -80 || s.ay > h + 80) continue;
         s.x = Math.min(w - edge, Math.max(edge, s.x));
         s.y = Math.min(hi, Math.max(lo, s.y));
       }
@@ -441,6 +473,9 @@ export class Hotspots {
     if (!this.host.classList.contains('off')) for (const s of live) if (!s.dot.classList.contains('quiet') && Math.hypot(s.x - s.ax, s.y - s.ay) > 4) d += `M${s.ax.toFixed(1)},${s.ay.toFixed(1)}L${s.x.toFixed(1)},${s.y.toFixed(1)}`;
     this.ticks.setAttribute('d', d);
   }
+
+  /** True while the number would point at nothing. */
+  private out(s: Spot) { return s.covered || this.rig.removed(s.def.part); }
 
   private gapAt = -1;
   private gapPx = 0;
@@ -462,7 +497,10 @@ export class Hotspots {
       const dir = this.tmp.clone().sub(cam).normalize();
       this.raycaster.set(cam, dir);
       this.raycaster.far = dist - this.radius * 0.04;
-      const hit = this.raycaster.intersectObjects(pickables, false).length > 0;
+      const first = this.raycaster.intersectObjects(pickables, false).find((h) => h.point.z <= this.rig.cut.value.w), hit = !!first;
+      // a part inside the one in front (the fan in the nacelle, everything in a casing) keeps its number; one that stands behind it loses it
+      const by = first && this.rig.partOf(first.object)?.def, own = this.rig.parts.get(s.def.part)?.def;
+      s.covered = !!by && by.id !== s.def.part && (by.category === undefined || by.category !== own?.category) && resolveView(s.def.viewMode, s.def.ghost) === 'normal' && !this.rig.partBox(by.id).containsPoint(this.tmp);
       if (hit && !s.occluded) s.occludedSince = now;
       s.occluded = hit;
       s.dot.classList.toggle('occluded', hit);
@@ -472,7 +510,7 @@ export class Hotspots {
     // its own part or behind a guard (coupling, motor, baseplate) is never "seen", and a camera flight or an explode is not the visitor's.
     if (!o || this.stage.tweening) return;
     if (!o.occluded && this.seenAt < 0) this.seenAt = this.stage.handMoves;
-    if (this.autoClose && !this.frameId && o.occluded && this.seenAt >= 0 && this.stage.handMoves > this.seenAt && now - o.occludedSince > 500 && this.panel.classList.contains('open')) this.close();
+    if (this.autoClose && !this.frameId && o.occluded && this.seenAt >= 0 && this.stage.handMoves > this.seenAt && now - o.occludedSince > 500 && this.panel.classList.contains('open')) { this.close(); this.forget(); }
   }
 
   /** Extra room at the top of the stage (kept for the framing; the docked card no longer needs it). */

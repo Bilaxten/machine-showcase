@@ -9,7 +9,7 @@ export const lookHook: {
   /** Adds a surface shader to a material whose `userData.look` names one, on top of the rig's own changes. */
   patch?: (sh: Parameters<Material['onBeforeCompile']>[0], kind: string, mesh: Mesh) => void;
   /** Colour of a mesh's flat cut face, null = none. */
-  cap?: (m: Mesh, part: string, spool?: string) => string | null;
+  cap?: (m: Mesh, part: string, spool: string | undefined, cut: { value: Vector4 }) => string | null;
   /** Every frame: explode amount, section amount, opacity of the outer shell. */
   tick?: (explode: number, section: number, shell: number) => void;
 } = {};
@@ -434,6 +434,12 @@ export class Rig {
     return !!m && this.targetAlpha(m, this.viewMode) < 0.5;
   }
 
+  /** True while the view mode leaves the part out altogether (the casing in Casing off). */
+  removed(partId: string): boolean {
+    const m = this.parts.get(partId)?.meshes[0];
+    return !!m && this.targetAlpha(m, this.viewMode) < 0.02;
+  }
+
   /** True when a rotate animation spins this node about its own origin. */
   spins(obj: Object3D): boolean { return this.anims.some((a) => a.obj === obj && a.def.type === 'rotate'); }
 
@@ -623,9 +629,9 @@ export class Rig {
     });
   }
 
-  /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
-  obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {
-    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
+  /** Boxes the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
+  obstacleBoxes(t = this.explodeT): Box3[] {
+    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => this.partBox(id, t));
   }
 
   /** Bounding sphere of a part as it will be at explode amount `t`. */
@@ -885,7 +891,7 @@ export class Rig {
   private capTones = new Map<string, ShaderMaterial>();
   private addCap(m: Mesh) {
     if (!this.capMat) return;
-    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool) : undefined;
+    const def = this.owner.get(m), tone = lookHook.cap && def ? lookHook.cap(m, def.id, def.spool, this.cut) : undefined;
     if (tone === null) return;
     let mat = this.capMat;
     if (tone) {

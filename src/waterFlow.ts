@@ -14,7 +14,7 @@ import type { FlowDef, ViewMode } from './types';
  * discharge flange (vertical, on top). An illustration along computed paths, not a simulation.
  *
  * Normal view shows the streamlines only where they are outside the casing (the pipe stubs at both flanges, fading into the flange
- * faces); X-ray and Cutaway show the whole path. The speed follows the Run toggle (`rig.playing`) and the configurator (`speedFactor`,
+ * faces); X-ray and Cutaway show the whole path, and so does an open section: there the parts and their cut faces hide what lies behind them. The speed follows the Run toggle (`rig.playing`) and the configurator (`speedFactor`,
  * e.g. the motor size); explode hides the layer, as the lines would no longer match the parts.
  *
  * The geometry mirrors scripts/model/build-pump-set.mjs (metres, +X shaft, the impeller on the shaft at `X_PUMP`, the volute a spiral of
@@ -101,14 +101,15 @@ varying vec3 vCutPos;
 varying float vU; varying float vSide; varying float vLine; varying float vT; varying vec3 vCol; varying float vAmp; varying float vIn;
 ${FLOW_DASH_GLSL}
 void main() {
-  if (dot(vCutPos, uCut.xyz) > uCut.w) discard;
+  float past = uCut.w - dot(vCutPos, uCut.xyz);
+  if (past < 0.0) discard;
   vec3 dh = flowDash(vU, uPhase, uPeriod, vLine, uStreak);
-  // vIn: 1 on the part of the path that lies inside the casing (shown in X-ray and Cutaway, not in Normal)
+  // vIn: 1 on the part of the path that lies inside the casing (shown in X-ray, Cutaway and an open section, not in the closed machine)
   float shown = 1.0 - vIn * (1.0 - uInside);
   float edge = 1.0 - smoothstep(dh.z * 0.5, dh.z, abs(vSide));
   // vT: 0 at the ends of the path, 1 from 6 cm in (computed in metres, so a short stub is not all fade)
   float ends = smoothstep(0.0, 1.0, vT);
-  float a = uAlpha * vAmp * shown * (0.17 + 0.83 * dh.x) * edge * ends;
+  float a = uAlpha * vAmp * shown * (0.17 + 0.83 * dh.x) * edge * ends * smoothstep(0.0, 0.012, past); // a line that meets the section fades out just behind it
   if (a < 0.004) discard;
   // the head is lighter, the body keeps its hue (suction light cyan, discharge deep blue)
   vec3 col = mix(vCol, vec3(1.0), 0.04 + 0.4 * dh.y + 0.06 * dh.x);
@@ -166,7 +167,7 @@ export class WaterFlow implements FlowLayer {
   private phase = 0;
   /** Eased flow rate (0 while the pump stands, the speed factor while it runs). */
   flow = 0;
-  /** Eased 0-1: the streamlines inside the casing are shown (X-ray, Cutaway). */
+  /** Eased 0-1: the streamlines inside the casing are shown (X-ray, Cutaway, an open section). */
   private inside = 0;
   private mode: ViewMode = 'normal';
   /** Eased 0-1 share of the layer that remains while the model is exploded (the lines no longer match the parts). */
@@ -493,8 +494,6 @@ export class WaterFlow implements FlowLayer {
   setRegime() { /* a pump has no operating regimes; its speed follows the motor choice */ }
   setMode(mode: ViewMode) {
     this.mode = mode;
-    // in Normal the casing is opaque and hides what is inside; in X-ray and Cutaway the streamlines are drawn over the parts
-    this.mat.depthTest = mode === 'normal';
   }
 
   update(dt: number) {
@@ -504,7 +503,10 @@ export class WaterFlow implements FlowLayer {
     const k = rm ? 1 : 1 - Math.exp(-dt * 6);
     this.vis += (this.goalVis - this.vis) * k;
     if (Math.abs(this.goalVis - this.vis) < 0.002) this.vis = this.goalVis;
-    const goalInside = this.mode === 'normal' ? 0 : 1;
+    const cut = this.rig.sectionT > 0;
+    // the closed casing hides what is inside; X-ray and Cutaway draw the streamlines over the parts; in a section they run behind the cut faces
+    this.mat.depthTest = this.mode === 'normal' || (cut && this.mode !== 'xray');
+    const goalInside = this.mode === 'normal' && !cut ? 0 : 1;
     this.inside += (goalInside - this.inside) * k;
     if (Math.abs(this.inside - goalInside) < 0.002) this.inside = goalInside;
     this.fit += ((1 - MathUtils.smoothstep(this.rig.explodeT, 0.02, 0.2)) - this.fit) * k;

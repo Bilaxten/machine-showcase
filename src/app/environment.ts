@@ -64,10 +64,10 @@ export interface EnvironmentApi {
 /** Wide 3/4 shot in the hangar: low and ahead of the inlet, so the floor, the stand, the scale figure and the door read behind the engine. */
 export const hangarWide: View = { position: [-17.5, 1.4, 19.5], target: [0.8, -0.1, 0] };
 
-/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how far the real shadow on the floor gives way to the painted contact shadow, closed and opened (an opened machine throws a new shape, so its real shadow leads; the factory's pump stands on a plinth: its real shadow always leads). */
-const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; openGround: number }> = {
-  hangar: { exposure: -0.06, env: 0.02, ground: 0.86, openGround: 0.3 },
-  factory: { exposure: -0.16, env: -0.32, ground: 0.12, openGround: 0.12 },
+/** Per room: how far the exposure and the image-based light give way (negative: they rise), and how far the real shadow on the floor gives way to the painted contact shadow, closed and opened (an opened machine throws a new shape, so its real shadow leads; the factory's pump stands on a plinth: its real shadow always leads). gap: how high over the floor the camera stops. */
+const LOOK: Record<RoomId, { exposure: number; env: number; ground: number; openGround: number; gap: number }> = {
+  hangar: { exposure: -0.06, env: 0.02, ground: 0.86, openGround: 0.3, gap: 0.9 },
+  factory: { exposure: -0.16, env: -0.32, ground: 0.12, openGround: 0.12, gap: 0.13 },
 };
 /** Upright screens (the fitted home view): how much further out the factory's camera stands, so the discharge riser is not cut by the top edge. */
 const FACTORY_WIDEN = 1.0;
@@ -76,8 +76,6 @@ export const factoryWide: View = { position: [1.36, 0.78, 2.3], target: [0.0, 0.
 
 /** The hangar room eases in faster (95% at 0.25 s, 97% at 0.29 s at 60 fps; a long frame moves it by no more than 30%): once it is ready the switch must feel immediate. */
 const HANGAR_FADE_RATE = 12;
-/** Wing opacity seen from above its plane: it never hides the engine from a camera that looks down on it. */
-const ABOVE_OPACITY = 0.1;
 
 /** Studio / room environments: a toggle control, the hash, the bus event. The room (the turbofan's hangar, the pump set's factory) is a lazy chunk, preloaded in the background. */
 export function installEnvironment(app: App): EnvironmentApi {
@@ -315,8 +313,6 @@ export function installEnvironment(app: App): EnvironmentApi {
     const bareGoal = rig.viewMode === 'normal' ? 0 : 1;
     bare = Math.abs(bareGoal - bare) < 0.004 ? bareGoal : bare + (bareGoal - bare) * kh;
     sVis += (sGoal - sVis) * kh;
-    // a camera above the wing's plane sees it as a ghost: it never hides the engine from an orbit that goes over the top
-    const above = MathUtils.smoothstep(stage.camera.position.y - center.y, 1.2 * R, 1.75 * R);
     if (Math.abs(sGoal - sVis) < 0.004) sVis = sGoal;
     // one lighting for the product and the room: a little less light on the metal while the room is up (the hangar's inlet wall blows out otherwise; the factory stays calm and dark)
     if (roomLight) stage.scene.environment = hVis > 0.5 ? roomLight : studioLight; // both maps have one size: no material recompiles
@@ -326,18 +322,13 @@ export function installEnvironment(app: App): EnvironmentApi {
     if (hangar) {
       hangar.group.visible = hVis > 0.004 || hGoal > 0;
       hangar.showFigure(window.innerWidth / window.innerHeight >= 1.15); // upright tablet or phone: the figure would stand half out of the frame
-      hangar.setOpacity(hVis, sVis, 1 - (1 - ABOVE_OPACITY) * above);
+      // what stands between the camera and the machine goes, and the camera stays inside the walls (hangar-parts/clear.ts)
+      if (hVis > 0) hangar.clear.step(before < 0.5 ? 0 : dt, stage, rig.explodeT);
+      hangar.setOpacity(hVis, sVis);
       if ('setOpened' in hangar) hangar.setOpened(bare, MathUtils.smoothstep(rig.explodeT, 0, 1), movedBy);
       if (hVis !== before) { stage.setGround(hangar.floorY, hVis); stage.updateShadow(rig.bounds()); }
-      // the floor is a floor: an orbiting camera slides along it instead of passing through
-      if (hVis > 0.5) {
-        const f = hangar as Partial<Factory> & Room;
-        const cam = stage.camera.position;
-        if (f.roomFloorY !== undefined && f.bounds) { // the factory is a closed room: the camera stays inside its walls
-          const b = f.bounds;
-          cam.set(MathUtils.clamp(cam.x, b.x0 + 0.5, b.x1 - 0.5), MathUtils.clamp(cam.y, f.roomFloorY + 0.25, b.ceil - 0.4), MathUtils.clamp(cam.z, b.z0 + 0.45, b.z1 - 0.5));
-        } else if (cam.y < hangar.floorY + 0.9) cam.y = hangar.floorY + 0.9;
-      }
+      stage.room = hVis > 0.5 ? hangar.clear.hold : undefined;
+      stage.floorGap = hVis > 0.5 ? look.gap : 0;
     }
     const open = Math.max(0.6 * bare, MathUtils.smoothstep(rig.explodeT, 0, 0.5));
     stage.setGroundStrength(1 - MathUtils.lerp(look.ground, look.openGround, open) * hVis);

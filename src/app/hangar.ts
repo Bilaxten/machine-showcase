@@ -4,6 +4,7 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ClearView } from './hangar-parts/clear';
 import { fogify } from './hangar-parts/fog';
 import { glossFloor } from './hangar-parts/gloss';
 import { buildOutside } from './hangar-parts/outside';
@@ -59,8 +60,10 @@ export interface Hangar {
   group: Group;
   /** World height of the floor. */
   floorY: number;
-  /** room: floor, walls, roof, figure, the engine's contact shadow (0-1). stand: the wing and the pylon with their shadow (0-1); wing: how solid the wing is. */
-  setOpacity(room: number, stand: number, wing?: number): void;
+  /** room: floor, walls, roof, figure, the engine's contact shadow (0-1). stand: the wing and the pylon with their shadow (0-1). */
+  setOpacity(room: number, stand: number): void;
+  /** Fades what comes between the camera and the engine, and keeps the camera inside the hall. */
+  clear: ClearView;
   /** The opened engine: bare 0-1 (without its cowls: the pylon's mounts show), apart 0-1 (exploded: the floor stand), at: how far a part has moved along x (undefined: hidden). */
   setOpened(bare: number, apart: number, at: (part: string) => number | undefined): void;
   /** The scale figure shows (on) or stays away (a narrow screen would cut it in half). */
@@ -284,8 +287,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   }
   // high-bay lamps under the trusses, over the parts of the hall the strip lamps leave out
   for (const x of [-48, -28, -8, 12, 32, 52]) for (const z of [-14, 12, 38]) { L.push(place(new BoxGeometry(1.7, 0.08, 1.7), [x, CEIL - 3.75, z])); LB.push(place(new BoxGeometry(2, 0.4, 2), [x, CEIL - 3.5, z])); }
-  mk(merge(L), lampMat, -5);
-  mk(merge(LB), lampBody, -5);
+  const lamps = [mk(merge(L), lampMat, -5), mk(merge(LB), lampBody, -5)];
 
   await pause();
   // the wing and its pylon: the engine hangs from them
@@ -328,6 +330,16 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   for (const ob of ground.objects) group.add(ob);
   room.push(...ground.solid, ...ground.shadows);
 
+  await pause();
+  // the hall from floor to roof; the camera stays off the walls and under the crane
+  const inHall = (x: number, y0: number, y1: number, z0: number, z1: number) => new Box3(new Vector3(X0 + x, y0, Z0 + z0), new Vector3(X1 - x, y1, Z1 - z1)).translate(group.position);
+  const clear = new ClearView(inHall(0, 0, CEIL, 0, 0), inHall(2, 0.8, 27, 1.5, 2), 0.5);
+  for (const [i, p] of wing.pieces.entries()) clear.add(p, true, i === 1 ? 0.3 : undefined); // the pylon stays while it covers little: it carries the engine
+  clear.add([fig], true);
+  await pause();
+  clear.add(ground.inside);
+  clear.add(lamps);
+
   const standSet = new Set<Object3D>(standObjs);
   // Lit surfaces with no alpha in their maps are drawn opaque once fully faded in: blending the full-screen floor and the
   // stand every frame cost the hangar ~10 % of the frame rate against the studio. They turn transparent again for a fade.
@@ -338,17 +350,17 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
     const t = v < 0.999;
     if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; }
   };
-  let lastR = 0, lastS = 0, lastW = 1, bareK = 0, apartK = 0;
-  const wingMats = new Set<MeshStandardMaterial | MeshBasicMaterial>(wing.materials);
-  const setOpacity = (r: number, s: number, wk = lastW) => {
-    lastR = r; lastS = s; lastW = wk;
+  let lastR = 0, lastS = 0, bareK = 0, apartK = 0;
+  const setOpacity = (r: number, s: number) => {
+    lastR = r; lastS = s;
     for (const m of room) fade(m, r);
     lampMat.opacity = r; manOn.value = figOn ? r : 0;
     // the engine in the coat: the closed nacelle, the slimmer bare engine, nothing once it is in pieces
     mirrored.value = r * (1 - MathUtils.smoothstep(apartK, 0, 0.2)) * (1 - 0.45 * bareK); mirror.set(MIR.x * (1 - 0.12 * bareK), MIR.y * (1 - 0.42 * bareK));
     aoMat.opacity = r * (1 - 0.12 * bareK) * (1 - 0.3 * apartK); ao.scale.x = 1 + 0.75 * apartK;
     outside.apply(r, performance.now() / 1000); props.apply(r);
-    for (const m of stand) fade(m, wingMats.has(m) ? s * wk : s);
+    // on its way out the wing leaves no mark in the depth buffer: it would cut pieces out of an engine drawn after it (x-ray, cutaway)
+    for (const m of stand) { fade(m, s); if (solid.has(m)) m.depthWrite = !m.transparent; }
     for (const ch of group.children) ch.visible = ch === fill ? true : standSet.has(ch) ? s > 0.004 : ch === sign || ch === fig || ch === blob ? figOn && r > 0.004 : r > 0.004;
     fill.intensity = 2.3 * r; fill.color.set(0xc4c8cc); fill.groundColor.set(0x5a5c5f);
   };
@@ -356,7 +368,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
   setOpacity(0, 0);
 
   return {
-    group, floorY, setOpacity,
+    group, floorY, setOpacity, clear,
     setOpened(bare, apart, at) {
       const moved = Math.abs(bare - bareK) + Math.abs(apart - apartK) > 1e-4;
       bareK = bare; apartK = apart;
@@ -366,7 +378,7 @@ export async function buildHangar(o: HangarOptions, pause: () => Promise<void>):
     showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     dispose() {
       group.traverse((ob) => { const m = ob as Mesh; if (m.isMesh) m.geometry.dispose(); });
-      cradle.dispose(); aoMap.dispose(); aoMat.dispose();
+      clear.dispose(); cradle.dispose(); aoMap.dispose(); aoMat.dispose();
       for (const m of lightsMats) { (m as PointsMaterial).map?.dispose(); m.dispose(); }
       for (const m of [...room, ...stand]) { (m as MeshStandardMaterial).map?.dispose(); (m as MeshStandardMaterial).roughnessMap?.dispose(); m.dispose(); }
     },

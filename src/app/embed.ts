@@ -92,7 +92,7 @@ export function prepareEmbed(cfg: EmbedConfig): void {
 /** Dock and header elements of each tool (the ids the modules gave them). */
 const ELEMENTS: Record<EmbedTool, string[]> = {
   explode: ['btn-explode', '.explode-group .slider'], play: ['btn-motion'], view: ['view-seg', 'btn-viewmenu'], airflow: ['btn-airflow'], reset: ['btn-reset'],
-  tour: ['btn-tour'], env: ['btn-env'], engine: ['btn-engine'], story: ['btn-story'], dims: ['btn-dims', '#dims', '#dims-caption'], png: ['btn-png'], ar: ['btn-ar'], lang: ['#controls .lang'],
+  tour: ['btn-tour'], env: ['btn-env'], engine: ['btn-engine'], story: ['btn-story'], dims: ['btn-dims'], png: ['btn-png'], ar: ['btn-ar'], lang: ['#controls .lang'],
   about: ['btn-about'], help: ['btn-help'],
 };
 /** Shortcut key of each tool: a disabled tool's key does nothing. */

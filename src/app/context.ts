@@ -152,6 +152,8 @@ export interface DimensionsApi {
   toggle(): void;
   /** The configuration changed: the lines take the end points and values of the picked choices. */
   refresh(): void;
+  /** Fetches the code that draws the lines, ahead of the first press. */
+  load?(): void;
 }
 
 /** Story mode: a narrated walk through the machine (product.json `story`). */

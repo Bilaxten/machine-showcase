@@ -112,7 +112,7 @@ async function boot() {
   {
     // the closest the camera may come adapts to the smallest part of this product
     const smallest = Math.min(...product.parts.filter((p) => rig.parts.has(p.id)).map((p) => rig.partSphere(p.id).radius));
-    if (Number.isFinite(smallest)) stage.setMinDistance(Math.min(stage.controls.minDistance, Math.max(0.4, smallest * 1.8)));
+    if (Number.isFinite(smallest)) stage.setMinDistance(Math.min(stage.controls.minDistance, Math.max(0.28, smallest * 1.8)));
   }
   performance.mark('sc:rig');
   const hotspots = new Hotspots(stage, rig, product);
@@ -204,7 +204,7 @@ async function boot() {
   window.setTimeout(() => { $('loader').hidden = true; }, 900);
   // the poster has cross-faded to the live model: warm the hangar up in the background (idle slots, small steps), so choosing it later is instant
   window.setTimeout(() => { app.lod.whenFull(() => { window.setTimeout(() => { void app.environment.preload(); }, 1200); }); }, 1000); // after the lite -> full swap: the room's build and compile never share frames with it
-  window.setTimeout(() => app.lod.whenFull(() => window.setTimeout(() => app.airflow.warm(), 800)), 1500); // the same rule as the room: never inside the lite -> full swap
+  window.setTimeout(() => app.lod.whenFull(() => window.setTimeout(() => { app.airflow.warm(); app.dimensions.load?.(); }, 800)), 1500); // the same rule as the room: never inside the lite -> full swap
 
   // after the first frame, in the background: the see-through shader variants the selection isolation needs
   window.setTimeout(() => rig.warmIsolation(stage.renderer, stage.scene, stage.camera), 900);
