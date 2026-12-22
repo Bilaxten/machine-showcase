@@ -170,7 +170,8 @@ html[data-embed='1'] #story-invite { display: none !important; }
 @media (any-pointer: coarse) and (not (any-pointer: fine)) { #help [data-help='mouse'] { display: none; } }
 /* a device with both a mouse and a touch screen: the two lists side by side */
 @media (any-pointer: coarse) and (any-pointer: fine) and (min-width: 900px) {
-  #help { width: min(900px, calc(100vw - 48px)); display: grid !important; grid-template-columns: 1fr 1fr; column-gap: var(--s6); align-content: start; }
+  #help { width: min(900px, calc(100vw - 48px)); }
+  #help:not([hidden]) { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: var(--s6); align-content: start; }
   #help > h2, #help > .help-about { grid-column: 1 / -1; }
   #help section { margin: 0 !important; padding: 0 !important; border: 0 !important; order: 0; }
   #help [data-help='touch'] { order: 1; }
