@@ -414,7 +414,7 @@ try {
   // header credit line, no specs panel, no footer credit
   const cr = await S(page, () => { const c = document.getElementById('credit'); const as = [...c.querySelectorAll('a')]; return { text: c.textContent, links: as.map((a) => a.href), inFooter: !!document.querySelector('#controls #credit, #controls .credit'), top: !!c.closest('#top'), corner: c.getBoundingClientRect().right > window.innerWidth * 0.6 && c.getBoundingClientRect().top > window.innerHeight * 0.9 }; });
   const crOne = await S(page, () => { const c = document.getElementById('credit'); return c.getClientRects().length === 1 && c.scrollWidth <= c.clientWidth + 1 && c.getBoundingClientRect().height < 20; });
-  check('credit: "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0 as one small corner line outside the title block, title and licence linked', !cr.top && cr.corner && crOne && cr.text === '"Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0' && cr.links.length === 2 && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
+  check('credit: Based on "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0 as one small corner line outside the title block, title and licence linked', !cr.top && cr.corner && crOne && cr.text === 'Based on "Roll Royce Trent XWB Engine" by hakai315 · CC BY 4.0' /* the engine is our own rebuild: the line says so, like About */ && cr.links.length === 2 && cr.links[0].startsWith('https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine') && cr.links[1] === 'https://creativecommons.org/licenses/by/4.0/', JSON.stringify(cr));
   check('the credit footer under the controls bar is gone', !cr.inFooter);
   check('no specifications panel, tab or strings', (await page.locator('#specs-panel, #spec-list, #tab-specs').count()) === 0 && !/specifications|spec-list|specsTab/i.test(await page.evaluate(() => document.body.innerHTML)));
   check('Help & about is one header button (About is the menu\'s first item, no header About), not in the controls bar', await page.locator('#top #btn-help').count() === 1 && await page.locator('#top #btn-about').count() === 0 && await page.locator('#help #btn-about').count() === 1 && (await page.locator('#controls #btn-help').count()) === 0);
@@ -1199,6 +1199,7 @@ try {
   if (!FIREFOX && on('embed')) await part('embed', async () => (await import('./smoke-embed.mjs')).smokeEmbed({ newContext, url: server.url, check, watch, ready }));
   if (!FIREFOX && on('ar')) await part('ar', async () => (await import('./smoke-ar.mjs')).smokeAr({ newContext, url: server.url, check, watch, ready }));
   if (!FIREFOX && on('hangar')) await part('hangar', async () => (await import('./smoke-hangar.mjs')).smokeHangar({ newContext, url: server.url, check, watch, ready }));
+  if (!FIREFOX && !WEBKIT && on('use')) await part('use', async () => (await import('./smoke-use.mjs')).smokeUse({ newContext, check, url: server.url, ready, watch }));
   check('no console errors or warnings', problems.length === 0, problems.slice(0, 3).join(' | '));
 } catch (err) {
   console.error(err);

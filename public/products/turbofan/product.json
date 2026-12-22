@@ -37,7 +37,7 @@
   "credit": {
     "text": {
       "en": "\"Roll Royce Trent XWB Engine\" by hakai315, CC BY 4.0. Modified: own rebuild after the proportions of that model.",
-      "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: o modelin oranlarına göre yeniden kendimiz oluşturduk."
+      "tr": "\"Roll Royce Trent XWB Engine\", hakai315, CC BY 4.0. Değiştirildi: bu modelin oranlarını örnek alarak motoru kendimiz yeniden modelledik."
     },
     "url": "https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce",
     "title": "Roll Royce Trent XWB Engine",
@@ -49,7 +49,7 @@
     },
     "modified": {
       "en": "Own rebuild after the proportions of that model.",
-      "tr": "O modelin oranlarına göre yeniden kendimiz oluşturduk."
+      "tr": "Bu modelin oranlarını örnek alarak motoru kendimiz yeniden modelledik."
     },
     "environment": {
       "env": "hangar",
@@ -955,7 +955,7 @@
         },
         "value": {
           "en": "1.07 to 1.08 MB",
-          "tr": "1,07 ile 1,08 MB"
+          "tr": "1,07 ila 1,08 MB"
         }
       },
       {
@@ -965,7 +965,7 @@
         },
         "value": {
           "en": "0.9 to 2.0 s",
-          "tr": "0,9 ile 2,0 sn"
+          "tr": "0,9 ila 2,0 sn"
         }
       },
       {
@@ -1340,11 +1340,11 @@
     "caption": {
       "en": "Real Trent XWB-84 values (Rolls-Royce / EASA), not the scale of this model. The lines span the model's matching feature.",
       "tr": "Gerçek Trent XWB-84 değerleri (Rolls-Royce / EASA); bu modelin ölçeği değildir. Çizgiler modeldeki ilgili parçayı kapsar."
-    },
+    }, "short": {"en": "Real engine values, not this model’s scale.", "tr": "Gerçek motorun değerleri; modelin ölçeği değil."},
     "items": [
       {
         "id": "length",
-        "label": {"en": "Overall length", "tr": "Toplam uzunluk"},
+        "label": {"en": "Bare engine, flange to flange", "tr": "Çıplak motor, flanştan flanşa"},
         "a": [-3.517, -1.2, 0],
         "b": [2.666, -1.2, 0],
         "offset": [0, -2.7, 0],
@@ -1510,7 +1510,7 @@
         },
         "caption": {
           "en": "Most of that air never enters the core. It flows around it, and this cool bypass stream makes most of the thrust.",
-          "tr": "Bu havanın büyük kısmı çekirdeğe hiç girmez, çevresinden akar. İtkinin büyük bölümünü bu soğuk akış üretir."
+          "tr": "Bu havanın büyük kısmı çekirdeğe hiç girmez, çevresinden akar. İtkinin büyük bölümünü bu bypass akımı üretir."
         }
       },
       {
@@ -1591,7 +1591,7 @@
         },
         "caption": {
           "en": "Hot core gas and cool bypass air leave together at the rear. Air thrown backward is what pushes the engine forward.",
-          "tr": "Sıcak çekirdek gazı ve soğuk akış arkadan birlikte çıkar. Geriye doğru atılan hava, motoru ileri iter."
+          "tr": "Sıcak çekirdek gazı ve bypass akımı arkadan birlikte çıkar. Geriye doğru atılan hava, motoru ileri iter."
         }
       }
     ]

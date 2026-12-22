@@ -113,6 +113,19 @@ export function installCards(app: App): CardsApi {
   mount($('hs-panel'));
   mount($('info-detail'));
 
+  // a phone card cut short says so: the peek clamps the text to a few lines, and the rest is one tap away (the sheet's full height)
+  {
+    const body = $('info-body'), more = document.createElement('button');
+    more.type = 'button'; more.className = 'card-more'; more.hidden = true;
+    body.after(more);
+    // the link takes one of the text's lines, so the buttons under it stay where they were
+    const check = () => { more.textContent = tn('sheetExpand', app.lang); body.classList.remove('cut'); const cut = !!body.clientHeight && body.scrollHeight > body.clientHeight + 2; more.hidden = !cut; body.classList.toggle('cut', cut); };
+    more.addEventListener('click', () => app.sheet.setOpen(true, 'full'));
+    new ResizeObserver(check).observe(body);
+    new MutationObserver(check).observe(body, { childList: true, characterData: true, subtree: true });
+    app.bus.on('lang', check);
+  }
+
   const specsOf = (id: string): SpecDef[] => (product.specs ?? []).filter((s) => !s.hotspot || s.hotspot === id);
 
   const buildSpecBlock = (specs: SpecDef[], real: boolean) => {

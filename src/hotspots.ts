@@ -21,6 +21,9 @@ interface Spot {
   behind: boolean;
   occluded: boolean;
   occludedSince: number;
+  /** Left out: on top of a nearer number, or behind the machine right beside one. */
+  stacked: boolean;
+  dist: number;
 }
 
 export interface OpenOptions {
@@ -125,19 +128,46 @@ export class Hotspots {
       dot.className = 'hs-dot';
       dot.textContent = String(i + 1);
       dot.dataset.id = def.id;
-      dot.addEventListener('click', (e) => { e.stopPropagation(); this.toggle(def.id); });
+      dot.addEventListener('click', (e) => { e.stopPropagation(); if (!this.passedOn) this.toggle(def.id); });
       dot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.onHover?.(def.part); });
       dot.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.onHover?.(null); });
       this.host.appendChild(dot);
-      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, ax: 0, ay: 0, behind: false, occluded: false, occludedSince: 0 });
+      this.spots.push({ def, n: i + 1, anchor, local, obj: part?.obj ?? null, dot, x: 0, y: 0, ax: 0, ay: 0, behind: false, occluded: false, occludedSince: 0, stacked: false, dist: 0 });
+      dot.addEventListener('wheel', (e) => { e.preventDefault(); stage.renderer.domElement.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
     });
     this.relabel();
+    this.passToView();
     this.panel.querySelector('.hs-close')!.addEventListener('click', () => this.close(true));
     // the layout turned between phone and desktop with a card open (a phone rotated): frame the part again for the free area it has now
     mobileQuery.addEventListener('change', () => {
       const s = this.openSpot;
       if (s && document.body.dataset.mode !== 'tour') void this.open(s.def.id, { instant: true, frame: this.frameId ?? undefined, explode: this.rig.explodeT * 100 });
     });
+  }
+
+  /** The last press on a number went on to the 3D view (a drag or a pinch), so it opens no card. */
+  private passedOn = false;
+
+  /**
+   * The numbers must not block the view. A press on one stays a press on the number until the pointer moves, or a second finger comes
+   * down; from then on it is the view's: the canvas is handed the press and captures the pointer (orbit, pan, pinch).
+   */
+  private passToView() {
+    const down = new Set<number>();
+    let held: PointerEvent[] = [];
+    const pass = () => {
+      this.passedOn ||= held.length > 0;
+      for (const e of held.splice(0)) this.stage.renderer.domElement.dispatchEvent(new PointerEvent('pointerdown', e));
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted) return;
+      if (e.isPrimary) { down.clear(); held = []; this.passedOn = false; }
+      down.add(e.pointerId);
+      if (this.host.contains(e.target as Node) && e.button === 0) held.push(e);
+      if (down.size > 1) pass();
+    }, true);
+    window.addEventListener('pointermove', (e) => { if (held.some((h) => h.pointerId === e.pointerId && Math.hypot(e.clientX - h.clientX, e.clientY - h.clientY) > 6)) pass(); }, true);
+    for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, (e) => { down.delete(e.pointerId); held = held.filter((h) => h.pointerId !== e.pointerId); }, true);
   }
 
   /** A part now shows another node (configurator): spots anchored to it follow, and a centred anchor is measured again on the new node. */
@@ -337,6 +367,7 @@ export class Hotspots {
     const cam = this.stage.camera;
     for (const s of this.spots) {
       this.worldOf(s, this.tmp);
+      s.dist = cam.position.distanceTo(this.tmp);
       this.tmp.project(cam);
       s.behind = this.tmp.z > 1;
       s.ax = s.x = (this.tmp.x * 0.5 + 0.5) * w;
@@ -354,7 +385,7 @@ export class Hotspots {
     const r = this.panelRect;
     for (const s of this.spots) {
       const under = r.r > r.l && s !== this.openSpot && s.x > r.l - 14 && s.x < r.r + 14 && s.y > r.t - 14 && s.y < r.b + 14;
-      s.dot.style.visibility = s.behind || under ? 'hidden' : 'visible';
+      s.dot.style.visibility = s.behind || under || s.stacked ? 'hidden' : 'visible';
       s.dot.classList.toggle('quiet', !!this.openSpot && s !== this.openSpot && (!!this.frameId || s.occluded));
     }
   }
@@ -370,7 +401,15 @@ export class Hotspots {
     // a phone asks for more: the 40 px touch areas of two dots never overlap (--hs-gap, src/ui4.css)
     const phone = window.matchMedia('(max-width: 720px)').matches;
     const gap = Math.max(DOT_GAP, (this.spots[0]?.dot.offsetWidth || 26) + 6, phone ? this.touchGap() : 0);
-    const live = this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot) && !(this.frameId && s !== this.openSpot));
+    // numbers that pile up (seen from the front) are thinned out, not spread: the open one stays, then those in plain sight, the nearest first
+    const size = this.spots[0]?.dot.offsetWidth || 26;
+    const live: Spot[] = [];
+    const rank = (s: Spot) => (s === this.openSpot ? 0 : s.occluded ? 2 : 1);
+    for (const s of this.spots.filter((s) => !s.behind && (!tour || s === this.openSpot) && !(this.frameId && s !== this.openSpot)).sort((a, b) => rank(a) - rank(b) || a.dist - b.dist)) {
+      s.stacked = live.some((k) => Math.hypot(k.ax - s.ax, k.ay - s.ay) < size * (s.occluded ? 1 : 0.6));
+      if (!s.stacked) live.push(s);
+    }
+    live.sort((a, b) => a.n - b.n);
     for (let it = 0; it < 24; it++) {
       let moved = false;
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
@@ -393,7 +432,7 @@ export class Hotspots {
       const { top, bottom } = this.stage.insets;
       const lo = Math.max(edge, Math.min(top, h * 0.4) + 4), hi = h - Math.max(edge, Math.min(bottom, h * 0.5) - 4);
       for (const s of this.spots) {
-        if (s.behind || s.ax < -80 || s.ax > w + 80 || s.ay < -80 || s.ay > h + 80) continue;
+        if (s.behind || s.stacked || s.ax < -80 || s.ax > w + 80 || s.ay < -80 || s.ay > h + 80) continue;
         s.x = Math.min(w - edge, Math.max(edge, s.x));
         s.y = Math.min(hi, Math.max(lo, s.y));
       }

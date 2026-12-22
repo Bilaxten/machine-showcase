@@ -120,7 +120,7 @@ export async function smokeDims({ newContext, url, check, watch, ready }) {
   await page.waitForFunction(() => !document.body.classList.contains('lang-swap'), null, { timeout: 4000 });
   await page.waitForTimeout(500);
   const tr = await page.evaluate(() => ({ btn: document.querySelector('#btn-dims .lbl').textContent, keys: [...document.querySelectorAll('#dims .dim-key')].map((e) => e.textContent), cap: document.getElementById('dims-caption').textContent }));
-  check('dims: TR labels, button and caption', tr.btn === 'Ölçüler' && tr.keys.includes('Toplam uzunluk') && tr.keys.includes('Fan çapı') && /Gerçek Trent/.test(tr.cap), JSON.stringify(tr));
+  check('dims: TR labels, button and caption', tr.btn === 'Ölçüler' && tr.keys.includes('Çıplak motor, flanştan flanşa') /* the figure is the bare engine, not the nacelle */ && tr.keys.includes('Fan çapı') && /Gerçek Trent/.test(tr.cap), JSON.stringify(tr));
   await page.keyboard.press('m');
   await page.waitForTimeout(300);
   check('dims: key M switches the lines off', await page.evaluate(() => document.getElementById('dims').hidden && !location.hash.includes('dims')));

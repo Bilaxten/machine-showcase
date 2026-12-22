@@ -83,7 +83,8 @@ export function buildAbout(app: App, opened = false): void {
     section(num(), tu('aboutWhat', lang), p(productLabel(product, 'aboutWhat', lang, tu('aboutWhatText', lang))), ...(a.model ? [p(t(a.model, lang))] : []));
     // performance: the measured rows and the live ones (no notes under them)
     if (a.performance?.length) {
-      const figures = a.performance.map((row) => {
+      // a size the build did not write (no build-stats.json on this server) has no row, never a dash
+      const figures = a.performance.filter((row) => !row.stat || stats).map((row) => {
         const dd = document.createElement('span');
         dd.className = 'tabular';
         if (row.live) dd.dataset.live = row.live;

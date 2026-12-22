@@ -519,7 +519,7 @@
       },
       "body": {
         "en": "The shaft carries the motor torque to the impeller. It turns in bearings inside the bearing bracket, and a seal where it leaves the casing keeps the water in.",
-        "tr": "Mil, motor torkunu çarka taşır. Yatak gövdesinin içindeki yataklarda döner; gövdeden çıktığı yerdeki conta suyu içeride tutar."
+        "tr": "Mil, motor torkunu çarka taşır. Yatak gövdesinin içindeki yataklarda döner; gövdeden çıktığı yerdeki salmastra suyu içeride tutar."
       },
       "view": {
         "position": [
@@ -935,9 +935,9 @@
   ],
   "dimensions": {
     "caption": {
-      "en": "Nominal size of this 3D model (1 unit = 1 m), not a catalogue datasheet.",
-      "tr": "Bu 3B modelin nominal ölçüsüdür (1 birim = 1 m); katalog verisi değildir."
-    },
+      "en": "Nominal size of this 3D model, not a catalogue datasheet.",
+      "tr": "Bu 3B modelin nominal ölçüsüdür; katalog verisi değildir."
+    }, "short": {"en": "Nominal size of this 3D model.", "tr": "Bu 3B modelin nominal ölçüsü."},
     "items": [
       {
         "id": "length",
@@ -976,7 +976,7 @@
           "en": "Nominal size of this 3D model",
           "tr": "Bu 3B modelin nominal ölçüsü"
         },
-        "quote": {"en": "Baseplate end to suction flange face, in the model (1 unit = 1 m).", "tr": "Taban şasisinin ucundan emiş flanşının yüzüne, modelde (1 birim = 1 m)."}
+        "quote": {"en": "Baseplate end to suction flange face, in the model.", "tr": "Taban şasisinin ucundan emiş flanşının yüzüne, modelde."}
       },
       {
         "id": "height",
@@ -1015,7 +1015,7 @@
           "en": "Nominal size of this 3D model",
           "tr": "Bu 3B modelin nominal ölçüsü"
         },
-        "quote": {"en": "Floor to the discharge flange face, in the model (1 unit = 1 m).", "tr": "Zeminden basma flanşının yüzüne, modelde (1 birim = 1 m)."}
+        "quote": {"en": "Floor to the discharge flange face, in the model.", "tr": "Zeminden basma flanşının yüzüne, modelde."}
       },
       {
         "id": "axis",
@@ -1054,7 +1054,7 @@
           "en": "Nominal size of this 3D model",
           "tr": "Bu 3B modelin nominal ölçüsü"
         },
-        "quote": {"en": "Floor to the shaft axis, in the model (1 unit = 1 m).", "tr": "Zeminden mil eksenine, modelde (1 birim = 1 m)."}
+        "quote": {"en": "Floor to the shaft axis, in the model.", "tr": "Zeminden mil eksenine, modelde."}
       }
     ]
   },

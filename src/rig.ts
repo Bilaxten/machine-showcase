@@ -762,7 +762,7 @@ export class Rig {
     if (t <= 0) { this.cut.value.set(0, 0, 1, 1e5); this.updateCaps(); return; }
     if (this.sectionBox.isEmpty()) this.sectionBox.copy(this.bounds());
     const c = this.sectionBox.getCenter(new Vector3()), size = this.sectionBox.getSize(new Vector3());
-    const r = Math.max(size.y, size.z) / 2;
+    const r = size.z / 2; // across the cut itself: the height would leave the first quarter of the slider empty on a tall machine
     this.cut.value.set(0, 0, 1, c.z + r * 1.02 * (1 - t));
     if (!this.caps.length) this.buildCaps();
     this.updateCaps();

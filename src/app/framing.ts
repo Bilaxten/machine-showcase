@@ -65,6 +65,9 @@ export function installFraming(app: App): FramingApi {
       let edge = (mobile || isPhoneDock()) && mode === 'tour' ? Infinity : at(controls); // phones, also held sideways: the dock steps aside for the tour card
       if (tour.state !== 'idle' || app.story.active) edge = Math.min(edge, at(tourEl));
       bottom = Math.max(0, h - edge + 8);
+      // the dimension note sits above the bar: the machine and its lines stay clear of it
+      const note = document.getElementById('dims-caption');
+      if (mode === 'free' && note && !note.hidden) bottom = Math.max(bottom, h - note.offsetTop + 4);
       if (!mobile && mode === 'free') {
         if (!partsPanel.classList.contains('collapsed')) left = partsPanel.offsetLeft + partsPanel.offsetWidth + 8;
       }

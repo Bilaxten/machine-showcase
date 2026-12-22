@@ -109,7 +109,7 @@ h3 { font: 600 24px/1.15 var(--display); letter-spacing: 0.01em; margin-bottom: 
 .step-n { display: block; font: 500 14px/1 var(--mono); color: var(--accent-text); margin-bottom: 14px; }
 .steps p { color: var(--text-2); font-size: 16px; }
 .code { margin: 16px 0 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); overflow-x: auto; font: 500 12.5px/1.6 var(--mono); color: var(--text-2); }
-.code code { font: inherit; white-space: pre; }
+.code code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* closing call */
 .cta { padding-top: clamp(72px, 10vw, 128px); }

@@ -27,6 +27,8 @@ a { color: inherit; }
 .bar { position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--gut); pointer-events: none; }
 .bar > * { pointer-events: auto; }
 html[data-embed='1'] .bar { display: none; }
+/* the answer to "Request a quote" grows the last panel upwards: scroll anchoring would pull the page up after it */
+html { overflow-anchor: none; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 600 22px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); text-decoration: none; }
 .brand i { width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; }
 .lang { display: flex; }
@@ -55,7 +57,7 @@ html[data-layout='bottom'] .stage::after { opacity: 1; }
 /* the taken-apart moment is the key one: it gets more road */
 .beat[data-beat='apart'] { height: calc(var(--beat) * 1.5); }
 html[data-layout='side'] .beat[data-side='right'] { justify-content: flex-end; }
-.panel { width: min(440px, 100%); pointer-events: auto; will-change: opacity; text-shadow: 0 1px 14px rgba(27, 28, 31, 0.7); }
+.panel { width: min(440px, 100%, 46vw - var(--gut) - 8px); pointer-events: auto; will-change: opacity; text-shadow: 0 1px 14px rgba(27, 28, 31, 0.7); }
 .panel h1, .panel h2 { font: 600 clamp(44px, 4.4vw, 64px)/0.98 var(--display); letter-spacing: 0.005em; text-wrap: balance; margin-bottom: 16px; }
 .panel p { font-size: 18px; line-height: 1.55; color: var(--text-2); max-width: 38ch; margin-bottom: 12px; text-wrap: pretty; }
 .panel p.kick { font: 500 11.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); margin-bottom: 14px; }
@@ -85,6 +87,16 @@ html[data-scrolled] .hint { opacity: 0; }
 .credit { position: fixed; left: var(--gut); right: var(--gut); bottom: 10px; z-index: 5; margin: 0; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 0.85; text-shadow: 0 1px 8px rgba(27, 28, 31, 0.9); pointer-events: none; }
 .credit a { color: inherit; text-decoration: none; pointer-events: auto; }
 .credit a:hover { text-decoration: underline; }
+
+/* a phone held sideways: smaller type, so every chapter fits between the header and the credit line */
+@media (max-height: 500px) {
+  html[data-layout='side'] .panel h1, html[data-layout='side'] .panel h2 { font-size: 32px; margin-bottom: 8px; }
+  html[data-layout='side'] .panel p { font-size: 14px; line-height: 1.45; margin-bottom: 6px; }
+  html[data-layout='side'] .panel p.kick { margin-bottom: 8px; }
+  html[data-layout='side'] .panel p.hint { margin-top: 8px; }
+  html[data-layout='side'] .acts { margin-top: 12px; gap: 8px; }
+  html[data-layout='side'] .btn { min-height: 44px; padding: 0 14px; }
+}
 
 /* narrow and portrait screens: the text takes the lower third, over the soft scrim */
 /* the panel rests 96 px above the foot of the screen (the middle beats are 10vh taller than the screen, so they get 5vh more), clear of the credit line */

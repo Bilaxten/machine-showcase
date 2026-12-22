@@ -289,6 +289,7 @@ export interface DimensionDef {
 export interface DimensionsDef {
   /** Note shown while the lines are on: the model is not built to scale, the values are the real machine's. */
   caption: L;
+  short?: L;
   items: DimensionDef[];
 }
 

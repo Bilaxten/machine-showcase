@@ -112,7 +112,7 @@ const v2 = {
     storyInvite: 'Watch how thrust is made in {s} seconds, then tour each part',
     storyPrev: 'Previous step', storyNext: 'Next step', storyPause: 'Pause story', storyPlay: 'Resume story', storyReplay: 'Watch again', storyClose: 'Close story',
     storyStep: 'Step',
-    regimeLabel: 'Operating mode', sectionLabel: 'Slice', sectionOff: 'Off', engineControls: 'Thrust and slice controls', engineBtn: 'Thrust & slice',
+    regimeLabel: 'Operating mode', sectionLabel: 'Section', sectionOff: 'Off', engineControls: 'Thrust and section controls', engineBtn: 'Thrust & section',
     dimsBtn: 'Dimensions', dimsOn: 'Dimensions on', dimsOff: 'Dimensions off',
   },
   tr: {
@@ -143,7 +143,7 @@ const ex = {
     arBtn: 'View in AR', arTitle: 'See it in your space', arAbout: 'AR', tool_ar: 'View in AR',
     arHint: 'Point at the floor and move slowly', arMove: 'Tap to move', arClose: 'Close AR', arDenied: 'AR needs camera permission', arFailed: 'AR could not start',
     tool_explode: 'Explode', tool_play: 'Spin / run', tool_view: 'View mode', tool_airflow: 'Airflow', tool_reset: 'Reset', tool_tour: 'Tour', tool_env: 'Environment',
-    tool_engine: 'Thrust & slice', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
+    tool_engine: 'Thrust & section', tool_story: 'Story', tool_dims: 'Dimensions', tool_png: 'Save PNG', tool_lang: 'Language switch', tool_about: 'About', tool_help: 'Help',
   },
   tr: {
     shareLabel: 'Paylaş', shareVia: 'Şununla paylaş…', shareQr: 'Bu görünümün QR kodu', shareTitle: 'Bu görünümü paylaş',

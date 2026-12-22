@@ -147,7 +147,7 @@
       var l = document.getElementById('loader'), e = window.__early, q = new URLSearchParams(location.search);
       var pm = e && e.man && e.man.products[q.get('product') || e.man.def];
       if (!l || !pm || typeof pm.po !== 'string') return;
-      if (/[#&](hotspot|explode|tour|airflow|section|dims|env|cam)=/.test(location.hash) || (/[#&]view=/.test(location.hash) && !/[#&]sw=1/.test(location.hash))) return;
+      if (/[#&](hotspot|explode|tour|airflow|section|dims|regime|env|cam)=/.test(location.hash) || (/[#&]view=/.test(location.hash) && !/[#&]sw=1/.test(location.hash))) return;
       var r = innerWidth / innerHeight, kind = q.get('embed') === '1' ? 'embed' : r < 0.55 ? 'phone' : r < 1 ? 'portrait' : 'desktop';
       var fig = document.createElement('div'), img = new Image();
       fig.className = 'poster'; img.alt = ''; img.dataset.still = pm.po + kind + '.webp'; img.decoding = 'async'; img.setAttribute('fetchpriority', 'high');

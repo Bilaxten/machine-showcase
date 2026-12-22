@@ -125,6 +125,7 @@ export interface RegimesApi {
   readonly has: boolean;
   /** Id of the active regime (product.json `regimes`). */
   readonly current: string | null;
+  readonly changed: boolean;
   /** Switch regime: the fan, the airflow and the hot-section tint ease to the new factors (`instant`: no easing). */
   set(id: string, instant?: boolean): void;
   /** Back to the regime the product opens in. */

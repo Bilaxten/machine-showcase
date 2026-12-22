@@ -11,10 +11,12 @@ export function installUrl(app: App): UrlApi {
   const { partsPanel } = app.el;
 
   let hashTimer = 0;
+  /** Until the link has been read, nothing writes the address: a module's own start-up write would wipe the keys the link came with. */
+  let read = false;
   /** Extra keys other modules put in the link of the viewer (the room), added when the hash is written. */
   const decorators: ((p: URLSearchParams) => void)[] = [];
   const commit = () => {
-    if (idle()) return; // a paused copy behind the other product never touches the address
+    if (idle() || !read) return; // a paused copy behind the other product never touches the address
     const p = new URLSearchParams();
     // the intro only carries the language: the viewer state (view, airflow) is not chosen yet, and writing it here
     // made Inspect read `airflow=0` as the visitor's choice and open without the default airflow
@@ -36,6 +38,7 @@ export function installUrl(app: App): UrlApi {
     if (app.section.value > 0) p.set('section', String(Math.round(app.section.value * 100)));
     if (tour.state === 'active') p.set('tour', String(tour.index + 1));
     else if (app.story?.active) p.set('tour', '0'); // the story chapter comes before the first part
+    if (app.regimes.changed) p.set('regime', app.regimes.current!);
     if (app.lang !== defaultLang()) p.set('lang', app.lang);
     for (const d of decorators) d(p);
     const h = p.toString();
@@ -72,6 +75,7 @@ export function installUrl(app: App): UrlApi {
 
   const applyHash = async (instant: boolean) => {
     const h = readHash();
+    read = true;
     const wantLang: Lang = langFrom(h);
     if (wantLang !== app.lang) { app.lang = wantLang; applyI18n(app.lang); app.text.setText(); }
     const view = h.get('view');
@@ -82,7 +86,13 @@ export function installUrl(app: App): UrlApi {
     if (h.has('explode') && Number.isFinite(ex)) rig.setExplode(ex / 100);
     if (h.has('dims')) app.dimensions.set(h.get('dims') === '1');
     const sec = Number(h.get('section'));
-    if (h.has('section') && Number.isFinite(sec)) void app.section.set(sec / 100, instant);
+    if (h.has('section') && Number.isFinite(sec)) {
+      void app.section.set(sec / 100, instant);
+      // a shared cut arrives with its slider
+      if (sec > 0 && app.el.controls.dataset.eng !== 'open') document.getElementById('btn-engine')?.click();
+    }
+    const regime = h.get('regime');
+    if (regime) app.regimes.set(regime, instant);
     const tourStep = Number(h.get('tour'));
     if (h.has('tour') && Number.isInteger(tourStep) && tourStep >= 1 && tour.length) { app.modes.startTour(tourStep - 1, instant); return; }
     if (h.get('tour') === '0' && app.story.has) { app.modes.startTour(); return; }

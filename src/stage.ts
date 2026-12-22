@@ -131,6 +131,8 @@ export class Stage {
   private lift = 0;
   /** True while the camera follows the auto-framed home view (nothing has been moved by hand). */
   homeActive = true;
+  /** Points beside the model (dimension lines) that the home framing holds too. */
+  include: Vector3[] = [];
   /** Parts the camera must keep its distance from, so none ever fills the screen. */
   obstacles: Ball[] = [];
   /** The model's box at an explode amount (main.ts, cached per amount): the explode framing plans with it. */
@@ -504,6 +506,13 @@ export class Stage {
     const off = this.homePose.position.clone().sub(this.homePose.target);
     const grow = this.fitBoxDistance(box, this.homeDir) / this.fitBoxDistance(ref, this.homeDir);
     const target = this.homePose.target.clone().add(box.getCenter(new Vector3()).sub(ref.getCenter(new Vector3())));
+    if (this.include.length && !t) {
+      const c = box.getCenter(new Vector3()), dir = this.homeIsBase && this.easing() && window.matchMedia('(orientation: portrait)').matches ? this.phoneDir() : this.homeDir;
+      const pts = [...(this.surfaceAt?.(0) ?? boxCorners(box)), ...this.include];
+      let d = this.fitPointsDistance(pts, dir, 0.94, c);
+      for (let k = 0; k < 3; k++) { c.add(this.silhouetteShift(pts, dir, c, d)); d = this.fitPointsDistance(pts, dir, 0.94, c); }
+      return { position: c.clone().addScaledVector(dir, d / this.frameScale()).toArray(), target: c.toArray() };
+    }
     // a portrait tablet (iPad 768 wide: the open parts panel leaves a narrow free area) gets the same fit: the authored pose left the engine at about 40 % of the width
     if (this.easing()) {
       // phone (portrait, or landscape: a short screen): the free area is the limit and the authored distance (fitted for the desktop free area) leaves the

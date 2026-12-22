@@ -100,7 +100,8 @@ async function boot() {
         if (qo.demo) {
           const b = el('button', 'btn', qo.label) as HTMLButtonElement;
           b.type = 'button';
-          b.addEventListener('click', () => { note.textContent = qo.note; });
+          // the answer makes the panel taller: the machine gives it room, and the page stays where it is (overflow-anchor, story.css)
+          b.addEventListener('click', () => { note.textContent = qo.note; remeasure(); });
           acts.append(b);
         } else {
           const a = el('a', 'btn', qo.label) as HTMLAnchorElement;
@@ -149,9 +150,12 @@ async function boot() {
       // a panel is gone before it reaches the header (logo, language) or the credit line: text never overlaps them
       if (!hosted && !rm) {
         const r = panel.getBoundingClientRect();
-        o *= smooth(62, 132, r.top) * smooth(vh - 26, vh - 62, r.bottom);
+        // where the panel rests when its own chapter is on screen: nothing fades a panel that is at (or near) that place, so every chapter reads in full at rest on any screen
+        const rest = root.dataset.layout === 'bottom' ? vh - 96 - vh * 0.05 - r.height : (vh - r.height) / 2;
+        const top = Math.min(132, rest - 8), low = Math.max(vh - 62, rest + r.height + 8);
+        o *= smooth(top - 70, top, r.top) * smooth(low + 36, low, r.bottom);
         // phone: the text sits under the machine, so it is gone before its top reaches the machine's free area
-        if (phoneBox && phoneBox.b > 0 && phoneBox.b < vh) o *= smooth(phoneBox.b - 4, phoneBox.b + 28, r.top);
+        if (phoneBox && phoneBox.b > 0 && phoneBox.b < vh) { const b = Math.min(phoneBox.b + 28, rest - 8); o *= smooth(b - 32, b, r.top); }
       }
       presence[i] = o;
       panel.style.opacity = o.toFixed(3);
@@ -259,6 +263,7 @@ async function boot() {
   }
 
   build();
+  remeasure = measure;
   if (!hosted) addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', () => requestAnimationFrame(measure));
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { scene?.setProgress(progress, true); fade(); });
@@ -298,6 +303,7 @@ async function boot() {
 }
 
 let fade: () => void = () => undefined;
+let remeasure: () => void = () => undefined;
 
 declare global { interface Window { __story?: { info(): Record<string, unknown>; resetStats(): void; pick(x: number, y: number): string | null } } }
 

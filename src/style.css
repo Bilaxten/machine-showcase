@@ -634,8 +634,8 @@ kbd { min-width: 26px; padding: 2px 6px; text-align: center; font-family: var(--
 
 /* ---------- phone landscape (wide but short): a slim header and bar give the model the height ---------- */
 @media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) {
-  /* no room for the story invitation next to a card on a phone held sideways: Story stays in the header */
-  #story-invite { display: none; }
+  #story-invite { bottom: calc(var(--ctl-bottom) + var(--ctl-h) + 4px); }
+  .hs-panel .card-actions { box-shadow: 0 -12px 12px -2px var(--surface); }
   :root { --ctl-bottom: max(10px, var(--safe-b), var(--credit-room, 0px)); --ctl-h: 52px; --panel-top-min: 56px; }
   #top { padding-top: max(10px, var(--safe-t)); }
   h1 { font-size: 20px; }
@@ -1017,3 +1017,17 @@ button, a, label, summary, [role='tab'], [role='button'], .hs-dot { touch-action
 /* touch screens: a question mark (the help lists the gestures), not a keyboard */
 .ic-touch { display: none; }
 @media (pointer: coarse) { #btn-help .ic-kbd { display: none; } #btn-help .ic-touch { display: block; } }
+/* a number hands a drag or a pinch on to the 3D view (src/hotspots.ts): the browser must not take the gesture first */
+.hs-dot { touch-action: none; }
+/* a phone held sideways: one short line, just above the bar */
+@media (max-height: 500px) { #dims-caption { bottom: calc(var(--ctl-bottom) + var(--ctl-h) + var(--s1)); max-width: calc(100vw - 16px); white-space: nowrap; font-size: 10.5px; padding: 2px var(--s2); } }
+
+#sheet[data-snap='peek'] #info-detail p#info-body.cut { -webkit-line-clamp: 2; }
+@media (min-height: 800px) { #sheet[data-snap='peek'] #info-detail p#info-body.cut { -webkit-line-clamp: 3; } }
+.card-more { align-self: flex-start; margin: 0; padding: 0; min-height: 20px; border: 0; background: none; color: var(--accent); font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; text-decoration: underline; text-underline-offset: 3px; }
+.card-more[hidden], #sheet:not([data-snap='peek']) .card-more { display: none; }
+/* the header's switches keep a plate of their own where the machine can reach under them: the pipe, the room's signs */
+@media (min-width: 721px) and (max-width: 1100px), (max-height: 500px) { #env-seg { background: var(--surface); } }
+@media (min-width: 721px) and (max-width: 1100px) { #top .top-actions { background: var(--surface); border-radius: var(--radius); } }
+/* "Copied" goes under the airflow legend, not over it */
+@media (min-width: 721px) { html:not([data-embed='1']) body[data-airflow='on'] #toast { top: max(122px, calc(var(--hdr-bottom, 0px) + 46px)); } }

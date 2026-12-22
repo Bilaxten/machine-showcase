@@ -376,28 +376,23 @@ export function installEnvironment(app: App): EnvironmentApi {
     btn.setAttribute('aria-label', `${te('envLabel', app.lang)}: ${labelOf(current)}`);
   };
 
-  // An engine on a transport stand is not running: entering the hangar switches the airflow off and stills the rotor; leaving restores
-  // what the visitor had. The address (airflow=0|1 in the hash or the embed) wins over this.
-  let parked: { airflow: boolean; playing: boolean } | undefined;
+  // In the hangar the engine is parked: its rotor stands still, unless the visitor has the airflow on (air does not flow through a
+  // still rotor, and a layer the visitor switched on is never taken away). Leaving lets it turn as before.
+  let parked: { playing: boolean } | undefined;
   const park = () => {
-    if (parked) return;
-    parked = { airflow: document.body.dataset.mode === 'intro' ? app.airflow.defaultOn : app.airflow.on, playing: rig.playing || document.body.dataset.mode === 'intro' };
-    if (app.airflow.on) void app.airflow.set(false);
+    if (parked || (document.body.dataset.mode === 'intro' ? app.airflow.defaultOn : app.airflow.on)) return;
+    parked = { playing: rig.playing || document.body.dataset.mode === 'intro' };
     rig.playing = false;
     app.text.updateButtons();
   };
   const unpark = () => {
     if (!parked) return;
-    const p = parked; parked = undefined;
-    if (app.airflow.on !== p.airflow) void app.airflow.set(p.airflow);
-    rig.playing = p.playing;
+    rig.playing = parked.playing; parked = undefined;
     app.text.updateButtons();
   };
-  const holdsParked = () => current === 'hangar' && !!parked && !readHash().has('airflow');
   {
-    const od = app.airflow.openDefault, as = app.url.applyStart;
-    app.airflow.openDefault = () => { if (holdsParked()) return; od(); };
-    app.url.applyStart = (instant) => { as(instant); if (holdsParked()) { rig.playing = false; app.text.updateButtons(); } };
+    const as = app.url.applyStart;
+    app.url.applyStart = (instant) => { as(instant); if (current === 'hangar' && parked && !readHash().has('airflow')) { rig.playing = false; app.text.updateButtons(); } };
   }
 
   const hasHome = () => stage.homeActive && !stage.focused;

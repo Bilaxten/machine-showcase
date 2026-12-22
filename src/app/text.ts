@@ -27,6 +27,8 @@ export function installText(app: App): TextApi {
     if (c.title && c.author) {
       // attribution as published: "<title>" by <author> · <licence> (TR: "<title>" — <author>), the title linked to its source
       const title = `"${c.title}"`;
+      // our own rebuild is not that author's model: the line says what it is to it
+      if (c.modified) frag.append(lang === 'tr' ? 'Temel alınan model: ' : 'Based on ');
       frag.append(c.url ? link(c.url, title) : title, lang === 'tr' ? ` — ${c.author}` : ` by ${c.author}`);
       if (c.license) frag.append(' · ', link(c.license.url, c.license.name));
     } else if (c.author) {

@@ -33,7 +33,7 @@
   <script>
     /* language before first paint: #lang=en|tr, else the browser's language (the viewer does the same) */
     (function () {
-      var m = /(?:^|[#&])lang=(en|tr)/.exec(location.hash), l = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+      var m = /(?:^|[#&])lang=(en|tr)/.exec(location.hash) || /[?&]lang=(en|tr)/.exec(location.search), l = (navigator.languages && navigator.languages[0]) || navigator.language || '';
       document.documentElement.lang = m ? m[1] : /^tr/i.test(l) ? 'tr' : 'en';
     })();
   </script>
@@ -80,7 +80,7 @@
 
     <section class="sec wrap" aria-labelledby="h-do">
       <header class="sec-h"><span class="sec-n">01</span><h2 id="h-do"><span lang="en">What a buyer can do</span><span lang="tr">Alıcı neler yapabilir</span></h2></header>
-      <p class="sec-sub"><span lang="en">Every picture below is a screenshot of the running product, with the sample engine.</span><span lang="tr">Aşağıdaki her görsel, çalışan ürünün örnek motorla alınmış ekran görüntüsüdür.</span></p>
+      <p class="sec-sub"><span lang="en">Every picture below is a screenshot of the running product, with the two sample machines.</span><span lang="tr">Aşağıdaki her görsel, çalışan ürünün iki örnek makineyle alınmış ekran görüntüsüdür.</span></p>
 
       <div class="grid">
         <figure class="tile">
@@ -115,6 +115,38 @@
             <p><span lang="en">Any view becomes a link or a QR code. Whoever opens it sees the same part, angle and opening.</span><span lang="tr">Her görünüm bir bağlantıya ya da QR koda dönüşür. Açan kişi aynı parçayı, aynı açıyı ve aynı ayrılma düzeyini görür.</span></p>
           </figcaption>
         </figure>
+        <figure class="tile">
+          <img data-shot="pump" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The pump set with water drawn flowing through it." data-alt-tr="İçinden akan suyla birlikte pompa grubu." alt="" />
+          <figcaption>
+            <h3><span lang="en">A second machine: the pump</span><span lang="tr">İkinci makine: pompa</span></h3>
+            <p><span lang="en">A centrifugal pump set with its water flow, in the same viewer.</span><span lang="tr">Santrifüj pompa grubu, su akışıyla birlikte aynı görüntüleyicide.</span></p>
+          </figcaption>
+        </figure>
+        <figure class="tile">
+          <img data-shot="configure" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The pump with the configuration panel open." data-alt-tr="Yapılandırma paneli açık pompa." alt="" />
+          <figcaption>
+            <h3><span lang="en">Choose a configuration</span><span lang="tr">Yapılandırmayı seçin</span></h3>
+            <p><span lang="en">Motor size, baseplate and paint change on the model, and the quote request carries the choice.</span><span lang="tr">Motor gücü, şasi ve boya model üzerinde değişir; teklif isteği seçiminizi taşır.</span></p>
+          </figcaption>
+        </figure>
+        <figure class="tile">
+          <img data-shot="hangar" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The engine under a wing in a hangar." data-alt-tr="Hangarda, kanadın altındaki motor." alt="" />
+          <figcaption>
+            <h3><span lang="en">The engine in a hangar</span><span lang="tr">Hangarda motor</span></h3>
+            <p><span lang="en">The engine shown under a wing, next to a person for scale.</span><span lang="tr">Motor, ölçek için yanında bir insanla kanadın altında görünür.</span></p>
+          </figcaption>
+        </figure>
+        <figure class="tile">
+          <img data-shot="factory" width="1200" height="750" loading="lazy" decoding="async"
+            data-alt-en="The pump installed with pipes in a factory room." data-alt-tr="Fabrika odasında boruları bağlı pompa." alt="" />
+          <figcaption>
+            <h3><span lang="en">The pump in a factory</span><span lang="tr">Fabrikada pompa</span></h3>
+            <p><span lang="en">The pump connected to its pipes in a plant room.</span><span lang="tr">Pompa, tesis odasında borularına bağlı olarak görünür.</span></p>
+          </figcaption>
+        </figure>
       </div>
 
       <figure class="band">
@@ -144,13 +176,13 @@
         <div class="stat"><p class="stat-n">~1 MB</p><p class="stat-l"><span lang="en">transferred to reach a live 3D model</span><span lang="tr">canlı 3B modele ulaşana dek indirilen veri</span></p></div>
         <div class="stat"><p class="stat-n">1–2<span class="unit"><span lang="en">s</span><span lang="tr">sn</span></span></p><p class="stat-l"><span lang="en">from opening the page to a model you can turn</span><span lang="tr">sayfa açıldıktan, modeli çevirebilene kadar</span></p></div>
       </div>
-      <p class="fine"><span lang="en">Measured on the live site, bilaxten.art/showroomv2/, on 18 December 2026: first visit with an empty cache, no network throttling, Chromium with a GPU, sample turbofan. Desktop 1440×900, iPad 820×1180 and phone 390×844 all transferred 1.07 to 1.08 MB; the model was drawn and usable after 0.9 to 2.0 s. A slower connection takes longer.</span><span lang="tr">Canlı sitede, bilaxten.art/showroomv2/ adresinde, 18 Aralık 2026'da ölçüldü: boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium, örnek turbofan. Masaüstü 1440×900, iPad 820×1180 ve telefon 390×844 ekranlarında indirilen veri 1,07 ile 1,08 MB; model 0,9 ile 2,0 sn sonra çizilmiş ve kullanıma hazırdı. Daha yavaş bağlantıda süre uzar.</span></p>
+      <p class="fine"><span lang="en">Measured on the live site, bilaxten.art/showroomv2/, on 18 December 2026: first visit with an empty cache, no network throttling, Chromium with a GPU, sample turbofan. Desktop 1440×900, iPad 820×1180 and phone 390×844 all transferred 1.07 to 1.08 MB; the model was drawn and usable after 0.9 to 2.0 s. A slower connection takes longer.</span><span lang="tr">Canlı sitede, bilaxten.art/showroomv2/ adresinde, 18 Aralık 2026'da ölçüldü: boş önbellekle ilk ziyaret, ağ kısıtlaması yok, GPU'lu Chromium, örnek turbofan. Masaüstü 1440×900, iPad 820×1180 ve telefon 390×844 ekranlarında indirilen veri 1,07 ila 1,08 MB; model 0,9 ila 2,0 sn sonra çizilmiş ve kullanıma hazırdı. Daha yavaş bağlantıda süre uzar.</span></p>
     </section>
 
     <section class="sec wrap" aria-labelledby="h-how">
       <header class="sec-h"><span class="sec-n">04</span><h2 id="h-how"><span lang="en">How it works</span><span lang="tr">Nasıl çalışır</span></h2></header>
       <ol class="steps">
-        <li><span class="step-n">1</span><h3><span lang="en">You send CAD or a 3D model</span><span lang="tr">Siz CAD ya da 3B model gönderirsiniz</span></h3><p><span lang="en">The machine as you already have it.</span><span lang="tr">Makine, elinizde zaten olduğu haliyle.</span></p></li>
+        <li><span class="step-n">1</span><h3><span lang="en">You send CAD or a 3D model</span><span lang="tr">Siz CAD ya da 3B model gönderirsiniz</span></h3><p><span lang="en">The machine as you already have it.</span><span lang="tr">Makinenizin elinizdeki modeli yeterlidir.</span></p></li>
         <li><span class="step-n">2</span><h3><span lang="en">We prepare the scene, part cards and copy</span><span lang="tr">Biz sahneyi, parça kartlarını ve metinleri hazırlarız</span></h3><p><span lang="en">The model is prepared for the web, parts are grouped and described, text is written in Turkish and English.</span><span lang="tr">Model web için hazırlanır, parçalar gruplanıp anlatılır, metinler Türkçe ve İngilizce yazılır.</span></p></li>
         <li><span class="step-n">3</span><h3><span lang="en">You embed it with one line</span><span lang="tr">Siz tek satırla gömersiniz</span></h3><p><span lang="en">Paste it into your page. Or share the link.</span><span lang="tr">Sayfanıza yapıştırın. Ya da bağlantıyı paylaşın.</span></p>
           <pre class="code" tabindex="0"><code>&lt;iframe src="https://bilaxten.art/showroomv2/?embed=1"
@@ -172,7 +204,7 @@
   </main>
 
   <footer class="foot wrap">
-    <p><span lang="en">Sample model: </span><span lang="tr">Örnek model: </span><a href="https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce" target="_blank" rel="noopener noreferrer">"Roll Royce Trent XWB Engine"</a> by hakai315, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <span lang="en">Modified: own rebuild after the proportions of that model. No cookies, no tracking, no forms.</span><span lang="tr">Değiştirildi: o modelin oranlarına göre yeniden kendimiz oluşturduk. Çerez, takip ve form yok.</span></p>
+    <p><span lang="en">Sample model: </span><span lang="tr">Örnek model: </span><a href="https://sketchfab.com/3d-models/roll-royce-trent-xwb-engine-f9bf20b45f64400a98d2d5ec7ec2bfce" target="_blank" rel="noopener noreferrer">"Roll Royce Trent XWB Engine"</a><span lang="en"> by hakai315</span><span lang="tr">, hakai315</span>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <span lang="en">Modified: own rebuild after the proportions of that model. No cookies, no tracking, no forms.</span><span lang="tr">Değiştirildi: bu modelin oranlarını örnek alarak motoru kendimiz yeniden modelledik. Çerez, takip ve form yok.</span></p>
   </footer>
 
   <script type="module" src="./landing.ts"></script>

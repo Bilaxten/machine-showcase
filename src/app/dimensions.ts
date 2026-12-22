@@ -68,6 +68,17 @@ export function installDimensions(app: App): DimensionsApi {
     return { base: d, def: d, ext, line, label, a: new Vector3(...d.a), b: new Vector3(...d.b), q: new Vector3(...d.offset), w: 0, h: 0 };
   });
 
+  /** Little room: a phone, upright or sideways. The note is one short line there; sideways the parts list folds away while the lines are on. */
+  const low = window.matchMedia('(max-height: 500px)'), tight = window.matchMedia('(max-width: 720px), (max-height: 500px)');
+  let folded = false;
+  const fold = () => {
+    const panel = app.el.partsPanel, shut = panel.classList.contains('collapsed'), want = on && low.matches;
+    if (want ? shut : !folded) return;
+    folded = want;
+    if (shut !== want) panel.querySelector<HTMLButtonElement>('.collapse')?.click();
+  };
+  const reach = () => { stage.include = on ? parts.flatMap((p) => [p.a.clone().add(p.q), p.b.clone().add(p.q)]) : []; };
+
   /** The picked configuration's changes to a line (product.json `configurator...choices[].dimensions`): another end point, another stated value. */
   const refreshConfig = () => {
     const cfg = app.config, defs = product.configurator?.options ?? [];
@@ -81,6 +92,7 @@ export function installDimensions(app: App): DimensionsApi {
       p.def = d;
       p.a.set(...d.a); p.b.set(...d.b); p.q.set(...d.offset);
     }
+    reach();
     paintText();
   };
 
@@ -92,10 +104,10 @@ export function installDimensions(app: App): DimensionsApi {
       p.label.title = `${t(p.def.label, app.lang)}: ${val}. ${t(p.def.sourceLabel, app.lang)}. “${typeof p.def.quote === 'string' ? p.def.quote : t(p.def.quote, app.lang)}”`;
       p.w = p.h = 0;
     }
-    // the source sits in the caption, once per distinct document
+    // the source sits in the caption, once per distinct document (a model's nominal size has no source but the sentence itself)
     const src = new Map<string, string>();
-    for (const p of parts) src.set(p.def.source, t(p.def.sourceLabel, app.lang));
-    caption.replaceChildren(document.createTextNode(`${t(def.caption, app.lang)} `));
+    for (const p of parts) if (p.def.basis !== 'model') src.set(p.def.source, t(p.def.sourceLabel, app.lang));
+    caption.replaceChildren(document.createTextNode(`${t((tight.matches && def.short) || def.caption, app.lang)} `));
     for (const [url, label] of src) {
       const a = document.createElement('a');
       a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = label.replace(/, .*$/, '');
@@ -139,6 +151,10 @@ export function installDimensions(app: App): DimensionsApi {
     if (!on) for (const p of parts) p.label.style.visibility = 'hidden';
     paintText();
     syncButton();
+    fold();
+    // the note takes a strip of its own and the lines stand beside the model: the framing makes room for both
+    reach();
+    app.framing.updateInsets();
     bus.emit('dims', on);
     app.url.writeHash();
   }
@@ -193,7 +209,7 @@ export function installDimensions(app: App): DimensionsApi {
     caption.style.opacity = root.style.opacity;
     if (gone) { drawnAt = now; root.style.visibility = 'hidden'; caption.style.visibility = 'hidden'; if (document.body.dataset.story === 'on' || modeOf() === 'intro') reveal = 0; return; }
     root.style.visibility = caption.style.visibility = 'visible';
-    let drawn = 0;
+    let drawn = 0, offScreen = false;
     collect(now);
     const taken: Rect[] = [...avoid];
     for (const p of parts) {
@@ -203,6 +219,7 @@ export function installDimensions(app: App): DimensionsApi {
       const vis = okA && okB && okQa && okQb && len >= MIN_LEN;
       p.line.style.display = p.ext.style.display = vis ? '' : 'none';
       if (!vis) { p.label.style.visibility = 'hidden'; continue; }
+      offScreen ||= [[qax, qay], [qbx, qby]].some(([x, y]) => x < 0 || y < 0 || x > innerWidth || y > innerHeight);
       const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
       // dimension line with an arrowhead at each end
       const head = (x: number, y: number, s: number) => `M${(x + s * ux * ARROW + nx * BARB).toFixed(1)} ${(y + s * uy * ARROW + ny * BARB).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}L${(x + s * ux * ARROW - nx * BARB).toFixed(1)} ${(y + s * uy * ARROW - ny * BARB).toFixed(1)}`;
@@ -218,12 +235,13 @@ export function installDimensions(app: App): DimensionsApi {
       // label at mid-span; slides along the line when something is in the way, hides when nothing is free
       if (!p.w) { p.label.style.visibility = 'hidden'; const r = p.label.getBoundingClientRect(); p.w = r.width; p.h = r.height; }
       let placed: Rect | null = null, px = 0, py = 0;
-      for (const s of SPOTS) {
+      // on the line first; when something is in the way all along it (a phone held sideways), just above or below it
+      for (const lift of [0, -1, 1]) for (const s of SPOTS) {
+        if (placed) break;
         // a label that would cross the screen edge is pushed back inside (it still sits on its line, it only shifts along the edge)
-        px = Math.min(innerWidth - 6 - p.w / 2, Math.max(6 + p.w / 2, qax + dx * s)); py = Math.min(innerHeight - 6 - p.h / 2, Math.max(6 + p.h / 2, qay + dy * s));
-        const r: Rect = { l: px - p.w / 2, t: py - p.h / 2, r: px + p.w / 2, b: py + p.h / 2 };
-        if (taken.some((o) => hit(r, o))) continue;
-        placed = r; break;
+        const x = Math.min(innerWidth - 6 - p.w / 2, Math.max(6 + p.w / 2, qax + dx * s)), y = Math.min(innerHeight - 6 - p.h / 2, Math.max(6 + p.h / 2, qay + dy * s + lift * (p.h + 6)));
+        const r: Rect = { l: x - p.w / 2, t: y - p.h / 2, r: x + p.w / 2, b: y + p.h / 2 };
+        if (!taken.some((o) => hit(r, o))) { placed = r; px = x; py = y; }
       }
       if (placed) { drawn++; taken.push(placed); p.label.style.visibility = 'visible'; p.label.style.transform = `translate(${(px - p.w / 2).toFixed(1)}px, ${(py - p.h / 2).toFixed(1)}px)`; }
       else p.label.style.visibility = 'hidden';
@@ -231,13 +249,14 @@ export function installDimensions(app: App): DimensionsApi {
     if (drawn) drawnAt = now;
     if (reveal && now - reveal > 400) {
       reveal = 0;
-      if (!drawn) { graceUntil = now + 2200; void stage.resetView(reducedMotion()); } // the camera is on its way: the button holds
+      if (!drawn || offScreen) { graceUntil = now + 2200; void stage.resetView(reducedMotion()); } // the camera is on its way: the button holds
     }
   });
 
   bus.on('lang', paintText);
   paintText();
-  window.matchMedia("(max-width: 720px)").addEventListener("change", paintText);
+  tight.addEventListener('change', paintText);
+  low.addEventListener('change', fold);
   if (app.config) refreshConfig();
   if (readHash().get('dims') === '1') set(true);
   return api;
