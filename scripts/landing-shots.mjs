@@ -46,6 +46,18 @@ try {
     await save(page, 'share', lang, 1200);
     await ctx.close();
 
+    // the second machine, its configurator and the two rooms
+    const c2 = await browser.newContext({ viewport: { width: 1200, height: 750 }, deviceScaleFactor: 1, locale: lang === 'tr' ? 'tr-TR' : 'en-US' });
+    for (const [name, query, hash] of [['pump', '?product=pump-set', '&view=normal&airflow=1'], ['configure', '?product=pump-set', '&view=normal&airflow=0'], ['hangar', '', '&view=normal&env=hangar'], ['factory', '?product=pump-set', '&view=normal&env=factory&airflow=0']]) {
+      const p = await c2.newPage();
+      await p.goto(`${server.url}${query}#lang=${lang}${hash}`);
+      await ready(p); await settle(p, 3500);
+      if (name === 'configure') { await p.locator('[role=tab]:visible', { hasText: lang === 'tr' ? 'Yapılandır' : 'Configure' }).first().click(); await p.locator('#cfg-panel button:visible', { hasText: /11 kW/ }).first().click(); await p.locator('#cfg-panel button:visible', { hasText: lang === 'tr' ? 'Yeşil' : 'Green' }).first().click(); await settle(p, 2000); }
+      await save(p, name, lang, 1200);
+      await p.close();
+    }
+    await c2.close();
+
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: lang === 'tr' ? 'tr-TR' : 'en-US',
       userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' });
     await m.addInitScript(() => { Object.defineProperty(navigator, 'xr', { value: { isSessionSupported: async () => true, requestSession: async () => { throw new Error('no AR here'); } }, configurable: true }); });
