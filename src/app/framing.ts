@@ -44,7 +44,7 @@ export function installFraming(app: App): FramingApi {
     const box = rig.bounds();
     stage.setBounds(box, first);
     stage.updateShadow(box);
-    stage.obstacles = rig.obstacleSpheres();
+    stage.obstacles = rig.obstacleBoxes();
   };
 
   const rect = (el: HTMLElement) => el.getBoundingClientRect();

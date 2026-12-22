@@ -112,7 +112,7 @@ async function boot() {
   {
     // the closest the camera may come adapts to the smallest part of this product
     const smallest = Math.min(...product.parts.filter((p) => rig.parts.has(p.id)).map((p) => rig.partSphere(p.id).radius));
-    if (Number.isFinite(smallest)) stage.setMinDistance(Math.min(stage.controls.minDistance, Math.max(0.4, smallest * 1.8)));
+    if (Number.isFinite(smallest)) stage.setMinDistance(Math.min(stage.controls.minDistance, Math.max(0.28, smallest * 1.8)));
   }
   performance.mark('sc:rig');
   const hotspots = new Hotspots(stage, rig, product);

@@ -568,12 +568,12 @@ export class Rig {
     return s.pts.map((p) => { const q = p.clone(); if (m) q.applyMatrix4(m); return q.add(d); });
   }
 
-  /** Bounding sphere of a part as it will be at explode amount `t`. */
-  /** Spheres the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
-  obstacleSpheres(t = this.explodeT): { c: Vector3; r: number }[] {
-    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => { const s = this.partSphere(id, t); return { c: s.center, r: s.radius }; });
+  /** Boxes the camera keeps out of (parts that block the view in the current mode), with the parts at explode amount `t`. */
+  obstacleBoxes(t = this.explodeT): Box3[] {
+    return [...this.parts.keys()].filter((id) => !this.seeThrough(id) && !(this.doors.has(id) && t > 0.3)).map((id) => this.partBox(id, t));
   }
 
+  /** Bounding sphere of a part as it will be at explode amount `t`. */
   partSphere(partId: string, t = this.explodeT): Sphere {
     const part = this.parts.get(partId);
     if (!part) return new Sphere();

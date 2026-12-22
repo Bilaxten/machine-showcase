@@ -134,7 +134,7 @@ export class Stage {
   /** Points beside the model (dimension lines) that the home framing holds too. */
   include: Vector3[] = [];
   /** Parts the camera must keep its distance from, so none ever fills the screen. */
-  obstacles: Ball[] = [];
+  obstacles: Box3[] = [];
   /** The model's box at an explode amount (main.ts, cached per amount): the explode framing plans with it. */
   boxAt?: (t: number) => Box3;
   /** Surface points of the model at explode amount `t` (phone landscape fits the silhouette with them). */
@@ -255,7 +255,8 @@ export class Stage {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = DAMPING_60; // render() rescales it to the frame time, so the glide after a drag lasts the same on a 29 fps phone as at 60
     this.controls.rotateSpeed = 0.7;
-    this.controls.zoomSpeed = 0.8;
+    this.controls.zoomSpeed = 1;
+    this.controls.zoomToCursor = true; // the wheel and the pinch go to what is under them; clampTarget keeps the pivot on the machine
     this.controls.minDistance = this.baseMinDistance = cam.minDistance ?? 2;
     this.controls.maxDistance = cam.maxDistance ?? 30;
     this.controls.maxPolarAngle = MAX_POLAR;
@@ -340,11 +341,15 @@ export class Stage {
     this.setPose(position, target);
   }
 
+  /** A room's own rules for the camera: how high over the floor it stops, and a last step per frame that keeps it inside the walls. */
+  floorGap = 0;
+  room?: (camera: Vector3, target: Vector3) => void;
+
   /** The visitor's orbit stops at floor level: the lowest the camera may look up from is the ground plane under the model. */
   private floorPolar() {
     const floor = this.shadow?.position.y ?? this.box.min.y;
     const d = this.camera.position.distanceTo(this.controls.target) || 1;
-    return Math.min(MAX_POLAR, Math.acos(MathUtils.clamp((floor + d * 0.02 - this.controls.target.y) / d, -1, 1)));
+    return Math.min(MAX_POLAR, Math.acos(MathUtils.clamp((floor + Math.max(d * 0.02, this.floorGap) - this.controls.target.y) / d, -1, 1)));
   }
 
   get autoRotate() { return this.controls.autoRotate; }
@@ -971,10 +976,11 @@ export class Stage {
   private keepOut(dt: number) {
     const f = reducedMotion() ? 1 : 1 - Math.exp(-dt * 8);
     const cam = this.camera.position;
+    const min = this.ball.r * 0.1;
     for (const o of this.obstacles) {
-      const d = cam.distanceTo(o.c);
-      const min = o.r * 2.2;
-      if (d < min && d > 1e-4) cam.lerp(o.c.clone().addScaledVector(cam.clone().sub(o.c).normalize(), min), f);
+      const p = o.clampPoint(cam, new Vector3()), d = cam.distanceTo(p);
+      if (d < 1e-4) o.getCenter(p); // inside the part: straight out, away from its middle
+      if (d < min) cam.addScaledVector(p.sub(cam).normalize(), (d - min) * f);
     }
   }
 
@@ -1021,6 +1027,7 @@ export class Stage {
       // camera but a part focus stays clamped (those framings aim inside the bounds, so for them the clamp is a no-op)
       else if (!this.focused) this.clampTarget();
     }
+    this.room?.(this.camera.position, this.controls.target);
     if (this.shadowTick === 0 || this.shadowStirs?.() !== false) { if (this.shadowTick++ % this.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true; }
     this.renderer.render(this.scene, this.camera);
   }

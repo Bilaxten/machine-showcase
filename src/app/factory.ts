@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dressingSteps } from './factory-parts/dressing';
 import { fogify } from './factory-parts/fog';
+import { ClearView } from './hangar-parts/clear';
 import { glossFloor } from './hangar-parts/gloss';
 import { buildPipework, HY } from './factory-parts/pipework';
 import { signTexture, signs } from './factory-parts/signs';
@@ -53,10 +54,8 @@ export interface Factory {
   group: Group;
   /** World height of the surface the pump stands on (the plinth top): the contact shadow lands here. */
   floorY: number;
-  /** World height of the plant floor (the camera never goes below it). */
-  roomFloorY: number;
   /** room: floor, walls, plinth, props, the mannequin (0-1). stand: the pipework and its shade on the floor (0-1). */
-  setOpacity(room: number, stand: number, aux?: number): void;
+  setOpacity(room: number, stand: number): void;
   showFigure(on: boolean): void;
   /** The configurator picked another choice (motor frame, baseplate). */
   setConfig(choices: Record<string, string>): void;
@@ -64,8 +63,8 @@ export interface Factory {
   flowPaths: { suction: number[][]; discharge: number[][] };
   /** 0-1: how much of the water flow is showing. The pipes then turn see-through (Normal) or stay as faint ghosts (X-ray, Cutaway) so the water reads inside them. */
   setFlow(v: number): void;
-  /** The room's walls, as the camera may move inside them. */
-  bounds: { x0: number; x1: number; z0: number; z1: number; ceil: number };
+  /** Fades what comes between the camera and the pump, and keeps the camera inside the room. */
+  clear: ClearView;
   triangles: number;
   dispose(): void;
 }
@@ -109,7 +108,6 @@ function tank(x: number, z: number, floor: number): BufferGeometry[] {
  */
 export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>): Promise<Factory> {
   const { box, def, coarse } = o;
-  const floorY = box.min.y - PH;
   const group = new Group();
   group.name = 'environment-factory';
   group.position.set(0, box.min.y, 0);
@@ -194,7 +192,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
     tubes.push(strip(new BoxGeometry(1.24, 0.045, 0.1).translate(x, ly, z)));
     cases.push(strip(new BoxGeometry(1.32, 0.05, 0.15).translate(x, ly + 0.045, z)), beam(new Vector3(x - 0.45, ly + 0.06, z), new Vector3(x - 0.45, fl + WALL_H, z), 0.012), beam(new Vector3(x + 0.45, ly + 0.06, z), new Vector3(x + 0.45, fl + WALL_H, z), 0.012));
   }
-  mk(count(merge(tubes)), lampMat, -5); mk(count(merge(cases)), lampBody, -5);
+  const lamps = [mk(count(merge(tubes)), lampMat, -5), mk(count(merge(cases)), lampBody, -5)];
   await pause();
   // ---- the plinth: cast concrete with a chamfered edge, and the grouted bed under the base ----
   const concrete = await paint.texture('concrete', { srgb: true, aniso: o.anisotropy, repeat: true });
@@ -237,14 +235,14 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   const bgMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.15, color: 0xb0b8c0, envMapIntensity: 0.4, transparent: true }));
   room.push(bgMat); solid.add(bgMat);
   const bgMerged = merge(bg.map((g) => strip(g)));
-  mk(count(bgMerged), bgMat, -5);
+  const things = [mk(count(bgMerged), bgMat, -5)];
 
   // ---- the dressing: standby bay, headers, switchgear, workbench and tools; one dark matte material, one draw per step ----
   const dressMat = fogify(new MeshStandardMaterial({ vertexColors: true, color: 0xf0f2f4, roughness: 0.75, metalness: 0.1, envMapIntensity: 0.4, transparent: true }));
   room.push(dressMat); solid.add(dressMat);
   for (const step of dressingSteps({ floor: fl, wallZ: Z0, headerY: HY, coarse })) {
     await pause();
-    mk(count(merge(step())), dressMat, -5);
+    things.push(mk(count(merge(step())), dressMat, -5));
   }
 
   await pause();
@@ -282,6 +280,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   standObjs.push(feet);
   // ---- the standby set in the second bay: the same pump, the same lines, on its own plinth ----
   const BAY = 3.3;
+  let second: Mesh | undefined;
   if (o.standby) {
     const lines = buildPipework({ suction: def.ports.suction, discharge: def.ports.discharge, terminals: def.terminals, anchors: def.anchors, floorY: fl, wallZ: Z0, coarse: true, plain: true });
     const st = [strip(o.standby.clone()).translate(BAY, 0, 0), ...lines.copy(BAY)];
@@ -291,7 +290,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
     await pause();
     const sbMat = fogify(new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1, envMapIntensity: 0.6, transparent: true }));
     room.push(sbMat); solid.add(sbMat);
-    mk(count(merge(st)), sbMat, -5);
+    second = mk(count(merge(st)), sbMat, -5);
   }
   await pause();
   const pipeGroup = new Group(); pipeGroup.name = 'factory-pipework';
@@ -302,6 +301,14 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   for (const m of pipes.materials) solid.add(m);
   tris += pipes.triangles;
   pipes.setConfig(o.choices);
+  await pause();
+  const inRoom = (e: number, y0: number, y1: number) => new Box3(new Vector3(X0 + e, fl + y0, Z0 + e * 0.9), new Vector3(X1 - e, fl + y1, Z1 - e)).translate(group.position);
+  const clear = new ClearView(inRoom(0, 0, WALL_H), inRoom(0.5, 0.24, WALL_H - 0.4), 0.08);
+  clear.add([fig], true);
+  if (second) clear.add([second], true);
+  clear.add(pipes.objects as Mesh[]);
+  await pause();
+  clear.add(lamps); clear.add(things);
 
   // ---- fading: the room (r) with the mannequin stays in every view; the stand (pipework) gives way only while the pump comes apart ----
   const standSet = new Set<Object3D>(standObjs);
@@ -334,7 +341,7 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
   setOpacity(0, 0);
 
   return {
-    group, floorY: box.min.y, roomFloorY: floorY, setOpacity, triangles: tris,
+    group, floorY: box.min.y, clear, setOpacity, triangles: tris,
     showFigure(on) { if (on !== figOn) { figOn = on; setOpacity(lastR, lastS); } },
     setConfig(choices) { pipes.setConfig(choices); base = choices.base === 'b2' ? 'b2' : 'b1'; setOpacity(lastR, lastS); },
     flowPaths: {
@@ -342,10 +349,9 @@ export async function buildFactory(o: FactoryOptions, pause: () => Promise<void>
       discharge: pipes.flowPaths.discharge.map(([x, y, z]) => [x, y + box.min.y, z]),
     },
     setFlow(v) { if (Math.abs(v - flowK) > 0.002) { flowK = v; setOpacity(lastR, lastS); } },
-    bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1, ceil: floorY + WALL_H },
     dispose() {
       group.traverse((ob) => { const m = ob as Mesh; if (m.isMesh) m.geometry.dispose(); });
-      pipes.dispose();
+      pipes.dispose(); clear.dispose();
       for (const m of [...room, ...stand]) { (m as MeshStandardMaterial).map?.dispose(); (m as MeshStandardMaterial).roughnessMap?.dispose(); m.dispose(); }
     },
   };

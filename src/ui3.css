@@ -38,8 +38,8 @@ html:not([data-embed='1']) #title { text-wrap: balance; overflow-wrap: normal; w
 .title-row #title { min-width: 0; }
 /* the chips are the intro's (.intro-chip, src/ui2.css); under the title they are 36 px high with a 44 px hit area */
 .brand-chips { margin-top: var(--s2); flex-wrap: wrap; }
-.brand-chips .intro-chip { position: relative; height: 36px; padding: 0 var(--s3); background: rgba(27, 28, 31, 0.55); }
-.brand-chips .intro-chip[aria-pressed='true'] { background: rgba(255, 255, 255, 0.09); }
+.brand-chips .intro-chip { position: relative; height: 36px; padding: 0 var(--s3); background: var(--surface); }
+.brand-chips .intro-chip[aria-pressed='true'] { background: linear-gradient(rgba(255, 255, 255, 0.07) 0 0) var(--surface); }
 .brand-chips .intro-chip::before { content: ''; position: absolute; inset: -7px 0; }
 /* the menu trigger (4 or more products, or a phone held sideways): a bordered button, never shown together with the chips */
 .product-trigger { display: none; align-items: center; gap: var(--s1); height: 32px; padding: 0 var(--s2) 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius); background: rgba(27, 28, 31, 0.55); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: color var(--dur) var(--ease), background 0.15s var(--ease), border-color var(--dur) var(--ease); }

@@ -161,6 +161,8 @@ export interface WingParts {
   materials: MeshStandardMaterial[];
   /** The ones that may be drawn opaque once fully faded in. */
   solid: MeshStandardMaterial[];
+  /** What fades as one thing when it stands before the engine (clear.ts): the wing with its fairings, the pylon, the body. */
+  pieces: Mesh[][];
 }
 
 /**
@@ -175,13 +177,6 @@ export function buildWing(o: { R: number; yc: number; exit: number; coarse: bool
   const wingMat = fogify(new MeshStandardMaterial({ map: o.skin, emissive: 0xffffff, emissiveMap: o.skin, emissiveIntensity: 0.17, color: 0x9aa0a8, metalness: 0.04, roughness: 0.52, envMapIntensity: 0.5, transparent: true, side: FrontSide, vertexColors: true }));
   const pylonMat = fogify(new MeshStandardMaterial({ map: o.pylon, emissive: 0x0b0d10, color: 0xe2e5e8, metalness: 0.04, roughness: 0.5, envMapIntensity: 0.6, transparent: true, side: FrontSide, vertexColors: true }));
   const bodyMat = fogify(new MeshStandardMaterial({ emissive: 0x0c0e11, metalness: 0.04, roughness: 0.42, envMapIntensity: 0.6, transparent: true, side: FrontSide, vertexColors: true }));
-  // the camera may be pulled back through the body: once it is past the body's axis the body is not drawn, so it never stands in front of the engine
-  const before = bodyMat.onBeforeCompile;
-  bodyMat.onBeforeCompile = (s, r) => {
-    before.call(bodyMat, s, r);
-    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n if (cameraPosition.z > (modelMatrix * vec4(0.0, 0.0, ' + BODY.z.toFixed(2) + ', 1.0)).z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
-  };
-  bodyMat.customProgramCacheKey = () => 'hangar-body';
   const group = new Group();
   group.name = 'environment-wing';
   const wing = new Mesh(wingGeometry(), wingMat), fair = new Mesh(canoes(), wingMat);
@@ -190,5 +185,5 @@ export function buildWing(o: { R: number; yc: number; exit: number; coarse: bool
   for (const m of [wing, fair, pylon, body]) { m.frustumCulled = false; m.renderOrder = -2; m.castShadow = false; group.add(m); }
   group.scale.setScalar(R);
   group.position.set(0, o.yc, 0);
-  return { group, materials: [wingMat, pylonMat, bodyMat], solid: [wingMat, pylonMat, bodyMat] };
+  return { group, materials: [wingMat, pylonMat, bodyMat], solid: [wingMat, pylonMat, bodyMat], pieces: [[wing, fair], [pylon], [body]] };
 }
